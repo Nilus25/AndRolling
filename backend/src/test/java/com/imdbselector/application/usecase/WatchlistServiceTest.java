@@ -1,13 +1,9 @@
 package com.imdbselector.application.usecase;
 
-import com.imdbselector.application.port.out.MediaItemRepository;
-import com.imdbselector.application.port.out.TransactionPort;
-import com.imdbselector.application.port.out.UserRepository;
-import com.imdbselector.application.port.out.WatchlistRepository;
-import com.imdbselector.application.port.out.WatchlistSubscriptionRepository;
 import com.imdbselector.application.usecase.watchlist.ChangeWatchlistVisibilityUseCase;
 import com.imdbselector.application.usecase.watchlist.GetWatchlistItemsUseCase;
 import com.imdbselector.application.usecase.watchlist.ImportWatchlistUseCase;
+import com.imdbselector.application.usecase.watchlist.ListAccessibleWatchlistsUseCase;
 import com.imdbselector.application.usecase.watchlist.PreviewWatchlistUpdateUseCase;
 import com.imdbselector.application.usecase.watchlist.SubscribeWatchlistUseCase;
 import com.imdbselector.application.usecase.watchlist.UpdateWatchlistUseCase;
@@ -19,11 +15,14 @@ import com.imdbselector.domain.model.User;
 import com.imdbselector.domain.model.Watchlist;
 import com.imdbselector.domain.valueobject.FilterCriteria;
 import com.imdbselector.domain.valueobject.ImdbId;
-import com.imdbselector.domain.valueobject.UserId;
 import com.imdbselector.domain.valueobject.WatchlistDiff;
-import com.imdbselector.domain.valueobject.WatchlistId;
 import com.imdbselector.domain.valueobject.WatchlistVisibility;
 import com.imdbselector.infrastructure.adapter.out.csv.OpenCsvWatchlistParser;
+import com.imdbselector.testdoubles.InMemoryMediaItemRepository;
+import com.imdbselector.testdoubles.InMemoryUserRepository;
+import com.imdbselector.testdoubles.InMemoryWatchlistRepository;
+import com.imdbselector.testdoubles.InMemoryWatchlistSubscriptionRepository;
+import com.imdbselector.testdoubles.NoopTransactionPort;
 import org.junit.jupiter.api.Test;
 
 import java.io.ByteArrayInputStream;
@@ -31,13 +30,7 @@ import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
-import java.util.Collection;
-import java.util.HashMap;
-import java.util.HashSet;
 import java.util.List;
-import java.util.Map;
-import java.util.Objects;
-import java.util.Optional;
 import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -56,11 +49,11 @@ class WatchlistServiceTest {
             """;
 
     @Test
-    void enforcesOwnershipAndSupportsSubscriptions() {
-        FakeWatchlistRepo wlRepo = new FakeWatchlistRepo();
-        FakeSubRepo subRepo = new FakeSubRepo();
-        FakeMediaRepo mediaRepo = new FakeMediaRepo();
-        FakeUserRepo userRepo = new FakeUserRepo();
+    void enforcesOwnershipSupportsSubscriptionsAndKeepsPrivateSubscriptionsDormant() {
+        InMemoryWatchlistRepository wlRepo = new InMemoryWatchlistRepository();
+        InMemoryWatchlistSubscriptionRepository subRepo = new InMemoryWatchlistSubscriptionRepository();
+        InMemoryMediaItemRepository mediaRepo = new InMemoryMediaItemRepository();
+        InMemoryUserRepository userRepo = new InMemoryUserRepository();
         User owner = User.create("Nil");
         User friend = User.create("Alex");
         userRepo.save(owner);
@@ -68,15 +61,14 @@ class WatchlistServiceTest {
 
         Clock clock = Clock.fixed(Instant.parse("2026-11-26T12:00:00Z"), ZoneOffset.UTC);
         OpenCsvWatchlistParser csvParser = new OpenCsvWatchlistParser();
-        TransactionPort noopTx = new TransactionPort() {
-            @Override public <T> T inTransaction(java.util.function.Supplier<T> work) { return work.get(); }
-        };
-        ImportWatchlistUseCase importWatchlist = new ImportWatchlistUseCase(wlRepo, mediaRepo, csvParser, noopTx);
+        NoopTransactionPort noopTx = new NoopTransactionPort();
+        ImportWatchlistUseCase importWatchlist = new ImportWatchlistUseCase(wlRepo, mediaRepo, csvParser, noopTx, clock);
         PreviewWatchlistUpdateUseCase previewUpdate = new PreviewWatchlistUpdateUseCase(wlRepo, mediaRepo, csvParser);
         UpdateWatchlistUseCase updateWatchlist = new UpdateWatchlistUseCase(wlRepo, mediaRepo, userRepo, csvParser, noopTx, clock);
-        ChangeWatchlistVisibilityUseCase changeVisibility = new ChangeWatchlistVisibilityUseCase(wlRepo, clock);
+        ChangeWatchlistVisibilityUseCase changeVisibility = new ChangeWatchlistVisibilityUseCase(wlRepo, noopTx, clock);
         SubscribeWatchlistUseCase subscribeWatchlist = new SubscribeWatchlistUseCase(wlRepo, subRepo);
         GetWatchlistItemsUseCase getWatchlistItems = new GetWatchlistItemsUseCase(wlRepo, subRepo, mediaRepo, userRepo);
+        ListAccessibleWatchlistsUseCase listAccessible = new ListAccessibleWatchlistsUseCase(wlRepo, subRepo, userRepo);
 
         Watchlist created = importWatchlist.execute(owner.id(), "Classics", new ByteArrayInputStream(CSV_V1.getBytes(StandardCharsets.UTF_8)));
         assertThat(created.mediaItemIds()).containsExactly(new ImdbId("tt0111161"));
@@ -91,12 +83,22 @@ class WatchlistServiceTest {
         assertThat(updated.mediaItemIds()).containsExactly(new ImdbId("tt0068646"));
 
         Watchlist shared = changeVisibility.execute(owner.id(), created.id(), WatchlistVisibility.SHARED);
-        assertThat(shared.shareCode()).isNotBlank();
+        assertThat(shared.shareCode()).hasSize(24);
 
         subscribeWatchlist.byShareCode(friend.id(), shared.shareCode());
         List<WatchlistItemView> friendItems = getWatchlistItems.execute(friend.id(), created.id(), FilterCriteria.unfiltered());
         assertThat(friendItems).hasSize(1);
         assertThat(friendItems.get(0).item().title()).isEqualTo("The Godfather");
+        assertThat(listAccessible.execute(friend.id())).hasSize(1);
+
+        changeVisibility.execute(owner.id(), created.id(), WatchlistVisibility.PRIVATE);
+        assertThat(listAccessible.execute(friend.id())).isEmpty();
+        assertThatThrownBy(() -> getWatchlistItems.execute(friend.id(), created.id(), FilterCriteria.unfiltered()))
+                .isInstanceOf(ForbiddenException.class);
+        assertThat(subRepo.isSubscribed(friend.id(), created.id())).isTrue();
+
+        changeVisibility.execute(owner.id(), created.id(), WatchlistVisibility.SHARED);
+        assertThat(listAccessible.execute(friend.id())).hasSize(1);
 
         WatchlistDiff diff = previewUpdate.execute(owner.id(), created.id(), new ByteArrayInputStream(CSV_V1.getBytes(StandardCharsets.UTF_8)));
         assertThat(diff.added()).extracting(MediaItem::imdbId).containsExactly(new ImdbId("tt0111161"));
@@ -112,51 +114,5 @@ class WatchlistServiceTest {
         );
         assertThat(selective.mediaItemIds()).containsExactlyInAnyOrder(new ImdbId("tt0068646"), new ImdbId("tt0111161"));
         assertThat(userRepo.findById(owner.id()).orElseThrow().seenMediaIds()).contains(new ImdbId("tt0111161"));
-    }
-
-    private static final class FakeWatchlistRepo implements WatchlistRepository {
-        private final Map<WatchlistId, Watchlist> store = new HashMap<>();
-        @Override public List<Watchlist> findByOwner(UserId owner) { return store.values().stream().filter(w -> w.isOwnedBy(owner)).toList(); }
-        @Override public List<Watchlist> findByIds(Collection<WatchlistId> ids) { return ids.stream().map(store::get).filter(Objects::nonNull).toList(); }
-        @Override public List<Watchlist> findPublicWatchlists() { return store.values().stream().filter(w -> w.visibility() == WatchlistVisibility.PUBLIC).toList(); }
-        @Override public Optional<Watchlist> findById(WatchlistId id) { return Optional.ofNullable(store.get(id)); }
-        @Override public Optional<Watchlist> findByOwnerAndName(UserId owner, String name) { return store.values().stream().filter(w -> w.isOwnedBy(owner) && w.name().equals(name)).findFirst(); }
-        @Override public Optional<Watchlist> findByShareCode(String code) { return store.values().stream().filter(w -> code.equals(w.shareCode())).findFirst(); }
-        @Override public Watchlist save(Watchlist wl) { store.put(wl.id(), wl); return wl; }
-        @Override public void deleteById(WatchlistId id) { store.remove(id); }
-    }
-
-    private static final class FakeSubRepo implements WatchlistSubscriptionRepository {
-        private final Map<UserId, Set<WatchlistId>> subs = new HashMap<>();
-        @Override public void subscribe(UserId u, WatchlistId w) { subs.computeIfAbsent(u, k -> new HashSet<>()).add(w); }
-        @Override public void unsubscribe(UserId u, WatchlistId w) { subs.getOrDefault(u, Set.of()).remove(w); }
-        @Override public boolean isSubscribed(UserId u, WatchlistId w) { return subs.getOrDefault(u, Set.of()).contains(w); }
-        @Override public List<WatchlistId> findSubscribedWatchlistIds(UserId u) { return List.copyOf(subs.getOrDefault(u, Set.of())); }
-        @Override public void deleteByWatchlistId(WatchlistId w) { subs.values().forEach(s -> s.remove(w)); }
-        @Override public void deleteByUserId(UserId u) { subs.remove(u); }
-    }
-
-    private static final class FakeMediaRepo implements MediaItemRepository {
-        private final Map<ImdbId, MediaItem> store = new HashMap<>();
-        @Override public void upsertAll(List<MediaItem> items) { for (MediaItem m : items) store.put(m.imdbId(), m); }
-        @Override public Optional<MediaItem> findById(ImdbId id) { return Optional.ofNullable(store.get(id)); }
-        @Override public List<MediaItem> findByIds(Collection<ImdbId> ids) { return ids.stream().map(store::get).filter(Objects::nonNull).toList(); }
-    }
-
-    private static final class FakeUserRepo implements UserRepository {
-        private final Map<UserId, User> store = new HashMap<>();
-        @Override public List<User> findAll() { return List.copyOf(store.values()); }
-        @Override public Map<UserId, String> findNamesByIds(Set<UserId> ids) {
-            Map<UserId, String> out = new HashMap<>();
-            for (UserId id : ids) {
-                User u = store.get(id);
-                if (u != null) out.put(id, u.name());
-            }
-            return out;
-        }
-        @Override public Optional<User> findById(UserId id) { return Optional.ofNullable(store.get(id)); }
-        @Override public Optional<User> findByName(String name) { return store.values().stream().filter(u -> u.name().equals(name)).findFirst(); }
-        @Override public User save(User user) { store.put(user.id(), user); return user; }
-        @Override public void deleteById(UserId id) { store.remove(id); }
     }
 }

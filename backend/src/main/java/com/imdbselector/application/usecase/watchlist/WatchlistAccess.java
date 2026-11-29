@@ -3,6 +3,7 @@ package com.imdbselector.application.usecase.watchlist;
 import com.imdbselector.application.port.out.UserRepository;
 import com.imdbselector.application.port.out.WatchlistRepository;
 import com.imdbselector.application.port.out.WatchlistSubscriptionRepository;
+import com.imdbselector.application.port.out.WatchlistSummaryProjection;
 import com.imdbselector.domain.exception.ForbiddenException;
 import com.imdbselector.domain.exception.ResourceNotFoundException;
 import com.imdbselector.domain.model.Watchlist;
@@ -15,16 +16,16 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.stream.Collectors;
 
-final class WatchlistAccess {
+public final class WatchlistAccess {
     private WatchlistAccess() {
     }
 
-    static Watchlist findOrThrow(WatchlistRepository repo, WatchlistId watchlistId) {
+    public static Watchlist findOrThrow(WatchlistRepository repo, WatchlistId watchlistId) {
         return repo.findById(watchlistId)
                 .orElseThrow(() -> new ResourceNotFoundException("Watchlist not found: " + watchlistId.value()));
     }
 
-    static Watchlist findOwnedOrThrow(WatchlistRepository repo, UserId actorId, WatchlistId watchlistId) {
+    public static Watchlist findOwnedOrThrow(WatchlistRepository repo, UserId actorId, WatchlistId watchlistId) {
         Watchlist watchlist = findOrThrow(repo, watchlistId);
         if (!watchlist.isOwnedBy(actorId)) {
             throw new ForbiddenException("Only the watchlist owner can modify this watchlist");
@@ -32,7 +33,7 @@ final class WatchlistAccess {
         return watchlist;
     }
 
-    static Watchlist findViewableOrThrow(
+    public static Watchlist findViewableOrThrow(
             WatchlistRepository repo,
             WatchlistSubscriptionRepository subRepo,
             UserId actorId,
@@ -46,11 +47,22 @@ final class WatchlistAccess {
         return watchlist;
     }
 
-    static Map<UserId, String> ownerNamesMap(UserRepository userRepository, List<Watchlist> watchlists) {
+    public static Map<UserId, String> ownerNamesMap(UserRepository userRepository, List<Watchlist> watchlists) {
         Set<UserId> ownerIds = watchlists.stream()
                 .map(Watchlist::ownerUserId)
                 .filter(Objects::nonNull)
                 .collect(Collectors.toSet());
-        return userRepository.findNamesByIds(ownerIds);
+        return ownerIds.isEmpty() ? Map.of() : userRepository.findNamesByIds(ownerIds);
+    }
+
+    public static Map<UserId, String> ownerNamesMapForProjections(
+            UserRepository userRepository,
+            List<WatchlistSummaryProjection> projections
+    ) {
+        Set<UserId> ownerIds = projections.stream()
+                .map(WatchlistSummaryProjection::ownerUserId)
+                .filter(Objects::nonNull)
+                .collect(Collectors.toSet());
+        return ownerIds.isEmpty() ? Map.of() : userRepository.findNamesByIds(ownerIds);
     }
 }

@@ -3,7 +3,9 @@ package com.imdbselector.application.port.out;
 import com.imdbselector.domain.model.Watchlist;
 import com.imdbselector.domain.valueobject.UserId;
 import com.imdbselector.domain.valueobject.WatchlistId;
+import com.imdbselector.domain.valueobject.WatchlistVisibility;
 
+import java.time.Instant;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
@@ -22,6 +24,8 @@ public interface WatchlistRepository {
     Optional<Watchlist> findByShareCode(String shareCode);
 
     Watchlist save(Watchlist watchlist);
+
+    void updateVisibility(WatchlistId id, WatchlistVisibility visibility, String shareCode, Instant updatedAt);
 
     void deleteById(WatchlistId id);
 }

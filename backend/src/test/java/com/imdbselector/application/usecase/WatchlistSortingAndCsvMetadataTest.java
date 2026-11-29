@@ -1,9 +1,5 @@
 package com.imdbselector.application.usecase;
 
-import com.imdbselector.application.port.out.MediaItemRepository;
-import com.imdbselector.application.port.out.UserRepository;
-import com.imdbselector.application.port.out.WatchlistRepository;
-import com.imdbselector.application.port.out.WatchlistSubscriptionRepository;
 import com.imdbselector.application.usecase.watchlist.GetWatchlistItemsUseCase;
 import com.imdbselector.application.usecase.watchlist.PagedWatchlistItems;
 import com.imdbselector.application.usecase.watchlist.WatchlistItemView;
@@ -19,17 +15,16 @@ import com.imdbselector.domain.valueobject.Rating;
 import com.imdbselector.domain.valueobject.ReleaseYear;
 import com.imdbselector.domain.valueobject.SortBy;
 import com.imdbselector.domain.valueobject.SortDirection;
-import com.imdbselector.domain.valueobject.UserId;
-import com.imdbselector.domain.valueobject.WatchlistId;
 import com.imdbselector.infrastructure.adapter.out.csv.OpenCsvWatchlistParser;
+import com.imdbselector.testdoubles.InMemoryMediaItemRepository;
+import com.imdbselector.testdoubles.InMemoryUserRepository;
+import com.imdbselector.testdoubles.InMemoryWatchlistRepository;
+import com.imdbselector.testdoubles.InMemoryWatchlistSubscriptionRepository;
 import org.junit.jupiter.api.Test;
 
 import java.io.ByteArrayInputStream;
 import java.nio.charset.StandardCharsets;
-import java.util.Collection;
 import java.util.List;
-import java.util.Map;
-import java.util.Optional;
 import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -59,7 +54,7 @@ class WatchlistSortingAndCsvMetadataTest {
     }
 
     @Test
-    void sortsItemsByRuntimeVotesAndUnseenWithNullsLast() {
+    void sortsItemsByRuntimeVotesAndUnseenWithNullsLastAndHandlesHugePageIndex() {
         User user = User.register("Nil", "hash");
         MediaItem longMovie = new MediaItem(
                 new ImdbId("tt0000001"), "Alpha", null, "Dir A",
@@ -85,10 +80,10 @@ class WatchlistSortingAndCsvMetadataTest {
         );
 
         GetWatchlistItemsUseCase useCase = new GetWatchlistItemsUseCase(
-                singleWatchlistRepo(watchlist),
-                emptySubscriptionRepo(),
-                inMemoryMediaRepo(List.of(longMovie, shortMovie, unknownRuntime)),
-                singleUserRepo(user)
+                new InMemoryWatchlistRepository(watchlist),
+                new InMemoryWatchlistSubscriptionRepository(),
+                new InMemoryMediaItemRepository(List.of(longMovie, shortMovie, unknownRuntime)),
+                new InMemoryUserRepository(user)
         );
 
         List<WatchlistItemView> byRuntimeAsc = useCase.execute(
@@ -120,50 +115,10 @@ class WatchlistSortingAndCsvMetadataTest {
                 user.id(), watchlist.id(), FilterCriteria.unfiltered(), SortBy.RATING, SortDirection.DESC, 1, 2);
         assertThat(page1.items()).extracting(v -> v.item().title()).containsExactly("Beta");
         assertThat(page1.hasMore()).isFalse();
-    }
 
-    private static WatchlistRepository singleWatchlistRepo(Watchlist wl) {
-        return new WatchlistRepository() {
-            @Override public List<Watchlist> findByOwner(UserId ownerId) { return List.of(wl); }
-            @Override public List<Watchlist> findByIds(Collection<WatchlistId> ids) { return List.of(wl); }
-            @Override public List<Watchlist> findPublicWatchlists() { return List.of(); }
-            @Override public Optional<Watchlist> findById(WatchlistId id) { return Optional.of(wl); }
-            @Override public Optional<Watchlist> findByOwnerAndName(UserId ownerId, String name) { return Optional.of(wl); }
-            @Override public Optional<Watchlist> findByShareCode(String shareCode) { return Optional.empty(); }
-            @Override public Watchlist save(Watchlist watchlist) { return watchlist; }
-            @Override public void deleteById(WatchlistId id) {}
-        };
-    }
-
-    private static WatchlistSubscriptionRepository emptySubscriptionRepo() {
-        return new WatchlistSubscriptionRepository() {
-            @Override public void subscribe(UserId userId, WatchlistId watchlistId) {}
-            @Override public void unsubscribe(UserId userId, WatchlistId watchlistId) {}
-            @Override public boolean isSubscribed(UserId userId, WatchlistId watchlistId) { return false; }
-            @Override public List<WatchlistId> findSubscribedWatchlistIds(UserId userId) { return List.of(); }
-            @Override public void deleteByWatchlistId(WatchlistId watchlistId) {}
-            @Override public void deleteByUserId(UserId userId) {}
-        };
-    }
-
-    private static MediaItemRepository inMemoryMediaRepo(List<MediaItem> items) {
-        return new MediaItemRepository() {
-            @Override public void upsertAll(List<MediaItem> list) {}
-            @Override public Optional<MediaItem> findById(ImdbId id) {
-                return items.stream().filter(i -> i.imdbId().equals(id)).findFirst();
-            }
-            @Override public List<MediaItem> findByIds(Collection<ImdbId> ids) { return items; }
-        };
-    }
-
-    private static UserRepository singleUserRepo(User user) {
-        return new UserRepository() {
-            @Override public List<User> findAll() { return List.of(user); }
-            @Override public Map<UserId, String> findNamesByIds(Set<UserId> ids) { return Map.of(user.id(), user.name()); }
-            @Override public Optional<User> findById(UserId id) { return Optional.of(user); }
-            @Override public Optional<User> findByName(String name) { return Optional.of(user); }
-            @Override public User save(User u) { return u; }
-            @Override public void deleteById(UserId id) {}
-        };
+        PagedWatchlistItems overflowPage = useCase.executePaged(
+                user.id(), watchlist.id(), FilterCriteria.unfiltered(), SortBy.RATING, SortDirection.DESC, 100_000_000, 40);
+        assertThat(overflowPage.items()).isEmpty();
+        assertThat(overflowPage.hasMore()).isFalse();
     }
 }

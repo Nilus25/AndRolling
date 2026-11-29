@@ -1,5 +1,6 @@
 package com.imdbselector.infrastructure.adapter.in.http;
 
+import com.imdbselector.infrastructure.adapter.in.http.dto.ProblemDetail;
 import io.javalin.Javalin;
 import io.javalin.http.Context;
 
@@ -8,27 +9,43 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayDeque;
 import java.util.Deque;
+import java.util.Iterator;
 import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicReference;
 
 /**
- * In-memory sliding-window IP rate limiter for sensitive public endpoints.
+ * Bounded in-memory sliding-window IP rate limiter for sensitive public endpoints.
  */
 public final class RateLimitFilter {
+    public static final int DEFAULT_MAX_TRACKED_KEYS = 10_000;
+
     private final int maxRequests;
     private final Duration window;
     private final Clock clock;
-    private final Map<String, Deque<Instant>> hitsByKey = new ConcurrentHashMap<>();
+    private final boolean trustProxy;
+    private final int maxTrackedKeys;
+    private final ConcurrentHashMap<String, Deque<Instant>> hitsByKey = new ConcurrentHashMap<>();
+    private final AtomicReference<Instant> lastSweep = new AtomicReference<>(Instant.EPOCH);
 
     public RateLimitFilter(int maxRequests, Duration window, Clock clock) {
+        this(maxRequests, window, clock, false, DEFAULT_MAX_TRACKED_KEYS);
+    }
+
+    public RateLimitFilter(int maxRequests, Duration window, Clock clock, boolean trustProxy, int maxTrackedKeys) {
         if (maxRequests <= 0) {
             throw new IllegalArgumentException("maxRequests must be positive");
+        }
+        if (maxTrackedKeys <= 0) {
+            throw new IllegalArgumentException("maxTrackedKeys must be positive");
         }
         this.maxRequests = maxRequests;
         this.window = Objects.requireNonNull(window);
         this.clock = Objects.requireNonNull(clock);
+        this.trustProxy = trustProxy;
+        this.maxTrackedKeys = maxTrackedKeys;
     }
 
     public void register(Javalin app, String... paths) {
@@ -41,20 +58,54 @@ public final class RateLimitFilter {
         if (!"POST".equalsIgnoreCase(ctx.method().name())) {
             return;
         }
-        String key = clientIp(ctx) + ":" + ctx.path();
         Instant now = clock.instant();
         Instant cutoff = now.minus(window);
+        sweepIfDue(now, cutoff);
+
+        String key = clientIp(ctx) + ":" + ctx.path();
+        if (!hitsByKey.containsKey(key) && hitsByKey.size() >= maxTrackedKeys) {
+            evictExpired(cutoff);
+            if (hitsByKey.size() >= maxTrackedKeys) {
+                reject(ctx);
+                return;
+            }
+        }
 
         Deque<Instant> timestamps = hitsByKey.computeIfAbsent(key, ignored -> new ArrayDeque<>());
         synchronized (timestamps) {
-            while (!timestamps.isEmpty() && !timestamps.peekFirst().isAfter(cutoff)) {
-                timestamps.pollFirst();
-            }
+            pruneDeque(timestamps, cutoff);
             if (timestamps.size() >= maxRequests) {
                 reject(ctx);
                 return;
             }
             timestamps.addLast(now);
+        }
+    }
+
+    private void sweepIfDue(Instant now, Instant cutoff) {
+        Instant previous = lastSweep.get();
+        if (Duration.between(previous, now).compareTo(window) >= 0 && lastSweep.compareAndSet(previous, now)) {
+            evictExpired(cutoff);
+        }
+    }
+
+    private void evictExpired(Instant cutoff) {
+        Iterator<Map.Entry<String, Deque<Instant>>> iterator = hitsByKey.entrySet().iterator();
+        while (iterator.hasNext()) {
+            Map.Entry<String, Deque<Instant>> entry = iterator.next();
+            Deque<Instant> timestamps = entry.getValue();
+            synchronized (timestamps) {
+                pruneDeque(timestamps, cutoff);
+                if (timestamps.isEmpty()) {
+                    iterator.remove();
+                }
+            }
+        }
+    }
+
+    private static void pruneDeque(Deque<Instant> timestamps, Instant cutoff) {
+        while (!timestamps.isEmpty() && !timestamps.peekFirst().isAfter(cutoff)) {
+            timestamps.pollFirst();
         }
     }
 
@@ -64,11 +115,11 @@ public final class RateLimitFilter {
             traceId = UUID.randomUUID().toString();
             ctx.header("X-Trace-Id", traceId);
         }
-        ApiDtos.ProblemDetail problem = new ApiDtos.ProblemDetail(
+        ProblemDetail problem = new ProblemDetail(
                 "https://imdbselector.local/errors/rate-limited",
                 "Too Many Requests",
                 429,
-                "Too many authentication attempts. Please try again later.",
+                "Too many requests. Please try again later.",
                 "RATE_LIMITED",
                 traceId
         );
@@ -77,15 +128,19 @@ public final class RateLimitFilter {
         ctx.skipRemainingHandlers();
     }
 
-    private static String clientIp(Context ctx) {
-        String realIp = ctx.header("X-Real-IP");
-        if (realIp != null && !realIp.isBlank()) {
-            return realIp.trim();
+    private String clientIp(Context ctx) {
+        if (!trustProxy) {
+            return ctx.ip();
         }
         String forwarded = ctx.header("X-Forwarded-For");
         if (forwarded != null && !forwarded.isBlank()) {
-            int comma = forwarded.indexOf(',');
-            return (comma > 0 ? forwarded.substring(0, comma) : forwarded).trim();
+            String[] parts = forwarded.split(",");
+            for (int i = parts.length - 1; i >= 0; i--) {
+                String candidate = parts[i].trim();
+                if (!candidate.isEmpty()) {
+                    return candidate;
+                }
+            }
         }
         return ctx.ip();
     }

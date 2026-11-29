@@ -8,6 +8,7 @@ import com.imdbselector.domain.valueobject.MetadataSource;
 import com.imdbselector.domain.valueobject.Rating;
 import com.imdbselector.domain.valueobject.ReleaseYear;
 
+import java.net.URI;
 import java.util.Collections;
 import java.util.EnumSet;
 import java.util.Locale;
@@ -48,7 +49,7 @@ public record MediaItem(
         mediaType = mediaType == null ? MediaType.OTHER : mediaType;
         imdbUrl = imdbUrl == null || imdbUrl.isBlank()
                 ? "https://www.imdb.com/title/" + imdbId.value() + "/"
-                : imdbUrl.trim();
+                : validateImdbUrl(imdbUrl.trim());
         genres = (genres == null || genres.isEmpty())
                 ? Set.of()
                 : Collections.unmodifiableSet(EnumSet.copyOf(genres));
@@ -170,5 +171,22 @@ public record MediaItem(
 
     private boolean matchesQuery(FilterCriteria criteria, boolean seen) {
         return criteria.compiledQuery() == null || criteria.compiledQuery().evaluate(this, seen);
+    }
+
+    private static String validateImdbUrl(String candidate) {
+        URI parsed = URI.create(candidate);
+        String scheme = parsed.getScheme();
+        String host = parsed.getHost();
+        if (scheme == null || (!scheme.equalsIgnoreCase("https") && !scheme.equalsIgnoreCase("http"))) {
+            throw new IllegalArgumentException("imdbUrl must use http or https scheme");
+        }
+        if (host == null || host.isBlank()) {
+            throw new IllegalArgumentException("imdbUrl must include a valid host");
+        }
+        String lowerHost = host.toLowerCase(Locale.ROOT);
+        if (!lowerHost.equals("imdb.com") && !lowerHost.endsWith(".imdb.com")) {
+            throw new IllegalArgumentException("imdbUrl host must be an imdb.com domain");
+        }
+        return candidate;
     }
 }

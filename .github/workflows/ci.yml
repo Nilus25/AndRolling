@@ -22,8 +22,8 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@v4
 
-      - name: Run Gradle tests & ArchUnit
-        run: chmod +x gradlew && ./gradlew test --no-daemon
+      - name: Run Gradle check, ArchUnit & integration tests
+        run: chmod +x gradlew && ./gradlew check --no-daemon
 
   frontend:
     runs-on: ubuntu-latest

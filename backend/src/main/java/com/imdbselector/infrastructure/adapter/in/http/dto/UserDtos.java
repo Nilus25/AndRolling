@@ -1,0 +1,125 @@
+package com.imdbselector.infrastructure.adapter.in.http.dto;
+
+import com.imdbselector.application.usecase.user.UserDetails;
+import com.imdbselector.application.usecase.user.UserExportData;
+import com.imdbselector.domain.model.User;
+import com.imdbselector.domain.model.Watchlist;
+
+import java.time.Instant;
+import java.util.List;
+import java.util.UUID;
+
+public final class UserDtos {
+    private UserDtos() {
+    }
+
+    public record UpdatePreferencesRequest(String queryFlavor) {
+    }
+
+    public record UserResponse(
+            UUID id,
+            String name,
+            String lastGeneratedImdbId,
+            Instant lastGeneratedAt,
+            int seenCount,
+            String queryFlavor
+    ) {
+        public static UserResponse from(User user) {
+            return new UserResponse(
+                    user.id().value(),
+                    user.name(),
+                    user.lastGeneratedImdbId() == null ? null : user.lastGeneratedImdbId().value(),
+                    user.lastGeneratedAt(),
+                    user.seenMediaIds().size(),
+                    user.queryFlavor().name()
+            );
+        }
+    }
+
+    public record UserDetailsResponse(
+            UUID id,
+            String name,
+            String queryFlavor,
+            MediaItemResponse unseenLastGeneratedPrompt,
+            List<MediaItemResponse> seenItems
+    ) {
+        public static UserDetailsResponse from(UserDetails details) {
+            return new UserDetailsResponse(
+                    details.user().id().value(),
+                    details.user().name(),
+                    details.user().queryFlavor().name(),
+                    details.unseenLastGeneratedPrompt().map(MediaItemResponse::from).orElse(null),
+                    details.seenItems().stream().map(MediaItemResponse::from).toList()
+            );
+        }
+    }
+
+    public record UserExportResponse(
+            Instant exportedAt,
+            String username,
+            Instant createdAt,
+            String lastGeneratedImdbId,
+            Instant lastGeneratedAt,
+            List<MediaItemResponse> seenMovies,
+            List<OwnedWatchlistExportResponse> ownedWatchlists,
+            List<SubscribedWatchlistSummaryResponse> subscriptions
+    ) {
+        public static UserExportResponse from(UserExportData data) {
+            User user = data.user();
+            return new UserExportResponse(
+                    data.exportedAt(),
+                    user.name(),
+                    user.createdAt(),
+                    user.lastGeneratedImdbId() == null ? null : user.lastGeneratedImdbId().value(),
+                    user.lastGeneratedAt(),
+                    data.seenMovies().stream().map(MediaItemResponse::from).toList(),
+                    data.ownedWatchlists().stream().map(OwnedWatchlistExportResponse::from).toList(),
+                    data.subscriptions().stream().map(SubscribedWatchlistSummaryResponse::from).toList()
+            );
+        }
+    }
+
+    public record OwnedWatchlistExportResponse(
+            UUID id,
+            String name,
+            String visibility,
+            String shareCode,
+            Instant createdAt,
+            Instant updatedAt,
+            List<MediaItemResponse> items
+    ) {
+        public static OwnedWatchlistExportResponse from(UserExportData.OwnedWatchlistExport export) {
+            Watchlist wl = export.watchlist();
+            return new OwnedWatchlistExportResponse(
+                    wl.id().value(),
+                    wl.name(),
+                    wl.visibility().name(),
+                    wl.shareCode(),
+                    wl.createdAt(),
+                    wl.updatedAt(),
+                    export.items().stream().map(MediaItemResponse::from).toList()
+            );
+        }
+    }
+
+    public record SubscribedWatchlistSummaryResponse(
+            UUID id,
+            String name,
+            String ownerName,
+            String visibility,
+            int itemCount,
+            Instant updatedAt
+    ) {
+        public static SubscribedWatchlistSummaryResponse from(UserExportData.SubscribedWatchlistSummary summary) {
+            Watchlist wl = summary.watchlist();
+            return new SubscribedWatchlistSummaryResponse(
+                    wl.id().value(),
+                    wl.name(),
+                    summary.ownerName(),
+                    wl.visibility().name(),
+                    wl.mediaItemIds().size(),
+                    wl.updatedAt()
+            );
+        }
+    }
+}

@@ -1,16 +1,25 @@
 package com.imdbselector.infrastructure.adapter.out.persistence;
 
+import com.imdbselector.application.port.out.WatchlistReadRepository;
 import com.imdbselector.application.port.out.WatchlistRepository;
+import com.imdbselector.application.port.out.WatchlistSummaryProjection;
 import com.imdbselector.domain.model.Watchlist;
 import com.imdbselector.domain.valueobject.ImdbId;
 import com.imdbselector.domain.valueobject.UserId;
 import com.imdbselector.domain.valueobject.WatchlistId;
 import com.imdbselector.domain.valueobject.WatchlistVisibility;
 import com.imdbselector.infrastructure.jooq.tables.records.WatchlistsRecord;
+import org.jooq.Condition;
 import org.jooq.DSLContext;
+import org.jooq.Field;
+import org.jooq.Query;
+import org.jooq.Record9;
+import org.jooq.impl.DSL;
 
+import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
@@ -22,7 +31,9 @@ import java.util.stream.Collectors;
 import static com.imdbselector.infrastructure.jooq.Tables.WATCHLISTS;
 import static com.imdbselector.infrastructure.jooq.Tables.WATCHLIST_ITEMS;
 
-public final class JooqWatchlistRepository implements WatchlistRepository {
+public final class JooqWatchlistRepository implements WatchlistRepository, WatchlistReadRepository {
+    private static final int BATCH_SIZE = 500;
+
     private final DSLContext dsl;
 
     public JooqWatchlistRepository(DSLContext dsl) {
@@ -55,6 +66,60 @@ public final class JooqWatchlistRepository implements WatchlistRepository {
                 .where(WATCHLISTS.VISIBILITY.eq(WatchlistVisibility.PUBLIC.name()))
                 .orderBy(WATCHLISTS.NAME.asc())
                 .fetch());
+    }
+
+    @Override
+    public List<WatchlistSummaryProjection> findSummariesByOwner(UserId ownerUserId) {
+        return querySummaries(WATCHLISTS.OWNER_USER_ID.eq(ownerUserId.value()));
+    }
+
+    @Override
+    public List<WatchlistSummaryProjection> findSummariesByIds(Collection<WatchlistId> ids) {
+        if (ids == null || ids.isEmpty()) {
+            return List.of();
+        }
+        List<UUID> raw = ids.stream().map(WatchlistId::value).toList();
+        return querySummaries(WATCHLISTS.ID.in(raw));
+    }
+
+    @Override
+    public List<WatchlistSummaryProjection> findPublicSummaries() {
+        return querySummaries(WATCHLISTS.VISIBILITY.eq(WatchlistVisibility.PUBLIC.name()));
+    }
+
+    private List<WatchlistSummaryProjection> querySummaries(Condition condition) {
+        Field<Integer> itemCountField = DSL.count(WATCHLIST_ITEMS.IMDB_ID).as("item_count");
+        List<Record9<UUID, UUID, String, String, String, OffsetDateTime, OffsetDateTime, Integer, UUID>> rows = dsl
+                .select(
+                        WATCHLISTS.ID,
+                        WATCHLISTS.OWNER_USER_ID,
+                        WATCHLISTS.NAME,
+                        WATCHLISTS.VISIBILITY,
+                        WATCHLISTS.SHARE_CODE,
+                        WATCHLISTS.CREATED_AT,
+                        WATCHLISTS.UPDATED_AT,
+                        itemCountField,
+                        WATCHLISTS.ID
+                )
+                .from(WATCHLISTS)
+                .leftJoin(WATCHLIST_ITEMS).on(WATCHLIST_ITEMS.WATCHLIST_ID.eq(WATCHLISTS.ID))
+                .where(condition)
+                .groupBy(WATCHLISTS.ID)
+                .orderBy(WATCHLISTS.NAME.asc())
+                .fetch();
+
+        return rows.stream()
+                .map(r -> new WatchlistSummaryProjection(
+                        new WatchlistId(r.get(WATCHLISTS.ID)),
+                        r.get(WATCHLISTS.OWNER_USER_ID) == null ? null : new UserId(r.get(WATCHLISTS.OWNER_USER_ID)),
+                        r.get(WATCHLISTS.NAME),
+                        WatchlistVisibility.valueOf(r.get(WATCHLISTS.VISIBILITY)),
+                        r.get(WATCHLISTS.SHARE_CODE),
+                        r.get(itemCountField),
+                        r.get(WATCHLISTS.CREATED_AT).toInstant(),
+                        r.get(WATCHLISTS.UPDATED_AT).toInstant()
+                ))
+                .toList();
     }
 
     @Override
@@ -148,16 +213,32 @@ public final class JooqWatchlistRepository implements WatchlistRepository {
                     .where(WATCHLIST_ITEMS.WATCHLIST_ID.eq(watchlist.id().value()))
                     .execute();
 
+            List<Query> insertQueries = new ArrayList<>(watchlist.mediaItemIds().size());
             for (ImdbId imdbId : watchlist.mediaItemIds()) {
-                tx.insertInto(WATCHLIST_ITEMS)
-                        .set(WATCHLIST_ITEMS.WATCHLIST_ID, watchlist.id().value())
-                        .set(WATCHLIST_ITEMS.IMDB_ID, imdbId.value())
-                        .set(WATCHLIST_ITEMS.ADDED_AT, updated)
-                        .onConflictDoNothing()
-                        .execute();
+                insertQueries.add(
+                        tx.insertInto(WATCHLIST_ITEMS)
+                                .set(WATCHLIST_ITEMS.WATCHLIST_ID, watchlist.id().value())
+                                .set(WATCHLIST_ITEMS.IMDB_ID, imdbId.value())
+                                .set(WATCHLIST_ITEMS.ADDED_AT, updated)
+                                .onConflictDoNothing()
+                );
+            }
+            for (int start = 0; start < insertQueries.size(); start += BATCH_SIZE) {
+                int end = Math.min(start + BATCH_SIZE, insertQueries.size());
+                tx.batch(insertQueries.subList(start, end)).execute();
             }
         });
         return watchlist;
+    }
+
+    @Override
+    public void updateVisibility(WatchlistId id, WatchlistVisibility visibility, String shareCode, Instant updatedAt) {
+        dsl.update(WATCHLISTS)
+                .set(WATCHLISTS.VISIBILITY, visibility.name())
+                .set(WATCHLISTS.SHARE_CODE, shareCode)
+                .set(WATCHLISTS.UPDATED_AT, updatedAt.atOffset(ZoneOffset.UTC))
+                .where(WATCHLISTS.ID.eq(id.value()))
+                .execute();
     }
 
     @Override

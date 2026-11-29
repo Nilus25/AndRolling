@@ -24,9 +24,11 @@ import java.util.Set;
 import java.util.stream.Collectors;
 
 /**
- * Header-mapped IMDB CSV export parser resilient to column reordering and missing optional fields.
+ * Header-mapped IMDB CSV export parser resilient to column reordering, UTF-8 BOM, and missing optional fields.
  */
 public final class OpenCsvWatchlistParser implements CsvWatchlistParserPort {
+    public static final int MAX_CSV_ROWS = 20_000;
+    private static final String UTF8_BOM = "\uFEFF";
 
     @Override
     public List<MediaItem> parse(InputStream csvStream) {
@@ -35,8 +37,13 @@ public final class OpenCsvWatchlistParser implements CsvWatchlistParserPort {
         }
         List<MediaItem> items = new ArrayList<>();
         try (CSVReaderHeaderAware reader = new CSVReaderHeaderAware(new InputStreamReader(csvStream, StandardCharsets.UTF_8))) {
+            int rowCount = 0;
             Map<String, String> row;
             while ((row = reader.readMap()) != null) {
+                rowCount++;
+                if (rowCount > MAX_CSV_ROWS) {
+                    throw new InvalidCsvException("CSV exceeds maximum allowed row count of " + MAX_CSV_ROWS);
+                }
                 String rawId = firstPresent(row, "Const", "const");
                 String rawTitle = firstPresent(row, "Title", "title");
                 if (rawId == null || rawId.isBlank() || rawTitle == null || rawTitle.isBlank()) {
@@ -80,12 +87,20 @@ public final class OpenCsvWatchlistParser implements CsvWatchlistParserPort {
     private static String firstPresent(Map<String, String> row, String... keys) {
         for (String key : keys) {
             for (Map.Entry<String, String> entry : row.entrySet()) {
-                if (entry.getKey() != null && entry.getKey().trim().equalsIgnoreCase(key)) {
+                if (entry.getKey() != null && normalizeHeader(entry.getKey()).equalsIgnoreCase(key)) {
                     return entry.getValue();
                 }
             }
         }
         return null;
+    }
+
+    private static String normalizeHeader(String header) {
+        String trimmed = header.trim();
+        if (trimmed.startsWith(UTF8_BOM)) {
+            return trimmed.substring(1).trim();
+        }
+        return trimmed;
     }
 
     private static String nullToEmpty(String value) {

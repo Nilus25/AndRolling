@@ -6,9 +6,10 @@ import org.flywaydb.core.Flyway;
 import org.jooq.DSLContext;
 import org.jooq.SQLDialect;
 import org.jooq.impl.DSL;
+import org.jooq.impl.DefaultConfiguration;
 
 /**
- * Configures HikariCP, runs Flyway migrations, and provides a jOOQ DSLContext.
+ * Configures HikariCP, runs Flyway migrations, and provides a transaction-aware jOOQ DSLContext.
  */
 public final class DatabaseConfig {
 
@@ -17,10 +18,15 @@ public final class DatabaseConfig {
 
     public static HikariDataSource createDataSource(String jdbcUrl, String username, String password) {
         HikariConfig config = new HikariConfig();
+        config.setPoolName("imdbselector-pool");
         config.setJdbcUrl(jdbcUrl);
         config.setUsername(username);
         config.setPassword(password);
         config.setMaximumPoolSize(10);
+        config.setConnectionTimeout(10_000L);
+        config.setIdleTimeout(300_000L);
+        config.setMaxLifetime(1_800_000L);
+        config.setLeakDetectionThreshold(30_000L);
         return new HikariDataSource(config);
     }
 
@@ -32,11 +38,11 @@ public final class DatabaseConfig {
                 .migrate();
     }
 
-    public static DSLContext createDsl(HikariDataSource dataSource) {
-        return DSL.using(dataSource, SQLDialect.POSTGRES);
-    }
-
     public static DSLContext createDsl(JooqTransactionManager txManager) {
-        return DSL.using(txManager.connectionProvider(), SQLDialect.POSTGRES);
+        DefaultConfiguration config = new DefaultConfiguration();
+        config.setSQLDialect(SQLDialect.POSTGRES);
+        config.setConnectionProvider(txManager.connectionProvider());
+        config.setTransactionProvider(txManager);
+        return DSL.using(config);
     }
 }

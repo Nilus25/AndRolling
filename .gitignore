@@ -41,3 +41,5 @@ GEMINI.md
 documentation/
 test-data/
 .env.prod
+configlauch4j.xml
+launch4j.log

@@ -1,0 +1,135 @@
+package com.imdbselector.testdoubles;
+
+import com.imdbselector.application.port.out.LegacyMigrationUserReader;
+import com.imdbselector.application.port.out.UserRepository;
+import com.imdbselector.domain.model.User;
+import com.imdbselector.domain.valueobject.ImdbId;
+import com.imdbselector.domain.valueobject.QueryFlavor;
+import com.imdbselector.domain.valueobject.UserId;
+
+import java.time.Instant;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+import java.util.stream.Collectors;
+
+public final class InMemoryUserRepository implements UserRepository, LegacyMigrationUserReader {
+    private final Map<UserId, User> store = new HashMap<>();
+
+    public InMemoryUserRepository(User... initialUsers) {
+        for (User user : initialUsers) {
+            store.put(user.id(), copyOf(user));
+        }
+    }
+
+    @Override
+    public List<User> findAll() {
+        return store.values().stream().map(InMemoryUserRepository::copyOf).toList();
+    }
+
+    @Override
+    public Map<UserId, String> findNamesByIds(Set<UserId> ids) {
+        if (ids == null || ids.isEmpty()) {
+            return Map.of();
+        }
+        return ids.stream()
+                .filter(store::containsKey)
+                .collect(Collectors.toMap(id -> id, id -> store.get(id).name()));
+    }
+
+    @Override
+    public Optional<User> findById(UserId id) {
+        return Optional.ofNullable(store.get(id)).map(InMemoryUserRepository::copyOf);
+    }
+
+    @Override
+    public Optional<User> findByName(String name) {
+        return store.values().stream()
+                .filter(u -> u.name().equals(name))
+                .findFirst()
+                .map(InMemoryUserRepository::copyOf);
+    }
+
+    @Override
+    public Optional<Integer> findTokenVersionById(UserId id) {
+        return Optional.ofNullable(store.get(id)).map(User::tokenVersion);
+    }
+
+    @Override
+    public User save(User user) {
+        store.put(user.id(), copyOf(user));
+        return copyOf(user);
+    }
+
+    @Override
+    public void addSeenMedia(UserId userId, ImdbId imdbId, Instant seenAt) {
+        User user = store.get(userId);
+        if (user != null) {
+            user.markAsSeen(imdbId);
+        }
+    }
+
+    @Override
+    public void removeSeenMedia(UserId userId, ImdbId imdbId) {
+        User user = store.get(userId);
+        if (user != null) {
+            user.unmarkAsSeen(imdbId);
+        }
+    }
+
+    @Override
+    public void updateLastGenerated(UserId userId, ImdbId imdbId, Instant generatedAt) {
+        User user = store.get(userId);
+        if (user != null) {
+            user.recordGenerated(imdbId, generatedAt);
+        }
+    }
+
+    @Override
+    public void updateQueryFlavor(UserId userId, QueryFlavor flavor) {
+        User user = store.get(userId);
+        if (user != null) {
+            user.changeQueryFlavor(flavor);
+        }
+    }
+
+    @Override
+    public int updatePasswordHashAndIncrementTokenVersion(UserId userId, String passwordHash) {
+        User user = store.get(userId);
+        if (user == null) {
+            throw new IllegalStateException("User not found: " + userId.value());
+        }
+        user.changePasswordHash(passwordHash);
+        user.incrementTokenVersion();
+        return user.tokenVersion();
+    }
+
+    @Override
+    public void incrementTokenVersion(UserId userId) {
+        User user = store.get(userId);
+        if (user != null) {
+            user.incrementTokenVersion();
+        }
+    }
+
+    @Override
+    public void deleteById(UserId id) {
+        store.remove(id);
+    }
+
+    private static User copyOf(User user) {
+        return new User(
+                user.id(),
+                user.name(),
+                user.passwordHash(),
+                user.seenMediaIds(),
+                user.lastGeneratedImdbId(),
+                user.lastGeneratedAt(),
+                user.createdAt(),
+                user.queryFlavor(),
+                user.tokenVersion()
+        );
+    }
+}

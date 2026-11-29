@@ -10,6 +10,7 @@ public record SecuritySettings(
         String jwtSecret,
         String corsOrigin,
         boolean cookieSecure,
+        boolean trustProxy,
         long maxUploadBytes
 ) {
     public static final String DEV_FALLBACK_SECRET = "dev-only-change-me-in-prod-cinema-roulette-secret";
@@ -42,11 +43,20 @@ public record SecuritySettings(
             throw new IllegalStateException("CORS_ORIGIN must be an explicit origin (not '*') when APP_ENV=prod");
         }
 
-        String rawCookieSecure = env.get("COOKIE_SECURE");
-        boolean cookieSecure = rawCookieSecure != null && !rawCookieSecure.isBlank()
-                ? Boolean.parseBoolean(rawCookieSecure.trim())
-                : isProd;
+        boolean cookieSecure = parseBooleanOrDefault(env.get("COOKIE_SECURE"), isProd);
+        boolean trustProxy = parseBooleanOrDefault(env.get("TRUST_PROXY"), isProd);
 
-        return new SecuritySettings(isProd, resolvedSecret, resolvedOrigin, cookieSecure, DEFAULT_MAX_UPLOAD_BYTES);
+        return new SecuritySettings(
+                isProd,
+                resolvedSecret,
+                resolvedOrigin,
+                cookieSecure,
+                trustProxy,
+                DEFAULT_MAX_UPLOAD_BYTES
+        );
+    }
+
+    private static boolean parseBooleanOrDefault(String raw, boolean fallback) {
+        return (raw != null && !raw.isBlank()) ? Boolean.parseBoolean(raw.trim()) : fallback;
     }
 }
