@@ -1,5 +1,5 @@
 import { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
-import { Clapperboard, ListVideo } from 'lucide-react';
+import { Film, ListVideo, User } from 'lucide-react';
 import { AuthPanel } from './components/AuthPanel';
 import { FilterPanel } from './components/FilterPanel';
 import { PickCard } from './components/PickCard';
@@ -23,7 +23,7 @@ const UpdateDiffModal = lazy(() =>
 export function App() {
   const [error, setError] = useState<string | null>(null);
   const [accountModalOpen, setAccountModalOpen] = useState(false);
-  const [mobileTab, setMobileTab] = useState<'roulette' | 'watchlist'>('roulette');
+  const [mobileTab, setMobileTab] = useState<'roulette' | 'watchlist' | 'profile'>('roulette');
 
   const sessionLoadedRef = useRef<(loadedUserId: string) => Promise<void>>(async () => {});
   const unauthorizedRef = useRef<() => void>(() => {});
@@ -71,7 +71,7 @@ export function App() {
 
   const { hydrateFilterForUser, resetItemsAndFilters } = itemsState;
   const { refreshWatchlists, resetWatchlists } = watchlistsState;
-  const { clearLocalSession, refreshMe } = auth;
+  const { clearLocalSession, refreshMe, setLastGeneratedPrompt } = auth;
   const { resetRoulette } = roulette;
 
   useEffect(() => {
@@ -93,9 +93,10 @@ export function App() {
 
   useEffect(() => {
     afterSpinRef.current = () => {
+      setLastGeneratedPrompt(null);
       void refreshMe();
     };
-  }, [refreshMe]);
+  }, [refreshMe, setLastGeneratedPrompt]);
 
   const handleLogout = useCallback(async () => {
     await auth.logout();
@@ -107,15 +108,15 @@ export function App() {
 
   const handleMarkLastSeen = useCallback(
     async (imdbId: string) => {
-      await itemsState.toggleSeen(imdbId, false);
       auth.setLastGeneratedPrompt(null);
+      await itemsState.toggleSeen(imdbId, false);
     },
     [auth, itemsState],
   );
 
   if (!auth.authChecked) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-[#090118] text-sm font-bold text-[#FF8DC7]">
+      <div className="min-h-screen flex items-center justify-center text-sm font-bold text-[#FF8DC7]">
         Loading AndRolling...
       </div>
     );
@@ -136,20 +137,18 @@ export function App() {
   const pickedIsSeen = roulette.picked ? seenSet.has(roulette.picked.imdbId) : false;
 
   return (
-    <div className="min-h-screen bg-[#090118] pb-20 lg:pb-8">
-      <BrandHeader compact />
-
-      <main className="mx-auto max-w-7xl px-4 py-5 space-y-5">
+    <div className="min-h-screen pb-12">
+      <div className="mx-auto max-w-[1680px] px-4 sm:px-6 lg:px-8 pt-6 pb-24 lg:pb-6 space-y-4">
         {error && <ErrorBanner message={error} onDismiss={() => setError(null)} />}
 
-        <div className="grid gap-5 lg:grid-cols-[270px_1fr_310px] lg:items-start">
-          <aside className="space-y-4">
+        <div className="grid grid-cols-1 lg:grid-cols-[270px_1fr_310px] gap-6 items-start">
+          <aside className={`${mobileTab === 'profile' ? 'block' : 'hidden'} lg:block order-2 lg:order-1`}>
             <ProfileBar
               username={auth.userDetails.name}
               onOpenAccount={() => setAccountModalOpen(true)}
               onLogout={handleLogout}
               lastGeneratedPrompt={auth.lastGeneratedPrompt}
-              recentSeen={auth.userDetails.seenItems.slice(0, 4)}
+              recentSeen={auth.userDetails.seenItems.slice(0, 5)}
               onMarkLastSeen={handleMarkLastSeen}
               onDismissPrompt={() => auth.setLastGeneratedPrompt(null)}
               stats={{
@@ -159,7 +158,51 @@ export function App() {
                 topGenre: itemsState.topGenre,
               }}
             />
+          </aside>
 
+          <main className={`${mobileTab === 'roulette' ? 'block' : 'hidden'} lg:block order-1 lg:order-2 min-w-0`}>
+            <section className="neo-panel-purple flex overflow-hidden">
+              <div className="filmstrip-rail hidden sm:block border-r-2 border-[#B5179E]/45" />
+              <div className="flex-1 min-w-0">
+                <BrandHeader compact />
+
+                <div className="p-5 space-y-5">
+                  <FilterPanel
+                    metadata={auth.metadata}
+                    filter={itemsState.filter}
+                    flavor={auth.userDetails.queryFlavor}
+                    onChange={itemsState.setFilter}
+                    onReset={itemsState.resetFilter}
+                  />
+
+                  <PickCard
+                    hasWatchlist={Boolean(watchlistsState.selectedWatchlistId)}
+                    queryValid={itemsState.queryValidation.valid}
+                    candidates={
+                      roulette.reelCandidates.length > 0
+                        ? roulette.reelCandidates
+                        : itemsState.items.map((row) => row.item)
+                    }
+                    candidateCount={itemsState.totalItems}
+                    loading={roulette.picking}
+                    spinning={roulette.reelSpinning}
+                    spinKey={roulette.reelSpinKey}
+                    reelWinner={roulette.reelWinner}
+                    picked={roulette.picked}
+                    pickedIsSeen={pickedIsSeen}
+                    spinHistory={roulette.spinHistory}
+                    onPick={roulette.spin}
+                    onSpinComplete={roulette.handleSpinComplete}
+                    onSelectFromHistory={roulette.selectFromHistory}
+                    onToggleSeen={itemsState.toggleSeen}
+                  />
+                </div>
+              </div>
+              <div className="filmstrip-rail hidden sm:block border-l-2 border-[#B5179E]/45" />
+            </section>
+          </main>
+
+          <aside className={`${mobileTab === 'watchlist' ? 'block' : 'hidden'} lg:block order-3 space-y-4`}>
             <WatchlistBar
               watchlists={watchlistsState.watchlists}
               publicWatchlists={watchlistsState.publicWatchlists}
@@ -189,88 +232,72 @@ export function App() {
                   : null
               }
             />
+
+            {watchlistsState.selectedWatchlistId && (
+              <WatchlistBrowser
+                items={itemsState.items}
+                totalItems={itemsState.totalItems}
+                hasMore={itemsState.hasMore}
+                loading={itemsState.loadingItems}
+                loadingMore={itemsState.loadingMore}
+                sortBy={itemsState.sortBy}
+                sortDir={itemsState.sortDir}
+                quickSearch={itemsState.quickSearch}
+                listResetKey={itemsState.listResetKey}
+                onQuickSearchChange={itemsState.setQuickSearch}
+                onChangeSort={itemsState.changeSort}
+                onLoadMore={itemsState.loadMoreItems}
+                onToggleSeen={itemsState.toggleSeen}
+              />
+            )}
           </aside>
-
-          <section
-            className={
-              mobileTab === 'roulette' ? 'space-y-4' : 'hidden lg:block lg:space-y-4'
-            }
-          >
-            <FilterPanel
-              metadata={auth.metadata}
-              filter={itemsState.filter}
-              flavor={auth.userDetails.queryFlavor}
-              onChange={itemsState.setFilter}
-              onReset={itemsState.resetFilter}
-            />
-
-            <PickCard
-              hasWatchlist={Boolean(watchlistsState.selectedWatchlistId)}
-              queryValid={itemsState.queryValidation.valid}
-              candidates={roulette.reelCandidates}
-              candidateCount={
-                itemsState.filter.excludeSeen ? itemsState.unseenCount : itemsState.totalItems
-              }
-              loading={roulette.picking}
-              spinning={roulette.reelSpinning}
-              spinKey={roulette.reelSpinKey}
-              reelWinner={roulette.reelWinner}
-              picked={roulette.picked}
-              pickedIsSeen={pickedIsSeen}
-              spinHistory={roulette.spinHistory}
-              onPick={roulette.spin}
-              onSpinComplete={roulette.handleSpinComplete}
-              onSelectFromHistory={roulette.selectFromHistory}
-              onToggleSeen={itemsState.toggleSeen}
-            />
-          </section>
-
-          <section className={mobileTab === 'watchlist' ? 'block' : 'hidden lg:block'}>
-            <WatchlistBrowser
-              items={itemsState.items}
-              totalItems={itemsState.totalItems}
-              hasMore={itemsState.hasMore}
-              loading={itemsState.loadingItems}
-              loadingMore={itemsState.loadingMore}
-              sortBy={itemsState.sortBy}
-              sortDir={itemsState.sortDir}
-              quickSearch={itemsState.quickSearch}
-              listResetKey={itemsState.listResetKey}
-              onQuickSearchChange={itemsState.setQuickSearch}
-              onChangeSort={itemsState.changeSort}
-              onLoadMore={itemsState.loadMoreItems}
-              onToggleSeen={itemsState.toggleSeen}
-            />
-          </section>
         </div>
-      </main>
+
+        <footer className="mt-8 pb-2 text-center font-mono text-[11px] tracking-wider text-[#FF8DC7]/55">
+          v{__APP_VERSION__}:{__GIT_COMMIT__}
+        </footer>
+      </div>
 
       <nav
-        aria-label="Mobile sections"
-        className="fixed bottom-0 inset-x-0 z-30 flex border-t-2 border-[#B5179E]/70 bg-[#0D031F]/95 backdrop-blur-md lg:hidden"
+        aria-label="Mobile navigation"
+        className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-3 border-t-2 border-[#B5179E]/75 bg-[#090118]/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-md lg:hidden"
       >
-        <button
-          type="button"
-          onClick={() => setMobileTab('roulette')}
-          aria-current={mobileTab === 'roulette' ? 'page' : undefined}
-          className={`flex-1 flex flex-col items-center justify-center gap-0.5 py-2.5 text-[11px] font-bold transition ${
-            mobileTab === 'roulette' ? 'text-[#39FF14]' : 'text-[#FF8DC7]/70'
-          }`}
-        >
-          <Clapperboard className="h-4 w-4" aria-hidden="true" />
-          <span>Roulette</span>
-        </button>
-        <button
-          type="button"
-          onClick={() => setMobileTab('watchlist')}
-          aria-current={mobileTab === 'watchlist' ? 'page' : undefined}
-          className={`flex-1 flex flex-col items-center justify-center gap-0.5 py-2.5 text-[11px] font-bold transition ${
-            mobileTab === 'watchlist' ? 'text-[#00E5FF]' : 'text-[#FF8DC7]/70'
-          }`}
-        >
-          <ListVideo className="h-4 w-4" aria-hidden="true" />
-          <span>Watchlist ({itemsState.totalItems})</span>
-        </button>
+        {(
+          [
+            { id: 'roulette', label: 'Roulette', icon: Film, badge: false },
+            { id: 'watchlist', label: 'Watchlist', icon: ListVideo, badge: false },
+            {
+              id: 'profile',
+              label: 'Profile',
+              icon: User,
+              badge: Boolean(auth.lastGeneratedPrompt),
+            },
+          ] as const
+        ).map(({ id, label, icon: Icon, badge }) => {
+          const active = mobileTab === id;
+          return (
+            <button
+              key={id}
+              type="button"
+              onClick={() => setMobileTab(id)}
+              aria-current={active ? 'page' : undefined}
+              className={`relative flex flex-col items-center justify-center gap-1 py-2.5 text-[11px] font-bold transition ${
+                active ? 'text-[#39FF14]' : 'text-purple-200/70 hover:text-white'
+              }`}
+            >
+              {active && (
+                <span className="absolute top-0 inset-x-4 h-0.5 rounded-full bg-[#39FF14] shadow-[0_0_10px_#39FF14]" />
+              )}
+              <span className="relative">
+                <Icon className="h-5 w-5" aria-hidden="true" />
+                {badge && (
+                  <span className="absolute -top-1 -right-1.5 h-2 w-2 rounded-full bg-[#FF1E8A] shadow-[0_0_8px_#FF1E8A]" />
+                )}
+              </span>
+              <span>{label}</span>
+            </button>
+          );
+        })}
       </nav>
 
       <Suspense fallback={null}>
