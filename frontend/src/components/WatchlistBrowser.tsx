@@ -139,8 +139,6 @@ export function WatchlistBrowser({
         </div>
 
         <div className="flex items-center gap-1.5">
-          {loading && <span className="text-[11px] font-bold text-[#FFE600]">Loading...</span>}
-
           <div ref={menuRef} className="relative flex items-center gap-1">
             {sortBy !== 'DEFAULT' && (
               <button
