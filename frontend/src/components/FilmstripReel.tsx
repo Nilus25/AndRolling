@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Star } from 'lucide-react';
 import type { MediaItemResponse } from '../types/api';
+import { SPIN_COMPLETE_MS, SPIN_TRANSITION_MS } from '../utils/constants';
 
 interface FilmstripReelProps {
   candidates: MediaItemResponse[];
@@ -15,19 +16,43 @@ const STEP = CELL_WIDTH + CELL_GAP;
 const WINNER_INDEX = 18;
 const TOTAL_FRAMES = 24;
 
+function createSeededRandom(seed: number): () => number {
+  let state = (seed >>> 0) || 1;
+  return () => {
+    state = (state + 0x6d2b79f5) >>> 0;
+    let t = Math.imul(state ^ (state >>> 15), 1 | state);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+function prefersReducedMotion(): boolean {
+  return (
+    typeof window !== 'undefined' &&
+    typeof window.matchMedia === 'function' &&
+    window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  );
+}
+
 export function FilmstripReel({ candidates, winner, spinKey, onSpinComplete }: FilmstripReelProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const [offsetX, setOffsetX] = useState(0);
   const [animating, setAnimating] = useState(false);
 
+  const onSpinCompleteRef = useRef(onSpinComplete);
+  useEffect(() => {
+    onSpinCompleteRef.current = onSpinComplete;
+  }, [onSpinComplete]);
+
   const frames = useMemo(() => {
     const pool = candidates.length > 0 ? candidates : [winner];
+    const nextRand = createSeededRandom(spinKey);
     const strip: MediaItemResponse[] = [];
     for (let i = 0; i < TOTAL_FRAMES; i++) {
       if (i === WINNER_INDEX) {
         strip.push(winner);
       } else {
-        const pick = pool[Math.floor(Math.random() * pool.length)];
+        const pick = pool[Math.floor(nextRand() * pool.length)];
         strip.push(pick);
       }
     }
@@ -35,26 +60,36 @@ export function FilmstripReel({ candidates, winner, spinKey, onSpinComplete }: F
   }, [candidates, winner, spinKey]);
 
   useEffect(() => {
-    setAnimating(false);
-    setOffsetX(0);
+    if (prefersReducedMotion()) {
+      const immediateTimer = window.setTimeout(() => {
+        onSpinCompleteRef.current();
+      }, 0);
+      return () => window.clearTimeout(immediateTimer);
+    }
 
-    const frameId = requestAnimationFrame(() => {
-      const containerWidth = containerRef.current?.clientWidth ?? 480;
-      const targetCenter = WINNER_INDEX * STEP + CELL_WIDTH / 2;
-      const targetOffset = targetCenter - containerWidth / 2;
-      setAnimating(true);
-      setOffsetX(Math.max(0, targetOffset));
+    let innerFrameId = 0;
+    const outerFrameId = requestAnimationFrame(() => {
+      setAnimating(false);
+      setOffsetX(0);
+      innerFrameId = requestAnimationFrame(() => {
+        const containerWidth = containerRef.current?.clientWidth ?? 480;
+        const targetCenter = WINNER_INDEX * STEP + CELL_WIDTH / 2;
+        const targetOffset = targetCenter - containerWidth / 2;
+        setAnimating(true);
+        setOffsetX(Math.max(0, targetOffset));
+      });
     });
 
     const timer = window.setTimeout(() => {
-      onSpinComplete();
-    }, 1750);
+      onSpinCompleteRef.current();
+    }, SPIN_COMPLETE_MS);
 
     return () => {
-      cancelAnimationFrame(frameId);
+      cancelAnimationFrame(outerFrameId);
+      cancelAnimationFrame(innerFrameId);
       window.clearTimeout(timer);
     };
-  }, [spinKey, onSpinComplete]);
+  }, [spinKey]);
 
   return (
     <div className="overflow-hidden rounded-md border-2 border-[#D946EF] bg-[#04000A] shadow-[0_0_24px_rgba(217,70,239,0.4)]">
@@ -73,7 +108,9 @@ export function FilmstripReel({ candidates, winner, spinKey, onSpinComplete }: F
           style={{
             gap: `${CELL_GAP}px`,
             transform: `translate3d(-${offsetX}px, 0, 0)`,
-            transition: animating ? 'transform 1.65s cubic-bezier(0.08, 0.88, 0.12, 1)' : 'none',
+            transition: animating
+              ? `transform ${SPIN_TRANSITION_MS}ms cubic-bezier(0.08, 0.88, 0.12, 1)`
+              : 'none',
           }}
         >
           {frames.map((item, idx) => {

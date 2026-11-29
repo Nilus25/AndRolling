@@ -13,8 +13,35 @@ import type {
   WatchlistUpdatePreviewResponse,
   WatchlistVisibility,
 } from '../types/api';
+import { DEFAULT_PAGE_SIZE } from '../utils/constants';
+import { ApiError } from '../utils/errors';
 
 const BASE = import.meta.env.VITE_API_BASE_URL ?? '';
+
+interface ProblemPayload {
+  detail?: string;
+  message?: string;
+  code?: string;
+  traceId?: string;
+}
+
+async function parseError(res: Response): Promise<ApiError> {
+  let message = `HTTP ${res.status}`;
+  let code: string | undefined;
+  let traceId: string | undefined;
+  try {
+    const body = (await res.json()) as ProblemPayload;
+    const detail = body?.detail ?? body?.message;
+    code = body?.code;
+    traceId = body?.traceId;
+    if (detail) {
+      message = res.status >= 500 && traceId ? `${detail} (Ref: ${traceId})` : detail;
+    }
+  } catch {
+    // Ignore non-JSON error body
+  }
+  return new ApiError(message, res.status, code, traceId);
+}
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const res = await fetch(`${BASE}${path}`, {
@@ -22,22 +49,10 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
     credentials: 'include',
   });
   if (!res.ok) {
-    let message = `HTTP ${res.status}`;
-    try {
-      const body = await res.json();
-      const detail = body?.detail ?? body?.message;
-      if (detail) {
-        message = res.status >= 500 && body?.traceId
-          ? `${detail} (Ref: ${body.traceId})`
-          : detail;
-      }
-    } catch {
-      // ignore non-JSON error body
-    }
-    throw new Error(message);
+    throw await parseError(res);
   }
   if (res.status === 204) {
-    return undefined as T;
+    return undefined as unknown as T;
   }
   return res.json() as Promise<T>;
 }
@@ -74,78 +89,121 @@ function buildFilterParams(
   return params;
 }
 
-export const api = {
-  getFilterMetadata: () => request<FilterMetadata>('/api/metadata/filters'),
+export interface ApiClient {
+  getFilterMetadata(signal?: AbortSignal): Promise<FilterMetadata>;
+  register(username: string, password: string): Promise<UserDetailsResponse>;
+  login(username: string, password: string): Promise<UserDetailsResponse>;
+  logout(): Promise<void>;
+  me(signal?: AbortSignal): Promise<UserDetailsResponse>;
+  updatePreferences(queryFlavor: QueryFlavor): Promise<UserResponse>;
+  changePassword(currentPassword: string, newPassword: string): Promise<void>;
+  fetchUserExport(signal?: AbortSignal): Promise<{ blob: Blob; filename: string }>;
+  markSeen(imdbId: string): Promise<UserResponse>;
+  unmarkSeen(imdbId: string): Promise<UserResponse>;
+  listWatchlists(signal?: AbortSignal): Promise<WatchlistResponse[]>;
+  listPublicWatchlists(signal?: AbortSignal): Promise<WatchlistResponse[]>;
+  importWatchlist(name: string, file: File): Promise<WatchlistResponse>;
+  previewWatchlistCsv(watchlistId: string, file: File): Promise<WatchlistUpdatePreviewResponse>;
+  updateWatchlistCsv(
+    watchlistId: string,
+    file: File,
+    options?: WatchlistUpdateApplyOptions,
+  ): Promise<WatchlistResponse>;
+  changeVisibility(watchlistId: string, visibility: WatchlistVisibility): Promise<WatchlistResponse>;
+  subscribeByCode(shareCode: string): Promise<void>;
+  subscribePublic(watchlistId: string): Promise<void>;
+  unsubscribe(watchlistId: string): Promise<void>;
+  deleteWatchlist(watchlistId: string): Promise<void>;
+  getWatchlistItems(
+    watchlistId: string,
+    filter: FilterState,
+    sortBy?: SortBy,
+    sortDir?: SortDirection,
+    page?: number,
+    size?: number,
+    quickSearch?: string,
+    signal?: AbortSignal,
+  ): Promise<PagedWatchlistItemsResponse>;
+  selectRandom(watchlistId: string, filter: FilterState): Promise<SelectionResponse>;
+}
 
-  register: (username: string, password: string) =>
+export const api: ApiClient = {
+  getFilterMetadata: (signal) => request<FilterMetadata>('/api/metadata/filters', { signal }),
+
+  register: (username, password) =>
     request<UserDetailsResponse>('/api/auth/register', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ username, password }),
     }),
-  login: (username: string, password: string) =>
+
+  login: (username, password) =>
     request<UserDetailsResponse>('/api/auth/login', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ username, password }),
     }),
+
   logout: () => request<void>('/api/auth/logout', { method: 'POST' }),
-  me: () => request<UserDetailsResponse>('/api/auth/me'),
-  updatePreferences: (queryFlavor: QueryFlavor) =>
+
+  me: (signal) => request<UserDetailsResponse>('/api/auth/me', { signal }),
+
+  updatePreferences: (queryFlavor) =>
     request<UserResponse>('/api/users/me/preferences', {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ queryFlavor }),
     }),
-  changePassword: (currentPassword: string, newPassword: string) =>
+
+  changePassword: (currentPassword, newPassword) =>
     request<void>('/api/auth/password', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ currentPassword, newPassword }),
     }),
-  downloadExport: async () => {
+
+  fetchUserExport: async (signal) => {
     const res = await fetch(`${BASE}/api/users/me/export`, {
       credentials: 'include',
+      signal,
     });
     if (!res.ok) {
-      throw new Error(`Export failed (HTTP ${res.status})`);
+      throw await parseError(res);
     }
     const disposition = res.headers.get('Content-Disposition') ?? '';
     const match = disposition.match(/filename="([^"]+)"/);
     const filename = match ? match[1] : 'cinema-roulette-backup.json';
     const blob = await res.blob();
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = filename;
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
-    URL.revokeObjectURL(url);
+    return { blob, filename };
   },
 
-  markSeen: (imdbId: string) =>
-    request<UserResponse>(`/api/users/me/seen/${imdbId}`, { method: 'POST' }),
-  unmarkSeen: (imdbId: string) =>
-    request<UserResponse>(`/api/users/me/seen/${imdbId}`, { method: 'DELETE' }),
+  markSeen: (imdbId) =>
+    request<UserResponse>(`/api/users/me/seen/${encodeURIComponent(imdbId)}`, { method: 'POST' }),
 
-  listWatchlists: () => request<WatchlistResponse[]>('/api/watchlists'),
-  listPublicWatchlists: () => request<WatchlistResponse[]>('/api/watchlists/public'),
-  importWatchlist: (name: string, file: File) => {
+  unmarkSeen: (imdbId) =>
+    request<UserResponse>(`/api/users/me/seen/${encodeURIComponent(imdbId)}`, { method: 'DELETE' }),
+
+  listWatchlists: (signal) => request<WatchlistResponse[]>('/api/watchlists', { signal }),
+
+  listPublicWatchlists: (signal) => request<WatchlistResponse[]>('/api/watchlists/public', { signal }),
+
+  importWatchlist: (name, file) => {
     const form = new FormData();
     form.append('name', name);
     form.append('file', file);
     return request<WatchlistResponse>('/api/watchlists', { method: 'POST', body: form });
   },
-  previewWatchlistCsv: (watchlistId: string, file: File) => {
+
+  previewWatchlistCsv: (watchlistId, file) => {
     const form = new FormData();
     form.append('file', file);
-    return request<WatchlistUpdatePreviewResponse>(`/api/watchlists/${watchlistId}/import/preview`, {
-      method: 'POST',
-      body: form,
-    });
+    return request<WatchlistUpdatePreviewResponse>(
+      `/api/watchlists/${encodeURIComponent(watchlistId)}/import/preview`,
+      { method: 'POST', body: form },
+    );
   },
-  updateWatchlistCsv: (watchlistId: string, file: File, options?: WatchlistUpdateApplyOptions) => {
+
+  updateWatchlistCsv: (watchlistId, file, options) => {
     const form = new FormData();
     form.append('file', file);
     if (options?.excludeAddedIds.length) {
@@ -157,45 +215,54 @@ export const api = {
     if (options?.markSeenIds.length) {
       form.append('markSeenIds', options.markSeenIds.join(','));
     }
-    return request<WatchlistResponse>(`/api/watchlists/${watchlistId}/import`, {
+    return request<WatchlistResponse>(`/api/watchlists/${encodeURIComponent(watchlistId)}/import`, {
       method: 'PUT',
       body: form,
     });
   },
-  changeVisibility: (watchlistId: string, visibility: WatchlistVisibility) =>
-    request<WatchlistResponse>(`/api/watchlists/${watchlistId}/visibility`, {
+
+  changeVisibility: (watchlistId, visibility) =>
+    request<WatchlistResponse>(`/api/watchlists/${encodeURIComponent(watchlistId)}/visibility`, {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ visibility }),
     }),
-  subscribeByCode: (shareCode: string) =>
+
+  subscribeByCode: (shareCode) =>
     request<void>('/api/watchlists/subscribe', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ shareCode }),
     }),
-  subscribePublic: (watchlistId: string) =>
-    request<void>(`/api/watchlists/${watchlistId}/subscribe`, { method: 'POST' }),
-  unsubscribe: (watchlistId: string) =>
-    request<void>(`/api/watchlists/${watchlistId}/subscribe`, { method: 'DELETE' }),
-  deleteWatchlist: (watchlistId: string) =>
-    request<void>(`/api/watchlists/${watchlistId}`, { method: 'DELETE' }),
+
+  subscribePublic: (watchlistId) =>
+    request<void>(`/api/watchlists/${encodeURIComponent(watchlistId)}/subscribe`, { method: 'POST' }),
+
+  unsubscribe: (watchlistId) =>
+    request<void>(`/api/watchlists/${encodeURIComponent(watchlistId)}/subscribe`, { method: 'DELETE' }),
+
+  deleteWatchlist: (watchlistId) =>
+    request<void>(`/api/watchlists/${encodeURIComponent(watchlistId)}`, { method: 'DELETE' }),
 
   getWatchlistItems: (
-    watchlistId: string,
-    filter: FilterState,
-    sortBy?: SortBy,
-    sortDir?: SortDirection,
+    watchlistId,
+    filter,
+    sortBy,
+    sortDir,
     page = 0,
-    size = 40,
-    quickSearch?: string,
+    size = DEFAULT_PAGE_SIZE,
+    quickSearch,
+    signal,
   ) => {
     const qs = buildFilterParams(filter, sortBy, sortDir, page, size, quickSearch).toString();
-    return request<PagedWatchlistItemsResponse>(`/api/watchlists/${watchlistId}/items${qs ? `?${qs}` : ''}`);
+    const encodedId = encodeURIComponent(watchlistId);
+    return request<PagedWatchlistItemsResponse>(`/api/watchlists/${encodedId}/items${qs ? `?${qs}` : ''}`, {
+      signal,
+    });
   },
 
-  selectRandom: (watchlistId: string, filter: FilterState) =>
-    request<SelectionResponse>(`/api/watchlists/${watchlistId}/select`, {
+  selectRandom: (watchlistId, filter) =>
+    request<SelectionResponse>(`/api/watchlists/${encodeURIComponent(watchlistId)}/select`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({

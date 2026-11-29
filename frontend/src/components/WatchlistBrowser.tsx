@@ -1,31 +1,32 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useVirtualizer } from '@tanstack/react-virtual';
 import {
   ArrowDown,
   ArrowUp,
   Check,
   ChevronDown,
-  Clock,
-  ExternalLink,
-  Eye,
   ListVideo,
   Search,
-  Star,
-  Users,
   X,
 } from 'lucide-react';
 import type { SortBy, SortDirection, WatchlistItemResponse } from '../types/api';
+import {
+  PREFETCH_THRESHOLD,
+  VIRTUAL_OVERSCAN,
+  VIRTUAL_ROW_ESTIMATE_PX,
+} from '../utils/constants';
+import { WatchlistRow } from './WatchlistRow';
 
 interface WatchlistBrowserProps {
   items: WatchlistItemResponse[];
   totalItems: number;
   hasMore: boolean;
-  hasUser: boolean;
   loading: boolean;
   loadingMore: boolean;
   sortBy: SortBy;
   sortDir: SortDirection;
   quickSearch: string;
+  listResetKey: string;
   onQuickSearchChange: (next: string) => void;
   onChangeSort: (nextSortBy: SortBy, nextSortDir: SortDirection) => void;
   onLoadMore: () => void;
@@ -42,29 +43,16 @@ const SORT_OPTIONS: { value: SortBy; label: string; defaultDir: SortDirection }[
   { value: 'UNSEEN', label: 'Unseen First', defaultDir: 'DESC' },
 ];
 
-function formatRuntime(mins: number): string {
-  if (mins < 60) return `${mins}m`;
-  const h = Math.floor(mins / 60);
-  const m = mins % 60;
-  return m === 0 ? `${h}h` : `${h}h ${m}m`;
-}
-
-function formatVotes(votes: number): string {
-  if (votes >= 1_000_000) return `${(votes / 1_000_000).toFixed(1)}M`;
-  if (votes >= 1_000) return `${(votes / 1_000).toFixed(votes >= 100_000 ? 0 : 1)}k`;
-  return String(votes);
-}
-
 export function WatchlistBrowser({
   items,
   totalItems,
   hasMore,
-  hasUser,
   loading,
   loadingMore,
   sortBy,
   sortDir,
   quickSearch,
+  listResetKey,
   onQuickSearchChange,
   onChangeSort,
   onLoadMore,
@@ -75,13 +63,14 @@ export function WatchlistBrowser({
   const [atBottom, setAtBottom] = useState(false);
   const menuRef = useRef<HTMLDivElement | null>(null);
   const scrollParentRef = useRef<HTMLDivElement | null>(null);
+  const optionRefs = useRef<(HTMLButtonElement | null)[]>([]);
 
   const rowVirtualizer = useVirtualizer({
     count: items.length,
     getScrollElement: () => scrollParentRef.current,
-    estimateSize: () => 74,
+    estimateSize: () => VIRTUAL_ROW_ESTIMATE_PX,
     gap: 8,
-    overscan: 5,
+    overscan: VIRTUAL_OVERSCAN,
     getItemKey: (index) => items[index]?.item.imdbId ?? index,
   });
 
@@ -92,21 +81,27 @@ export function WatchlistBrowser({
       return;
     }
     const lastVirtual = virtualRows[virtualRows.length - 1];
-    if (lastVirtual.index >= items.length - 6) {
+    if (lastVirtual.index >= items.length - PREFETCH_THRESHOLD) {
       onLoadMore();
     }
   }, [virtualRows, items.length, hasMore, loading, loadingMore, onLoadMore]);
 
-  const updateScrollCue = () => {
+  useEffect(() => {
+    if (scrollParentRef.current) {
+      scrollParentRef.current.scrollTop = 0;
+    }
+  }, [listResetKey]);
+
+  const updateScrollCue = useCallback(() => {
     const el = scrollParentRef.current;
     if (!el) return;
     const isNearBottom = el.scrollTop + el.clientHeight >= el.scrollHeight - 8;
     setAtBottom(isNearBottom);
-  };
+  }, []);
 
   useEffect(() => {
     updateScrollCue();
-  }, [items.length, totalItems]);
+  }, [items.length, totalItems, updateScrollCue]);
 
   useEffect(() => {
     if (!sortMenuOpen) return;
@@ -115,8 +110,17 @@ export function WatchlistBrowser({
         setSortMenuOpen(false);
       }
     };
+    const handleKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setSortMenuOpen(false);
+      }
+    };
     document.addEventListener('mousedown', handleOutside);
-    return () => document.removeEventListener('mousedown', handleOutside);
+    document.addEventListener('keydown', handleKey);
+    return () => {
+      document.removeEventListener('mousedown', handleOutside);
+      document.removeEventListener('keydown', handleKey);
+    };
   }, [sortMenuOpen]);
 
   const activeSortLabel = SORT_OPTIONS.find((o) => o.value === sortBy)?.label ?? 'Default';
@@ -125,7 +129,7 @@ export function WatchlistBrowser({
     <section className="neo-panel-orange p-4 space-y-3">
       <div className="flex items-center justify-between gap-2 border-b-2 border-[#FF7A00]/40 pb-2.5">
         <div className="flex items-center gap-2 font-display text-sm font-bold text-[#FF9E44]">
-          <ListVideo className="h-4 w-4" />
+          <ListVideo className="h-4 w-4" aria-hidden="true" />
           <span>Cinematheque</span>
           <span
             title={`Loaded ${items.length} of ${totalItems}`}
@@ -140,6 +144,8 @@ export function WatchlistBrowser({
 
           <button
             type="button"
+            aria-expanded={searchOpen}
+            aria-label="Toggle quick search"
             title="Quick search"
             onClick={() => {
               setSearchOpen((v) => !v);
@@ -153,18 +159,23 @@ export function WatchlistBrowser({
                 : 'border-[#FF7A00]/45 bg-[#090118] text-orange-200/80 hover:border-[#FF9E44] hover:text-[#FF9E44]'
             }`}
           >
-            <Search className="h-3.5 w-3.5" />
+            <Search className="h-3.5 w-3.5" aria-hidden="true" />
           </button>
 
           <div ref={menuRef} className="relative flex items-center gap-1">
             {sortBy !== 'DEFAULT' && (
               <button
                 type="button"
+                aria-label={sortDir === 'ASC' ? 'Sort ascending, switch to descending' : 'Sort descending, switch to ascending'}
                 title={sortDir === 'ASC' ? 'Ascending (click to flip)' : 'Descending (click to flip)'}
                 onClick={() => onChangeSort(sortBy, sortDir === 'ASC' ? 'DESC' : 'ASC')}
                 className="inline-flex items-center justify-center rounded border border-[#FF7A00]/60 bg-[#090118] p-1 text-[#FFE600] transition hover:border-[#39FF14] hover:text-[#39FF14]"
               >
-                {sortDir === 'ASC' ? <ArrowUp className="h-3.5 w-3.5" /> : <ArrowDown className="h-3.5 w-3.5" />}
+                {sortDir === 'ASC' ? (
+                  <ArrowUp className="h-3.5 w-3.5" aria-hidden="true" />
+                ) : (
+                  <ArrowDown className="h-3.5 w-3.5" aria-hidden="true" />
+                )}
               </button>
             )}
 
@@ -181,22 +192,35 @@ export function WatchlistBrowser({
               }`}
             >
               <span className="max-w-[78px] truncate">{sortBy === 'DEFAULT' ? 'Sort' : activeSortLabel}</span>
-              <ChevronDown className="h-3 w-3 shrink-0" />
+              <ChevronDown className="h-3 w-3 shrink-0" aria-hidden="true" />
             </button>
 
             {sortMenuOpen && (
               <div
                 role="listbox"
+                aria-label="Sort watchlist items"
                 className="absolute right-0 top-full z-20 mt-1.5 w-44 rounded border-2 border-[#FF7A00] bg-[#090118] p-1 shadow-[0_8px_24px_rgba(0,0,0,0.75)]"
               >
-                {SORT_OPTIONS.map((opt) => {
+                {SORT_OPTIONS.map((opt, idx) => {
                   const selected = sortBy === opt.value;
                   return (
                     <button
                       key={opt.value}
+                      ref={(el) => {
+                        optionRefs.current[idx] = el;
+                      }}
                       type="button"
                       role="option"
                       aria-selected={selected}
+                      onKeyDown={(e) => {
+                        if (e.key === 'ArrowDown') {
+                          e.preventDefault();
+                          optionRefs.current[(idx + 1) % SORT_OPTIONS.length]?.focus();
+                        } else if (e.key === 'ArrowUp') {
+                          e.preventDefault();
+                          optionRefs.current[(idx - 1 + SORT_OPTIONS.length) % SORT_OPTIONS.length]?.focus();
+                        }
+                      }}
                       onClick={() => {
                         onChangeSort(opt.value, opt.defaultDir);
                         setSortMenuOpen(false);
@@ -208,7 +232,7 @@ export function WatchlistBrowser({
                       }`}
                     >
                       <span>{opt.label}</span>
-                      {selected && <Check className="h-3.5 w-3.5" />}
+                      {selected && <Check className="h-3.5 w-3.5" aria-hidden="true" />}
                     </button>
                   );
                 })}
@@ -220,9 +244,10 @@ export function WatchlistBrowser({
 
       {searchOpen && (
         <div className="relative">
-          <Search className="pointer-events-none absolute left-2.5 top-2 h-3.5 w-3.5 text-[#39FF14]" />
+          <Search className="pointer-events-none absolute left-2.5 top-2 h-3.5 w-3.5 text-[#39FF14]" aria-hidden="true" />
           <input
             type="text"
+            aria-label="Quick search watchlist titles and directors"
             autoFocus
             value={quickSearch}
             onChange={(e) => onQuickSearchChange(e.target.value)}
@@ -236,7 +261,7 @@ export function WatchlistBrowser({
               onClick={() => onQuickSearchChange('')}
               className="absolute right-2 top-2 text-orange-200/70 hover:text-white"
             >
-              <X className="h-3.5 w-3.5" />
+              <X className="h-3.5 w-3.5" aria-hidden="true" />
             </button>
           )}
         </div>
@@ -262,13 +287,11 @@ export function WatchlistBrowser({
                 }}
               >
                 {virtualRows.map((virtualRow) => {
-                  const { item, seen } = items[virtualRow.index];
-                  const showOriginal = Boolean(
-                    item.originalTitle && item.originalTitle.toLowerCase() !== item.title.toLowerCase(),
-                  );
+                  const row = items[virtualRow.index];
+                  if (!row) return null;
                   return (
                     <div
-                      key={item.imdbId}
+                      key={row.item.imdbId}
                       ref={rowVirtualizer.measureElement}
                       data-index={virtualRow.index}
                       style={{
@@ -279,69 +302,11 @@ export function WatchlistBrowser({
                         transform: `translateY(${virtualRow.start}px)`,
                       }}
                     >
-                      <div className={`film-cell flex items-stretch ${seen ? 'film-cell-seen' : ''}`}>
-                        <div aria-hidden="true" className="film-cell-rail border-r border-orange-500/35" />
-
-                        <div className="flex min-w-0 flex-1 flex-col gap-1.5 px-3 py-2.5">
-                          <div className="min-w-0">
-                            <a
-                              href={item.imdbUrl}
-                              target="_blank"
-                              rel="noreferrer"
-                              className="inline-flex max-w-full items-center gap-1.5 text-sm font-bold text-white transition hover:text-[#39FF14]"
-                            >
-                              <span className="truncate">{item.title}</span>
-                              <ExternalLink className="h-3 w-3 shrink-0 text-[#FF9E44]" />
-                            </a>
-                            {showOriginal && (
-                              <p className="truncate text-[11px] italic text-purple-200/55">{item.originalTitle}</p>
-                            )}
-                          </div>
-
-                          <div className="flex items-end justify-between gap-2">
-                            <div className="flex min-w-0 flex-wrap items-center gap-2 text-xs font-semibold text-orange-100/70">
-                              {item.releaseYear && <span>{item.releaseYear}</span>}
-                              {item.rating !== null && (
-                                <span className="inline-flex items-center gap-0.5 font-extrabold text-[#FFE600]">
-                                  <Star className="h-3 w-3 fill-[#FFE600]" />
-                                  {item.rating}
-                                </span>
-                              )}
-                              {item.runtimeMinutes !== null && (
-                                <span className="inline-flex items-center gap-0.5 text-[#00E5FF]">
-                                  <Clock className="h-3 w-3" />
-                                  {formatRuntime(item.runtimeMinutes)}
-                                </span>
-                              )}
-                              {item.numVotes !== null && (
-                                <span className="inline-flex items-center gap-0.5 text-purple-200/70">
-                                  <Users className="h-3 w-3" />
-                                  {formatVotes(item.numVotes)}
-                                </span>
-                              )}
-                              <span className="text-[#FF5CA8]">{item.mediaType}</span>
-                              {item.director && <span className="truncate">{item.director}</span>}
-                            </div>
-
-                            {hasUser && (
-                              <button
-                                type="button"
-                                onClick={() => onToggleSeen(item.imdbId, seen)}
-                                className={`inline-flex shrink-0 items-center gap-1.5 rounded border-2 px-2.5 py-0.5 text-xs font-bold transition ${
-                                  seen
-                                    ? 'border-[#39FF14] bg-[#39FF14] text-[#090118]'
-                                    : 'border-[#FF7A00]/60 bg-[#090118] text-orange-100 hover:border-[#39FF14]'
-                                }`}
-                              >
-                                {seen ? <Check className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
-                                <span>{seen ? 'Seen' : 'Mark'}</span>
-                              </button>
-                            )}
-                          </div>
-                        </div>
-
-                        <div aria-hidden="true" className="film-cell-rail border-l border-orange-500/35" />
-                      </div>
+                      <WatchlistRow
+                        item={row.item}
+                        seen={row.seen}
+                        onToggleSeen={onToggleSeen}
+                      />
                     </div>
                   );
                 })}
@@ -363,7 +328,7 @@ export function WatchlistBrowser({
           ) : (
             (hasMore || !atBottom) && (
               <div className="flex items-center justify-center gap-1 pt-0.5 font-mono text-[10px] font-bold text-orange-200/65">
-                <ChevronDown className="h-3 w-3 animate-bounce text-[#FF9E44]" />
+                <ChevronDown className="h-3 w-3 animate-bounce text-[#FF9E44]" aria-hidden="true" />
                 <span>
                   Scroll for more ({items.length} / {totalItems})
                 </span>

@@ -1,0 +1,173 @@
+import { act, renderHook, waitFor } from '@testing-library/react';
+import { describe, expect, it, vi } from 'vitest';
+import type { ApiClient } from '../../api/client';
+import type { MediaItemResponse, PagedWatchlistItemsResponse } from '../../types/api';
+import { useWatchlistItems } from '../useWatchlistItems';
+
+function makeItem(imdbId: string, title: string): MediaItemResponse {
+  return {
+    imdbId,
+    title,
+    originalTitle: null,
+    director: 'Director',
+    releaseYear: 2020,
+    rating: 8.1,
+    runtimeMinutes: 110,
+    numVotes: 10000,
+    mediaType: 'Movie',
+    imdbUrl: `https://www.imdb.com/title/${imdbId}/`,
+    genres: ['Drama'],
+  };
+}
+
+function makePage(
+  page: number,
+  imdbId: string,
+  title: string,
+  hasMore: boolean,
+): PagedWatchlistItemsResponse {
+  return {
+    items: [{ item: makeItem(imdbId, title), seen: false }],
+    page,
+    size: 50,
+    totalItems: 2,
+    totalPages: 2,
+    hasMore,
+    unseenCount: 2,
+    avgRating: 8.1,
+    topGenre: 'Drama',
+  };
+}
+
+function createMockApiClient(overrides: Partial<ApiClient> = {}): ApiClient {
+  return {
+    getFilterMetadata: vi.fn(),
+    me: vi.fn(),
+    login: vi.fn(),
+    register: vi.fn(),
+    logout: vi.fn(),
+    updatePreferences: vi.fn(),
+    changePassword: vi.fn(),
+    fetchUserExport: vi.fn(),
+    listWatchlists: vi.fn(),
+    listPublicWatchlists: vi.fn(),
+    importWatchlist: vi.fn(),
+    previewWatchlistCsv: vi.fn(),
+    updateWatchlistCsv: vi.fn(),
+    changeVisibility: vi.fn(),
+    subscribeByCode: vi.fn(),
+    subscribePublic: vi.fn(),
+    unsubscribe: vi.fn(),
+    deleteWatchlist: vi.fn(),
+    getWatchlistItems: vi.fn(),
+    markSeen: vi.fn().mockResolvedValue(undefined),
+    unmarkSeen: vi.fn().mockResolvedValue(undefined),
+    selectRandom: vi.fn(),
+    ...overrides,
+  };
+}
+
+describe('useWatchlistItems', () => {
+  it('preserves paginated items after seen toggle and skips extra page-0 refetch on userDetails identity change', async () => {
+    const getWatchlistItems = vi
+      .fn<ApiClient['getWatchlistItems']>()
+      .mockResolvedValueOnce(makePage(0, 'tt001', 'First Film', true))
+      .mockResolvedValueOnce(makePage(1, 'tt002', 'Second Film', false));
+
+    const onError = vi.fn();
+    const onUnauthorized = vi.fn();
+    const onMeUpdated = vi.fn().mockResolvedValue(undefined);
+    const apiClient = createMockApiClient({ getWatchlistItems });
+
+    const { result, rerender } = renderHook(
+      ({ userId, watchlistId }: { userId: string | null; watchlistId: string | null }) =>
+        useWatchlistItems({
+          userId,
+          selectedWatchlistId: watchlistId,
+          metadata: null,
+          onError,
+          onUnauthorized,
+          onMeUpdated,
+          apiClient,
+        }),
+      { initialProps: { userId: 'u-1', watchlistId: 'wl-1' } },
+    );
+
+    await waitFor(() => {
+      expect(result.current.items.map((row) => row.item.imdbId)).toEqual(['tt001']);
+    });
+
+    await act(async () => {
+      await result.current.loadMoreItems();
+    });
+
+    expect(result.current.items.map((row) => row.item.imdbId)).toEqual(['tt001', 'tt002']);
+
+    await act(async () => {
+      await result.current.toggleSeen('tt001', false);
+    });
+
+    expect(apiClient.markSeen).toHaveBeenCalledWith('tt001');
+    expect(onMeUpdated).toHaveBeenCalledTimes(1);
+
+    rerender({ userId: 'u-1', watchlistId: 'wl-1' });
+
+    expect(getWatchlistItems).toHaveBeenCalledTimes(2);
+    expect(result.current.items.map((row) => row.item.imdbId)).toEqual(['tt001', 'tt002']);
+    expect(result.current.items[0].seen).toBe(true);
+  });
+
+  it('aborts superseded page-0 requests when watchlist switches before first response resolves', async () => {
+    const signals: AbortSignal[] = [];
+    let resolveFirst!: (val: PagedWatchlistItemsResponse) => void;
+
+    const getWatchlistItems = vi.fn<ApiClient['getWatchlistItems']>(
+      (watchlistId, _filter, _sortBy, _sortDir, _page, _size, _q, signal) => {
+        if (signal) signals.push(signal);
+        if (watchlistId === 'wl-1') {
+          return new Promise<PagedWatchlistItemsResponse>((resolve) => {
+            resolveFirst = resolve;
+          });
+        }
+        return Promise.resolve(makePage(0, 'tt999', 'Second Watchlist Pick', false));
+      },
+    );
+
+    const apiClient = createMockApiClient({ getWatchlistItems });
+    const onError = vi.fn();
+    const onUnauthorized = vi.fn();
+    const onMeUpdated = vi.fn().mockResolvedValue(undefined);
+
+    const { result, rerender } = renderHook(
+      ({ watchlistId }: { watchlistId: string }) =>
+        useWatchlistItems({
+          userId: 'u-1',
+          selectedWatchlistId: watchlistId,
+          metadata: null,
+          onError,
+          onUnauthorized,
+          onMeUpdated,
+          apiClient,
+        }),
+      { initialProps: { watchlistId: 'wl-1' } },
+    );
+
+    await waitFor(() => {
+      expect(getWatchlistItems).toHaveBeenCalledTimes(1);
+    });
+
+    rerender({ watchlistId: 'wl-2' });
+
+    await waitFor(() => {
+      expect(result.current.items.map((row) => row.item.imdbId)).toEqual(['tt999']);
+    });
+
+    expect(signals[0]?.aborted).toBe(true);
+
+    act(() => {
+      resolveFirst(makePage(0, 'tt111', 'Stale Film', false));
+    });
+
+    expect(result.current.items.map((row) => row.item.imdbId)).toEqual(['tt999']);
+  });
+});

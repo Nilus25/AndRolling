@@ -1,5 +1,18 @@
 @import "tailwindcss";
 
+@theme {
+  --color-neon-green: #39FF14;
+  --color-neon-pink: #FF2A85;
+  --color-neon-magenta: #D946EF;
+  --color-neon-cyan: #00E5FF;
+  --color-neon-yellow: #FFE600;
+  --color-neon-coral: #FF6B4A;
+  --color-surface-void: #060110;
+  --color-surface-base: #090118;
+  --color-surface-elevated: #0D031F;
+  --color-surface-panel: #13052B;
+}
+
 @layer base {
   .scrollbar-none {
     scrollbar-width: none;
@@ -345,4 +358,14 @@
   box-shadow:
     0 0 48px rgba(255, 0, 60, 0.85),
     inset 0 0 36px rgba(255, 0, 60, 0.55);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-pop-card,
+  .rainbow-pick-btn,
+  .neon-spotlight-left,
+  .neon-spotlight-right,
+  .animate-spin {
+    animation: none !important;
+  }
 }

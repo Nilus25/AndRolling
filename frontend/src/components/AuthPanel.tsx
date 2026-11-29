@@ -1,19 +1,28 @@
-import { useState } from 'react';
-import { Clapperboard, Lock, LogIn, UserPlus } from 'lucide-react';
+import { useState, type FormEvent } from 'react';
+import { Lock, LogIn, UserPlus } from 'lucide-react';
+import { MIN_PASSWORD_LENGTH } from '../utils/constants';
+import { BrandHeader } from './ui/BrandHeader';
+import { ErrorBanner } from './ui/ErrorBanner';
 
 interface AuthPanelProps {
   onLogin: (username: string, password: string) => Promise<void>;
   onRegister: (username: string, password: string) => Promise<void>;
+  onClearError?: () => void;
   error: string | null;
 }
 
-export function AuthPanel({ onLogin, onRegister, error }: AuthPanelProps) {
+export function AuthPanel({ onLogin, onRegister, onClearError, error }: AuthPanelProps) {
   const [mode, setMode] = useState<'login' | 'register'>('login');
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
-  const handleSubmit = async (e: React.FormEvent) => {
+  const switchMode = (nextMode: 'login' | 'register') => {
+    setMode(nextMode);
+    onClearError?.();
+  };
+
+  const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
     if (!username.trim() || !password) return;
     setSubmitting(true);
@@ -39,59 +48,49 @@ export function AuthPanel({ onLogin, onRegister, error }: AuthPanelProps) {
         NEON LOBBY &middot; ADMIT ONE
       </div>
       <div className="neo-panel-purple relative z-10 w-full max-w-md overflow-hidden">
-        <div className="flex items-center gap-3.5 border-b-2 border-[#B5179E]/60 bg-[#0D031F] px-6 py-5">
-          <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded border-2 border-[#39FF14] bg-[#090118] text-[#39FF14] shadow-[0_0_16px_rgba(57,255,20,0.5)]">
-            <Clapperboard className="h-6 w-6" />
-          </div>
-          <div>
-            <h1 className="font-display text-2xl font-extrabold tracking-tight text-[#39FF14] drop-shadow-[0_0_12px_rgba(57,255,20,0.55)]">
-              Cinema Roulette
-            </h1>
-            <p className="text-xs font-semibold text-[#FF8DC7]">
-              Spin your watchlist. Watch something already.
-            </p>
-          </div>
-        </div>
+        <BrandHeader />
 
         <div className="p-6 space-y-5">
           <div className="grid grid-cols-2 gap-2">
             <button
               type="button"
-              onClick={() => setMode('login')}
+              aria-pressed={mode === 'login'}
+              onClick={() => switchMode('login')}
               className={`inline-flex items-center justify-center gap-2 rounded border-2 py-2 text-xs font-extrabold transition ${
                 mode === 'login'
                   ? 'border-[#39FF14] bg-[#39FF14] text-[#090118]'
                   : 'border-purple-500/50 bg-[#090118] text-purple-200'
               }`}
             >
-              <LogIn className="h-3.5 w-3.5" />
+              <LogIn className="h-3.5 w-3.5" aria-hidden="true" />
               <span>Sign In</span>
             </button>
             <button
               type="button"
-              onClick={() => setMode('register')}
+              aria-pressed={mode === 'register'}
+              onClick={() => switchMode('register')}
               className={`inline-flex items-center justify-center gap-2 rounded border-2 py-2 text-xs font-extrabold transition ${
                 mode === 'register'
                   ? 'border-[#FF2A85] bg-[#FF2A85] text-white'
                   : 'border-purple-500/50 bg-[#090118] text-purple-200'
               }`}
             >
-              <UserPlus className="h-3.5 w-3.5" />
+              <UserPlus className="h-3.5 w-3.5" aria-hidden="true" />
               <span>Create Account</span>
             </button>
           </div>
 
-          {error && (
-            <div className="rounded border-2 border-[#FF2E54] bg-[#290510] px-3.5 py-2.5 text-xs font-bold text-rose-200">
-              {error}
-            </div>
-          )}
+          {error && <ErrorBanner message={error} onDismiss={onClearError} compact />}
 
           <form onSubmit={handleSubmit} className="space-y-3.5">
             <div className="space-y-1">
-              <label className="block text-xs font-bold text-purple-200">Username</label>
+              <label htmlFor="auth-username" className="block text-xs font-bold text-purple-200">
+                Username
+              </label>
               <input
+                id="auth-username"
                 type="text"
+                required
                 autoComplete="username"
                 value={username}
                 onChange={(e) => setUsername(e.target.value)}
@@ -101,15 +100,20 @@ export function AuthPanel({ onLogin, onRegister, error }: AuthPanelProps) {
             </div>
 
             <div className="space-y-1">
-              <label className="block text-xs font-bold text-purple-200">Password</label>
+              <label htmlFor="auth-password" className="block text-xs font-bold text-purple-200">
+                Password
+              </label>
               <div className="relative">
-                <Lock className="pointer-events-none absolute left-3 top-3 h-4 w-4 text-purple-400" />
+                <Lock className="pointer-events-none absolute left-3 top-3 h-4 w-4 text-purple-400" aria-hidden="true" />
                 <input
+                  id="auth-password"
                   type="password"
+                  required
+                  minLength={mode === 'register' ? MIN_PASSWORD_LENGTH : undefined}
                   autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
-                  placeholder={mode === 'register' ? 'At least 6 characters' : '••••••••'}
+                  placeholder={mode === 'register' ? `At least ${MIN_PASSWORD_LENGTH} characters` : '••••••••'}
                   className="w-full rounded border-2 border-purple-500/70 bg-[#090118] pl-9 pr-3.5 py-2.5 text-sm text-white placeholder-purple-300/40 focus:border-[#39FF14] focus:outline-none"
                 />
               </div>

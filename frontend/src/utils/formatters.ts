@@ -1,0 +1,33 @@
+export function formatRuntime(mins: number): string {
+  if (mins < 60) {
+    return `${mins}m`;
+  }
+  const hours = Math.floor(mins / 60);
+  const remainder = mins % 60;
+  return remainder === 0 ? `${hours}h` : `${hours}h ${remainder}m`;
+}
+
+export function formatVotes(votes: number): string {
+  if (votes >= 1_000_000) {
+    return `${(votes / 1_000_000).toFixed(1)}M`;
+  }
+  if (votes >= 1_000) {
+    return `${(votes / 1_000).toFixed(votes >= 100_000 ? 0 : 1)}k`;
+  }
+  return String(votes);
+}
+
+export function sanitizeExternalUrl(rawUrl: string | null | undefined): string | null {
+  if (!rawUrl || !rawUrl.trim()) {
+    return null;
+  }
+  try {
+    const parsed = new URL(rawUrl.trim());
+    if (parsed.protocol === 'https:' || parsed.protocol === 'http:') {
+      return parsed.toString();
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}

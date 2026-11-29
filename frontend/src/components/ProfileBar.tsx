@@ -1,7 +1,8 @@
 import { Check, Clapperboard, LogOut, Popcorn, Settings, Sparkles } from 'lucide-react';
 import type { MediaItemResponse } from '../types/api';
+import { sanitizeExternalUrl } from '../utils/formatters';
 
-interface ProfileStats {
+export interface ProfileStats {
   totalSeen: number;
   seenInWatchlist: number;
   watchlistTotal: number;
@@ -31,13 +32,14 @@ export function ProfileBar({
 }: ProfileBarProps) {
   const progressPct =
     stats.watchlistTotal > 0 ? Math.round((stats.seenInWatchlist / stats.watchlistTotal) * 100) : 0;
+  const promptHref = sanitizeExternalUrl(lastGeneratedPrompt?.imdbUrl);
 
   return (
     <div className="space-y-3">
       <div className="neo-panel-green p-4 space-y-3">
         <div className="flex items-center justify-between gap-2 border-b border-[#39FF14]/30 pb-2">
           <div className="flex items-center gap-2 font-display text-sm font-bold text-[#39FF14] min-w-0">
-            <Popcorn className="h-4 w-4 shrink-0 text-[#39FF14]" />
+            <Popcorn className="h-4 w-4 shrink-0 text-[#39FF14]" aria-hidden="true" />
             <span className="truncate">{username}</span>
           </div>
           <div className="flex items-center gap-1.5 shrink-0">
@@ -48,7 +50,7 @@ export function ProfileBar({
               aria-label="Account & Backup"
               className="inline-flex items-center justify-center rounded border border-[#39FF14]/50 bg-[#090118] p-1 text-green-200 transition hover:border-[#00E5FF] hover:text-[#00E5FF]"
             >
-              <Settings className="h-3.5 w-3.5" />
+              <Settings className="h-3.5 w-3.5" aria-hidden="true" />
             </button>
             <button
               type="button"
@@ -56,7 +58,7 @@ export function ProfileBar({
               title="Sign out"
               className="inline-flex items-center gap-1 rounded border border-[#39FF14]/50 bg-[#090118] px-2 py-0.5 text-[11px] font-bold text-green-200 transition hover:border-[#FF2E54] hover:text-[#FF2E54]"
             >
-              <LogOut className="h-3 w-3" />
+              <LogOut className="h-3 w-3" aria-hidden="true" />
               <span>Logout</span>
             </button>
           </div>
@@ -84,7 +86,14 @@ export function ProfileBar({
                   {stats.seenInWatchlist}/{stats.watchlistTotal} ({progressPct}%)
                 </span>
               </div>
-              <div className="h-2 w-full overflow-hidden rounded border border-[#39FF14]/40 bg-[#090118]">
+              <div
+                role="progressbar"
+                aria-valuenow={progressPct}
+                aria-valuemin={0}
+                aria-valuemax={100}
+                aria-label="Watchlist progress"
+                className="h-2 w-full overflow-hidden rounded border border-[#39FF14]/40 bg-[#090118]"
+              >
                 <div
                   className="h-full bg-[#39FF14] transition-all duration-300"
                   style={{ width: `${progressPct}%` }}
@@ -96,24 +105,37 @@ export function ProfileBar({
           {recentSeen.length > 0 && (
             <div className="border-t border-[#39FF14]/25 pt-2 space-y-1.5">
               <div className="flex items-center gap-1.5 font-mono text-[10px] font-bold uppercase tracking-wider text-green-300/75">
-                <Clapperboard className="h-3 w-3 text-[#39FF14]" />
+                <Clapperboard className="h-3 w-3 text-[#39FF14]" aria-hidden="true" />
                 <span>Recently Screened</span>
               </div>
               <div className="space-y-1">
-                {recentSeen.map((item) => (
-                  <a
-                    key={item.imdbId}
-                    href={item.imdbUrl}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="flex items-center justify-between gap-2 rounded border border-[#39FF14]/25 bg-[#090118]/80 px-2 py-1 text-[11px] font-semibold text-green-100 transition hover:border-[#39FF14] hover:text-[#39FF14]"
-                  >
-                    <span className="truncate">{item.title}</span>
-                    <span className="shrink-0 font-mono text-[10px] text-green-300/70">
-                      {item.releaseYear ?? '—'}
-                    </span>
-                  </a>
-                ))}
+                {recentSeen.map((item) => {
+                  const safeHref = sanitizeExternalUrl(item.imdbUrl);
+                  return safeHref ? (
+                    <a
+                      key={item.imdbId}
+                      href={safeHref}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="flex items-center justify-between gap-2 rounded border border-[#39FF14]/25 bg-[#090118]/80 px-2 py-1 text-[11px] font-semibold text-green-100 transition hover:border-[#39FF14] hover:text-[#39FF14]"
+                    >
+                      <span className="truncate">{item.title}</span>
+                      <span className="shrink-0 font-mono text-[10px] text-green-300/70">
+                        {item.releaseYear ?? '—'}
+                      </span>
+                    </a>
+                  ) : (
+                    <div
+                      key={item.imdbId}
+                      className="flex items-center justify-between gap-2 rounded border border-[#39FF14]/25 bg-[#090118]/80 px-2 py-1 text-[11px] font-semibold text-green-100"
+                    >
+                      <span className="truncate">{item.title}</span>
+                      <span className="shrink-0 font-mono text-[10px] text-green-300/70">
+                        {item.releaseYear ?? '—'}
+                      </span>
+                    </div>
+                  );
+                })}
               </div>
             </div>
           )}
@@ -123,27 +145,31 @@ export function ProfileBar({
       {lastGeneratedPrompt && (
         <div className="animate-pop-card flex flex-col gap-2.5 rounded-md border-2 border-[#FF7A00] bg-[#240D02] px-3.5 py-3 text-xs font-semibold text-orange-100 shadow-[4px_4px_0px_#FF7A00]">
           <div className="flex items-start gap-2">
-            <Sparkles className="h-4 w-4 shrink-0 text-[#FFE600] mt-0.5" />
+            <Sparkles className="h-4 w-4 shrink-0 text-[#FFE600] mt-0.5" aria-hidden="true" />
             <span>
               From your last session:{' '}
-              <a
-                href={lastGeneratedPrompt.imdbUrl}
-                target="_blank"
-                rel="noreferrer"
-                className="font-bold text-[#39FF14] underline decoration-[#39FF14]/50 underline-offset-2 transition hover:text-[#FFE600] hover:decoration-[#FFE600]"
-              >
-                {lastGeneratedPrompt.title}
-              </a>
+              {promptHref ? (
+                <a
+                  href={promptHref}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="font-bold text-[#39FF14] underline decoration-[#39FF14]/50 underline-offset-2 transition hover:text-[#FFE600] hover:decoration-[#FFE600]"
+                >
+                  {lastGeneratedPrompt.title}
+                </a>
+              ) : (
+                <strong className="font-bold text-[#39FF14]">{lastGeneratedPrompt.title}</strong>
+              )}
               {lastGeneratedPrompt.releaseYear ? ` (${lastGeneratedPrompt.releaseYear})` : ''}. Watched it?
             </span>
           </div>
           <div className="flex gap-2">
             <button
               type="button"
-              onClick={() => onMarkLastSeen(lastGeneratedPrompt.imdbId)}
+              onClick={() => void onMarkLastSeen(lastGeneratedPrompt.imdbId)}
               className="inline-flex flex-1 items-center justify-center gap-1 rounded border-2 border-[#39FF14] bg-[#39FF14] px-2.5 py-1 font-extrabold text-[#090118]"
             >
-              <Check className="h-3.5 w-3.5" />
+              <Check className="h-3.5 w-3.5" aria-hidden="true" />
               <span>Seen</span>
             </button>
             <button

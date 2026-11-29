@@ -1,18 +1,18 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { AlertTriangle, CheckCircle2, Code2, GripVertical, Plus, Sparkles, Trash2, X } from 'lucide-react';
 import type { FilterMetadata, QueryFlavor } from '../types/api';
 import {
   appendClauseToQuery,
+  chipsToPlainEnglishPreview,
   chipsToQuery,
   cleanAdjacentOperators,
   formatChipLabel,
   formatOperatorLabel,
   getFlavorDescriptor,
   parseQueryChips,
-  toPlainEnglishPreview,
   validateQuerySyntax,
   type ChipKind,
-} from '../utils/queryBuilder';
+} from '../utils/query';
 
 interface QueryConstructorProps {
   query: string;
@@ -64,10 +64,13 @@ export function QueryConstructor({ query, metadata, flavor, onChange }: QueryCon
   const [textField, setTextField] = useState<'title' | 'director' | 'keyword'>('director');
   const [textVal, setTextVal] = useState('');
 
-  const validation = validateQuerySyntax(query, metadata);
-  const chips = parseQueryChips(query, metadata);
+  const validation = useMemo(() => validateQuerySyntax(query, metadata), [query, metadata]);
+  const chips = useMemo(() => parseQueryChips(query, metadata), [query, metadata]);
   const flavorDesc = getFlavorDescriptor(flavor);
-  const englishPreview = validation.valid ? toPlainEnglishPreview(query, metadata) : '';
+  const englishPreview = useMemo(
+    () => (validation.valid ? chipsToPlainEnglishPreview(chips) : ''),
+    [chips, validation.valid],
+  );
 
   const insertToken = (rawToken: string) => {
     const current = query.trim();
@@ -107,16 +110,18 @@ export function QueryConstructor({ query, metadata, flavor, onChange }: QueryCon
     onChange(chipsToQuery(cleanAdjacentOperators(remaining)));
   };
 
-  const handleDrop = (targetIndex: number) => {
-    if (dragIndex === null || dragIndex === targetIndex) {
-      setDragIndex(null);
-      setDragOverIndex(null);
-      return;
-    }
+  const moveChip = (fromIndex: number, toIndex: number) => {
+    if (toIndex < 0 || toIndex >= chips.length || fromIndex === toIndex) return;
     const reordered = [...chips];
-    const [moved] = reordered.splice(dragIndex, 1);
-    reordered.splice(targetIndex, 0, moved);
+    const [moved] = reordered.splice(fromIndex, 1);
+    reordered.splice(toIndex, 0, moved);
     onChange(chipsToQuery(reordered));
+  };
+
+  const handleDrop = (targetIndex: number) => {
+    if (dragIndex !== null && dragIndex !== targetIndex) {
+      moveChip(dragIndex, targetIndex);
+    }
     setDragIndex(null);
     setDragOverIndex(null);
   };
@@ -127,31 +132,31 @@ export function QueryConstructor({ query, metadata, flavor, onChange }: QueryCon
     <div className="space-y-3 rounded border-2 border-[#00E5FF]/50 bg-[#0D0321] p-3 shadow-[0_0_16px_rgba(0,229,255,0.12)]">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-2">
-          <Sparkles className="h-3.5 w-3.5 text-[#00E5FF]" />
+          <Sparkles className="h-3.5 w-3.5 text-[#00E5FF]" aria-hidden="true" />
           <span className="font-display text-xs font-extrabold tracking-wide text-[#00E5FF]">
             Query Constructor
           </span>
           <span className="rounded border border-purple-400/40 bg-purple-500/15 px-1.5 py-0.5 text-[10px] font-bold text-purple-200">
             {flavorDesc.name}
           </span>
-          {query.trim() && (
-            validation.valid ? (
+          {query.trim() &&
+            (validation.valid ? (
               <span className="inline-flex items-center gap-1 rounded bg-[#39FF14]/15 px-1.5 py-0.5 text-[10px] font-extrabold text-[#39FF14]">
-                <CheckCircle2 className="h-3 w-3" />
+                <CheckCircle2 className="h-3 w-3" aria-hidden="true" />
                 Valid
               </span>
             ) : (
               <span className="inline-flex items-center gap-1 rounded bg-[#FF1E56]/20 px-1.5 py-0.5 text-[10px] font-extrabold text-[#FF6B8A]">
-                <AlertTriangle className="h-3 w-3" />
+                <AlertTriangle className="h-3 w-3" aria-hidden="true" />
                 Syntax
               </span>
-            )
-          )}
+            ))}
         </div>
 
         <div className="flex items-center gap-1.5">
           <button
             type="button"
+            aria-pressed={textMode}
             onClick={() => setTextMode((v) => !v)}
             className={`inline-flex items-center gap-1 rounded border px-2 py-0.5 text-[11px] font-bold transition ${
               textMode
@@ -159,7 +164,7 @@ export function QueryConstructor({ query, metadata, flavor, onChange }: QueryCon
                 : 'border-purple-400/50 bg-[#14062B] text-purple-200 hover:border-[#00E5FF] hover:text-[#00E5FF]'
             }`}
           >
-            <Code2 className="h-3 w-3" />
+            <Code2 className="h-3 w-3" aria-hidden="true" />
             <span>{textMode ? 'Chips' : 'Edit text'}</span>
           </button>
 
@@ -169,14 +174,13 @@ export function QueryConstructor({ query, metadata, flavor, onChange }: QueryCon
               onClick={() => onChange('')}
               className="inline-flex items-center gap-1 rounded border border-[#FF7A00]/50 bg-[#14062B] px-2 py-0.5 text-[11px] font-bold text-[#FF9E44] hover:border-[#FF7A00] hover:bg-[#FF7A00]/15"
             >
-              <Trash2 className="h-3 w-3" />
+              <Trash2 className="h-3 w-3" aria-hidden="true" />
               <span>Clear</span>
             </button>
           )}
         </div>
       </div>
 
-      {/* Operator Palette */}
       <div className="flex flex-wrap items-center gap-1.5">
         <span className="text-[10px] font-bold uppercase tracking-wider text-purple-300/70">Logic:</span>
         {(['AND', 'OR'] as const).map((op) => (
@@ -224,7 +228,6 @@ export function QueryConstructor({ query, metadata, flavor, onChange }: QueryCon
         </button>
       </div>
 
-      {/* Numeric & Text Comparator Builder */}
       <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
         <div className="flex items-center gap-1 rounded border border-[#FFE600]/35 bg-[#14062B] p-1">
           <select
@@ -253,6 +256,7 @@ export function QueryConstructor({ query, metadata, flavor, onChange }: QueryCon
           </select>
           <input
             type="number"
+            aria-label="Numeric comparison value"
             min="0"
             step={selectedNumMeta.step}
             placeholder={selectedNumMeta.placeholder}
@@ -270,9 +274,10 @@ export function QueryConstructor({ query, metadata, flavor, onChange }: QueryCon
             type="button"
             onClick={handleAddNumericRule}
             title="Add numeric comparison"
+            aria-label="Add numeric comparison"
             className="inline-flex shrink-0 items-center justify-center rounded bg-[#FFE600] px-2 py-1 text-[#090118] transition hover:bg-[#39FF14]"
           >
-            <Plus className="h-3.5 w-3.5" />
+            <Plus className="h-3.5 w-3.5" aria-hidden="true" />
           </button>
         </div>
 
@@ -289,6 +294,7 @@ export function QueryConstructor({ query, metadata, flavor, onChange }: QueryCon
           </select>
           <input
             type="text"
+            aria-label="Text rule value"
             placeholder="e.g. Nolan"
             value={textVal}
             onChange={(e) => setTextVal(e.target.value)}
@@ -304,17 +310,18 @@ export function QueryConstructor({ query, metadata, flavor, onChange }: QueryCon
             type="button"
             onClick={handleAddTextRule}
             title="Add text rule"
+            aria-label="Add text rule"
             className="inline-flex shrink-0 items-center justify-center rounded bg-[#FF7A00] px-2 py-1 text-[#090118] transition hover:bg-[#39FF14]"
           >
-            <Plus className="h-3.5 w-3.5" />
+            <Plus className="h-3.5 w-3.5" aria-hidden="true" />
           </button>
         </div>
       </div>
 
-      {/* Draggable Chip Canvas OR Raw Text Input */}
       {textMode ? (
         <input
           type="text"
+          aria-label="Raw boolean filter query"
           value={query}
           onChange={(e) => onChange(e.target.value)}
           placeholder='e.g. (Movie AND (Horror AND Drama) AND NOT Romance) OR "TV Series"'
@@ -340,6 +347,17 @@ export function QueryConstructor({ query, metadata, flavor, onChange }: QueryCon
                 <div
                   key={`${chip.id}-${idx}`}
                   draggable
+                  tabIndex={0}
+                  aria-label={`${formatChipLabel(chip, flavor)} token, use Left or Right arrow keys to reorder`}
+                  onKeyDown={(e) => {
+                    if (e.key === 'ArrowLeft') {
+                      e.preventDefault();
+                      moveChip(idx, idx - 1);
+                    } else if (e.key === 'ArrowRight') {
+                      e.preventDefault();
+                      moveChip(idx, idx + 1);
+                    }
+                  }}
                   onDragStart={() => setDragIndex(idx)}
                   onDragOver={(e) => {
                     e.preventDefault();
@@ -351,11 +369,11 @@ export function QueryConstructor({ query, metadata, flavor, onChange }: QueryCon
                     setDragIndex(null);
                     setDragOverIndex(null);
                   }}
-                  className={`inline-flex cursor-grab items-center gap-1 rounded border px-2 py-0.5 font-mono text-xs font-extrabold transition active:cursor-grabbing ${chipClassName(chip.kind)} ${
+                  className={`inline-flex cursor-grab items-center gap-1 rounded border px-2 py-0.5 font-mono text-xs font-extrabold transition focus:outline-none focus:ring-2 focus:ring-[#00E5FF] active:cursor-grabbing ${chipClassName(chip.kind)} ${
                     dragOverIndex === idx ? 'scale-105 ring-2 ring-[#FFE600]' : ''
                   }`}
                 >
-                  <GripVertical className="h-3 w-3 opacity-50" />
+                  <GripVertical className="h-3 w-3 opacity-50" aria-hidden="true" />
                   <span>{formatChipLabel(chip, flavor)}</span>
                   <button
                     type="button"
@@ -363,7 +381,7 @@ export function QueryConstructor({ query, metadata, flavor, onChange }: QueryCon
                     onClick={() => handleRemoveChip(idx)}
                     className="ml-0.5 rounded hover:bg-white/20"
                   >
-                    <X className="h-3 w-3" />
+                    <X className="h-3 w-3" aria-hidden="true" />
                   </button>
                 </div>
               ))}
@@ -379,7 +397,7 @@ export function QueryConstructor({ query, metadata, flavor, onChange }: QueryCon
       )}
 
       {!validation.valid && validation.error && (
-        <p className="font-mono text-[11px] font-bold text-[#FF6B8A]">
+        <p role="alert" className="font-mono text-[11px] font-bold text-[#FF6B8A]">
           {validation.error}
         </p>
       )}
