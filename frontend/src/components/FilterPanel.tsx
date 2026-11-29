@@ -1,24 +1,24 @@
 import { useMemo, useState } from 'react';
 import { ChevronDown, ChevronUp, EyeOff, RotateCcw, Search, SlidersHorizontal } from 'lucide-react';
 import type { FilterMetadata, FilterState, QueryFlavor } from '../types/api';
+import { MIN_RELEASE_YEAR } from '../utils/constants';
 import {
   formatOperatorLabel,
   getActiveTermsFromQuery,
   normalizeKey,
   toggleTermInQuery,
-} from '../utils/queryBuilder';
+} from '../utils/query';
 import { QueryConstructor } from './QueryConstructor';
 
 interface FilterPanelProps {
   metadata: FilterMetadata | null;
   filter: FilterState;
   flavor: QueryFlavor;
-  hasUser: boolean;
   onChange: (next: FilterState) => void;
   onReset: () => void;
 }
 
-export function FilterPanel({ metadata, filter, flavor, hasUser, onChange, onReset }: FilterPanelProps) {
+export function FilterPanel({ metadata, filter, flavor, onChange, onReset }: FilterPanelProps) {
   const [open, setOpen] = useState(false);
 
   const activeQueryTerms = useMemo(
@@ -60,33 +60,37 @@ export function FilterPanel({ metadata, filter, flavor, hasUser, onChange, onRes
         <div className="flex items-center gap-2">
           <button
             type="button"
+            aria-expanded={open}
             onClick={() => setOpen((v) => !v)}
             className="inline-flex items-center gap-2 rounded border-2 border-purple-400 bg-[#090118] px-3.5 py-1.5 text-xs font-bold text-purple-200 transition hover:border-[#39FF14] hover:text-[#39FF14]"
           >
-            <SlidersHorizontal className="h-3.5 w-3.5" />
+            <SlidersHorizontal className="h-3.5 w-3.5" aria-hidden="true" />
             <span>Filters</span>
             {activeCount > 0 && (
               <span className="rounded bg-[#39FF14] px-1.5 text-[11px] font-extrabold text-[#090118]">
                 {activeCount}
               </span>
             )}
-            {open ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}
+            {open ? (
+              <ChevronUp className="h-3.5 w-3.5" aria-hidden="true" />
+            ) : (
+              <ChevronDown className="h-3.5 w-3.5" aria-hidden="true" />
+            )}
           </button>
 
-          {hasUser && (
-            <button
-              type="button"
-              onClick={() => onChange({ ...filter, excludeSeen: !filter.excludeSeen })}
-              className={`inline-flex items-center gap-1.5 rounded border-2 px-3.5 py-1.5 text-xs font-bold transition ${
-                filter.excludeSeen
-                  ? 'border-[#FF1E8A] bg-[#FF1E8A] text-white shadow-[0_0_16px_rgba(255,30,138,0.65)]'
-                  : 'border-purple-500/60 bg-[#090118] text-purple-200 hover:border-[#FF1E8A]'
-              }`}
-            >
-              <EyeOff className="h-3.5 w-3.5" />
-              <span>{filter.excludeSeen ? 'Unseen Only' : 'Include Seen'}</span>
-            </button>
-          )}
+          <button
+            type="button"
+            aria-pressed={filter.excludeSeen}
+            onClick={() => onChange({ ...filter, excludeSeen: !filter.excludeSeen })}
+            className={`inline-flex items-center gap-1.5 rounded border-2 px-3.5 py-1.5 text-xs font-bold transition ${
+              filter.excludeSeen
+                ? 'border-[#FF1E8A] bg-[#FF1E8A] text-white shadow-[0_0_16px_rgba(255,30,138,0.65)]'
+                : 'border-purple-500/60 bg-[#090118] text-purple-200 hover:border-[#FF1E8A]'
+            }`}
+          >
+            <EyeOff className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>{filter.excludeSeen ? 'Unseen Only' : 'Include Seen'}</span>
+          </button>
         </div>
 
         {hasAnyFilter && (
@@ -95,7 +99,7 @@ export function FilterPanel({ metadata, filter, flavor, hasUser, onChange, onRes
             onClick={onReset}
             className="inline-flex items-center gap-1 rounded border-2 border-[#FF7A00]/60 bg-[#FF7A00]/15 px-2.5 py-1.5 text-xs font-bold text-[#FF9E44] hover:bg-[#FF7A00] hover:text-[#090118]"
           >
-            <RotateCcw className="h-3 w-3" />
+            <RotateCcw className="h-3 w-3" aria-hidden="true" />
             <span>Reset Filters</span>
           </button>
         )}
@@ -106,6 +110,7 @@ export function FilterPanel({ metadata, filter, flavor, hasUser, onChange, onRes
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
             <input
               type="number"
+              aria-label="Minimum IMDb rating"
               step="0.1"
               min="0"
               max="10"
@@ -116,6 +121,7 @@ export function FilterPanel({ metadata, filter, flavor, hasUser, onChange, onRes
             />
             <input
               type="number"
+              aria-label="Maximum IMDb rating"
               step="0.1"
               min="0"
               max="10"
@@ -126,7 +132,8 @@ export function FilterPanel({ metadata, filter, flavor, hasUser, onChange, onRes
             />
             <input
               type="number"
-              min={metadata?.minYear ?? 1888}
+              aria-label="Minimum release year"
+              min={metadata?.minYear ?? MIN_RELEASE_YEAR}
               placeholder="Min Year"
               value={filter.minYear}
               onChange={(e) => onChange({ ...filter, minYear: e.target.value })}
@@ -134,7 +141,8 @@ export function FilterPanel({ metadata, filter, flavor, hasUser, onChange, onRes
             />
             <input
               type="number"
-              min={metadata?.minYear ?? 1888}
+              aria-label="Maximum release year"
+              min={metadata?.minYear ?? MIN_RELEASE_YEAR}
               placeholder="Max Year"
               value={filter.maxYear}
               onChange={(e) => onChange({ ...filter, maxYear: e.target.value })}
@@ -142,6 +150,7 @@ export function FilterPanel({ metadata, filter, flavor, hasUser, onChange, onRes
             />
             <input
               type="number"
+              aria-label="Minimum runtime in minutes"
               min="0"
               step="5"
               placeholder="Min Runtime (m)"
@@ -151,6 +160,7 @@ export function FilterPanel({ metadata, filter, flavor, hasUser, onChange, onRes
             />
             <input
               type="number"
+              aria-label="Maximum runtime in minutes"
               min="0"
               step="5"
               placeholder="Max Runtime (m)"
@@ -160,6 +170,7 @@ export function FilterPanel({ metadata, filter, flavor, hasUser, onChange, onRes
             />
             <input
               type="number"
+              aria-label="Minimum vote count"
               min="0"
               step="1000"
               placeholder="Min Votes"
@@ -169,6 +180,7 @@ export function FilterPanel({ metadata, filter, flavor, hasUser, onChange, onRes
             />
             <input
               type="number"
+              aria-label="Maximum vote count"
               min="0"
               step="1000"
               placeholder="Max Votes"
@@ -179,9 +191,10 @@ export function FilterPanel({ metadata, filter, flavor, hasUser, onChange, onRes
           </div>
 
           <div className="relative">
-            <Search className="pointer-events-none absolute left-3 top-2.5 h-3.5 w-3.5 text-[#39FF14]" />
+            <Search className="pointer-events-none absolute left-3 top-2.5 h-3.5 w-3.5 text-[#39FF14]" aria-hidden="true" />
             <input
               type="text"
+              aria-label="Filter keywords"
               placeholder="Keywords (title, original title, or director, comma-separated)..."
               value={filter.keywords}
               onChange={(e) => onChange({ ...filter, keywords: e.target.value })}
@@ -205,6 +218,7 @@ export function FilterPanel({ metadata, filter, flavor, hasUser, onChange, onRes
                       <button
                         key={g}
                         type="button"
+                        aria-pressed={active}
                         onClick={() => handleToggleChip(g, 'genre')}
                         className={`rounded-full px-3 py-1 text-xs font-extrabold transition ${
                           active
@@ -228,6 +242,7 @@ export function FilterPanel({ metadata, filter, flavor, hasUser, onChange, onRes
                       <button
                         key={t}
                         type="button"
+                        aria-pressed={active}
                         onClick={() => handleToggleChip(t, 'mediaType')}
                         className={`rounded-full px-3 py-1 text-xs font-extrabold transition ${
                           active

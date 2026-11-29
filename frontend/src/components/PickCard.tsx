@@ -1,5 +1,6 @@
 import { Check, Clock, ExternalLink, Eye, Film, History, Star, Ticket, Tv, Users } from 'lucide-react';
 import type { MediaItemResponse } from '../types/api';
+import { formatRuntime, formatVotes, sanitizeExternalUrl } from '../utils/formatters';
 import { FilmstripReel } from './FilmstripReel';
 
 function FilmReelIcon({ className }: { className?: string }) {
@@ -26,7 +27,8 @@ function FilmReelIcon({ className }: { className?: string }) {
 }
 
 interface PickCardProps {
-  canPick: boolean;
+  hasWatchlist: boolean;
+  queryValid: boolean;
   candidates: MediaItemResponse[];
   candidateCount: number;
   loading: boolean;
@@ -36,7 +38,6 @@ interface PickCardProps {
   picked: MediaItemResponse | null;
   pickedIsSeen: boolean;
   spinHistory: MediaItemResponse[];
-  hasUser: boolean;
   onPick: () => Promise<void>;
   onSpinComplete: () => void;
   onSelectFromHistory: (item: MediaItemResponse) => void;
@@ -44,7 +45,8 @@ interface PickCardProps {
 }
 
 export function PickCard({
-  canPick,
+  hasWatchlist,
+  queryValid,
   candidates,
   candidateCount,
   loading,
@@ -54,30 +56,33 @@ export function PickCard({
   picked,
   pickedIsSeen,
   spinHistory,
-  hasUser,
   onPick,
   onSpinComplete,
   onSelectFromHistory,
   onToggleSeen,
 }: PickCardProps) {
+  const canPick = hasWatchlist && queryValid && candidateCount > 0;
   const isSeries = picked?.mediaType.toLowerCase().includes('tv');
+  const pickedHref = sanitizeExternalUrl(picked?.imdbUrl);
+
+  const buttonLabel = (() => {
+    if (loading || spinning) return 'Spinning the 35mm Reel...';
+    if (!hasWatchlist) return 'Pick a watchlist first';
+    if (!queryValid) return 'Fix query syntax error';
+    if (candidateCount === 0) return 'No matching titles';
+    return 'Spin the reel!';
+  })();
 
   return (
     <div className="space-y-5">
       <button
         type="button"
-        disabled={!canPick || loading || spinning || candidateCount === 0}
-        onClick={onPick}
+        disabled={!canPick || loading || spinning}
+        onClick={() => void onPick()}
         className="neo-btn-primary flex w-full items-center justify-center gap-3 px-6 py-4 font-display text-lg font-extrabold tracking-wide disabled:cursor-not-allowed"
       >
         <FilmReelIcon className={`h-6 w-6 ${loading || spinning ? 'animate-spin' : ''}`} />
-        <span>
-          {loading || spinning
-            ? 'Spinning the 35mm Reel...'
-            : canPick
-              ? 'Spin the reel!'
-              : 'Pick a watchlist first'}
-        </span>
+        <span>{buttonLabel}</span>
       </button>
 
       {spinning && reelWinner && (
@@ -94,7 +99,7 @@ export function PickCard({
           <div className="ticket-stub p-5 space-y-4">
             <div className="flex items-center justify-between border-b border-purple-500/35 pb-2 font-mono text-[10px] font-bold uppercase tracking-widest text-purple-300/80">
               <span className="inline-flex items-center gap-1.5 text-[#FFE600]">
-                <Ticket className="h-3.5 w-3.5" />
+                <Ticket className="h-3.5 w-3.5" aria-hidden="true" />
                 ADMIT ONE &middot; NOW SHOWING
               </span>
               <span>SCREEN 01 &middot; {picked.imdbId}</span>
@@ -104,31 +109,34 @@ export function PickCard({
               <div className="space-y-1.5">
                 <div className="flex flex-wrap items-center gap-1.5">
                   <div className="inline-flex items-center gap-1.5 rounded border border-[#FF1E8A] bg-[#FF1E8A]/20 px-2.5 py-0.5 text-xs font-bold text-[#FF72B6]">
-                    {isSeries ? <Tv className="h-3.5 w-3.5" /> : <Film className="h-3.5 w-3.5" />}
+                    {isSeries ? (
+                      <Tv className="h-3.5 w-3.5" aria-hidden="true" />
+                    ) : (
+                      <Film className="h-3.5 w-3.5" aria-hidden="true" />
+                    )}
                     <span>{picked.mediaType}</span>
                     {picked.releaseYear && <span>• {picked.releaseYear}</span>}
                   </div>
                   {picked.runtimeMinutes !== null && (
                     <span className="inline-flex items-center gap-1 rounded border border-[#00E5FF]/60 bg-[#00E5FF]/15 px-2 py-0.5 text-xs font-bold text-[#00E5FF]">
-                      <Clock className="h-3 w-3" />
-                      {picked.runtimeMinutes >= 60
-                        ? `${Math.floor(picked.runtimeMinutes / 60)}h ${picked.runtimeMinutes % 60}m`
-                        : `${picked.runtimeMinutes}m`}
+                      <Clock className="h-3 w-3" aria-hidden="true" />
+                      {formatRuntime(picked.runtimeMinutes)}
                     </span>
                   )}
                   {picked.numVotes !== null && (
                     <span className="inline-flex items-center gap-1 rounded border border-purple-400/50 bg-[#1B0938] px-2 py-0.5 text-xs font-semibold text-purple-200">
-                      <Users className="h-3 w-3" />
-                      {picked.numVotes.toLocaleString()} votes
+                      <Users className="h-3 w-3" aria-hidden="true" />
+                      {formatVotes(picked.numVotes)} votes
                     </span>
                   )}
                 </div>
                 <h3 className="font-display text-2xl font-extrabold text-[#39FF14] drop-shadow-[0_0_12px_rgba(57,255,20,0.55)]">
                   {picked.title}
                 </h3>
-                {picked.originalTitle && picked.originalTitle.toLowerCase() !== picked.title.toLowerCase() && (
-                  <p className="text-xs italic text-purple-200/70">{picked.originalTitle}</p>
-                )}
+                {picked.originalTitle &&
+                  picked.originalTitle.toLowerCase() !== picked.title.toLowerCase() && (
+                    <p className="text-xs italic text-purple-200/70">{picked.originalTitle}</p>
+                  )}
                 {picked.director && (
                   <p className="text-xs font-semibold text-purple-200/85">Directed by {picked.director}</p>
                 )}
@@ -136,7 +144,7 @@ export function PickCard({
 
               {picked.rating !== null && (
                 <div className="flex shrink-0 items-center gap-1 rounded border-2 border-[#FF7A00] bg-[#FF7A00] px-3 py-1 text-sm font-extrabold text-[#090118] shadow-[3px_3px_0px_#FFE600]">
-                  <Star className="h-4 w-4 fill-[#090118]" />
+                  <Star className="h-4 w-4 fill-[#090118]" aria-hidden="true" />
                   <span>{picked.rating}</span>
                 </div>
               )}
@@ -157,29 +165,34 @@ export function PickCard({
 
             <div className="ticket-perforation pt-4">
               <div className="flex flex-wrap gap-3">
-                <a
-                  href={picked.imdbUrl}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="inline-flex flex-1 items-center justify-center gap-2 rounded border-2 border-purple-400 bg-[#14062B] px-4 py-2.5 text-xs font-extrabold text-purple-100 transition hover:border-[#FF7A00] hover:text-[#FF9E44]"
-                >
-                  <span>Open IMDb</span>
-                  <ExternalLink className="h-3.5 w-3.5" />
-                </a>
-                {hasUser && (
-                  <button
-                    type="button"
-                    onClick={() => onToggleSeen(picked.imdbId, pickedIsSeen)}
-                    className={`inline-flex flex-1 items-center justify-center gap-2 rounded border-2 px-4 py-2.5 text-xs font-extrabold transition ${
-                      pickedIsSeen
-                        ? 'border-[#39FF14] bg-[#39FF14] text-[#090118]'
-                        : 'border-[#FF7A00]/60 bg-[#090118] text-orange-100 hover:border-[#39FF14] hover:text-[#39FF14]'
-                    }`}
+                {pickedHref && (
+                  <a
+                    href={pickedHref}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex flex-1 items-center justify-center gap-2 rounded border-2 border-purple-400 bg-[#14062B] px-4 py-2.5 text-xs font-extrabold text-purple-100 transition hover:border-[#FF7A00] hover:text-[#FF9E44]"
                   >
-                    {pickedIsSeen ? <Check className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-                    <span>{pickedIsSeen ? 'Seen' : 'Mark Seen'}</span>
-                  </button>
+                    <span>Open IMDb</span>
+                    <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+                  </a>
                 )}
+                <button
+                  type="button"
+                  aria-pressed={pickedIsSeen}
+                  onClick={() => void onToggleSeen(picked.imdbId, pickedIsSeen)}
+                  className={`inline-flex flex-1 items-center justify-center gap-2 rounded border-2 px-4 py-2.5 text-xs font-extrabold transition ${
+                    pickedIsSeen
+                      ? 'border-[#39FF14] bg-[#39FF14] text-[#090118]'
+                      : 'border-[#FF7A00]/60 bg-[#090118] text-orange-100 hover:border-[#39FF14] hover:text-[#39FF14]'
+                  }`}
+                >
+                  {pickedIsSeen ? (
+                    <Check className="h-4 w-4" aria-hidden="true" />
+                  ) : (
+                    <Eye className="h-4 w-4" aria-hidden="true" />
+                  )}
+                  <span>{pickedIsSeen ? 'Seen' : 'Mark Seen'}</span>
+                </button>
               </div>
             </div>
           </div>
@@ -190,7 +203,7 @@ export function PickCard({
         <div className="rounded border-2 border-purple-500/50 bg-[#090118]/95 px-3.5 py-2.5 space-y-2 shadow-[0_0_16px_rgba(168,85,247,0.2)]">
           <div className="flex items-center justify-between font-mono text-[10px] font-bold uppercase tracking-widest text-purple-300/80">
             <span className="inline-flex items-center gap-1.5">
-              <History className="h-3 w-3 text-[#FF5CA8]" />
+              <History className="h-3 w-3 text-[#FF5CA8]" aria-hidden="true" />
               <span>Marquee &middot; Last Spins</span>
             </span>
             <span className="text-[#39FF14]">{spinHistory.length} ON BOARD</span>

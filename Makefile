@@ -34,8 +34,8 @@ test: test-backend test-frontend ## Run all backend and frontend checks
 test-backend: ## Run backend unit, HTTP, CSV, and ArchUnit tests
 	./backend/gradlew -p backend test --no-daemon
 
-test-frontend: ## Typecheck and build frontend
-	cd frontend && npm run build
+test-frontend: ## Lint, test, typecheck, and build frontend
+	cd frontend && npm run lint && npm test && npm run build
 
 migrate-legacy: ## Import legacy JSON files from data/ into PostgreSQL
 	./backend/gradlew -p backend run -PmainClass=com.imdbselector.infrastructure.adapter.in.cli.LegacyJsonMigrator
