@@ -133,7 +133,6 @@ export function AccountModal({
               <Sparkles className="h-3.5 w-3.5 text-[#00E5FF]" aria-hidden="true" />
               <span>Query Operator Flavour</span>
             </div>
-            {savingFlavor && <span className="text-[11px] font-bold text-[#FFE600]">Saving...</span>}
             {!savingFlavor && flavorSaved && (
               <span className="inline-flex items-center gap-1 text-[11px] font-bold text-[#39FF14]">
                 <Check className="h-3 w-3" aria-hidden="true" />
