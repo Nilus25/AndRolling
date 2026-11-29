@@ -142,8 +142,8 @@ export function App() {
       <main className="mx-auto max-w-7xl px-4 py-5 space-y-5">
         {error && <ErrorBanner message={error} onDismiss={() => setError(null)} />}
 
-        <div className="grid gap-5 lg:grid-cols-12 lg:items-start">
-          <aside className="space-y-4 lg:col-span-4 xl:col-span-3">
+        <div className="grid gap-5 lg:grid-cols-[270px_1fr_310px] lg:items-start">
+          <aside className="space-y-4">
             <ProfileBar
               username={auth.userDetails.name}
               onOpenAccount={() => setAccountModalOpen(true)}
@@ -191,7 +191,11 @@ export function App() {
             />
           </aside>
 
-          <div className="space-y-4 lg:col-span-8 xl:col-span-9">
+          <section
+            className={
+              mobileTab === 'roulette' ? 'space-y-4' : 'hidden lg:block lg:space-y-4'
+            }
+          >
             <FilterPanel
               metadata={auth.metadata}
               filter={itemsState.filter}
@@ -200,46 +204,44 @@ export function App() {
               onReset={itemsState.resetFilter}
             />
 
-            <section className={mobileTab === 'roulette' ? 'block' : 'hidden lg:block'}>
-              <PickCard
-                hasWatchlist={Boolean(watchlistsState.selectedWatchlistId)}
-                queryValid={itemsState.queryValidation.valid}
-                candidates={roulette.reelCandidates}
-                candidateCount={
-                  itemsState.filter.excludeSeen ? itemsState.unseenCount : itemsState.totalItems
-                }
-                loading={roulette.picking}
-                spinning={roulette.reelSpinning}
-                spinKey={roulette.reelSpinKey}
-                reelWinner={roulette.reelWinner}
-                picked={roulette.picked}
-                pickedIsSeen={pickedIsSeen}
-                spinHistory={roulette.spinHistory}
-                onPick={roulette.spin}
-                onSpinComplete={roulette.handleSpinComplete}
-                onSelectFromHistory={roulette.selectFromHistory}
-                onToggleSeen={itemsState.toggleSeen}
-              />
-            </section>
+            <PickCard
+              hasWatchlist={Boolean(watchlistsState.selectedWatchlistId)}
+              queryValid={itemsState.queryValidation.valid}
+              candidates={roulette.reelCandidates}
+              candidateCount={
+                itemsState.filter.excludeSeen ? itemsState.unseenCount : itemsState.totalItems
+              }
+              loading={roulette.picking}
+              spinning={roulette.reelSpinning}
+              spinKey={roulette.reelSpinKey}
+              reelWinner={roulette.reelWinner}
+              picked={roulette.picked}
+              pickedIsSeen={pickedIsSeen}
+              spinHistory={roulette.spinHistory}
+              onPick={roulette.spin}
+              onSpinComplete={roulette.handleSpinComplete}
+              onSelectFromHistory={roulette.selectFromHistory}
+              onToggleSeen={itemsState.toggleSeen}
+            />
+          </section>
 
-            <section className={mobileTab === 'watchlist' ? 'block' : 'hidden lg:block'}>
-              <WatchlistBrowser
-                items={itemsState.items}
-                totalItems={itemsState.totalItems}
-                hasMore={itemsState.hasMore}
-                loading={itemsState.loadingItems}
-                loadingMore={itemsState.loadingMore}
-                sortBy={itemsState.sortBy}
-                sortDir={itemsState.sortDir}
-                quickSearch={itemsState.quickSearch}
-                listResetKey={itemsState.listResetKey}
-                onQuickSearchChange={itemsState.setQuickSearch}
-                onChangeSort={itemsState.changeSort}
-                onLoadMore={itemsState.loadMoreItems}
-                onToggleSeen={itemsState.toggleSeen}
-              />
-            </section>
-          </div>
+          <section className={mobileTab === 'watchlist' ? 'block' : 'hidden lg:block'}>
+            <WatchlistBrowser
+              items={itemsState.items}
+              totalItems={itemsState.totalItems}
+              hasMore={itemsState.hasMore}
+              loading={itemsState.loadingItems}
+              loadingMore={itemsState.loadingMore}
+              sortBy={itemsState.sortBy}
+              sortDir={itemsState.sortDir}
+              quickSearch={itemsState.quickSearch}
+              listResetKey={itemsState.listResetKey}
+              onQuickSearchChange={itemsState.setQuickSearch}
+              onChangeSort={itemsState.changeSort}
+              onLoadMore={itemsState.loadMoreItems}
+              onToggleSeen={itemsState.toggleSeen}
+            />
+          </section>
         </div>
       </main>
 

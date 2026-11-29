@@ -74,6 +74,7 @@ jobs:
           chmod +x scripts/backup-postgres.sh
           export VITE_GIT_COMMIT="\$(git rev-parse --short HEAD)"
           docker compose --env-file .env.prod -f docker-compose.yml -f docker-compose.prod.yml up -d --build --remove-orphans
+          docker compose --env-file .env.prod -f docker-compose.yml -f docker-compose.prod.yml exec -T caddy caddy reload --config /etc/caddy/Caddyfile || docker compose --env-file .env.prod -f docker-compose.yml -f docker-compose.prod.yml restart caddy
           docker image prune -f
           EOF
 
@@ -83,7 +84,7 @@ jobs:
         run: |
           set -euo pipefail
           for i in $(seq 1 18); do
-            if curl -fsS "https://${DOMAIN_NAME}/api/health" | grep -q '"UP"'; then
+            if curl -fsS "https://${DOMAIN_NAME}/api/health" | grep -q '"UP"' && curl -fsS "https://${DOMAIN_NAME}/" > /dev/null; then
               echo "Health check passed!"
               exit 0
             fi
