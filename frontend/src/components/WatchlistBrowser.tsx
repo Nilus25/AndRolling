@@ -191,7 +191,7 @@ export function WatchlistBrowser({
                   : 'border-[#FF7A00]/45 bg-[#090118] text-orange-200/85 hover:border-[#FF9E44] hover:text-[#FF9E44]'
               }`}
             >
-              <span>{sortBy === 'DEFAULT' ? 'Sort' : activeSortLabel}</span>
+              <span>Sort</span>
               <ChevronDown className="h-3 w-3 shrink-0" aria-hidden="true" />
             </button>
 
