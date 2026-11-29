@@ -116,7 +116,7 @@ export function App() {
   if (!auth.authChecked) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-[#090118] text-sm font-bold text-[#FF8DC7]">
-        Loading Cinema Roulette...
+        Loading AndRolling...
       </div>
     );
   }

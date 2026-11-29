@@ -1,12 +1,12 @@
-# Cinema Roulette
+# AndRolling
 
-*Formerly IMDBSelector* — a personal movie and TV show watchlist manager and random-pick web application built around IMDb CSV exports.
+*Formerly IMDBSelector / Cinema Roulette* — a personal movie and TV show watchlist manager and random-pick web application built around IMDb CSV exports.
 
 ## Why I Built This
 
 My IMDb watchlist grew so large that I was spending more time deciding what to watch than actually watching anything.
 
-Cinema Roulette started as a quick Java 11 Swing desktop app (`IMDBSelector`) with local JSON files. I modernized it into a decoupled web application (`v2.0`) to make it accessible from anywhere (including mobile) and to apply clean architecture, DDD, OWASP security practices, and modern Java/React tooling. *(The original Swing version is preserved under the [`legacy-v1`](../../tree/legacy-v1) tag.)*
+AndRolling started as a quick Java 11 Swing desktop app (`IMDBSelector`) with local JSON files. I modernized it into a decoupled web application (`v2.0`) to make it accessible from anywhere (including mobile) and to apply clean architecture, DDD, OWASP security practices, and modern Java/React tooling. *(The original Swing version is preserved under the [`legacy-v1`](../../tree/legacy-v1) tag.)*
 
 ## Features
 
