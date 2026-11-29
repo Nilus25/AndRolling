@@ -78,92 +78,102 @@ public final class QueryParser {
     private QueryExpression parsePrimary() {
         QueryLexer.Token token = current();
         if (token.type() == QueryLexer.TokenType.LPAREN) {
-            enterDepth(token.position());
-            advance();
-            QueryExpression inner = parseOr();
-            if (current().type() != QueryLexer.TokenType.RPAREN) {
-                throw new InvalidQueryException(
-                        "Expected closing ')' at position " + current().position());
-            }
-            advance();
-            depth--;
-            return inner;
+            return parseParenthesized(token.position());
         }
-
         if (token.type() == QueryLexer.TokenType.STRING) {
             advance();
             return resolveBareTerm(token.text(), token.position());
         }
-
         if (token.type() == QueryLexer.TokenType.WORD) {
-            String lower = token.text().toLowerCase(Locale.ROOT);
-
-            Optional<NumericField> numericField = NumericField.fromToken(lower);
-            if (numericField.isPresent() && isComparisonOperator(peek().type())) {
-                advance();
-                ComparisonOperator op = parseComparisonOperator();
-                double value = parseNumberValue();
-                return new QueryExpression.NumericComparison(numericField.get(), op, value);
-            }
-
-            Optional<TextField> textField = TextField.fromToken(lower);
-            if (textField.isPresent() && isTextAssignment(peek().type())) {
-                advance();
-                advance();
-                String needle = parseValueToken();
-                return new QueryExpression.TextMatch(textField.get(), needle);
-            }
-
-            if (lower.equals("genre") && isTextAssignment(peek().type())) {
-                advance();
-                advance();
-                int valuePos = current().position();
-                String rawGenre = parsePhraseOrQuoted();
-                Genre genre = lookupGenre(rawGenre);
-                if (genre == null) {
-                    throw new InvalidQueryException("Unknown genre '" + rawGenre + "' at position " + valuePos);
-                }
-                return new QueryExpression.GenreMatch(genre);
-            }
-
-            if ((lower.equals("type") || lower.equals("mediatype") || lower.equals("media_type"))
-                    && isTextAssignment(peek().type())) {
-                advance();
-                advance();
-                int valuePos = current().position();
-                String rawType = parsePhraseOrQuoted();
-                MediaType mediaType = lookupMediaType(rawType);
-                if (mediaType == null) {
-                    throw new InvalidQueryException("Unknown media type '" + rawType + "' at position " + valuePos);
-                }
-                return new QueryExpression.MediaTypeMatch(mediaType);
-            }
-
-            if (lower.equals("seen")) {
-                advance();
-                if (current().type() == QueryLexer.TokenType.EQ || current().type() == QueryLexer.TokenType.NEQ) {
-                    boolean negated = current().type() == QueryLexer.TokenType.NEQ;
-                    advance();
-                    boolean flag = parseBooleanValue();
-                    return new QueryExpression.SeenMatch(negated != flag);
-                }
-                return new QueryExpression.SeenMatch(true);
-            }
-
-            if (lower.equals("unseen")) {
-                advance();
-                return new QueryExpression.SeenMatch(false);
-            }
-
-            int startPos = token.position();
-            String phrase = parseUnquotedPhrase();
-            return resolveBareTerm(phrase, startPos);
+            return parseWordOrFieldExpression(token);
         }
-
         if (token.type() == QueryLexer.TokenType.EOF) {
             throw new InvalidQueryException("Unexpected end of query at position " + token.position());
         }
         throw new InvalidQueryException("Unexpected token '" + token.text() + "' at position " + token.position());
+    }
+
+    private QueryExpression parseParenthesized(int openPosition) {
+        enterDepth(openPosition);
+        advance();
+        QueryExpression inner = parseOr();
+        if (current().type() != QueryLexer.TokenType.RPAREN) {
+            throw new InvalidQueryException("Expected closing ')' at position " + current().position());
+        }
+        advance();
+        depth--;
+        return inner;
+    }
+
+    private QueryExpression parseWordOrFieldExpression(QueryLexer.Token token) {
+        String lower = token.text().toLowerCase(Locale.ROOT);
+        Optional<NumericField> numericField = NumericField.fromToken(lower);
+        if (numericField.isPresent() && isComparisonOperator(peek().type())) {
+            advance();
+            ComparisonOperator op = parseComparisonOperator();
+            double value = parseNumberValue();
+            return new QueryExpression.NumericComparison(numericField.get(), op, value);
+        }
+        Optional<TextField> textField = TextField.fromToken(lower);
+        if (textField.isPresent() && isTextAssignment(peek().type())) {
+            advance();
+            advance();
+            return new QueryExpression.TextMatch(textField.get(), parseValueToken());
+        }
+        if (lower.equals("genre") && isTextAssignment(peek().type())) {
+            return parseGenreFieldExpression();
+        }
+        if (isMediaTypeField(lower) && isTextAssignment(peek().type())) {
+            return parseMediaTypeFieldExpression();
+        }
+        if (lower.equals("seen")) {
+            return parseSeenExpression();
+        }
+        if (lower.equals("unseen")) {
+            advance();
+            return new QueryExpression.SeenMatch(false);
+        }
+        int startPos = token.position();
+        return resolveBareTerm(parseUnquotedPhrase(), startPos);
+    }
+
+    private QueryExpression parseGenreFieldExpression() {
+        advance();
+        advance();
+        int valuePos = current().position();
+        String rawGenre = parsePhraseOrQuoted();
+        Genre genre = lookupGenre(rawGenre);
+        if (genre == null) {
+            throw new InvalidQueryException("Unknown genre '" + rawGenre + "' at position " + valuePos);
+        }
+        return new QueryExpression.GenreMatch(genre);
+    }
+
+    private QueryExpression parseMediaTypeFieldExpression() {
+        advance();
+        advance();
+        int valuePos = current().position();
+        String rawType = parsePhraseOrQuoted();
+        MediaType mediaType = lookupMediaType(rawType);
+        if (mediaType == null) {
+            throw new InvalidQueryException("Unknown media type '" + rawType + "' at position " + valuePos);
+        }
+        return new QueryExpression.MediaTypeMatch(mediaType);
+    }
+
+    private QueryExpression parseSeenExpression() {
+        advance();
+        if (current().type() == QueryLexer.TokenType.EQ || current().type() == QueryLexer.TokenType.NEQ) {
+            boolean negated = current().type() == QueryLexer.TokenType.NEQ;
+            advance();
+            boolean flag = parseBooleanValue();
+            return new QueryExpression.SeenMatch(negated != flag);
+        }
+        return new QueryExpression.SeenMatch(true);
+    }
+
+    private static boolean isMediaTypeField(String lower) {
+        return lower.equals("type") || lower.equals("mediatype") || lower.equals("media_type");
     }
 
     private ComparisonOperator parseComparisonOperator() {

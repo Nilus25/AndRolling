@@ -54,7 +54,11 @@ public final class Watchlist {
     }
 
     public static Watchlist create(UserId ownerUserId, String name, List<ImdbId> mediaItemIds) {
-        Instant now = Instant.now();
+        return create(ownerUserId, name, mediaItemIds, Instant.now());
+    }
+
+    public static Watchlist create(UserId ownerUserId, String name, List<ImdbId> mediaItemIds, Instant createdAt) {
+        Instant now = Objects.requireNonNull(createdAt, "createdAt must not be null");
         return new Watchlist(
                 WatchlistId.random(),
                 Objects.requireNonNull(ownerUserId, "ownerUserId must not be null"),

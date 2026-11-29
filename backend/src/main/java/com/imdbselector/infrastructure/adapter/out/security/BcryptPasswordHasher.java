@@ -11,6 +11,13 @@ public final class BcryptPasswordHasher implements PasswordHasherPort {
 
     @Override
     public boolean matches(String rawPassword, String passwordHash) {
-        return BCrypt.checkpw(rawPassword, passwordHash);
+        if (rawPassword == null || passwordHash == null || passwordHash.isBlank()) {
+            return false;
+        }
+        try {
+            return BCrypt.checkpw(rawPassword, passwordHash);
+        } catch (IllegalArgumentException ex) {
+            return false;
+        }
     }
 }

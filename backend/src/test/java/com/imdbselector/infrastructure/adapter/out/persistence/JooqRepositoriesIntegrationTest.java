@@ -1,0 +1,123 @@
+package com.imdbselector.infrastructure.adapter.out.persistence;
+
+import com.imdbselector.application.port.out.WatchlistSummaryProjection;
+import com.imdbselector.domain.model.MediaItem;
+import com.imdbselector.domain.model.User;
+import com.imdbselector.domain.model.Watchlist;
+import com.imdbselector.domain.valueobject.Genre;
+import com.imdbselector.domain.valueobject.ImdbId;
+import com.imdbselector.domain.valueobject.MediaType;
+import com.imdbselector.domain.valueobject.MetadataSource;
+import com.imdbselector.domain.valueobject.QueryFlavor;
+import com.imdbselector.domain.valueobject.Rating;
+import com.imdbselector.domain.valueobject.ReleaseYear;
+import com.imdbselector.domain.valueobject.WatchlistVisibility;
+import org.junit.jupiter.api.Test;
+
+import java.time.Clock;
+import java.time.Instant;
+import java.time.ZoneOffset;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Set;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+class JooqRepositoriesIntegrationTest extends PostgresTestBase {
+
+    @Test
+    void batchesOverFiveHundredMediaItemsAndProjectsWatchlistItemCounts() {
+        Clock clock = Clock.fixed(Instant.parse("2026-11-29T12:00:00Z"), ZoneOffset.UTC);
+        JooqMediaItemRepository mediaRepo = new JooqMediaItemRepository(dsl, clock);
+        JooqUserRepository userRepo = new JooqUserRepository(dsl, clock);
+        JooqWatchlistRepository watchlistRepo = new JooqWatchlistRepository(dsl);
+
+        User owner = User.register("BatchOwner", "hash", clock.instant());
+        userRepo.save(owner);
+
+        List<MediaItem> batch = new ArrayList<>();
+        List<ImdbId> ids = new ArrayList<>();
+        for (int i = 1; i <= 550; i++) {
+            ImdbId imdbId = new ImdbId(String.format("tt%07d", i));
+            ids.add(imdbId);
+            batch.add(new MediaItem(
+                    imdbId,
+                    "Movie " + i,
+                    "Director " + i,
+                    new ReleaseYear(2000 + (i % 25)),
+                    Rating.of(7.5),
+                    MediaType.MOVIE,
+                    null,
+                    Set.of(Genre.DRAMA, Genre.ACTION),
+                    MetadataSource.CSV
+            ));
+        }
+
+        mediaRepo.upsertAll(batch);
+        Watchlist saved = watchlistRepo.save(Watchlist.create(owner.id(), "Big List", ids, clock.instant()));
+        watchlistRepo.updateVisibility(saved.id(), WatchlistVisibility.PUBLIC, "sharecode0123456789abcdef", clock.instant());
+
+        List<WatchlistSummaryProjection> summaries = watchlistRepo.findSummariesByOwner(owner.id());
+        assertThat(summaries).hasSize(1);
+        assertThat(summaries.get(0).itemCount()).isEqualTo(550);
+        assertThat(summaries.get(0).visibility()).isEqualTo(WatchlistVisibility.PUBLIC);
+
+        List<WatchlistSummaryProjection> publicSummaries = watchlistRepo.findPublicSummaries();
+        assertThat(publicSummaries).hasSize(1);
+        assertThat(publicSummaries.get(0).itemCount()).isEqualTo(550);
+
+        Watchlist reloaded = watchlistRepo.findByShareCode("sharecode0123456789abcdef").orElseThrow();
+        assertThat(reloaded.mediaItemIds()).hasSize(550);
+    }
+
+    @Test
+    void concurrentSeenUpdatesAndAtomicMutationsPreserveAllData() throws Exception {
+        Clock clock = Clock.fixed(Instant.parse("2026-11-29T12:00:00Z"), ZoneOffset.UTC);
+        JooqMediaItemRepository mediaRepo = new JooqMediaItemRepository(dsl, clock);
+        JooqUserRepository userRepo = new JooqUserRepository(dsl, clock);
+
+        User user = User.register("ConcurrentUser", "hash1", clock.instant());
+        userRepo.save(user);
+
+        ImdbId id1 = new ImdbId("tt0000001");
+        ImdbId id2 = new ImdbId("tt0000002");
+        mediaRepo.upsertAll(List.of(
+                new MediaItem(id1, "One", "D1", null, null, MediaType.MOVIE, null, Set.of(Genre.DRAMA), MetadataSource.CSV),
+                new MediaItem(id2, "Two", "D2", null, null, MediaType.MOVIE, null, Set.of(Genre.COMEDY), MetadataSource.CSV)
+        ));
+
+        CountDownLatch ready = new CountDownLatch(2);
+        CountDownLatch go = new CountDownLatch(1);
+        try (ExecutorService pool = Executors.newFixedThreadPool(2)) {
+            Future<?> f1 = pool.submit(() -> {
+                ready.countDown();
+                go.await();
+                userRepo.addSeenMedia(user.id(), id1, clock.instant());
+                return null;
+            });
+            Future<?> f2 = pool.submit(() -> {
+                ready.countDown();
+                go.await();
+                userRepo.addSeenMedia(user.id(), id2, clock.instant());
+                return null;
+            });
+            ready.await();
+            go.countDown();
+            f1.get();
+            f2.get();
+        }
+
+        userRepo.updateQueryFlavor(user.id(), QueryFlavor.MOVIE_GEEK);
+        int nextVersion = userRepo.updatePasswordHashAndIncrementTokenVersion(user.id(), "hash2");
+        assertThat(nextVersion).isEqualTo(1);
+
+        User reloaded = userRepo.findById(user.id()).orElseThrow();
+        assertThat(reloaded.seenMediaIds()).containsExactlyInAnyOrder(id1, id2);
+        assertThat(reloaded.queryFlavor()).isEqualTo(QueryFlavor.MOVIE_GEEK);
+        assertThat(reloaded.tokenVersion()).isEqualTo(1);
+    }
+}

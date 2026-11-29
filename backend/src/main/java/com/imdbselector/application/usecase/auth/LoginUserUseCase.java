@@ -7,8 +7,12 @@ import com.imdbselector.domain.exception.UnauthorizedException;
 import com.imdbselector.domain.model.User;
 
 import java.util.Objects;
+import java.util.Optional;
 
 public final class LoginUserUseCase {
+    private static final String DUMMY_BCRYPT_HASH =
+            "$2a$12$R9h/cIPz0gi.URNNX3kh2OPST9/PgBkqquzi.Ss7KIUgO2t0jWMUW";
+
     private final UserRepository userRepository;
     private final PasswordHasherPort passwordHasher;
     private final TokenPort tokenPort;
@@ -20,19 +24,35 @@ public final class LoginUserUseCase {
     }
 
     public AuthSession execute(String username, String rawPassword) {
-        String normalized = CredentialsValidator.normalizeUsername(username);
         if (rawPassword == null || rawPassword.isEmpty()) {
             throw new UnauthorizedException("Invalid username or password");
         }
-
-        User user = userRepository.findByName(normalized)
-                .orElseThrow(() -> new UnauthorizedException("Invalid username or password"));
-
-        if (user.passwordHash() == null || !passwordHasher.matches(rawPassword, user.passwordHash())) {
+        String normalized = normalizeSafely(username);
+        if (normalized == null) {
+            passwordHasher.matches(rawPassword, DUMMY_BCRYPT_HASH);
             throw new UnauthorizedException("Invalid username or password");
         }
 
-        String token = tokenPort.issueToken(user.id(), user.name());
+        Optional<User> found = userRepository.findByName(normalized);
+        if (found.isEmpty() || found.get().passwordHash() == null) {
+            passwordHasher.matches(rawPassword, DUMMY_BCRYPT_HASH);
+            throw new UnauthorizedException("Invalid username or password");
+        }
+
+        User user = found.get();
+        if (!passwordHasher.matches(rawPassword, user.passwordHash())) {
+            throw new UnauthorizedException("Invalid username or password");
+        }
+
+        String token = tokenPort.issueToken(user.id(), user.name(), user.tokenVersion());
         return new AuthSession(user, token);
+    }
+
+    private static String normalizeSafely(String username) {
+        try {
+            return CredentialsValidator.normalizeUsername(username);
+        } catch (IllegalArgumentException ex) {
+            return null;
+        }
     }
 }

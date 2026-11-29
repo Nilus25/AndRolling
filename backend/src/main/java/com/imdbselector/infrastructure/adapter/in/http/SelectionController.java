@@ -2,29 +2,51 @@ package com.imdbselector.infrastructure.adapter.in.http;
 
 import com.imdbselector.application.usecase.selection.SelectRandomMediaUseCase;
 import com.imdbselector.application.usecase.selection.SelectionResult;
+import com.imdbselector.domain.valueobject.FilterCriteria;
 import com.imdbselector.domain.valueobject.UserId;
 import com.imdbselector.domain.valueobject.WatchlistId;
+import com.imdbselector.infrastructure.adapter.in.http.dto.SelectionDtos;
 import io.javalin.Javalin;
+
+import java.util.Objects;
 
 public final class SelectionController {
     private final SelectRandomMediaUseCase selectRandomMedia;
-    private final AuthController authController;
+    private final AuthRequestContext authContext;
 
-    public SelectionController(SelectRandomMediaUseCase selectRandomMedia, AuthController authController) {
-        this.selectRandomMedia = selectRandomMedia;
-        this.authController = authController;
+    public SelectionController(SelectRandomMediaUseCase selectRandomMedia, AuthRequestContext authContext) {
+        this.selectRandomMedia = Objects.requireNonNull(selectRandomMedia);
+        this.authContext = Objects.requireNonNull(authContext);
     }
 
     public void registerRoutes(Javalin app) {
         app.post("/api/watchlists/{watchlistId}/select", ctx -> {
-            UserId userId = authController.requireAuthenticatedUser(ctx);
+            UserId userId = authContext.requireAuthenticatedUser(ctx);
             WatchlistId watchlistId = WatchlistId.fromString(ctx.pathParam("watchlistId"));
-            ApiDtos.SelectRequest req = ctx.body().isBlank()
-                    ? ApiDtos.SelectRequest.empty()
-                    : ctx.bodyAsClass(ApiDtos.SelectRequest.class);
+            SelectionDtos.SelectRequest req = ctx.body().isBlank()
+                    ? SelectionDtos.SelectRequest.empty()
+                    : ctx.bodyAsClass(SelectionDtos.SelectRequest.class);
+            if (req == null) {
+                req = SelectionDtos.SelectRequest.empty();
+            }
 
-            SelectionResult result = selectRandomMedia.executeWithReel(watchlistId, userId, req.toCriteria());
-            ctx.json(ApiDtos.SelectionResponse.from(result));
+            FilterCriteria criteria = FilterCriteriaParser.fromTypedValues(
+                    req.minRating(),
+                    req.maxRating(),
+                    req.minYear(),
+                    req.maxYear(),
+                    req.minRuntime(),
+                    req.maxRuntime(),
+                    req.minVotes(),
+                    req.maxVotes(),
+                    req.genres(),
+                    req.mediaTypes(),
+                    req.keywords(),
+                    req.excludeSeen(),
+                    req.query()
+            );
+            SelectionResult result = selectRandomMedia.executeWithReel(watchlistId, userId, criteria);
+            ctx.json(SelectionDtos.SelectionResponse.from(result));
         });
     }
 }

@@ -1,8 +1,8 @@
 package com.imdbselector.application.usecase.watchlist;
 
 import com.imdbselector.application.port.out.UserRepository;
-import com.imdbselector.application.port.out.WatchlistRepository;
-import com.imdbselector.domain.model.Watchlist;
+import com.imdbselector.application.port.out.WatchlistReadRepository;
+import com.imdbselector.application.port.out.WatchlistSummaryProjection;
 import com.imdbselector.domain.valueobject.UserId;
 
 import java.util.List;
@@ -10,19 +10,22 @@ import java.util.Map;
 import java.util.Objects;
 
 public final class ListPublicWatchlistsUseCase {
-    private final WatchlistRepository watchlistRepository;
+    private final WatchlistReadRepository watchlistReadRepository;
     private final UserRepository userRepository;
 
-    public ListPublicWatchlistsUseCase(WatchlistRepository watchlistRepository, UserRepository userRepository) {
-        this.watchlistRepository = Objects.requireNonNull(watchlistRepository);
+    public ListPublicWatchlistsUseCase(WatchlistReadRepository watchlistReadRepository, UserRepository userRepository) {
+        this.watchlistReadRepository = Objects.requireNonNull(watchlistReadRepository);
         this.userRepository = Objects.requireNonNull(userRepository);
     }
 
     public List<WatchlistSummary> execute(UserId userId) {
-        List<Watchlist> publicWatchlists = watchlistRepository.findPublicWatchlists();
-        Map<UserId, String> ownerNames = WatchlistAccess.ownerNamesMap(userRepository, publicWatchlists);
+        List<WatchlistSummaryProjection> publicWatchlists = watchlistReadRepository.findPublicSummaries();
+        Map<UserId, String> ownerNames = WatchlistAccess.ownerNamesMapForProjections(userRepository, publicWatchlists);
         return publicWatchlists.stream()
-                .map(w -> new WatchlistSummary(w, w.isOwnedBy(userId), ownerNames.getOrDefault(w.ownerUserId(), "Unknown")))
+                .map(p -> WatchlistSummary.from(
+                        p,
+                        p.isOwnedBy(userId),
+                        ownerNames.getOrDefault(p.ownerUserId(), "Unknown")))
                 .toList();
     }
 }

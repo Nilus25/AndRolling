@@ -4,6 +4,7 @@ import com.imdbselector.application.port.out.MediaItemRepository;
 import com.imdbselector.application.port.out.UserRepository;
 import com.imdbselector.application.port.out.WatchlistRepository;
 import com.imdbselector.application.port.out.WatchlistSubscriptionRepository;
+import com.imdbselector.application.usecase.watchlist.WatchlistAccess;
 import com.imdbselector.domain.exception.ResourceNotFoundException;
 import com.imdbselector.domain.model.MediaItem;
 import com.imdbselector.domain.model.User;
@@ -21,7 +22,7 @@ import java.util.Set;
 import java.util.stream.Collectors;
 
 /**
- * Exports an authenticated user's profile, seen history, owned watchlists, and subscription summaries.
+ * Exports an authenticated user's profile, seen history, owned watchlists, and viewable subscription summaries.
  */
 public final class ExportUserDataUseCase {
     private final UserRepository userRepository;
@@ -52,13 +53,9 @@ public final class ExportUserDataUseCase {
         List<Watchlist> owned = watchlistRepository.findByOwner(userId);
         List<WatchlistId> subscribedIds = subscriptionRepository.findSubscribedWatchlistIds(userId);
         List<Watchlist> subscribed = watchlistRepository.findByIds(subscribedIds).stream()
-                .filter(w -> !w.isOwnedBy(userId))
+                .filter(w -> !w.isOwnedBy(userId) && w.canBeViewedBy(userId, true))
                 .toList();
-        Set<UserId> ownerIds = subscribed.stream()
-                .map(Watchlist::ownerUserId)
-                .filter(Objects::nonNull)
-                .collect(Collectors.toSet());
-        Map<UserId, String> ownerNames = ownerIds.isEmpty() ? Map.of() : userRepository.findNamesByIds(ownerIds);
+        Map<UserId, String> ownerNames = WatchlistAccess.ownerNamesMap(userRepository, subscribed);
 
         Set<ImdbId> allMediaIds = new LinkedHashSet<>(user.seenMediaIds());
         for (Watchlist watchlist : owned) {

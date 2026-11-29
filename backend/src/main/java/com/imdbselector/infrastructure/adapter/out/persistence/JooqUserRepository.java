@@ -1,5 +1,6 @@
 package com.imdbselector.infrastructure.adapter.out.persistence;
 
+import com.imdbselector.application.port.out.LegacyMigrationUserReader;
 import com.imdbselector.application.port.out.UserRepository;
 import com.imdbselector.domain.model.User;
 import com.imdbselector.domain.valueobject.ImdbId;
@@ -7,10 +8,14 @@ import com.imdbselector.domain.valueobject.QueryFlavor;
 import com.imdbselector.domain.valueobject.UserId;
 import com.imdbselector.infrastructure.jooq.tables.records.UsersRecord;
 import org.jooq.DSLContext;
+import org.jooq.Query;
 import org.jooq.Result;
 
+import java.time.Clock;
+import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
+import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
@@ -23,11 +28,19 @@ import java.util.stream.Collectors;
 import static com.imdbselector.infrastructure.jooq.Tables.USERS;
 import static com.imdbselector.infrastructure.jooq.Tables.USER_SEEN_MEDIA;
 
-public final class JooqUserRepository implements UserRepository {
+public final class JooqUserRepository implements UserRepository, LegacyMigrationUserReader {
+    private static final int BATCH_SIZE = 500;
+
     private final DSLContext dsl;
+    private final Clock clock;
 
     public JooqUserRepository(DSLContext dsl) {
+        this(dsl, Clock.systemUTC());
+    }
+
+    public JooqUserRepository(DSLContext dsl, Clock clock) {
         this.dsl = Objects.requireNonNull(dsl);
+        this.clock = Objects.requireNonNull(clock);
     }
 
     @Override
@@ -66,6 +79,15 @@ public final class JooqUserRepository implements UserRepository {
         return findOne(dsl.selectFrom(USERS).where(USERS.NAME.eq(name)).fetchOne());
     }
 
+    @Override
+    public Optional<Integer> findTokenVersionById(UserId id) {
+        Integer version = dsl.select(USERS.TOKEN_VERSION)
+                .from(USERS)
+                .where(USERS.ID.eq(id.value()))
+                .fetchOne(USERS.TOKEN_VERSION);
+        return Optional.ofNullable(version);
+    }
+
     private Optional<User> findOne(UsersRecord record) {
         if (record == null) {
             return Optional.empty();
@@ -84,6 +106,7 @@ public final class JooqUserRepository implements UserRepository {
     private User mapUser(UsersRecord record, Set<ImdbId> seen) {
         String lastId = record.getLastGeneratedImdbId();
         OffsetDateTime lastAt = record.getLastGeneratedAt();
+        Integer rawVersion = record.getTokenVersion();
         return new User(
                 new UserId(record.getId()),
                 record.getName(),
@@ -92,7 +115,8 @@ public final class JooqUserRepository implements UserRepository {
                 lastId == null ? null : new ImdbId(lastId),
                 lastAt == null ? null : lastAt.toInstant(),
                 record.getCreatedAt().toInstant(),
-                QueryFlavor.fromString(record.getQueryFlavor())
+                QueryFlavor.fromString(record.getQueryFlavor()),
+                rawVersion == null ? 0 : rawVersion
         );
     }
 
@@ -100,7 +124,7 @@ public final class JooqUserRepository implements UserRepository {
     public User save(User user) {
         dsl.transaction(cfg -> {
             DSLContext tx = cfg.dsl();
-            OffsetDateTime now = OffsetDateTime.now(ZoneOffset.UTC);
+            OffsetDateTime now = clock.instant().atOffset(ZoneOffset.UTC);
             OffsetDateTime created = user.createdAt().atOffset(ZoneOffset.UTC);
             OffsetDateTime lastGenAt = user.lastGeneratedAt() == null ? null : user.lastGeneratedAt().atOffset(ZoneOffset.UTC);
             String lastGenId = user.lastGeneratedImdbId() == null ? null : user.lastGeneratedImdbId().value();
@@ -113,6 +137,7 @@ public final class JooqUserRepository implements UserRepository {
                     .set(USERS.LAST_GENERATED_AT, lastGenAt)
                     .set(USERS.CREATED_AT, created)
                     .set(USERS.QUERY_FLAVOR, user.queryFlavor().name())
+                    .set(USERS.TOKEN_VERSION, user.tokenVersion())
                     .onConflict(USERS.ID)
                     .doUpdate()
                     .set(USERS.NAME, user.name())
@@ -120,6 +145,7 @@ public final class JooqUserRepository implements UserRepository {
                     .set(USERS.LAST_GENERATED_IMDB_ID, lastGenId)
                     .set(USERS.LAST_GENERATED_AT, lastGenAt)
                     .set(USERS.QUERY_FLAVOR, user.queryFlavor().name())
+                    .set(USERS.TOKEN_VERSION, user.tokenVersion())
                     .execute();
 
             Set<String> seenRawIds = user.seenMediaIds().stream()
@@ -137,16 +163,79 @@ public final class JooqUserRepository implements UserRepository {
                         .execute();
             }
 
+            List<Query> insertQueries = new ArrayList<>(user.seenMediaIds().size());
             for (ImdbId imdbId : user.seenMediaIds()) {
-                tx.insertInto(USER_SEEN_MEDIA)
-                        .set(USER_SEEN_MEDIA.USER_ID, user.id().value())
-                        .set(USER_SEEN_MEDIA.IMDB_ID, imdbId.value())
-                        .set(USER_SEEN_MEDIA.SEEN_AT, now)
-                        .onConflictDoNothing()
-                        .execute();
+                insertQueries.add(
+                        tx.insertInto(USER_SEEN_MEDIA)
+                                .set(USER_SEEN_MEDIA.USER_ID, user.id().value())
+                                .set(USER_SEEN_MEDIA.IMDB_ID, imdbId.value())
+                                .set(USER_SEEN_MEDIA.SEEN_AT, now)
+                                .onConflictDoNothing()
+                );
+            }
+            for (int start = 0; start < insertQueries.size(); start += BATCH_SIZE) {
+                int end = Math.min(start + BATCH_SIZE, insertQueries.size());
+                tx.batch(insertQueries.subList(start, end)).execute();
             }
         });
         return user;
+    }
+
+    @Override
+    public void addSeenMedia(UserId userId, ImdbId imdbId, Instant seenAt) {
+        dsl.insertInto(USER_SEEN_MEDIA)
+                .set(USER_SEEN_MEDIA.USER_ID, userId.value())
+                .set(USER_SEEN_MEDIA.IMDB_ID, imdbId.value())
+                .set(USER_SEEN_MEDIA.SEEN_AT, seenAt.atOffset(ZoneOffset.UTC))
+                .onConflictDoNothing()
+                .execute();
+    }
+
+    @Override
+    public void removeSeenMedia(UserId userId, ImdbId imdbId) {
+        dsl.deleteFrom(USER_SEEN_MEDIA)
+                .where(USER_SEEN_MEDIA.USER_ID.eq(userId.value())
+                        .and(USER_SEEN_MEDIA.IMDB_ID.eq(imdbId.value())))
+                .execute();
+    }
+
+    @Override
+    public void updateLastGenerated(UserId userId, ImdbId imdbId, Instant generatedAt) {
+        dsl.update(USERS)
+                .set(USERS.LAST_GENERATED_IMDB_ID, imdbId.value())
+                .set(USERS.LAST_GENERATED_AT, generatedAt.atOffset(ZoneOffset.UTC))
+                .where(USERS.ID.eq(userId.value()))
+                .execute();
+    }
+
+    @Override
+    public void updateQueryFlavor(UserId userId, QueryFlavor flavor) {
+        dsl.update(USERS)
+                .set(USERS.QUERY_FLAVOR, flavor.name())
+                .where(USERS.ID.eq(userId.value()))
+                .execute();
+    }
+
+    @Override
+    public int updatePasswordHashAndIncrementTokenVersion(UserId userId, String passwordHash) {
+        Integer updated = dsl.update(USERS)
+                .set(USERS.PASSWORD_HASH, passwordHash)
+                .set(USERS.TOKEN_VERSION, USERS.TOKEN_VERSION.plus(1))
+                .where(USERS.ID.eq(userId.value()))
+                .returningResult(USERS.TOKEN_VERSION)
+                .fetchOne(USERS.TOKEN_VERSION);
+        if (updated == null) {
+            throw new IllegalStateException("User not found while updating password: " + userId.value());
+        }
+        return updated;
+    }
+
+    @Override
+    public void incrementTokenVersion(UserId userId) {
+        dsl.update(USERS)
+                .set(USERS.TOKEN_VERSION, USERS.TOKEN_VERSION.plus(1))
+                .where(USERS.ID.eq(userId.value()))
+                .execute();
     }
 
     @Override

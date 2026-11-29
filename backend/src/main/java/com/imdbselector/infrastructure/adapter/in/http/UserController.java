@@ -11,10 +11,13 @@ import com.imdbselector.domain.model.User;
 import com.imdbselector.domain.valueobject.ImdbId;
 import com.imdbselector.domain.valueobject.QueryFlavor;
 import com.imdbselector.domain.valueobject.UserId;
+import com.imdbselector.infrastructure.adapter.in.http.dto.UserDtos;
 import io.javalin.Javalin;
 
+import java.time.Clock;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
+import java.util.Objects;
 
 public final class UserController {
     private final GetUserDetailsUseCase getUserDetails;
@@ -23,7 +26,8 @@ public final class UserController {
     private final DeleteUserUseCase deleteUser;
     private final MarkMediaSeenUseCase markMediaSeen;
     private final UnmarkMediaSeenUseCase unmarkMediaSeen;
-    private final AuthController authController;
+    private final AuthRequestContext authContext;
+    private final Clock clock;
 
     public UserController(
             GetUserDetailsUseCase getUserDetails,
@@ -32,62 +36,64 @@ public final class UserController {
             DeleteUserUseCase deleteUser,
             MarkMediaSeenUseCase markMediaSeen,
             UnmarkMediaSeenUseCase unmarkMediaSeen,
-            AuthController authController
+            AuthRequestContext authContext,
+            Clock clock
     ) {
-        this.getUserDetails = getUserDetails;
-        this.exportUserData = exportUserData;
-        this.updateQueryFlavor = updateQueryFlavor;
-        this.deleteUser = deleteUser;
-        this.markMediaSeen = markMediaSeen;
-        this.unmarkMediaSeen = unmarkMediaSeen;
-        this.authController = authController;
+        this.getUserDetails = Objects.requireNonNull(getUserDetails);
+        this.exportUserData = Objects.requireNonNull(exportUserData);
+        this.updateQueryFlavor = Objects.requireNonNull(updateQueryFlavor);
+        this.deleteUser = Objects.requireNonNull(deleteUser);
+        this.markMediaSeen = Objects.requireNonNull(markMediaSeen);
+        this.unmarkMediaSeen = Objects.requireNonNull(unmarkMediaSeen);
+        this.authContext = Objects.requireNonNull(authContext);
+        this.clock = Objects.requireNonNull(clock);
     }
 
     public void registerRoutes(Javalin app) {
         app.get("/api/users/me", ctx -> {
-            UserId userId = authController.requireAuthenticatedUser(ctx);
-            ctx.json(ApiDtos.UserDetailsResponse.from(getUserDetails.execute(userId)));
+            UserId userId = authContext.requireAuthenticatedUser(ctx);
+            ctx.json(UserDtos.UserDetailsResponse.from(getUserDetails.execute(userId)));
         });
 
         app.patch("/api/users/me/preferences", ctx -> {
-            UserId userId = authController.requireAuthenticatedUser(ctx);
-            ApiDtos.UpdatePreferencesRequest req = ctx.bodyAsClass(ApiDtos.UpdatePreferencesRequest.class);
-            if (req.queryFlavor() == null || req.queryFlavor().isBlank()) {
+            UserId userId = authContext.requireAuthenticatedUser(ctx);
+            UserDtos.UpdatePreferencesRequest req = ctx.bodyAsClass(UserDtos.UpdatePreferencesRequest.class);
+            if (req == null || req.queryFlavor() == null || req.queryFlavor().isBlank()) {
                 throw new IllegalArgumentException("queryFlavor must not be blank");
             }
             QueryFlavor flavor = QueryFlavor.fromString(req.queryFlavor());
             User updated = updateQueryFlavor.execute(userId, flavor);
-            ctx.json(ApiDtos.UserResponse.from(updated));
+            ctx.json(UserDtos.UserResponse.from(updated));
         });
 
         app.get("/api/users/me/export", ctx -> {
-            UserId userId = authController.requireAuthenticatedUser(ctx);
+            UserId userId = authContext.requireAuthenticatedUser(ctx);
             UserExportData exportData = exportUserData.execute(userId);
-            String date = LocalDate.now(ZoneOffset.UTC).toString();
+            String date = LocalDate.now(clock.withZone(ZoneOffset.UTC)).toString();
             ctx.header("Content-Disposition", "attachment; filename=\"cinema-roulette-backup-" + date + ".json\"");
             ctx.header("Cache-Control", "no-store");
-            ctx.json(ApiDtos.UserExportResponse.from(exportData));
+            ctx.json(UserDtos.UserExportResponse.from(exportData));
         });
 
         app.delete("/api/users/me", ctx -> {
-            UserId userId = authController.requireAuthenticatedUser(ctx);
+            UserId userId = authContext.requireAuthenticatedUser(ctx);
             deleteUser.execute(userId);
-            ctx.removeCookie(AuthController.AUTH_COOKIE, "/");
+            authContext.clearAuthCookie(ctx);
             ctx.status(204);
         });
 
         app.post("/api/users/me/seen/{imdbId}", ctx -> {
-            UserId userId = authController.requireAuthenticatedUser(ctx);
+            UserId userId = authContext.requireAuthenticatedUser(ctx);
             ImdbId imdbId = new ImdbId(ctx.pathParam("imdbId"));
             User updated = markMediaSeen.execute(userId, imdbId);
-            ctx.json(ApiDtos.UserResponse.from(updated));
+            ctx.json(UserDtos.UserResponse.from(updated));
         });
 
         app.delete("/api/users/me/seen/{imdbId}", ctx -> {
-            UserId userId = authController.requireAuthenticatedUser(ctx);
+            UserId userId = authContext.requireAuthenticatedUser(ctx);
             ImdbId imdbId = new ImdbId(ctx.pathParam("imdbId"));
             User updated = unmarkMediaSeen.execute(userId, imdbId);
-            ctx.json(ApiDtos.UserResponse.from(updated));
+            ctx.json(UserDtos.UserResponse.from(updated));
         });
     }
 }

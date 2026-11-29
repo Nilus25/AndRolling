@@ -5,7 +5,7 @@ import com.imdbselector.domain.valueobject.UserId;
 import com.imdbselector.domain.valueobject.WatchlistId;
 import org.jooq.DSLContext;
 
-import java.time.OffsetDateTime;
+import java.time.Clock;
 import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Objects;
@@ -14,9 +14,15 @@ import static com.imdbselector.infrastructure.jooq.Tables.WATCHLIST_SUBSCRIPTION
 
 public final class JooqWatchlistSubscriptionRepository implements WatchlistSubscriptionRepository {
     private final DSLContext dsl;
+    private final Clock clock;
 
     public JooqWatchlistSubscriptionRepository(DSLContext dsl) {
+        this(dsl, Clock.systemUTC());
+    }
+
+    public JooqWatchlistSubscriptionRepository(DSLContext dsl, Clock clock) {
         this.dsl = Objects.requireNonNull(dsl);
+        this.clock = Objects.requireNonNull(clock);
     }
 
     @Override
@@ -24,7 +30,7 @@ public final class JooqWatchlistSubscriptionRepository implements WatchlistSubsc
         dsl.insertInto(WATCHLIST_SUBSCRIPTIONS)
                 .set(WATCHLIST_SUBSCRIPTIONS.USER_ID, userId.value())
                 .set(WATCHLIST_SUBSCRIPTIONS.WATCHLIST_ID, watchlistId.value())
-                .set(WATCHLIST_SUBSCRIPTIONS.SUBSCRIBED_AT, OffsetDateTime.now(ZoneOffset.UTC))
+                .set(WATCHLIST_SUBSCRIPTIONS.SUBSCRIBED_AT, clock.instant().atOffset(ZoneOffset.UTC))
                 .onConflictDoNothing()
                 .execute();
     }

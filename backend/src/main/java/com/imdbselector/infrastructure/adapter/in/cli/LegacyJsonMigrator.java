@@ -2,6 +2,7 @@ package com.imdbselector.infrastructure.adapter.in.cli;
 
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.imdbselector.application.port.out.LegacyMigrationUserReader;
 import com.imdbselector.application.port.out.MediaItemRepository;
 import com.imdbselector.application.port.out.PasswordHasherPort;
 import com.imdbselector.application.port.out.TransactionPort;
@@ -36,9 +37,11 @@ import java.nio.charset.MalformedInputException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Clock;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
@@ -61,12 +64,16 @@ public final class LegacyJsonMigrator {
             DatabaseConfig.migrate(ds);
             JooqTransactionManager txManager = new JooqTransactionManager(ds);
             DSLContext dsl = DatabaseConfig.createDsl(txManager);
+            Clock clock = Clock.systemUTC();
+            JooqUserRepository userRepo = new JooqUserRepository(dsl, clock);
             LegacyJsonMigrator migrator = new LegacyJsonMigrator(
-                    new JooqMediaItemRepository(dsl),
+                    new JooqMediaItemRepository(dsl, clock),
                     new JooqWatchlistRepository(dsl),
-                    new JooqUserRepository(dsl),
+                    userRepo,
+                    userRepo,
                     new BcryptPasswordHasher(),
-                    txManager
+                    txManager,
+                    clock
             );
             migrator.migrate(options.dataRoot(), options.ownerUsername(), options.defaultPassword());
         }
@@ -75,21 +82,27 @@ public final class LegacyJsonMigrator {
     private final MediaItemRepository mediaRepo;
     private final WatchlistRepository watchlistRepo;
     private final UserRepository userRepo;
+    private final LegacyMigrationUserReader userReader;
     private final PasswordHasherPort passwordHasher;
     private final TransactionPort transactionPort;
+    private final Clock clock;
 
     public LegacyJsonMigrator(
             MediaItemRepository mediaRepo,
             WatchlistRepository watchlistRepo,
             UserRepository userRepo,
+            LegacyMigrationUserReader userReader,
             PasswordHasherPort passwordHasher,
-            TransactionPort transactionPort
+            TransactionPort transactionPort,
+            Clock clock
     ) {
-        this.mediaRepo = mediaRepo;
-        this.watchlistRepo = watchlistRepo;
-        this.userRepo = userRepo;
-        this.passwordHasher = passwordHasher;
-        this.transactionPort = transactionPort;
+        this.mediaRepo = Objects.requireNonNull(mediaRepo);
+        this.watchlistRepo = Objects.requireNonNull(watchlistRepo);
+        this.userRepo = Objects.requireNonNull(userRepo);
+        this.userReader = Objects.requireNonNull(userReader);
+        this.passwordHasher = Objects.requireNonNull(passwordHasher);
+        this.transactionPort = Objects.requireNonNull(transactionPort);
+        this.clock = Objects.requireNonNull(clock);
     }
 
     public void migrate(Path dataRoot, String ownerUsername, String defaultPassword) throws IOException {
@@ -133,8 +146,9 @@ public final class LegacyJsonMigrator {
             for (MediaItem seen : seenItems) {
                 user.markAsSeen(seen.imdbId());
             }
+            Instant now = clock.instant();
             if (lastGenerated != null) {
-                user.recordGenerated(lastGenerated.imdbId(), Instant.now());
+                user.recordGenerated(lastGenerated.imdbId(), now);
             }
             userRepo.save(user);
             log.info("Migrated user '{}' ({} seen items)", user.name(), seenItems.size());
@@ -142,12 +156,12 @@ public final class LegacyJsonMigrator {
     }
 
     private User registerWithInitialPassword(String username, String defaultPassword) {
-        if (defaultPassword == null || defaultPassword.length() < 6
+        if (defaultPassword == null || defaultPassword.length() < 8
                 || defaultPassword.getBytes(StandardCharsets.UTF_8).length > 72) {
             throw new IllegalArgumentException(
-                    "Provide MIGRATE_DEFAULT_PASSWORD or --password (6-72 bytes) for migrated user: " + username);
+                    "Provide MIGRATE_DEFAULT_PASSWORD or --password (8-72 bytes) for migrated user: " + username);
         }
-        return User.register(username, passwordHasher.hash(defaultPassword));
+        return User.register(username, passwordHasher.hash(defaultPassword), clock.instant());
     }
 
     private User resolveWatchlistOwner(String ownerUsername) {
@@ -155,7 +169,7 @@ public final class LegacyJsonMigrator {
             return userRepo.findByName(ownerUsername.trim())
                     .orElseThrow(() -> new IllegalArgumentException("Watchlist owner user not found: " + ownerUsername));
         }
-        List<User> allUsers = userRepo.findAll();
+        List<User> allUsers = userReader.findAll();
         if (allUsers.size() == 1) {
             return allUsers.get(0);
         }
@@ -174,12 +188,13 @@ public final class LegacyJsonMigrator {
 
         transactionPort.inTransaction(() -> {
             mediaRepo.upsertAll(items);
+            Instant now = clock.instant();
             Watchlist watchlist = watchlistRepo.findByOwnerAndName(owner.id(), watchlistName)
                     .map(existing -> {
-                        existing.replaceItems(ids, Instant.now());
+                        existing.replaceItems(ids, now);
                         return existing;
                     })
-                    .orElseGet(() -> Watchlist.create(owner.id(), watchlistName, ids));
+                    .orElseGet(() -> Watchlist.create(owner.id(), watchlistName, ids, now));
             watchlistRepo.save(watchlist);
             log.info("Migrated watchlist '{}' for owner '{}' ({} items)", watchlist.name(), owner.name(), ids.size());
         });
@@ -234,13 +249,25 @@ public final class LegacyJsonMigrator {
     }
 
     private static ReleaseYear parseYear(String raw) {
-        if (raw == null || raw.isBlank()) return null;
-        try { return new ReleaseYear(Integer.parseInt(raw.trim())); } catch (IllegalArgumentException e) { return null; }
+        if (raw == null || raw.isBlank()) {
+            return null;
+        }
+        try {
+            return new ReleaseYear(Integer.parseInt(raw.trim()));
+        } catch (IllegalArgumentException e) {
+            return null;
+        }
     }
 
     private static Rating parseRating(String raw) {
-        if (raw == null || raw.isBlank()) return null;
-        try { return Rating.of(raw); } catch (IllegalArgumentException e) { return null; }
+        if (raw == null || raw.isBlank()) {
+            return null;
+        }
+        try {
+            return Rating.of(raw);
+        } catch (IllegalArgumentException e) {
+            return null;
+        }
     }
 
     private record CliOptions(Path dataRoot, String ownerUsername, String defaultPassword) {

@@ -5,7 +5,7 @@ import com.imdbselector.application.port.out.TransactionPort;
 import com.imdbselector.application.port.out.UserRepository;
 import com.imdbselector.application.port.out.WatchlistRepository;
 import com.imdbselector.application.port.out.WatchlistSubscriptionRepository;
-import com.imdbselector.domain.exception.ForbiddenException;
+import com.imdbselector.application.usecase.watchlist.WatchlistAccess;
 import com.imdbselector.domain.exception.ResourceNotFoundException;
 import com.imdbselector.domain.model.CinemaRoulette;
 import com.imdbselector.domain.model.MediaItem;
@@ -17,6 +17,7 @@ import com.imdbselector.domain.valueobject.UserId;
 import com.imdbselector.domain.valueobject.WatchlistId;
 
 import java.time.Clock;
+import java.time.Instant;
 import java.util.List;
 import java.util.Objects;
 
@@ -55,13 +56,8 @@ public final class SelectRandomMediaUseCase {
 
     public SelectionResult executeWithReel(WatchlistId watchlistId, UserId actorId, FilterCriteria criteria) {
         return transactionPort.inTransaction(() -> {
-            Watchlist watchlist = watchlistRepository.findById(watchlistId)
-                    .orElseThrow(() -> new ResourceNotFoundException("Watchlist not found: " + watchlistId.value()));
-
-            boolean subscribed = subscriptionRepository.isSubscribed(actorId, watchlistId);
-            if (!watchlist.canBeViewedBy(actorId, subscribed)) {
-                throw new ForbiddenException("You do not have access to this watchlist");
-            }
+            Watchlist watchlist = WatchlistAccess.findViewableOrThrow(
+                    watchlistRepository, subscriptionRepository, actorId, watchlistId);
 
             User user = userRepository.findById(actorId)
                     .orElseThrow(() -> new ResourceNotFoundException("User not found: " + actorId.value()));
@@ -76,8 +72,9 @@ public final class SelectRandomMediaUseCase {
             MediaItem picked = roulette.spin(filtered, mode);
             List<MediaItem> reelCandidates = roulette.sampleReelCandidates(
                     filtered, mode, picked.imdbId(), DEFAULT_REEL_SAMPLE_SIZE);
-            user.recordGenerated(picked.imdbId(), clock.instant());
-            userRepository.save(user);
+            Instant now = clock.instant();
+            user.recordGenerated(picked.imdbId(), now);
+            userRepository.updateLastGenerated(actorId, picked.imdbId(), now);
             return new SelectionResult(picked, reelCandidates);
         });
     }

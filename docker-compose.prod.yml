@@ -1,5 +1,6 @@
 services:
   postgres:
+    restart: unless-stopped
     ports: !reset []
     environment:
       POSTGRES_DB: imdbselector
@@ -7,10 +8,12 @@ services:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}
 
   backend:
+    restart: unless-stopped
     ports: !reset []
     environment:
       APP_ENV: prod
       COOKIE_SECURE: "true"
+      TRUST_PROXY: "true"
       DB_URL: jdbc:postgresql://postgres:5432/imdbselector
       DB_USER: ${POSTGRES_USER:-imdb}
       DB_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}
@@ -18,6 +21,7 @@ services:
       CORS_ORIGIN: ${CORS_ORIGIN:?CORS_ORIGIN is required}
 
   frontend:
+    restart: unless-stopped
     ports: !reset []
 
   caddy:

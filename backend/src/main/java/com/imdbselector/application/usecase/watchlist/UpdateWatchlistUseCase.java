@@ -7,7 +7,6 @@ import com.imdbselector.application.port.out.UserRepository;
 import com.imdbselector.application.port.out.WatchlistRepository;
 import com.imdbselector.domain.exception.ResourceNotFoundException;
 import com.imdbselector.domain.model.MediaItem;
-import com.imdbselector.domain.model.User;
 import com.imdbselector.domain.model.Watchlist;
 import com.imdbselector.domain.valueobject.ImdbId;
 import com.imdbselector.domain.valueobject.UserId;
@@ -15,6 +14,7 @@ import com.imdbselector.domain.valueobject.WatchlistId;
 
 import java.io.InputStream;
 import java.time.Clock;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -67,34 +67,45 @@ public final class UpdateWatchlistUseCase {
             Watchlist watchlist = WatchlistAccess.findOwnedOrThrow(watchlistRepository, actorId, watchlistId);
             Set<ImdbId> currentIds = new LinkedHashSet<>(watchlist.mediaItemIds());
 
-            List<ImdbId> finalIds = new ArrayList<>();
-            for (ImdbId existingId : watchlist.mediaItemIds()) {
-                if (incomingIds.contains(existingId) || safeKeep.contains(existingId)) {
-                    finalIds.add(existingId);
-                }
-            }
-            for (ImdbId incomingId : incomingIds) {
-                if (!currentIds.contains(incomingId) && !safeExclude.contains(incomingId)) {
-                    finalIds.add(incomingId);
-                }
-            }
+            List<ImdbId> finalIds = mergeIds(watchlist.mediaItemIds(), currentIds, incomingIds, safeExclude, safeKeep);
+            Instant now = clock.instant();
 
             mediaItemRepository.upsertAll(parsed);
-            watchlist.replaceItems(finalIds, clock.instant());
+            watchlist.replaceItems(finalIds, now);
             Watchlist saved = watchlistRepository.save(watchlist);
 
             if (!safeMarkSeen.isEmpty()) {
-                User user = userRepository.findById(actorId)
+                userRepository.findById(actorId)
                         .orElseThrow(() -> new ResourceNotFoundException("User not found: " + actorId.value()));
                 for (ImdbId seenId : safeMarkSeen) {
                     if (incomingIds.contains(seenId) || currentIds.contains(seenId)) {
-                        user.markAsSeen(seenId);
+                        userRepository.addSeenMedia(actorId, seenId, now);
                     }
                 }
-                userRepository.save(user);
             }
 
             return saved;
         });
+    }
+
+    private static List<ImdbId> mergeIds(
+            List<ImdbId> currentOrder,
+            Set<ImdbId> currentIds,
+            Set<ImdbId> incomingIds,
+            Set<ImdbId> excludeAddedIds,
+            Set<ImdbId> keepRemovedIds
+    ) {
+        List<ImdbId> finalIds = new ArrayList<>();
+        for (ImdbId existingId : currentOrder) {
+            if (incomingIds.contains(existingId) || keepRemovedIds.contains(existingId)) {
+                finalIds.add(existingId);
+            }
+        }
+        for (ImdbId incomingId : incomingIds) {
+            if (!currentIds.contains(incomingId) && !excludeAddedIds.contains(incomingId)) {
+                finalIds.add(incomingId);
+            }
+        }
+        return finalIds;
     }
 }

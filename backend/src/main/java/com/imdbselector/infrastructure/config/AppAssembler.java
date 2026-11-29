@@ -6,6 +6,7 @@ import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 import com.imdbselector.application.usecase.auth.AuthenticateTokenUseCase;
 import com.imdbselector.application.usecase.auth.ChangePasswordUseCase;
 import com.imdbselector.application.usecase.auth.LoginUserUseCase;
+import com.imdbselector.application.usecase.auth.LogoutUserUseCase;
 import com.imdbselector.application.usecase.auth.RegisterUserUseCase;
 import com.imdbselector.application.usecase.selection.SelectRandomMediaUseCase;
 import com.imdbselector.application.usecase.user.DeleteUserUseCase;
@@ -26,12 +27,15 @@ import com.imdbselector.application.usecase.watchlist.UnsubscribeWatchlistUseCas
 import com.imdbselector.application.usecase.watchlist.UpdateWatchlistUseCase;
 import com.imdbselector.domain.model.CinemaRoulette;
 import com.imdbselector.infrastructure.adapter.in.http.AuthController;
+import com.imdbselector.infrastructure.adapter.in.http.AuthRequestContext;
 import com.imdbselector.infrastructure.adapter.in.http.HttpObservability;
 import com.imdbselector.infrastructure.adapter.in.http.RateLimitFilter;
 import com.imdbselector.infrastructure.adapter.in.http.SecurityHeaders;
 import com.imdbselector.infrastructure.adapter.in.http.SelectionController;
 import com.imdbselector.infrastructure.adapter.in.http.UserController;
-import com.imdbselector.infrastructure.adapter.in.http.WatchlistController;
+import com.imdbselector.infrastructure.adapter.in.http.WatchlistBrowseController;
+import com.imdbselector.infrastructure.adapter.in.http.WatchlistCrudController;
+import com.imdbselector.infrastructure.adapter.in.http.WatchlistSharingController;
 import com.imdbselector.infrastructure.adapter.out.csv.OpenCsvWatchlistParser;
 import com.imdbselector.infrastructure.adapter.out.persistence.DatabaseConfig;
 import com.imdbselector.infrastructure.adapter.out.persistence.JooqMediaItemRepository;
@@ -43,12 +47,14 @@ import com.imdbselector.infrastructure.adapter.out.security.BcryptPasswordHasher
 import com.imdbselector.infrastructure.adapter.out.security.JwtTokenAdapter;
 import com.zaxxer.hikari.HikariDataSource;
 import io.javalin.Javalin;
+import io.javalin.config.SizeUnit;
 import io.javalin.json.JavalinJackson;
 import org.jooq.DSLContext;
 
 import java.time.Clock;
 import java.time.Duration;
 import java.util.Map;
+import java.util.Objects;
 
 /**
  * Manual dependency injection root wiring Domain, Application UseCases, and Infrastructure adapters.
@@ -58,48 +64,70 @@ public final class AppAssembler implements AutoCloseable {
     private final Javalin javalin;
 
     public AppAssembler(String jdbcUrl, String dbUser, String dbPassword, String allowedOrigin) {
-        SecuritySettings settings = SecuritySettings.fromEnv(System.getenv(), allowedOrigin);
+        this(jdbcUrl, dbUser, dbPassword, SecuritySettings.fromEnv(System.getenv(), allowedOrigin));
+    }
+
+    public AppAssembler(String jdbcUrl, String dbUser, String dbPassword, SecuritySettings settings) {
+        Objects.requireNonNull(settings, "settings must not be null");
         this.dataSource = DatabaseConfig.createDataSource(jdbcUrl, dbUser, dbPassword);
         DatabaseConfig.migrate(this.dataSource);
+
         JooqTransactionManager txManager = new JooqTransactionManager(this.dataSource);
         DSLContext dsl = DatabaseConfig.createDsl(txManager);
+        Clock clock = Clock.systemUTC();
 
-        JooqMediaItemRepository mediaRepo = new JooqMediaItemRepository(dsl);
-        JooqUserRepository userRepo = new JooqUserRepository(dsl);
+        UseCases useCases = createUseCases(dsl, txManager, settings, clock);
+        this.javalin = configureHttpServer(dsl, settings, clock, useCases);
+    }
+
+    private static UseCases createUseCases(
+            DSLContext dsl,
+            JooqTransactionManager txManager,
+            SecuritySettings settings,
+            Clock clock
+    ) {
+        JooqMediaItemRepository mediaRepo = new JooqMediaItemRepository(dsl, clock);
+        JooqUserRepository userRepo = new JooqUserRepository(dsl, clock);
         JooqWatchlistRepository watchlistRepo = new JooqWatchlistRepository(dsl);
-        JooqWatchlistSubscriptionRepository subscriptionRepo = new JooqWatchlistSubscriptionRepository(dsl);
+        JooqWatchlistSubscriptionRepository subscriptionRepo = new JooqWatchlistSubscriptionRepository(dsl, clock);
         OpenCsvWatchlistParser csvParser = new OpenCsvWatchlistParser();
 
-        Clock clock = Clock.systemUTC();
         BcryptPasswordHasher passwordHasher = new BcryptPasswordHasher();
         JwtTokenAdapter tokenPort = new JwtTokenAdapter(settings.jwtSecret(), clock, Duration.ofDays(14));
         CinemaRoulette roulette = new CinemaRoulette();
 
-        RegisterUserUseCase registerUser = new RegisterUserUseCase(userRepo, passwordHasher, tokenPort, txManager);
-        LoginUserUseCase loginUser = new LoginUserUseCase(userRepo, passwordHasher, tokenPort);
-        AuthenticateTokenUseCase authenticateToken = new AuthenticateTokenUseCase(tokenPort);
-        ChangePasswordUseCase changePassword = new ChangePasswordUseCase(userRepo, passwordHasher, tokenPort);
-        GetUserDetailsUseCase getUserDetails = new GetUserDetailsUseCase(userRepo, mediaRepo);
-        ExportUserDataUseCase exportUserData = new ExportUserDataUseCase(
-                userRepo, watchlistRepo, subscriptionRepo, mediaRepo, clock);
-        UpdateQueryFlavorUseCase updateQueryFlavor = new UpdateQueryFlavorUseCase(userRepo);
-        DeleteUserUseCase deleteUser = new DeleteUserUseCase(userRepo, watchlistRepo, subscriptionRepo, txManager);
-        MarkMediaSeenUseCase markMediaSeen = new MarkMediaSeenUseCase(userRepo);
-        UnmarkMediaSeenUseCase unmarkMediaSeen = new UnmarkMediaSeenUseCase(userRepo);
+        return new UseCases(
+                new RegisterUserUseCase(userRepo, passwordHasher, tokenPort, txManager, clock),
+                new LoginUserUseCase(userRepo, passwordHasher, tokenPort),
+                new LogoutUserUseCase(userRepo),
+                new AuthenticateTokenUseCase(tokenPort, userRepo),
+                new ChangePasswordUseCase(userRepo, passwordHasher, tokenPort, txManager),
+                new GetUserDetailsUseCase(userRepo, mediaRepo),
+                new ExportUserDataUseCase(userRepo, watchlistRepo, subscriptionRepo, mediaRepo, clock),
+                new UpdateQueryFlavorUseCase(userRepo, txManager),
+                new DeleteUserUseCase(userRepo, watchlistRepo, subscriptionRepo, txManager),
+                new MarkMediaSeenUseCase(userRepo, mediaRepo, txManager, clock),
+                new UnmarkMediaSeenUseCase(userRepo, txManager),
+                new ImportWatchlistUseCase(watchlistRepo, mediaRepo, csvParser, txManager, clock),
+                new PreviewWatchlistUpdateUseCase(watchlistRepo, mediaRepo, csvParser),
+                new UpdateWatchlistUseCase(watchlistRepo, mediaRepo, userRepo, csvParser, txManager, clock),
+                new DeleteWatchlistUseCase(watchlistRepo, subscriptionRepo, txManager),
+                new ChangeWatchlistVisibilityUseCase(watchlistRepo, txManager, clock),
+                new ListAccessibleWatchlistsUseCase(watchlistRepo, subscriptionRepo, userRepo),
+                new ListPublicWatchlistsUseCase(watchlistRepo, userRepo),
+                new GetWatchlistItemsUseCase(watchlistRepo, subscriptionRepo, mediaRepo, userRepo),
+                new SubscribeWatchlistUseCase(watchlistRepo, subscriptionRepo),
+                new UnsubscribeWatchlistUseCase(subscriptionRepo),
+                new SelectRandomMediaUseCase(watchlistRepo, subscriptionRepo, mediaRepo, userRepo, txManager, roulette, clock)
+        );
+    }
 
-        ImportWatchlistUseCase importWatchlist = new ImportWatchlistUseCase(watchlistRepo, mediaRepo, csvParser, txManager);
-        PreviewWatchlistUpdateUseCase previewWatchlistUpdate = new PreviewWatchlistUpdateUseCase(watchlistRepo, mediaRepo, csvParser);
-        UpdateWatchlistUseCase updateWatchlist = new UpdateWatchlistUseCase(watchlistRepo, mediaRepo, userRepo, csvParser, txManager, clock);
-        DeleteWatchlistUseCase deleteWatchlist = new DeleteWatchlistUseCase(watchlistRepo, subscriptionRepo, txManager);
-        ChangeWatchlistVisibilityUseCase changeVisibility = new ChangeWatchlistVisibilityUseCase(watchlistRepo, clock);
-        ListAccessibleWatchlistsUseCase listAccessible = new ListAccessibleWatchlistsUseCase(watchlistRepo, subscriptionRepo, userRepo);
-        ListPublicWatchlistsUseCase listPublic = new ListPublicWatchlistsUseCase(watchlistRepo, userRepo);
-        GetWatchlistItemsUseCase getWatchlistItems = new GetWatchlistItemsUseCase(watchlistRepo, subscriptionRepo, mediaRepo, userRepo);
-        SubscribeWatchlistUseCase subscribeWatchlist = new SubscribeWatchlistUseCase(watchlistRepo, subscriptionRepo);
-        UnsubscribeWatchlistUseCase unsubscribeWatchlist = new UnsubscribeWatchlistUseCase(subscriptionRepo);
-        SelectRandomMediaUseCase selectRandomMedia = new SelectRandomMediaUseCase(
-                watchlistRepo, subscriptionRepo, mediaRepo, userRepo, txManager, roulette, clock);
-
+    private static Javalin configureHttpServer(
+            DSLContext dsl,
+            SecuritySettings settings,
+            Clock clock,
+            UseCases useCases
+    ) {
         ObjectMapper mapper = new ObjectMapper()
                 .registerModule(new JavaTimeModule())
                 .disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS);
@@ -107,6 +135,8 @@ public final class AppAssembler implements AutoCloseable {
         Javalin app = Javalin.create(config -> {
             config.http.defaultContentType = "application/json";
             config.http.maxRequestSize = settings.maxUploadBytes();
+            config.jetty.multipartConfig.maxFileSize(settings.maxUploadBytes(), SizeUnit.BYTES);
+            config.jetty.multipartConfig.maxTotalRequestSize(settings.maxUploadBytes(), SizeUnit.BYTES);
             config.jsonMapper(new JavalinJackson(mapper, false));
             config.bundledPlugins.enableCors(cors -> cors.addRule(rule -> {
                 rule.allowCredentials = true;
@@ -120,38 +150,66 @@ public final class AppAssembler implements AutoCloseable {
 
         HttpObservability.register(app);
         SecurityHeaders.register(app);
-        RateLimitFilter authRateLimiter = new RateLimitFilter(10, Duration.ofMinutes(1), clock);
+
+        RateLimitFilter authRateLimiter = new RateLimitFilter(
+                10, Duration.ofMinutes(1), clock, settings.trustProxy(), RateLimitFilter.DEFAULT_MAX_TRACKED_KEYS);
         authRateLimiter.register(app, "/api/auth/login", "/api/auth/register", "/api/auth/password");
-        app.get("/api/health", ctx -> ctx.json(Map.of("status", "UP")));
 
-        AuthController authController = new AuthController(
-                registerUser, loginUser, authenticateToken, changePassword, getUserDetails, settings.cookieSecure());
-        authController.registerRoutes(app);
+        RateLimitFilter subscribeRateLimiter = new RateLimitFilter(
+                20, Duration.ofMinutes(1), clock, settings.trustProxy(), RateLimitFilter.DEFAULT_MAX_TRACKED_KEYS);
+        subscribeRateLimiter.register(app, "/api/watchlists/subscribe");
+
+        app.get("/api/health", ctx -> {
+            try {
+                dsl.selectOne().queryTimeout(2).execute();
+                ctx.json(Map.of("status", "UP", "db", "UP"));
+            } catch (RuntimeException ex) {
+                ctx.status(503).json(Map.of("status", "DOWN", "db", "DOWN"));
+            }
+        });
+
+        AuthRequestContext authContext = new AuthRequestContext(useCases.authenticateToken(), settings.cookieSecure());
+        new AuthController(
+                useCases.registerUser(),
+                useCases.loginUser(),
+                useCases.logoutUser(),
+                useCases.changePassword(),
+                useCases.getUserDetails(),
+                authContext
+        ).registerRoutes(app);
         new UserController(
-                getUserDetails,
-                exportUserData,
-                updateQueryFlavor,
-                deleteUser,
-                markMediaSeen,
-                unmarkMediaSeen,
-                authController
+                useCases.getUserDetails(),
+                useCases.exportUserData(),
+                useCases.updateQueryFlavor(),
+                useCases.deleteUser(),
+                useCases.markMediaSeen(),
+                useCases.unmarkMediaSeen(),
+                authContext,
+                clock
         ).registerRoutes(app);
-        new WatchlistController(
-                importWatchlist,
-                previewWatchlistUpdate,
-                updateWatchlist,
-                deleteWatchlist,
-                changeVisibility,
-                listAccessible,
-                listPublic,
-                getWatchlistItems,
-                subscribeWatchlist,
-                unsubscribeWatchlist,
-                authController
+        new WatchlistCrudController(
+                useCases.importWatchlist(),
+                useCases.previewWatchlistUpdate(),
+                useCases.updateWatchlist(),
+                useCases.deleteWatchlist(),
+                authContext,
+                settings.maxUploadBytes()
         ).registerRoutes(app);
-        new SelectionController(selectRandomMedia, authController).registerRoutes(app);
+        new WatchlistSharingController(
+                useCases.changeVisibility(),
+                useCases.subscribeWatchlist(),
+                useCases.unsubscribeWatchlist(),
+                authContext
+        ).registerRoutes(app);
+        new WatchlistBrowseController(
+                useCases.listAccessible(),
+                useCases.listPublic(),
+                useCases.getWatchlistItems(),
+                authContext
+        ).registerRoutes(app);
+        new SelectionController(useCases.selectRandomMedia(), authContext).registerRoutes(app);
 
-        this.javalin = app;
+        return app;
     }
 
     public Javalin javalin() {
@@ -162,5 +220,31 @@ public final class AppAssembler implements AutoCloseable {
     public void close() {
         javalin.stop();
         dataSource.close();
+    }
+
+    private record UseCases(
+            RegisterUserUseCase registerUser,
+            LoginUserUseCase loginUser,
+            LogoutUserUseCase logoutUser,
+            AuthenticateTokenUseCase authenticateToken,
+            ChangePasswordUseCase changePassword,
+            GetUserDetailsUseCase getUserDetails,
+            ExportUserDataUseCase exportUserData,
+            UpdateQueryFlavorUseCase updateQueryFlavor,
+            DeleteUserUseCase deleteUser,
+            MarkMediaSeenUseCase markMediaSeen,
+            UnmarkMediaSeenUseCase unmarkMediaSeen,
+            ImportWatchlistUseCase importWatchlist,
+            PreviewWatchlistUpdateUseCase previewWatchlistUpdate,
+            UpdateWatchlistUseCase updateWatchlist,
+            DeleteWatchlistUseCase deleteWatchlist,
+            ChangeWatchlistVisibilityUseCase changeVisibility,
+            ListAccessibleWatchlistsUseCase listAccessible,
+            ListPublicWatchlistsUseCase listPublic,
+            GetWatchlistItemsUseCase getWatchlistItems,
+            SubscribeWatchlistUseCase subscribeWatchlist,
+            UnsubscribeWatchlistUseCase unsubscribeWatchlist,
+            SelectRandomMediaUseCase selectRandomMedia
+    ) {
     }
 }

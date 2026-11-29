@@ -22,6 +22,7 @@ public final class User {
     private Instant lastGeneratedAt;
     private final Instant createdAt;
     private QueryFlavor queryFlavor;
+    private int tokenVersion;
 
     public User(
             UserId id,
@@ -32,7 +33,7 @@ public final class User {
             Instant lastGeneratedAt,
             Instant createdAt
     ) {
-        this(id, name, passwordHash, seenMediaIds, lastGeneratedImdbId, lastGeneratedAt, createdAt, QueryFlavor.NETFLIX_AND_CHILL);
+        this(id, name, passwordHash, seenMediaIds, lastGeneratedImdbId, lastGeneratedAt, createdAt, QueryFlavor.NETFLIX_AND_CHILL, 0);
     }
 
     public User(
@@ -45,9 +46,26 @@ public final class User {
             Instant createdAt,
             QueryFlavor queryFlavor
     ) {
+        this(id, name, passwordHash, seenMediaIds, lastGeneratedImdbId, lastGeneratedAt, createdAt, queryFlavor, 0);
+    }
+
+    public User(
+            UserId id,
+            String name,
+            String passwordHash,
+            Set<ImdbId> seenMediaIds,
+            ImdbId lastGeneratedImdbId,
+            Instant lastGeneratedAt,
+            Instant createdAt,
+            QueryFlavor queryFlavor,
+            int tokenVersion
+    ) {
         this.id = Objects.requireNonNull(id, "id must not be null");
         if (name == null || name.isBlank()) {
             throw new IllegalArgumentException("Username must not be blank");
+        }
+        if (tokenVersion < 0) {
+            throw new IllegalArgumentException("tokenVersion must not be negative");
         }
         this.name = name.trim();
         this.passwordHash = passwordHash;
@@ -56,17 +74,22 @@ public final class User {
         this.lastGeneratedAt = lastGeneratedAt;
         this.createdAt = createdAt == null ? Instant.now() : createdAt;
         this.queryFlavor = queryFlavor == null ? QueryFlavor.NETFLIX_AND_CHILL : queryFlavor;
+        this.tokenVersion = tokenVersion;
     }
 
     public static User create(String name) {
-        return new User(UserId.random(), name, null, Set.of(), null, null, Instant.now(), QueryFlavor.NETFLIX_AND_CHILL);
+        return new User(UserId.random(), name, null, Set.of(), null, null, Instant.now(), QueryFlavor.NETFLIX_AND_CHILL, 0);
     }
 
     public static User register(String name, String passwordHash) {
+        return register(name, passwordHash, Instant.now());
+    }
+
+    public static User register(String name, String passwordHash, Instant createdAt) {
         if (passwordHash == null || passwordHash.isBlank()) {
             throw new IllegalArgumentException("passwordHash must not be blank");
         }
-        return new User(UserId.random(), name, passwordHash, Set.of(), null, null, Instant.now(), QueryFlavor.NETFLIX_AND_CHILL);
+        return new User(UserId.random(), name, passwordHash, Set.of(), null, null, createdAt, QueryFlavor.NETFLIX_AND_CHILL, 0);
     }
 
     public void markAsSeen(ImdbId imdbId) {
@@ -93,6 +116,10 @@ public final class User {
 
     public void changeQueryFlavor(QueryFlavor queryFlavor) {
         this.queryFlavor = Objects.requireNonNull(queryFlavor, "queryFlavor must not be null");
+    }
+
+    public void incrementTokenVersion() {
+        this.tokenVersion++;
     }
 
     public boolean hasSeen(ImdbId imdbId) {
@@ -133,5 +160,9 @@ public final class User {
 
     public QueryFlavor queryFlavor() {
         return queryFlavor;
+    }
+
+    public int tokenVersion() {
+        return tokenVersion;
     }
 }

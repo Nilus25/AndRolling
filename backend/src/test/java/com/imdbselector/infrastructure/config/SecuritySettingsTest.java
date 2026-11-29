@@ -38,6 +38,7 @@ class SecuritySettingsTest {
 
         assertThat(settings.prod()).isTrue();
         assertThat(settings.cookieSecure()).isTrue();
+        assertThat(settings.trustProxy()).isTrue();
         assertThat(settings.corsOrigin()).isEqualTo("https://roulette.example.com");
     }
 
@@ -47,6 +48,13 @@ class SecuritySettingsTest {
 
         assertThat(settings.prod()).isFalse();
         assertThat(settings.cookieSecure()).isFalse();
+        assertThat(settings.trustProxy()).isFalse();
         assertThat(settings.jwtSecret()).isEqualTo(SecuritySettings.DEV_FALLBACK_SECRET);
+    }
+
+    @Test
+    void honorsExplicitTrustProxyOverride() {
+        SecuritySettings settings = SecuritySettings.fromEnv(Map.of("TRUST_PROXY", "true"), null);
+        assertThat(settings.trustProxy()).isTrue();
     }
 }
