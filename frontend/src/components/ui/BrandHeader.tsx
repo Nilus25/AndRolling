@@ -20,7 +20,7 @@ export function BrandHeader({ compact = false }: BrandHeaderProps) {
             compact ? 'text-2xl sm:text-3xl' : 'text-2xl'
           }`}
         >
-          Cinema Roulette
+          AndRolling
         </h1>
         <p className="text-xs font-semibold text-[#FF8DC7]">
           Spin your watchlist. Watch something already.

@@ -1,4 +1,4 @@
-# Cinema Roulette — Frontend
+# AndRolling — Frontend
 
 React 19 + TypeScript + Vite + Tailwind CSS v4 SPA for IMDBSelector.
 

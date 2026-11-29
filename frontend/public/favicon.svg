@@ -1,11 +1,16 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
   <rect width="64" height="64" rx="14" fill="#090118" />
   <rect x="2" y="2" width="60" height="60" rx="12" stroke="#B5179E" stroke-width="2.5" />
-  <circle cx="32" cy="32" r="22" stroke="#39FF14" stroke-width="4" />
-  <circle cx="32" cy="32" r="5" fill="#39FF14" />
-  <circle cx="32" cy="18.5" r="3.4" fill="#FF1E8A" />
-  <circle cx="44.8" cy="27.8" r="3.4" fill="#FF1E8A" />
-  <circle cx="39.9" cy="42.9" r="3.4" fill="#FF1E8A" />
-  <circle cx="24.1" cy="42.9" r="3.4" fill="#FF1E8A" />
-  <circle cx="19.2" cy="27.8" r="3.4" fill="#FF1E8A" />
+  <g transform="rotate(-12 32 32)">
+    <rect x="11" y="16" width="42" height="32" rx="4" fill="#13052B" stroke="#39FF14" stroke-width="2.8" />
+    <rect x="15" y="19" width="5" height="3.5" rx="1" fill="#FF1E8A" />
+    <rect x="24" y="19" width="5" height="3.5" rx="1" fill="#FF1E8A" />
+    <rect x="33" y="19" width="5" height="3.5" rx="1" fill="#FF1E8A" />
+    <rect x="42" y="19" width="5" height="3.5" rx="1" fill="#FF1E8A" />
+    <rect x="15" y="41.5" width="5" height="3.5" rx="1" fill="#FF1E8A" />
+    <rect x="24" y="41.5" width="5" height="3.5" rx="1" fill="#FF1E8A" />
+    <rect x="33" y="41.5" width="5" height="3.5" rx="1" fill="#FF1E8A" />
+    <rect x="42" y="41.5" width="5" height="3.5" rx="1" fill="#FF1E8A" />
+    <polygon points="27,25.5 27,38.5 39,32" fill="#39FF14" />
+  </g>
 </svg>
