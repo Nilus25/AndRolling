@@ -59,7 +59,6 @@ export function WatchlistBrowser({
   onToggleSeen,
 }: WatchlistBrowserProps) {
   const [sortMenuOpen, setSortMenuOpen] = useState(false);
-  const [searchOpen, setSearchOpen] = useState(false);
   const [atBottom, setAtBottom] = useState(false);
   const menuRef = useRef<HTMLDivElement | null>(null);
   const scrollParentRef = useRef<HTMLDivElement | null>(null);
@@ -127,7 +126,7 @@ export function WatchlistBrowser({
 
   return (
     <section className="neo-panel-orange p-4 space-y-3">
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b-2 border-[#FF7A00]/40 pb-2.5">
+      <div className="flex items-center justify-between gap-2 border-b-2 border-[#FF7A00]/40 pb-2.5">
         <div className="flex items-center gap-2 font-display text-sm font-bold text-[#FF9E44]">
           <ListVideo className="h-4 w-4 shrink-0" aria-hidden="true" />
           <span>Cinematheque</span>
@@ -139,28 +138,8 @@ export function WatchlistBrowser({
           </span>
         </div>
 
-        <div className="flex items-center gap-1.5 ml-auto">
+        <div className="flex items-center gap-1.5">
           {loading && <span className="text-[11px] font-bold text-[#FFE600]">Loading...</span>}
-
-          <button
-            type="button"
-            aria-expanded={searchOpen}
-            aria-label="Toggle quick search"
-            title="Quick search"
-            onClick={() => {
-              setSearchOpen((v) => !v);
-              if (searchOpen && quickSearch) {
-                onQuickSearchChange('');
-              }
-            }}
-            className={`inline-flex items-center justify-center rounded border p-1 transition ${
-              searchOpen || quickSearch
-                ? 'border-[#39FF14] bg-[#39FF14]/20 text-[#39FF14]'
-                : 'border-[#FF7A00]/45 bg-[#090118] text-orange-200/80 hover:border-[#FF9E44] hover:text-[#FF9E44]'
-            }`}
-          >
-            <Search className="h-3.5 w-3.5" aria-hidden="true" />
-          </button>
 
           <div ref={menuRef} className="relative flex items-center gap-1">
             {sortBy !== 'DEFAULT' && (
@@ -242,30 +221,27 @@ export function WatchlistBrowser({
         </div>
       </div>
 
-      {searchOpen && (
-        <div className="relative">
-          <Search className="pointer-events-none absolute left-2.5 top-2 h-3.5 w-3.5 text-[#39FF14]" aria-hidden="true" />
-          <input
-            type="text"
-            aria-label="Quick search watchlist titles and directors"
-            autoFocus
-            value={quickSearch}
-            onChange={(e) => onQuickSearchChange(e.target.value)}
-            placeholder="Search all pages (title, original title, director)..."
-            className="w-full rounded border border-[#FF7A00]/60 bg-[#090118] pl-8 pr-7 py-1.5 text-xs font-semibold text-white placeholder-orange-200/40 focus:border-[#39FF14] focus:outline-none"
-          />
-          {quickSearch && (
-            <button
-              type="button"
-              aria-label="Clear quick search"
-              onClick={() => onQuickSearchChange('')}
-              className="absolute right-2 top-2 text-orange-200/70 hover:text-white"
-            >
-              <X className="h-3.5 w-3.5" aria-hidden="true" />
-            </button>
-          )}
-        </div>
-      )}
+      <div className="relative">
+        <Search className="pointer-events-none absolute left-2.5 top-2 h-3.5 w-3.5 text-[#39FF14]" aria-hidden="true" />
+        <input
+          type="text"
+          aria-label="Quick search watchlist titles and directors"
+          value={quickSearch}
+          onChange={(e) => onQuickSearchChange(e.target.value)}
+          placeholder="Search all pages (title, original title, director)..."
+          className="w-full rounded border border-[#FF7A00]/60 bg-[#090118] pl-8 pr-7 py-1.5 text-xs font-semibold text-white placeholder-orange-200/40 focus:border-[#39FF14] focus:outline-none"
+        />
+        {quickSearch && (
+          <button
+            type="button"
+            aria-label="Clear quick search"
+            onClick={() => onQuickSearchChange('')}
+            className="absolute right-2 top-2 text-orange-200/70 hover:text-white"
+          >
+            <X className="h-3.5 w-3.5" aria-hidden="true" />
+          </button>
+        )}
+      </div>
 
       {items.length === 0 ? (
         <p className="py-6 text-center text-sm font-semibold text-orange-200/70">
