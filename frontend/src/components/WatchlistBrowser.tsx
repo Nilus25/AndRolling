@@ -127,9 +127,9 @@ export function WatchlistBrowser({
 
   return (
     <section className="neo-panel-orange p-4 space-y-3">
-      <div className="flex items-center justify-between gap-2 border-b-2 border-[#FF7A00]/40 pb-2.5">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b-2 border-[#FF7A00]/40 pb-2.5">
         <div className="flex items-center gap-2 font-display text-sm font-bold text-[#FF9E44]">
-          <ListVideo className="h-4 w-4" aria-hidden="true" />
+          <ListVideo className="h-4 w-4 shrink-0" aria-hidden="true" />
           <span>Cinematheque</span>
           <span
             title={`Loaded ${items.length} of ${totalItems}`}
@@ -139,7 +139,7 @@ export function WatchlistBrowser({
           </span>
         </div>
 
-        <div className="flex items-center gap-1.5">
+        <div className="flex items-center gap-1.5 ml-auto">
           {loading && <span className="text-[11px] font-bold text-[#FFE600]">Loading...</span>}
 
           <button
@@ -185,13 +185,13 @@ export function WatchlistBrowser({
               aria-expanded={sortMenuOpen}
               title={`Sort: ${activeSortLabel}`}
               onClick={() => setSortMenuOpen((v) => !v)}
-              className={`inline-flex items-center gap-1 rounded border px-2 py-1 text-[11px] font-bold transition ${
+              className={`inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded border px-2 py-1 text-[11px] font-bold transition ${
                 sortBy !== 'DEFAULT'
                   ? 'border-[#FFE600]/70 bg-[#FF7A00]/20 text-[#FFE600]'
                   : 'border-[#FF7A00]/45 bg-[#090118] text-orange-200/85 hover:border-[#FF9E44] hover:text-[#FF9E44]'
               }`}
             >
-              <span className="max-w-[78px] truncate">{sortBy === 'DEFAULT' ? 'Sort' : activeSortLabel}</span>
+              <span>{sortBy === 'DEFAULT' ? 'Sort' : activeSortLabel}</span>
               <ChevronDown className="h-3 w-3 shrink-0" aria-hidden="true" />
             </button>
 
