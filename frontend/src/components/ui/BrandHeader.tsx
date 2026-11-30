@@ -16,7 +16,7 @@ export function BrandHeader({ compact = false }: BrandHeaderProps) {
       </div>
       <div>
         <h1
-          className={`font-display font-extrabold tracking-tight neon-tube-green ${
+          className={`font-neon font-normal tracking-wide neon-tube-green ${
             compact ? 'text-2xl sm:text-3xl' : 'text-2xl'
           }`}
         >
