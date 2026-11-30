@@ -1,20 +1,20 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
   <g transform="rotate(-12 32 32)">
-    <rect x="6" y="10" width="52" height="9" rx="1.5" fill="#B5179E" />
-    <rect x="10" y="12.2" width="5.5" height="4.6" rx="1" fill="#090118" />
-    <rect x="19.5" y="12.2" width="5.5" height="4.6" rx="1" fill="#090118" />
-    <rect x="29" y="12.2" width="5.5" height="4.6" rx="1" fill="#090118" />
-    <rect x="38.5" y="12.2" width="5.5" height="4.6" rx="1" fill="#090118" />
-    <rect x="48" y="12.2" width="5.5" height="4.6" rx="1" fill="#090118" />
+    <rect x="6" y="10" width="52" height="9" rx="1.5" fill="#FF1E8A" />
+    <rect x="10" y="12.2" width="5.5" height="4.6" rx="1" fill="#000000" />
+    <rect x="19.5" y="12.2" width="5.5" height="4.6" rx="1" fill="#000000" />
+    <rect x="29" y="12.2" width="5.5" height="4.6" rx="1" fill="#000000" />
+    <rect x="38.5" y="12.2" width="5.5" height="4.6" rx="1" fill="#000000" />
+    <rect x="48" y="12.2" width="5.5" height="4.6" rx="1" fill="#000000" />
 
-    <rect x="6" y="45" width="52" height="9" rx="1.5" fill="#B5179E" />
-    <rect x="10" y="47.2" width="5.5" height="4.6" rx="1" fill="#090118" />
-    <rect x="19.5" y="47.2" width="5.5" height="4.6" rx="1" fill="#090118" />
-    <rect x="29" y="47.2" width="5.5" height="4.6" rx="1" fill="#090118" />
-    <rect x="38.5" y="47.2" width="5.5" height="4.6" rx="1" fill="#090118" />
-    <rect x="48" y="47.2" width="5.5" height="4.6" rx="1" fill="#090118" />
+    <rect x="6" y="45" width="52" height="9" rx="1.5" fill="#FF1E8A" />
+    <rect x="10" y="47.2" width="5.5" height="4.6" rx="1" fill="#000000" />
+    <rect x="19.5" y="47.2" width="5.5" height="4.6" rx="1" fill="#000000" />
+    <rect x="29" y="47.2" width="5.5" height="4.6" rx="1" fill="#000000" />
+    <rect x="38.5" y="47.2" width="5.5" height="4.6" rx="1" fill="#000000" />
+    <rect x="48" y="47.2" width="5.5" height="4.6" rx="1" fill="#000000" />
 
-    <rect x="10" y="19" width="44" height="26" rx="2" fill="#090118" stroke="#FF1E8A" stroke-width="3.2" />
-    <polygon points="26,24.5 26,39.5 40,32" fill="none" stroke="#39FF14" stroke-width="3.8" stroke-linejoin="round" />
+    <rect x="10" y="19" width="44" height="26" rx="2" fill="none" stroke="#FF1E8A" stroke-width="3.2" />
+    <polygon points="26,24.5 26,39.5 40,32" fill="none" stroke="#39FF14" stroke-width="4" stroke-linejoin="round" />
   </g>
 </svg>
