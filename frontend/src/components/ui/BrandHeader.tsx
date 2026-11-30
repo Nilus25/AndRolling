@@ -1,11 +1,10 @@
 import { Clapperboard } from 'lucide-react';
+import { ClapperStripes } from './ClapperStripes';
 
 interface BrandHeaderProps {
   compact?: boolean;
   clapper?: boolean;
 }
-
-const CLAPPER_STRIPES = Array.from({ length: 14 }, (_, idx) => idx);
 
 export function BrandHeader({ compact = false, clapper = false }: BrandHeaderProps) {
   return (
@@ -16,16 +15,7 @@ export function BrandHeader({ compact = false, clapper = false }: BrandHeaderPro
     >
       {clapper && (
         <>
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-0 overflow-hidden [mask-image:linear-gradient(to_right,transparent_0%,transparent_34%,black_58%,black_100%)]"
-          >
-            <div className="flex h-full gap-9 pl-6 origin-bottom skew-x-[26deg]">
-              {CLAPPER_STRIPES.map((idx) => (
-                <div key={idx} className="h-full w-7 shrink-0 bg-[#D946EF]/[0.13]" />
-              ))}
-            </div>
-          </div>
+          <ClapperStripes direction="top" />
           <svg
             aria-hidden="true"
             viewBox="0 0 18 34"

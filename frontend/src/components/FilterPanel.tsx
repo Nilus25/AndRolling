@@ -9,6 +9,7 @@ import {
   toggleTermInQuery,
 } from '../utils/query';
 import { QueryConstructor } from './QueryConstructor';
+import { ClapperStripes } from './ui/ClapperStripes';
 
 interface FilterPanelProps {
   metadata: FilterMetadata | null;
@@ -57,16 +58,7 @@ export function FilterPanel({ metadata, filter, flavor, onChange, onReset }: Fil
   return (
     <div>
       <div className="relative overflow-hidden flex flex-wrap items-center justify-between gap-2 border-b-2 border-[#D946EF]/35 bg-[#0D031F]/85 px-5 py-3">
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-0 overflow-hidden [mask-image:linear-gradient(to_right,transparent_0%,transparent_34%,black_58%,black_100%)]"
-        >
-          <div className="flex h-full gap-9 pl-6 origin-top -skew-x-[26deg]">
-            {Array.from({ length: 14 }, (_, idx) => (
-              <div key={idx} className="h-full w-7 shrink-0 bg-[#D946EF]/[0.13]" />
-            ))}
-          </div>
-        </div>
+        <ClapperStripes direction="bottom" />
 
         <div className="relative z-10 flex items-center gap-2">
           <button
