@@ -202,7 +202,7 @@ export function PickCard({
                   className={`inline-flex flex-1 items-center justify-center gap-2 rounded border-2 px-4 py-2.5 text-xs font-extrabold transition ${
                     pickedIsSeen
                       ? 'border-[#39FF14] bg-[#39FF14] text-[#090118]'
-                      : 'border-[#FF7A00]/60 bg-[#090118] text-orange-100 hover:border-[#39FF14] hover:text-[#39FF14]'
+                      : 'border-purple-400 bg-[#14062B] text-purple-100 hover:border-[#39FF14] hover:text-[#39FF14]'
                   }`}
                 >
                   {pickedIsSeen ? (
@@ -210,7 +210,7 @@ export function PickCard({
                   ) : (
                     <Eye className="h-4 w-4" aria-hidden="true" />
                   )}
-                  <span>{pickedIsSeen ? 'Seen' : 'Mark Seen'}</span>
+                  <span>{pickedIsSeen ? 'Seen' : 'Mark as Seen'}</span>
                 </button>
               </div>
             </div>
