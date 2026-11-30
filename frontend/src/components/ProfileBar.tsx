@@ -167,15 +167,15 @@ export function ProfileBar({
             <button
               type="button"
               onClick={() => void onMarkLastSeen(lastGeneratedPrompt.imdbId)}
-              className="inline-flex flex-1 items-center justify-center gap-1 rounded border-2 border-[#39FF14] bg-[#39FF14] px-2.5 py-1 font-extrabold text-[#090118]"
+              className="inline-flex flex-1 items-center justify-center gap-1 rounded border-2 border-[#39FF14] bg-[#39FF14] px-2.5 py-1 font-extrabold text-[#090118] transition hover:brightness-110"
             >
               <Check className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>Seen</span>
+              <span>Mark as Seen</span>
             </button>
             <button
               type="button"
               onClick={onDismissPrompt}
-              className="rounded border-2 border-purple-500/70 bg-[#14062B] px-2.5 py-1 text-purple-200 hover:border-white"
+              className="rounded border-2 border-[#FF7A00]/60 bg-[#1A0801] px-2.5 py-1 font-bold text-orange-200 transition hover:border-[#FF9E44] hover:text-white"
             >
               Skip
             </button>
