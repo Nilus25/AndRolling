@@ -45,6 +45,29 @@ function FilmReelIcon({ className, spinning = false }: { className?: string; spi
   );
 }
 
+const MARQUEE_SLOT_STYLES = [
+  {
+    idle: 'border-[#FFE600]/65 bg-[#13052B] text-[#FFE600] hover:bg-[#FFE600]/15',
+    active: 'border-[#FFE600] bg-[#FFE600]/20 text-[#FFE600] shadow-[0_0_12px_rgba(255,230,0,0.35)]',
+  },
+  {
+    idle: 'border-[#39FF14]/65 bg-[#13052B] text-[#39FF14] hover:bg-[#39FF14]/15',
+    active: 'border-[#39FF14] bg-[#39FF14]/20 text-[#39FF14] shadow-[0_0_12px_rgba(57,255,20,0.35)]',
+  },
+  {
+    idle: 'border-[#00E5FF]/65 bg-[#13052B] text-[#00E5FF] hover:bg-[#00E5FF]/15',
+    active: 'border-[#00E5FF] bg-[#00E5FF]/20 text-[#00E5FF] shadow-[0_0_12px_rgba(0,229,255,0.35)]',
+  },
+  {
+    idle: 'border-[#FF1E8A]/65 bg-[#13052B] text-[#FF5CA8] hover:bg-[#FF1E8A]/15',
+    active: 'border-[#FF1E8A] bg-[#FF1E8A]/20 text-[#FF8DC7] shadow-[0_0_12px_rgba(255,30,138,0.35)]',
+  },
+  {
+    idle: 'border-[#FF7A00]/65 bg-[#13052B] text-[#FF9E44] hover:bg-[#FF7A00]/15',
+    active: 'border-[#FF7A00] bg-[#FF7A00]/20 text-[#FF9E44] shadow-[0_0_12px_rgba(255,122,0,0.35)]',
+  },
+] as const;
+
 interface PickCardProps {
   hasWatchlist: boolean;
   queryValid: boolean;
@@ -230,19 +253,14 @@ export function PickCard({
           <div className="flex flex-wrap gap-1.5">
             {spinHistory.map((item, idx) => {
               const isCurrent = picked?.imdbId === item.imdbId;
-              const pocketStyle =
-                idx % 2 === 0
-                  ? 'border-[#39FF14]/60 text-[#39FF14] hover:bg-[#39FF14]/15'
-                  : 'border-[#FF1E8A]/60 text-[#FF5CA8] hover:bg-[#FF1E8A]/15';
+              const slotStyle = MARQUEE_SLOT_STYLES[idx % MARQUEE_SLOT_STYLES.length];
               return (
                 <button
                   key={`${item.imdbId}-${idx}`}
                   type="button"
                   onClick={() => onSelectFromHistory(item)}
                   className={`inline-flex max-w-[200px] items-center gap-1.5 rounded border px-2 py-1 text-[11px] font-bold transition ${
-                    isCurrent
-                      ? 'border-[#FFE600] bg-[#FFE600]/15 text-[#FFE600]'
-                      : `bg-[#13052B] ${pocketStyle}`
+                    isCurrent ? slotStyle.active : slotStyle.idle
                   }`}
                 >
                   <span className="font-mono text-[10px] opacity-80">
