@@ -1,4 +1,5 @@
-import { Check, Clapperboard, LogOut, Popcorn, Settings, Sparkles } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { Check, Clapperboard, Eye, LogOut, Popcorn, Settings, Sparkles } from 'lucide-react';
 import type { MediaItemResponse } from '../types/api';
 import { sanitizeExternalUrl } from '../utils/formatters';
 
@@ -33,6 +34,34 @@ export function ProfileBar({
   const progressPct =
     stats.watchlistTotal > 0 ? Math.round((stats.seenInWatchlist / stats.watchlistTotal) * 100) : 0;
   const promptHref = sanitizeExternalUrl(lastGeneratedPrompt?.imdbUrl);
+
+  const [markedPromptId, setMarkedPromptId] = useState<string | null>(null);
+  const [fadingPromptId, setFadingPromptId] = useState<string | null>(null);
+  const fadeTimerRef = useRef<number | null>(null);
+  const commitTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (fadeTimerRef.current !== null) window.clearTimeout(fadeTimerRef.current);
+      if (commitTimerRef.current !== null) window.clearTimeout(commitTimerRef.current);
+    };
+  }, []);
+
+  const isPromptMarked = Boolean(lastGeneratedPrompt && markedPromptId === lastGeneratedPrompt.imdbId);
+  const isPromptFading = Boolean(lastGeneratedPrompt && fadingPromptId === lastGeneratedPrompt.imdbId);
+
+  const handleMarkPromptSeen = (imdbId: string) => {
+    if (isPromptMarked) return;
+    setMarkedPromptId(imdbId);
+    if (fadeTimerRef.current !== null) window.clearTimeout(fadeTimerRef.current);
+    if (commitTimerRef.current !== null) window.clearTimeout(commitTimerRef.current);
+    fadeTimerRef.current = window.setTimeout(() => {
+      setFadingPromptId(imdbId);
+    }, 280);
+    commitTimerRef.current = window.setTimeout(() => {
+      void onMarkLastSeen(imdbId);
+    }, 580);
+  };
 
   return (
     <div className="space-y-3">
@@ -143,7 +172,11 @@ export function ProfileBar({
       </div>
 
       {lastGeneratedPrompt && (
-        <div className="animate-pop-card flex flex-col gap-2.5 rounded-md border-2 border-[#FF7A00] bg-[#240D02] px-3.5 py-3 text-xs font-semibold text-orange-100 shadow-[4px_4px_0px_#FF7A00]">
+        <div
+          className={`animate-pop-card flex flex-col gap-2.5 rounded-md border-2 border-[#FF7A00] bg-[#240D02] px-3.5 py-3 text-xs font-semibold text-orange-100 shadow-[4px_4px_0px_#FF7A00] transition-all duration-300 ${
+            isPromptFading ? 'opacity-0 scale-95' : 'opacity-100 scale-100'
+          }`}
+        >
           <div className="flex items-start gap-2">
             <Sparkles className="h-4 w-4 shrink-0 text-[#FFE600] mt-0.5" aria-hidden="true" />
             <span>
@@ -166,16 +199,26 @@ export function ProfileBar({
           <div className="flex gap-2">
             <button
               type="button"
-              onClick={() => void onMarkLastSeen(lastGeneratedPrompt.imdbId)}
-              className="inline-flex flex-1 items-center justify-center gap-1 rounded border-2 border-[#39FF14] bg-[#39FF14] px-2.5 py-1 font-extrabold text-[#090118] transition hover:brightness-110"
+              disabled={isPromptMarked}
+              onClick={() => handleMarkPromptSeen(lastGeneratedPrompt.imdbId)}
+              className={`inline-flex flex-1 items-center justify-center gap-1 rounded border-2 px-2.5 py-1 font-bold transition ${
+                isPromptMarked
+                  ? 'border-[#39FF14] bg-[#39FF14] font-extrabold text-[#090118]'
+                  : 'border-[#FF7A00]/60 bg-[#1A0801] text-orange-200 hover:border-[#39FF14] hover:text-[#39FF14]'
+              }`}
             >
-              <Check className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>Mark as Seen</span>
+              {isPromptMarked ? (
+                <Check className="h-3.5 w-3.5" aria-hidden="true" />
+              ) : (
+                <Eye className="h-3.5 w-3.5" aria-hidden="true" />
+              )}
+              <span>{isPromptMarked ? 'Seen' : 'Mark as Seen'}</span>
             </button>
             <button
               type="button"
+              disabled={isPromptMarked}
               onClick={onDismissPrompt}
-              className="rounded border-2 border-[#FF7A00]/60 bg-[#1A0801] px-2.5 py-1 font-bold text-orange-200 transition hover:border-[#FF9E44] hover:text-white"
+              className="rounded border-2 border-[#FF7A00]/60 bg-[#1A0801] px-2.5 py-1 font-bold text-orange-200 transition hover:border-[#FF9E44] hover:text-white disabled:opacity-50"
             >
               Skip
             </button>
