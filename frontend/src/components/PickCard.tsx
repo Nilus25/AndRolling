@@ -3,25 +3,44 @@ import type { MediaItemResponse } from '../types/api';
 import { formatRuntime, formatVotes, sanitizeExternalUrl } from '../utils/formatters';
 import { FilmstripReel } from './FilmstripReel';
 
-function FilmReelIcon({ className }: { className?: string }) {
+function FilmReelIcon({ className, spinning = false }: { className?: string; spinning?: boolean }) {
   return (
     <svg
       viewBox="0 0 24 24"
       fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
       className={className}
       aria-hidden="true"
     >
-      <circle cx="12" cy="12" r="9.5" />
-      <circle cx="12" cy="12" r="2.2" />
-      <circle cx="12" cy="6.2" r="1.4" fill="currentColor" stroke="none" />
-      <circle cx="17.5" cy="10.2" r="1.4" fill="currentColor" stroke="none" />
-      <circle cx="15.4" cy="16.7" r="1.4" fill="currentColor" stroke="none" />
-      <circle cx="8.6" cy="16.7" r="1.4" fill="currentColor" stroke="none" />
-      <circle cx="6.5" cy="10.2" r="1.4" fill="currentColor" stroke="none" />
+      <defs>
+        <mask id="androlling-reel-mask">
+          <rect width="24" height="24" fill="black" />
+          <circle cx="11.5" cy="11.5" r="9.5" fill="white" />
+          <circle cx="11.5" cy="11.5" r="1.65" fill="black" />
+          {[0, 90, 180, 270].map((angle) => (
+            <path
+              key={angle}
+              d="M 10.1 8.4 A 3.4 3.4 0 0 1 12.9 8.4 L 14.9 6.0 A 6.6 6.6 0 0 0 8.1 6.0 Z"
+              fill="black"
+              stroke="black"
+              strokeWidth="1.2"
+              strokeLinejoin="round"
+              transform={`rotate(${angle} 11.5 11.5)`}
+            />
+          ))}
+        </mask>
+      </defs>
+      <g
+        style={{ transformOrigin: '11.5px 11.5px' }}
+        className={spinning ? 'animate-spin' : undefined}
+      >
+        <circle cx="11.5" cy="11.5" r="9.5" fill="currentColor" mask="url(#androlling-reel-mask)" />
+      </g>
+      <path
+        d="M 11.5 19.8 H 21.5"
+        stroke="currentColor"
+        strokeWidth="2.4"
+        strokeLinecap="round"
+      />
     </svg>
   );
 }
@@ -81,7 +100,7 @@ export function PickCard({
         onClick={() => void onPick()}
         className="neo-btn-primary flex w-full items-center justify-center gap-3 px-6 py-4 font-display text-lg font-extrabold tracking-wide disabled:cursor-not-allowed"
       >
-        <FilmReelIcon className={`h-6 w-6 ${loading || spinning ? 'animate-spin' : ''}`} />
+        <FilmReelIcon className="h-6 w-6" spinning={loading || spinning} />
         <span>{buttonLabel}</span>
       </button>
 
