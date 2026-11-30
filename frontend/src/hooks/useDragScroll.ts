@@ -17,14 +17,14 @@ const FRAME_MS = 16.67;
 
 const DRAG_ACCEL_THRESHOLD = 0.12;
 const DRAG_MAX_MULTIPLIER = 30;
-const DRAG_FREE_PAGES = 2;
-const DRAG_MULTIPLIER_PER_PAGE = 0.25;
+const DRAG_FREE_PAGES = 1;
+const DRAG_MULTIPLIER_PER_PAGE = 0.5;
 
-const EDGE_MIN_BASE_SPEED = 0.06;
-const EDGE_MAX_BASE_SPEED = 0.25;
+const EDGE_MIN_BASE_SPEED = 0.15;
+const EDGE_MAX_BASE_SPEED = 0.45;
 const EDGE_MAX_SPEED = 60;
 const EDGE_TARGET_TRAVERSE_MS = 10_000;
-const EDGE_ACCEL_RAMP_MS = 6_000;
+const EDGE_ACCEL_RAMP_MS = 5_500;
 
 function prefersReducedMotion(): boolean {
   return (
@@ -61,16 +61,16 @@ function computeEdgeSpeed(overshootPx: number, holdMs: number, maxScroll: number
   }
   const baseSpeed = Math.min(
     EDGE_MAX_BASE_SPEED,
-    Math.max(EDGE_MIN_BASE_SPEED, maxScroll / 20_000),
+    Math.max(EDGE_MIN_BASE_SPEED, maxScroll / 12_000),
   );
-  const effectiveFullSpeedWindowMs = EDGE_TARGET_TRAVERSE_MS - EDGE_ACCEL_RAMP_MS * (2 / 3);
+  const effectiveFullSpeedWindowMs = EDGE_TARGET_TRAVERSE_MS - EDGE_ACCEL_RAMP_MS * 0.57;
   const targetTopSpeed = Math.min(
     EDGE_MAX_SPEED,
     Math.max(baseSpeed, maxScroll / effectiveFullSpeedWindowMs),
   );
   const rampProgress = Math.min(1, Math.max(0, holdMs) / EDGE_ACCEL_RAMP_MS);
-  const easedRamp = rampProgress * rampProgress;
-  const overshootFactor = Math.min(1.25, Math.max(0.45, 0.45 + overshootPx / 120));
+  const easedRamp = Math.pow(rampProgress, 1.3);
+  const overshootFactor = Math.min(1.25, Math.max(0.6, 0.6 + overshootPx / 120));
   return Math.min(
     EDGE_MAX_SPEED,
     (baseSpeed + (targetTopSpeed - baseSpeed) * easedRamp) * overshootFactor,
@@ -254,7 +254,7 @@ export function useDragScroll(containerRef: RefObject<HTMLDivElement | null>) {
       const multiplier = computeDragMultiplier(pointerSpeed, getMaxScroll(el), el.clientHeight);
       const scrollStep = -stepDeltaY * multiplier;
 
-      if (!outsideEdge) {
+      if (!outsideEdge && stepDeltaY !== 0) {
         const instantScrollVelocity = scrollStep / dt;
         scrollVelocityRef.current = scrollVelocityRef.current * 0.35 + instantScrollVelocity * 0.65;
         el.scrollTop += scrollStep;

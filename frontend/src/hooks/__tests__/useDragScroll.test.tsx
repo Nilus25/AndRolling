@@ -226,7 +226,7 @@ describe('useDragScroll', () => {
     fireEvent.pointerUp(container, { pointerId: 6, pointerType: 'mouse', clientY: 220 });
 
     expect(shortListDelta).toBeGreaterThanOrEqual(80);
-    expect(shortListDelta).toBeLessThan(150);
+    expect(shortListDelta).toBeLessThan(250);
     expect(longListDelta).toBeGreaterThan(shortListDelta * 4);
   });
 
