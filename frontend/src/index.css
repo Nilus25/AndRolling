@@ -106,6 +106,14 @@
   padding: 3px;
   border-radius: 8px;
   box-shadow: 6px 6px 0px #581C87, 0 0 24px rgba(57, 255, 20, 0.28);
+  -webkit-mask-image:
+    radial-gradient(circle 9px at 0 calc(100% - 80px), transparent 94%, #000 100%),
+    radial-gradient(circle 9px at 100% calc(100% - 80px), transparent 94%, #000 100%);
+  -webkit-mask-composite: destination-in;
+  mask-image:
+    radial-gradient(circle 9px at 0 calc(100% - 80px), transparent 94%, #000 100%),
+    radial-gradient(circle 9px at 100% calc(100% - 80px), transparent 94%, #000 100%);
+  mask-composite: intersect;
 }
 
 .neo-btn-primary {
@@ -224,31 +232,19 @@
   position: relative;
   background: #090118;
   border-radius: 5px;
+  -webkit-mask-image:
+    radial-gradient(circle 12px at -3px calc(100% - 77px), transparent 94%, #000 100%),
+    radial-gradient(circle 12px at calc(100% + 3px) calc(100% - 77px), transparent 94%, #000 100%);
+  -webkit-mask-composite: destination-in;
+  mask-image:
+    radial-gradient(circle 12px at -3px calc(100% - 77px), transparent 94%, #000 100%),
+    radial-gradient(circle 12px at calc(100% + 3px) calc(100% - 77px), transparent 94%, #000 100%);
+  mask-composite: intersect;
 }
 
 .ticket-perforation {
   position: relative;
   border-top: 2px dashed rgba(217, 70, 239, 0.55);
-}
-
-.ticket-perforation::before,
-.ticket-perforation::after {
-  content: '';
-  position: absolute;
-  top: -11px;
-  width: 20px;
-  height: 20px;
-  border-radius: 9999px;
-  background: #13052B;
-  border: 2px solid rgba(217, 70, 239, 0.65);
-}
-
-.ticket-perforation::before {
-  left: -30px;
-}
-
-.ticket-perforation::after {
-  right: -30px;
 }
 
 .casino-chip-green {

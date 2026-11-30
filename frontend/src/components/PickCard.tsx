@@ -172,7 +172,7 @@ export function PickCard({
                     </span>
                   )}
                 </div>
-                <h3 className="font-display text-2xl font-extrabold text-[#39FF14] drop-shadow-[0_0_12px_rgba(57,255,20,0.55)]">
+                <h3 className="font-display text-2xl font-extrabold text-white">
                   {picked.title}
                 </h3>
                 {picked.originalTitle &&
@@ -206,7 +206,7 @@ export function PickCard({
             )}
 
             <div className="ticket-perforation pt-4">
-              <div className="flex flex-wrap gap-3">
+              <div className="flex gap-3">
                 {pickedHref && (
                   <a
                     href={pickedHref}
