@@ -11,8 +11,8 @@ export function BrandHeader({ compact = false }: BrandHeaderProps) {
         compact ? 'px-5 py-4' : 'px-6 py-5'
       }`}
     >
-      <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded border-2 border-[#39FF14] bg-[#090118] text-[#39FF14] shadow-[0_0_16px_rgba(57,255,20,0.5)]">
-        <Clapperboard className="h-6 w-6" aria-hidden="true" />
+      <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded border-2 bg-[#090118] neon-tube-box-green">
+        <Clapperboard className="h-6 w-6 neon-tube-icon-green" aria-hidden="true" />
       </div>
       <div>
         <h1
