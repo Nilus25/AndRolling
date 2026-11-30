@@ -64,21 +64,22 @@ class SeedOfficialWatchlistsUseCaseTest {
         assertThat(curator.passwordHash()).isNull();
 
         List<Watchlist> seeded = wlRepo.findByOwner(curator.id());
-        assertThat(seeded).hasSize(1);
-        Watchlist starter = seeded.get(0);
-        assertThat(starter.name()).isEqualTo("All-Timer Movies");
-        assertThat(starter.official()).isTrue();
-        assertThat(starter.visibility()).isEqualTo(WatchlistVisibility.PUBLIC);
-        assertThat(starter.shareCode()).isNull();
-        assertThat(starter.mediaItemIds()).hasSize(101);
-        assertThat(wlRepo.findOfficialPublicSummaries()).hasSize(1);
+        assertThat(seeded).hasSizeGreaterThanOrEqualTo(20);
+        assertThat(seeded).allSatisfy(w -> {
+            assertThat(w.official()).isTrue();
+            assertThat(w.visibility()).isEqualTo(WatchlistVisibility.PUBLIC);
+            assertThat(w.shareCode()).isNull();
+            assertThat(w.mediaItemIds()).isNotEmpty();
+        });
+        assertThat(seeded).extracting(Watchlist::name)
+                .contains("All-Timer Movies", "Best War Movies", "Best Westerns", "Best Musicals", "Best Thrillers", "Best Romances", "Best Sci-Fi Movies", "Best Fantasy Movies", "Best Comedies", "Best Animated", "Best Adventures", "Best Horror Movies", "Under 90 Minutes", "Hidden Gems", "For Real Yearners", "Pre-1960s Classics", "Best TV Series", "A Taste of Catalunya", "Arthouse Essentials", "So Bad They're Good");
+        assertThat(wlRepo.findOfficialPublicSummaries()).hasSize(seeded.size());
 
-        WatchlistId initialId = starter.id();
+        List<WatchlistId> initialIds = seeded.stream().map(Watchlist::id).toList();
         seeder.execute();
 
         List<Watchlist> afterRepeat = wlRepo.findByOwner(curator.id());
-        assertThat(afterRepeat).hasSize(1);
-        assertThat(afterRepeat.get(0).id()).isEqualTo(initialId);
+        assertThat(afterRepeat).extracting(Watchlist::id).containsExactlyInAnyOrderElementsOf(initialIds);
 
         BcryptPasswordHasher hasher = new BcryptPasswordHasher();
         JwtTokenAdapter tokenPort = new JwtTokenAdapter(

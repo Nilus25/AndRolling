@@ -1,1 +1,20 @@
 All-Timer Movies|all-timer-movies.csv
+Best War Movies|best-war-movies.csv
+Best Westerns|best-westerns.csv
+Best Musicals|best-musicals.csv
+Best Thrillers|best-thrillers.csv
+Best Romances|best-romance.csv
+Best Sci-Fi Movies|best-sci-fi.csv
+Best Fantasy Movies|best-fantasy.csv
+Best Comedies|best-comedies.csv
+Best Animated|best-animated.csv
+Best Adventures|best-adventure.csv
+Best Horror Movies|best-horror.csv
+Under 90 Minutes|under-90-mins.csv
+Hidden Gems|hidden-gems.csv
+For Real Yearners|for-the-yearners.csv
+Pre-1960s Classics|pre-1960s-classics.csv
+Best TV Series|best-tv-series.csv
+A Taste of Catalunya|cinema-catala.csv
+Arthouse Essentials|arthouse-essentials.csv
+So Bad They're Good|so-bad-theyre-good.csv
