@@ -85,7 +85,7 @@ export const WatchlistRow = memo(function WatchlistRow({
             className={`relative z-10 inline-flex shrink-0 items-center gap-1.5 rounded border-2 px-2.5 py-0.5 text-xs font-bold transition ${
               seen
                 ? 'border-[#39FF14] bg-[#39FF14] text-[#090118]'
-                : 'border-[#FF7A00]/60 bg-[#090118] text-orange-100 hover:border-[#39FF14]'
+                : 'border-[#FF7A00]/60 bg-[#090118] text-orange-100 hover:border-[#39FF14] hover:text-[#39FF14]'
             }`}
           >
             {seen ? (
