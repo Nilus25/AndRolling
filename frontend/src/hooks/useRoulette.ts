@@ -1,8 +1,13 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { api, type ApiClient } from '../api/client';
 import type { FilterState, MediaItemResponse } from '../types/api';
 import { SPIN_HISTORY_LIMIT } from '../utils/constants';
 import { ApiError, getErrorMessage } from '../utils/errors';
+
+export interface SpinHistoryEntry {
+  item: MediaItemResponse;
+  colorIndex: number;
+}
 
 async function fireRainbowConfetti(): Promise<void> {
   if (
@@ -44,7 +49,8 @@ export function useRoulette({
   const [reelWinner, setReelWinner] = useState<MediaItemResponse | null>(null);
   const [reelCandidates, setReelCandidates] = useState<MediaItemResponse[]>([]);
   const [picked, setPicked] = useState<MediaItemResponse | null>(null);
-  const [spinHistory, setSpinHistory] = useState<MediaItemResponse[]>([]);
+  const [spinHistory, setSpinHistory] = useState<SpinHistoryEntry[]>([]);
+  const nextColorIndexRef = useRef(0);
 
   const spin = useCallback(async () => {
     if (!selectedWatchlistId) return;
@@ -72,12 +78,14 @@ export function useRoulette({
     if (reelWinner) {
       setPicked(reelWinner);
       onAfterSpinComplete();
-      setSpinHistory((prev) =>
-        [reelWinner, ...prev.filter((item) => item.imdbId !== reelWinner.imdbId)].slice(
-          0,
-          SPIN_HISTORY_LIMIT,
-        ),
-      );
+      setSpinHistory((prev) => {
+        const existing = prev.find((entry) => entry.item.imdbId === reelWinner.imdbId);
+        const colorIndex = existing
+          ? existing.colorIndex
+          : nextColorIndexRef.current++ % SPIN_HISTORY_LIMIT;
+        const filtered = prev.filter((entry) => entry.item.imdbId !== reelWinner.imdbId);
+        return [{ item: reelWinner, colorIndex }, ...filtered].slice(0, SPIN_HISTORY_LIMIT);
+      });
       void fireRainbowConfetti();
     }
   }, [onAfterSpinComplete, reelWinner]);

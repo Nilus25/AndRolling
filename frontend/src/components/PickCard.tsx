@@ -1,4 +1,5 @@
 import { Check, Clock, ExternalLink, Eye, Film, History, Star, Ticket, Tv, Users } from 'lucide-react';
+import type { SpinHistoryEntry } from '../hooks/useRoulette';
 import type { MediaItemResponse } from '../types/api';
 import { formatRuntime, formatVotes, sanitizeExternalUrl } from '../utils/formatters';
 import { FilmstripReel } from './FilmstripReel';
@@ -79,7 +80,7 @@ interface PickCardProps {
   reelWinner: MediaItemResponse | null;
   picked: MediaItemResponse | null;
   pickedIsSeen: boolean;
-  spinHistory: MediaItemResponse[];
+  spinHistory: SpinHistoryEntry[];
   onPick: () => Promise<void>;
   onSpinComplete: () => void;
   onSelectFromHistory: (item: MediaItemResponse) => void;
@@ -253,12 +254,13 @@ export function PickCard({
             <span className="text-[#39FF14]">{spinHistory.length} ON BOARD</span>
           </div>
           <div className="flex flex-wrap gap-1.5">
-            {spinHistory.map((item, idx) => {
+            {spinHistory.map((entry, idx) => {
+              const { item, colorIndex } = entry;
               const isCurrent = picked?.imdbId === item.imdbId;
-              const slotStyle = MARQUEE_SLOT_STYLES[idx % MARQUEE_SLOT_STYLES.length];
+              const slotStyle = MARQUEE_SLOT_STYLES[colorIndex % MARQUEE_SLOT_STYLES.length];
               return (
                 <button
-                  key={`${item.imdbId}-${idx}`}
+                  key={item.imdbId}
                   type="button"
                   onClick={() => onSelectFromHistory(item)}
                   className={`inline-flex max-w-[200px] items-center gap-1.5 rounded border px-2 py-1 text-[11px] font-bold transition ${
