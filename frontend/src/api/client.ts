@@ -124,6 +124,14 @@ export interface ApiClient {
     quickSearch?: string,
     signal?: AbortSignal,
   ): Promise<PagedWatchlistItemsResponse>;
+  exportWatchlistCsv(
+    watchlistId: string,
+    filter: FilterState,
+    sortBy?: SortBy,
+    sortDir?: SortDirection,
+    quickSearch?: string,
+    signal?: AbortSignal,
+  ): Promise<{ blob: Blob; filename: string }>;
   selectRandom(watchlistId: string, filter: FilterState): Promise<SelectionResponse>;
 }
 
@@ -263,6 +271,39 @@ export const api: ApiClient = {
     return request<PagedWatchlistItemsResponse>(`/api/watchlists/${encodedId}/items${qs ? `?${qs}` : ''}`, {
       signal,
     });
+  },
+
+  exportWatchlistCsv: async (
+    watchlistId,
+    filter,
+    sortBy,
+    sortDir,
+    quickSearch,
+    signal,
+  ) => {
+    const qs = buildFilterParams(filter, sortBy, sortDir, undefined, undefined, quickSearch).toString();
+    const encodedId = encodeURIComponent(watchlistId);
+    const res = await fetch(`${BASE}/api/watchlists/${encodedId}/export${qs ? `?${qs}` : ''}`, {
+      credentials: 'include',
+      signal,
+    });
+    if (!res.ok) {
+      throw await parseError(res);
+    }
+    const disposition = res.headers.get('Content-Disposition') ?? '';
+    const match = disposition.match(/filename\*=UTF-8''([^;]+)|filename="([^"]+)"|filename=([^;\s]+)/i);
+    let filename = 'watchlist-export.csv';
+    if (match?.[1]) {
+      try {
+        filename = decodeURIComponent(match[1]).trim() || 'watchlist-export.csv';
+      } catch {
+        filename = match[1].trim() || 'watchlist-export.csv';
+      }
+    } else if (match?.[2] || match?.[3]) {
+      filename = (match[2] ?? match[3]).trim() || 'watchlist-export.csv';
+    }
+    const blob = await res.blob();
+    return { blob, filename };
   },
 
   selectRandom: (watchlistId, filter) =>

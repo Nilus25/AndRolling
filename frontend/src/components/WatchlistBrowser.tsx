@@ -5,6 +5,7 @@ import {
   ArrowUp,
   Check,
   ChevronDown,
+  Download,
   ListVideo,
   Search,
   X,
@@ -29,6 +30,8 @@ interface WatchlistBrowserProps {
   quickSearch: string;
   listResetKey: string;
   isGuest?: boolean;
+  onExportCsv?: () => Promise<void> | void;
+  exporting?: boolean;
   onQuickSearchChange: (next: string) => void;
   onChangeSort: (nextSortBy: SortBy, nextSortDir: SortDirection) => void;
   onLoadMore: () => void;
@@ -56,6 +59,8 @@ export function WatchlistBrowser({
   quickSearch,
   listResetKey,
   isGuest = false,
+  onExportCsv,
+  exporting = false,
   onQuickSearchChange,
   onChangeSort,
   onLoadMore,
@@ -318,6 +323,22 @@ export function WatchlistBrowser({
               </div>
             )
           )}
+        </div>
+      )}
+
+      {!isGuest && onExportCsv && (
+        <div className="flex justify-end border-t border-[#FF7A00]/25 pt-2.5">
+          <button
+            type="button"
+            disabled={totalItems === 0 || loading || exporting}
+            onClick={() => void onExportCsv()}
+            title="Export filtered watchlist as IMDb CSV"
+            aria-label="Export filtered watchlist as IMDb CSV"
+            className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded border border-[#FF7A00]/45 bg-[#090118] px-2.5 py-1 text-[11px] font-bold text-orange-200/85 transition hover:border-[#FF9E44] hover:text-[#FF9E44] disabled:opacity-40 disabled:cursor-not-allowed"
+          >
+            <Download className="h-3 w-3 shrink-0" aria-hidden="true" />
+            <span>Export CSV</span>
+          </button>
         </div>
       )}
     </section>
