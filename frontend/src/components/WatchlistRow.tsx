@@ -1,4 +1,4 @@
-import { memo } from 'react';
+import { memo, type MouseEvent } from 'react';
 import { Check, Clock, ExternalLink, Eye, Star, Users } from 'lucide-react';
 import type { MediaItemResponse } from '../types/api';
 import { formatRuntime, formatVotes, sanitizeExternalUrl } from '../utils/formatters';
@@ -21,8 +21,15 @@ export const WatchlistRow = memo(function WatchlistRow({
   );
   const safeHref = sanitizeExternalUrl(item.imdbUrl);
 
+  const handleRowClick = (event: MouseEvent<HTMLDivElement>) => {
+    if (!safeHref) return;
+    if ((event.target as HTMLElement | null)?.closest('a, button')) return;
+    window.open(safeHref, '_blank', 'noopener,noreferrer');
+  };
+
   return (
     <div
+      onClick={handleRowClick}
       className={`film-cell group flex items-stretch select-none caret-transparent ${
         seen ? 'film-cell-seen' : ''
       }`}
@@ -36,7 +43,7 @@ export const WatchlistRow = memo(function WatchlistRow({
               href={safeHref}
               target="_blank"
               rel="noreferrer"
-              className="inline-flex max-w-full items-center gap-1.5 text-sm font-bold text-white transition group-hover:text-[#FFE600] after:absolute after:inset-0 after:content-[''] focus:outline-none"
+              className="inline-flex max-w-full items-center gap-1.5 text-sm font-bold text-white transition group-hover:text-[#FFE600] focus:outline-none"
             >
               <span className="truncate">{item.title}</span>
               <ExternalLink

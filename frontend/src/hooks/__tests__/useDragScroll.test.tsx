@@ -20,6 +20,11 @@ function DragScrollHarness({ onItemClick }: { onItemClick: () => void }) {
   );
 }
 
+function mockScrollMetrics(el: HTMLElement, scrollHeight: number, clientHeight: number) {
+  Object.defineProperty(el, 'scrollHeight', { value: scrollHeight, configurable: true });
+  Object.defineProperty(el, 'clientHeight', { value: clientHeight, configurable: true });
+}
+
 describe('useDragScroll', () => {
   let nowMs = 0;
 
@@ -92,6 +97,7 @@ describe('useDragScroll', () => {
 
     render(<DragScrollHarness onItemClick={vi.fn()} />);
     const container = screen.getByTestId('scroll-container');
+    mockScrollMetrics(container, 152_000, 420);
     vi.spyOn(container, 'getBoundingClientRect').mockReturnValue({
       top: 100,
       bottom: 520,
@@ -130,6 +136,7 @@ describe('useDragScroll', () => {
 
     render(<DragScrollHarness onItemClick={vi.fn()} />);
     const container = screen.getByTestId('scroll-container');
+    mockScrollMetrics(container, 152_000, 420);
     vi.spyOn(container, 'getBoundingClientRect').mockReturnValue({
       top: 200,
       bottom: 620,
@@ -192,6 +199,45 @@ describe('useDragScroll', () => {
     fireEvent.pointerDown(container, { pointerId: 3, pointerType: 'touch', button: 0, clientY: 200 });
     fireEvent.pointerMove(container, { pointerId: 3, pointerType: 'touch', clientY: 100 });
     fireEvent.pointerUp(container, { pointerId: 3, pointerType: 'touch', clientY: 100 });
+
+    expect(container.scrollTop).toBe(40);
+    expect(container).toHaveAttribute('data-dragging', 'false');
+  });
+
+  it('adapts drag acceleration to list length so short lists do not jump to the bottom', () => {
+    const { rerender } = render(<DragScrollHarness onItemClick={vi.fn()} />);
+    const container = screen.getByTestId('scroll-container');
+
+    mockScrollMetrics(container, 2_280, 420);
+    container.scrollTop = 100;
+    fireEvent.pointerDown(container, { pointerId: 5, pointerType: 'mouse', button: 0, clientY: 300 });
+    nowMs += 16;
+    fireEvent.pointerMove(container, { pointerId: 5, pointerType: 'mouse', clientY: 220 });
+    const shortListDelta = container.scrollTop - 100;
+    fireEvent.pointerUp(container, { pointerId: 5, pointerType: 'mouse', clientY: 220 });
+
+    rerender(<DragScrollHarness onItemClick={vi.fn()} />);
+    mockScrollMetrics(container, 152_000, 420);
+    container.scrollTop = 100;
+    fireEvent.pointerDown(container, { pointerId: 6, pointerType: 'mouse', button: 0, clientY: 300 });
+    nowMs += 16;
+    fireEvent.pointerMove(container, { pointerId: 6, pointerType: 'mouse', clientY: 220 });
+    const longListDelta = container.scrollTop - 100;
+    fireEvent.pointerUp(container, { pointerId: 6, pointerType: 'mouse', clientY: 220 });
+
+    expect(shortListDelta).toBeGreaterThanOrEqual(80);
+    expect(shortListDelta).toBeLessThan(150);
+    expect(longListDelta).toBeGreaterThan(shortListDelta * 4);
+  });
+
+  it('ignores non-primary mouse buttons so middle-click autoscroll is not intercepted', () => {
+    render(<DragScrollHarness onItemClick={vi.fn()} />);
+    const container = screen.getByTestId('scroll-container');
+    container.scrollTop = 40;
+
+    fireEvent.pointerDown(container, { pointerId: 7, pointerType: 'mouse', button: 1, clientY: 200 });
+    fireEvent.pointerMove(container, { pointerId: 7, pointerType: 'mouse', clientY: 100 });
+    fireEvent.pointerUp(container, { pointerId: 7, pointerType: 'mouse', clientY: 100 });
 
     expect(container.scrollTop).toBe(40);
     expect(container).toHaveAttribute('data-dragging', 'false');

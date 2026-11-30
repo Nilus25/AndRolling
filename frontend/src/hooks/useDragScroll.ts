@@ -17,11 +17,14 @@ const FRAME_MS = 16.67;
 
 const DRAG_ACCEL_THRESHOLD = 0.12;
 const DRAG_MAX_MULTIPLIER = 30;
+const DRAG_FREE_PAGES = 2;
+const DRAG_MULTIPLIER_PER_PAGE = 0.25;
 
-const EDGE_BASE_SPEED = 0.4;
+const EDGE_MIN_BASE_SPEED = 0.06;
+const EDGE_MAX_BASE_SPEED = 0.25;
 const EDGE_MAX_SPEED = 60;
-const EDGE_HOLD_RAMP_PER_SEC = 1.8;
-const EDGE_MAX_HOLD_MULTIPLIER = 6;
+const EDGE_TARGET_TRAVERSE_MS = 10_000;
+const EDGE_ACCEL_RAMP_MS = 6_000;
 
 function prefersReducedMotion(): boolean {
   return (
@@ -31,21 +34,47 @@ function prefersReducedMotion(): boolean {
   );
 }
 
-function computeDragMultiplier(speedPxPerMs: number): number {
-  if (speedPxPerMs <= DRAG_ACCEL_THRESHOLD) {
-    return 1;
-  }
-  const excess = speedPxPerMs - DRAG_ACCEL_THRESHOLD;
-  return Math.min(DRAG_MAX_MULTIPLIER, 1 + Math.pow(excess, 1.35) * 5.0);
+function getMaxScroll(el: HTMLElement): number {
+  return Math.max(0, el.scrollHeight - el.clientHeight);
 }
 
-function computeEdgeSpeed(overshootPx: number, holdMs: number): number {
-  const distanceSpeed = EDGE_BASE_SPEED + Math.pow(overshootPx, 1.35) * 0.035;
-  const holdMultiplier = Math.min(
-    EDGE_MAX_HOLD_MULTIPLIER,
-    1 + (holdMs / 1000) * EDGE_HOLD_RAMP_PER_SEC,
+function computeDragMultiplier(
+  speedPxPerMs: number,
+  maxScroll: number,
+  clientHeight: number,
+): number {
+  if (speedPxPerMs <= DRAG_ACCEL_THRESHOLD || maxScroll <= 0) {
+    return 1;
+  }
+  const pages = maxScroll / Math.max(clientHeight, 1);
+  const adaptiveMaxMultiplier = Math.min(
+    DRAG_MAX_MULTIPLIER,
+    1 + Math.max(0, pages - DRAG_FREE_PAGES) * DRAG_MULTIPLIER_PER_PAGE,
   );
-  return Math.min(EDGE_MAX_SPEED, distanceSpeed * holdMultiplier);
+  const excess = speedPxPerMs - DRAG_ACCEL_THRESHOLD;
+  return Math.min(adaptiveMaxMultiplier, 1 + Math.pow(excess, 1.35) * 5.0);
+}
+
+function computeEdgeSpeed(overshootPx: number, holdMs: number, maxScroll: number): number {
+  if (maxScroll <= 0) {
+    return 0;
+  }
+  const baseSpeed = Math.min(
+    EDGE_MAX_BASE_SPEED,
+    Math.max(EDGE_MIN_BASE_SPEED, maxScroll / 20_000),
+  );
+  const effectiveFullSpeedWindowMs = EDGE_TARGET_TRAVERSE_MS - EDGE_ACCEL_RAMP_MS * (2 / 3);
+  const targetTopSpeed = Math.min(
+    EDGE_MAX_SPEED,
+    Math.max(baseSpeed, maxScroll / effectiveFullSpeedWindowMs),
+  );
+  const rampProgress = Math.min(1, Math.max(0, holdMs) / EDGE_ACCEL_RAMP_MS);
+  const easedRamp = rampProgress * rampProgress;
+  const overshootFactor = Math.min(1.25, Math.max(0.45, 0.45 + overshootPx / 120));
+  return Math.min(
+    EDGE_MAX_SPEED,
+    (baseSpeed + (targetTopSpeed - baseSpeed) * easedRamp) * overshootFactor,
+  );
 }
 
 export function useDragScroll(containerRef: RefObject<HTMLDivElement | null>) {
@@ -103,14 +132,16 @@ export function useDragScroll(containerRef: RefObject<HTMLDivElement | null>) {
       const holdMs = Math.max(0, now - holdStartTime);
       previousTime = now;
 
+      const maxScroll = getMaxScroll(target);
+
       if (clientY < rect.top) {
         const overshoot = rect.top - clientY;
-        const speed = computeEdgeSpeed(overshoot, holdMs);
+        const speed = computeEdgeSpeed(overshoot, holdMs, maxScroll);
         target.scrollTop += speed * dt;
         scrollVelocityRef.current = speed;
       } else if (clientY > rect.bottom) {
         const overshoot = clientY - rect.bottom;
-        const speed = computeEdgeSpeed(overshoot, holdMs);
+        const speed = computeEdgeSpeed(overshoot, holdMs, maxScroll);
         target.scrollTop -= speed * dt;
         scrollVelocityRef.current = -speed;
       } else {
@@ -220,7 +251,7 @@ export function useDragScroll(containerRef: RefObject<HTMLDivElement | null>) {
       const dt = Math.max(now - lastTimeRef.current, 1);
       const stepDeltaY = e.clientY - lastYRef.current;
       const pointerSpeed = Math.abs(stepDeltaY) / dt;
-      const multiplier = computeDragMultiplier(pointerSpeed);
+      const multiplier = computeDragMultiplier(pointerSpeed, getMaxScroll(el), el.clientHeight);
       const scrollStep = -stepDeltaY * multiplier;
 
       if (!outsideEdge) {
