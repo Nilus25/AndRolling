@@ -102,7 +102,7 @@
 .ticket-shadow {
   filter:
     drop-shadow(6px 6px 0px #581C87)
-    drop-shadow(0 0 18px rgba(57, 255, 20, 0.25));
+    drop-shadow(0 0 18px rgba(255, 230, 0, 0.28));
 }
 
 .rainbow-frame {
