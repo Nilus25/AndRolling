@@ -99,16 +99,29 @@
   100% { background-position: 0% 50%; }
 }
 
+@keyframes gold-shimmer {
+  0% { background-position: 0% 50%; }
+  50% { background-position: 100% 50%; }
+  100% { background-position: 0% 50%; }
+}
+
 .ticket-shadow {
   filter:
     drop-shadow(6px 6px 0px #581C87)
     drop-shadow(0 0 18px rgba(255, 230, 0, 0.28));
 }
 
-.rainbow-frame {
-  background: linear-gradient(90deg, #FF1E56, #FF7A00, #FFE600, #39FF14, #00E5FF, #9D4EDD, #FF1E8A);
-  background-size: 250% 250%;
-  animation: rainbow-shift 4s ease infinite;
+.golden-ticket-frame {
+  background: linear-gradient(
+    115deg,
+    #CA8A04 0%,
+    #FFE600 28%,
+    #FFFBEB 48%,
+    #FFE600 68%,
+    #B45309 100%
+  );
+  background-size: 240% 240%;
+  animation: gold-shimmer 5.5s ease-in-out infinite;
   padding: 3px;
   border-radius: 8px;
   -webkit-mask-image:
@@ -402,6 +415,7 @@
 
 @media (prefers-reduced-motion: reduce) {
   .animate-pop-card,
+  .golden-ticket-frame,
   .rainbow-pick-btn,
   .neon-spotlight-left,
   .neon-spotlight-right,
