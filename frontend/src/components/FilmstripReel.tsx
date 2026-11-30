@@ -16,6 +16,25 @@ const STEP = CELL_WIDTH + CELL_GAP;
 const WINNER_INDEX = 18;
 const TOTAL_FRAMES = 24;
 
+const REEL_POCKET_PALETTE = [
+  {
+    card: 'border-[#39FF14]/55',
+    badge: 'border-[#39FF14]/70 text-[#39FF14]',
+  },
+  {
+    card: 'border-[#00E5FF]/55',
+    badge: 'border-[#00E5FF]/70 text-[#00E5FF]',
+  },
+  {
+    card: 'border-[#FF1E8A]/55',
+    badge: 'border-[#FF1E8A]/70 text-[#FF5CA8]',
+  },
+  {
+    card: 'border-[#FF7A00]/55',
+    badge: 'border-[#FF7A00]/70 text-[#FF9E44]',
+  },
+] as const;
+
 function createSeededRandom(seed: number): () => number {
   let state = (seed >>> 0) || 1;
   return () => {
@@ -115,22 +134,23 @@ export function FilmstripReel({ candidates, winner, spinKey, onSpinComplete }: F
           <div className="flex py-3" style={{ gap: `${CELL_GAP}px` }}>
             {frames.map((item, idx) => {
               const isWinner = idx === WINNER_INDEX;
-              const pocketColor =
-                idx % 2 === 0
-                  ? 'border-[#FFE600]/60 text-[#FFE600]'
-                  : 'border-amber-400/50 text-amber-200';
+              const palette = REEL_POCKET_PALETTE[idx % REEL_POCKET_PALETTE.length];
               return (
                 <div
                   key={`${item.imdbId}-${idx}`}
                   style={{ width: `${CELL_WIDTH}px` }}
                   className={`shrink-0 rounded border-2 bg-[#090118] p-2.5 ${
                     isWinner
-                      ? 'border-[#FFE600] shadow-[0_0_16px_rgba(255,230,0,0.45)]'
-                      : 'border-[#FFE600]/25'
+                      ? 'border-[#FFE600] shadow-[0_0_16px_rgba(255,230,0,0.55)]'
+                      : palette.card
                   }`}
                 >
                   <div className="mb-1 flex items-center justify-between text-[10px] font-mono font-bold">
-                    <span className={`rounded border px-1 ${pocketColor}`}>
+                    <span
+                      className={`rounded border px-1 ${
+                        isWinner ? 'border-[#FFE600] bg-[#FFE600]/15 text-[#FFE600]' : palette.badge
+                      }`}
+                    >
                       #{String(idx + 1).padStart(2, '0')}
                     </span>
                     {item.rating !== null && (
