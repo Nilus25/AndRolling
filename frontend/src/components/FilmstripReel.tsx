@@ -93,7 +93,7 @@ export function FilmstripReel({ candidates, winner, spinKey, onSpinComplete }: F
 
   return (
     <div className="overflow-hidden rounded-md border-2 border-[#D946EF] bg-[#04000A] shadow-[0_0_24px_rgba(217,70,239,0.4)]">
-      <div className="film-sprockets-x border-b border-purple-500/30" />
+      <div className="film-sprockets-x border-b border-[#D946EF]/45" />
 
       <div ref={containerRef} className="relative overflow-hidden py-3">
         <div className="pointer-events-none absolute inset-y-0 left-1/2 z-20 w-0.5 -translate-x-1/2 bg-[#39FF14] shadow-[0_0_12px_#39FF14]" />
@@ -152,7 +152,7 @@ export function FilmstripReel({ candidates, winner, spinKey, onSpinComplete }: F
         </div>
       </div>
 
-      <div className="film-sprockets-x border-t border-purple-500/30" />
+      <div className="film-sprockets-x border-t border-[#D946EF]/45" />
     </div>
   );
 }

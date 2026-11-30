@@ -199,13 +199,13 @@
     to right,
     transparent 0px,
     transparent 8px,
-    rgba(255, 42, 133, 0.45) 8px,
-    rgba(255, 42, 133, 0.45) 18px,
+    rgba(217, 70, 239, 0.45) 8px,
+    rgba(217, 70, 239, 0.45) 18px,
     transparent 18px,
     transparent 26px
   );
   background-size: 26px 6px;
-  background-position: center;
+  background-position: left center;
   background-repeat: repeat-x;
 }
 
