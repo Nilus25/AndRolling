@@ -38,6 +38,7 @@ function createMockApiClient(overrides: Partial<ApiClient> = {}): ApiClient {
     unsubscribe: vi.fn(),
     deleteWatchlist: vi.fn(),
     getWatchlistItems: vi.fn(),
+    exportWatchlistCsv: vi.fn(),
     markSeen: vi.fn(),
     unmarkSeen: vi.fn(),
     selectRandom: vi.fn(),

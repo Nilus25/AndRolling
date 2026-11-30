@@ -15,6 +15,7 @@ import com.imdbselector.application.usecase.user.UnmarkMediaSeenUseCase;
 import com.imdbselector.application.usecase.user.UpdateQueryFlavorUseCase;
 import com.imdbselector.application.usecase.watchlist.ChangeWatchlistVisibilityUseCase;
 import com.imdbselector.application.usecase.watchlist.DeleteWatchlistUseCase;
+import com.imdbselector.application.usecase.watchlist.ExportWatchlistCsvUseCase;
 import com.imdbselector.application.usecase.watchlist.GetWatchlistItemsUseCase;
 import com.imdbselector.application.usecase.watchlist.ImportWatchlistUseCase;
 import com.imdbselector.application.usecase.watchlist.ListAccessibleWatchlistsUseCase;
@@ -28,6 +29,7 @@ import com.imdbselector.domain.model.Watchlist;
 import com.imdbselector.domain.valueobject.ImdbId;
 import com.imdbselector.domain.valueobject.WatchlistVisibility;
 import com.imdbselector.infrastructure.adapter.out.csv.OpenCsvWatchlistParser;
+import com.imdbselector.infrastructure.adapter.out.csv.OpenCsvWatchlistWriter;
 import com.imdbselector.infrastructure.adapter.out.security.BcryptPasswordHasher;
 import com.imdbselector.infrastructure.adapter.out.security.JwtTokenAdapter;
 import com.imdbselector.infrastructure.config.SecuritySettings;
@@ -36,10 +38,13 @@ import com.imdbselector.testdoubles.InMemoryUserRepository;
 import com.imdbselector.testdoubles.InMemoryWatchlistRepository;
 import com.imdbselector.testdoubles.InMemoryWatchlistSubscriptionRepository;
 import com.imdbselector.testdoubles.NoopTransactionPort;
+import com.opencsv.CSVReader;
 import io.javalin.Javalin;
 import org.junit.jupiter.api.Test;
 
+import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
+import java.io.InputStreamReader;
 import java.net.CookieManager;
 import java.net.URI;
 import java.net.http.HttpClient;
@@ -125,10 +130,13 @@ class WatchlistHttpApiTest {
                 new UnsubscribeWatchlistUseCase(subRepo),
                 authContext
         ).registerRoutes(app);
+        GetWatchlistItemsUseCase getWatchlistItems = new GetWatchlistItemsUseCase(
+                wlRepo, subRepo, mediaRepo, userRepo);
         new WatchlistBrowseController(
                 new ListAccessibleWatchlistsUseCase(wlRepo, subRepo, userRepo),
                 new ListPublicWatchlistsUseCase(wlRepo, userRepo),
-                new GetWatchlistItemsUseCase(wlRepo, subRepo, mediaRepo, userRepo),
+                getWatchlistItems,
+                new ExportWatchlistCsvUseCase(getWatchlistItems, new OpenCsvWatchlistWriter(clock)),
                 authContext
         ).registerRoutes(app);
 
@@ -315,10 +323,13 @@ class WatchlistHttpApiTest {
                 new UnsubscribeWatchlistUseCase(subRepo),
                 authContext
         ).registerRoutes(app);
+        GetWatchlistItemsUseCase getWatchlistItems = new GetWatchlistItemsUseCase(
+                wlRepo, subRepo, mediaRepo, userRepo);
         new WatchlistBrowseController(
                 new ListAccessibleWatchlistsUseCase(wlRepo, subRepo, userRepo),
                 new ListPublicWatchlistsUseCase(wlRepo, userRepo),
-                new GetWatchlistItemsUseCase(wlRepo, subRepo, mediaRepo, userRepo),
+                getWatchlistItems,
+                new ExportWatchlistCsvUseCase(getWatchlistItems, new OpenCsvWatchlistWriter(clock)),
                 authContext
         ).registerRoutes(app);
 
@@ -455,6 +466,147 @@ class WatchlistHttpApiTest {
                             .POST(HttpRequest.BodyPublishers.ofString("{\"shareCode\":\"abc\"}"))
                             .build(),
                     HttpResponse.BodyHandlers.ofString()).statusCode()).isEqualTo(401);
+        } finally {
+            app.stop();
+        }
+    }
+
+    @Test
+    void exportsFilteredAndSortedWatchlistCsvWithAuthAndVisibilityChecks() throws Exception {
+        InMemoryUserRepository userRepo = new InMemoryUserRepository();
+        InMemoryMediaItemRepository mediaRepo = new InMemoryMediaItemRepository();
+        InMemoryWatchlistRepository wlRepo = new InMemoryWatchlistRepository();
+        InMemoryWatchlistSubscriptionRepository subRepo = new InMemoryWatchlistSubscriptionRepository();
+        NoopTransactionPort noopTx = new NoopTransactionPort();
+        Clock clock = Clock.systemUTC();
+        OpenCsvWatchlistParser csvParser = new OpenCsvWatchlistParser();
+        BcryptPasswordHasher hasher = new BcryptPasswordHasher();
+        JwtTokenAdapter tokenPort = new JwtTokenAdapter(
+                "test-secret-at-least-32-chars-long!", clock, Duration.ofHours(1));
+        GetUserDetailsUseCase getDetails = new GetUserDetailsUseCase(userRepo, mediaRepo);
+        AuthRequestContext authContext = new AuthRequestContext(
+                new AuthenticateTokenUseCase(tokenPort, userRepo), false);
+
+        Javalin app = Javalin.create(cfg -> cfg.http.defaultContentType = "application/json");
+        HttpObservability.register(app);
+        SecurityHeaders.register(app);
+        new AuthController(
+                new RegisterUserUseCase(userRepo, hasher, tokenPort, noopTx, clock),
+                new LoginUserUseCase(userRepo, hasher, tokenPort),
+                new LogoutUserUseCase(userRepo),
+                new ChangePasswordUseCase(userRepo, hasher, tokenPort, noopTx),
+                getDetails,
+                authContext
+        ).registerRoutes(app);
+        new UserController(
+                getDetails,
+                new ExportUserDataUseCase(userRepo, wlRepo, subRepo, mediaRepo, clock),
+                new UpdateQueryFlavorUseCase(userRepo, noopTx),
+                new DeleteUserUseCase(userRepo, wlRepo, subRepo, noopTx),
+                new MarkMediaSeenUseCase(userRepo, mediaRepo, noopTx, clock),
+                new UnmarkMediaSeenUseCase(userRepo, noopTx),
+                authContext,
+                clock
+        ).registerRoutes(app);
+        new WatchlistCrudController(
+                new ImportWatchlistUseCase(wlRepo, mediaRepo, csvParser, noopTx, clock),
+                new PreviewWatchlistUpdateUseCase(wlRepo, mediaRepo, csvParser),
+                new UpdateWatchlistUseCase(wlRepo, mediaRepo, userRepo, csvParser, noopTx, clock),
+                new DeleteWatchlistUseCase(wlRepo, subRepo, noopTx),
+                authContext,
+                SecuritySettings.DEFAULT_MAX_UPLOAD_BYTES
+        ).registerRoutes(app);
+        GetWatchlistItemsUseCase getWatchlistItems = new GetWatchlistItemsUseCase(
+                wlRepo, subRepo, mediaRepo, userRepo);
+        new WatchlistBrowseController(
+                new ListAccessibleWatchlistsUseCase(wlRepo, subRepo, userRepo),
+                new ListPublicWatchlistsUseCase(wlRepo, userRepo),
+                getWatchlistItems,
+                new ExportWatchlistCsvUseCase(getWatchlistItems, new OpenCsvWatchlistWriter(clock)),
+                authContext
+        ).registerRoutes(app);
+
+        String exportCsvInput = """
+                Const,Title,URL,Title Type,IMDb Rating,Runtime (mins),Year,Genres,Num Votes,Directors
+                tt0111161,The Shawshank Redemption,https://www.imdb.com/title/tt0111161/,Movie,9.3,142,1994,Drama,2800000,Frank Darabont
+                tt0068646,The Godfather,https://www.imdb.com/title/tt0068646/,Movie,9.2,175,1972,"Crime, Drama",1900000,Francis Ford Coppola
+                tt0468569,The Dark Knight,https://www.imdb.com/title/tt0468569/,Movie,9.0,152,2008,"Action, Crime",2700000,Christopher Nolan
+                """;
+
+        app.start(0);
+        try {
+            String base = "http://localhost:" + app.port();
+            HttpClient guestClient = HttpClient.newHttpClient();
+            HttpClient ownerClient = HttpClient.newBuilder().cookieHandler(new CookieManager()).build();
+            HttpClient otherClient = HttpClient.newBuilder().cookieHandler(new CookieManager()).build();
+
+            register(ownerClient, base, "ExportOwner", "password123");
+            register(otherClient, base, "OtherUser", "password123");
+
+            HttpResponse<String> importRes = sendMultipart(
+                    ownerClient, "POST", base + "/api/watchlists",
+                    Map.of("name", "Export Test List"), "file", "export.csv", exportCsvInput);
+            assertThat(importRes.statusCode()).isEqualTo(201);
+            String watchlistId = MAPPER.readTree(importRes.body()).get("id").asText();
+
+            HttpResponse<String> markSeenRes = ownerClient.send(
+                    HttpRequest.newBuilder(URI.create(base + "/api/users/me/seen/tt0111161"))
+                            .POST(HttpRequest.BodyPublishers.noBody())
+                            .build(),
+                    HttpResponse.BodyHandlers.ofString());
+            assertThat(markSeenRes.statusCode()).isEqualTo(200);
+
+            HttpResponse<String> guestExport = guestClient.send(
+                    HttpRequest.newBuilder(URI.create(base + "/api/watchlists/" + watchlistId + "/export"))
+                            .GET()
+                            .build(),
+                    HttpResponse.BodyHandlers.ofString());
+            assertThat(guestExport.statusCode()).isEqualTo(401);
+
+            HttpResponse<String> nonOwnerExport = otherClient.send(
+                    HttpRequest.newBuilder(URI.create(base + "/api/watchlists/" + watchlistId + "/export"))
+                            .GET()
+                            .build(),
+                    HttpResponse.BodyHandlers.ofString());
+            assertThat(nonOwnerExport.statusCode()).isEqualTo(403);
+
+            String query = "genres=Crime&excludeSeen=true&sortBy=YEAR&sortDir=DESC";
+            HttpResponse<String> itemsRes = ownerClient.send(
+                    HttpRequest.newBuilder(URI.create(
+                            base + "/api/watchlists/" + watchlistId + "/items?" + query))
+                            .GET()
+                            .build(),
+                    HttpResponse.BodyHandlers.ofString());
+            assertThat(itemsRes.statusCode()).isEqualTo(200);
+            JsonNode expectedItems = MAPPER.readTree(itemsRes.body()).get("items");
+            assertThat(expectedItems).hasSize(2);
+
+            HttpResponse<byte[]> ownerExport = ownerClient.send(
+                    HttpRequest.newBuilder(URI.create(
+                            base + "/api/watchlists/" + watchlistId + "/export?" + query))
+                            .GET()
+                            .build(),
+                    HttpResponse.BodyHandlers.ofByteArray());
+            assertThat(ownerExport.statusCode()).isEqualTo(200);
+            assertThat(ownerExport.headers().firstValue("Content-Type"))
+                    .hasValueSatisfying(ct -> assertThat(ct).startsWith("text/csv"));
+            assertThat(ownerExport.headers().firstValue("Cache-Control")).hasValue("no-store");
+            assertThat(ownerExport.headers().firstValue("Content-Disposition"))
+                    .hasValueSatisfying(cd -> assertThat(cd).matches(
+                            "^attachment; filename=\"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\\.csv\"$"));
+
+            try (CSVReader csvReader = new CSVReader(new InputStreamReader(
+                    new ByteArrayInputStream(ownerExport.body()), StandardCharsets.UTF_8))) {
+                List<String[]> rows = csvReader.readAll();
+                assertThat(rows).hasSize(3);
+                assertThat(rows.get(0)).hasSize(18);
+                assertThat(rows.get(1)[0]).isEqualTo("1");
+                assertThat(rows.get(1)[1]).isEqualTo(expectedItems.get(0).get("item").get("imdbId").asText());
+                assertThat(rows.get(1)[5]).isEqualTo("The Dark Knight");
+                assertThat(rows.get(2)[0]).isEqualTo("2");
+                assertThat(rows.get(2)[1]).isEqualTo(expectedItems.get(1).get("item").get("imdbId").asText());
+                assertThat(rows.get(2)[5]).isEqualTo("The Godfather");
+            }
         } finally {
             app.stop();
         }

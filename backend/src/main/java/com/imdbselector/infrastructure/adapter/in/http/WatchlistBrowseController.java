@@ -1,9 +1,11 @@
 package com.imdbselector.infrastructure.adapter.in.http;
 
+import com.imdbselector.application.usecase.watchlist.ExportWatchlistCsvUseCase;
 import com.imdbselector.application.usecase.watchlist.GetWatchlistItemsUseCase;
 import com.imdbselector.application.usecase.watchlist.ListAccessibleWatchlistsUseCase;
 import com.imdbselector.application.usecase.watchlist.ListPublicWatchlistsUseCase;
 import com.imdbselector.application.usecase.watchlist.PagedWatchlistItems;
+import com.imdbselector.application.usecase.watchlist.WatchlistCsvExport;
 import com.imdbselector.domain.valueobject.FilterCriteria;
 import com.imdbselector.domain.valueobject.Genre;
 import com.imdbselector.domain.valueobject.MediaType;
@@ -24,17 +26,20 @@ public final class WatchlistBrowseController {
     private final ListAccessibleWatchlistsUseCase listAccessible;
     private final ListPublicWatchlistsUseCase listPublic;
     private final GetWatchlistItemsUseCase getWatchlistItems;
+    private final ExportWatchlistCsvUseCase exportWatchlistCsv;
     private final AuthRequestContext authContext;
 
     public WatchlistBrowseController(
             ListAccessibleWatchlistsUseCase listAccessible,
             ListPublicWatchlistsUseCase listPublic,
             GetWatchlistItemsUseCase getWatchlistItems,
+            ExportWatchlistCsvUseCase exportWatchlistCsv,
             AuthRequestContext authContext
     ) {
         this.listAccessible = Objects.requireNonNull(listAccessible);
         this.listPublic = Objects.requireNonNull(listPublic);
         this.getWatchlistItems = Objects.requireNonNull(getWatchlistItems);
+        this.exportWatchlistCsv = Objects.requireNonNull(exportWatchlistCsv);
         this.authContext = Objects.requireNonNull(authContext);
     }
 
@@ -77,6 +82,21 @@ public final class WatchlistBrowseController {
             PagedWatchlistItems result = getWatchlistItems.executePaged(
                     userId, watchlistId, criteria, sortBy, sortDir, page, size);
             ctx.json(WatchlistDtos.PagedWatchlistItemsResponse.from(result));
+        });
+
+        app.get("/api/watchlists/{watchlistId}/export", ctx -> {
+            UserId userId = authContext.requireAuthenticatedUser(ctx);
+            WatchlistId watchlistId = WatchlistId.fromString(ctx.pathParam("watchlistId"));
+
+            FilterCriteria criteria = FilterCriteriaParser.fromQueryParams(ctx);
+            SortBy sortBy = SortBy.fromString(ctx.queryParam("sortBy"));
+            SortDirection sortDir = SortDirection.fromString(ctx.queryParam("sortDir"), null);
+
+            WatchlistCsvExport export = exportWatchlistCsv.execute(userId, watchlistId, criteria, sortBy, sortDir);
+            ctx.contentType("text/csv; charset=utf-8");
+            ctx.header("Content-Disposition", "attachment; filename=\"" + export.filename() + "\"");
+            ctx.header("Cache-Control", "no-store");
+            ctx.result(export.csvBytes());
         });
     }
 }

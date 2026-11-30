@@ -17,6 +17,7 @@ import com.imdbselector.application.usecase.user.UnmarkMediaSeenUseCase;
 import com.imdbselector.application.usecase.user.UpdateQueryFlavorUseCase;
 import com.imdbselector.application.usecase.watchlist.ChangeWatchlistVisibilityUseCase;
 import com.imdbselector.application.usecase.watchlist.DeleteWatchlistUseCase;
+import com.imdbselector.application.usecase.watchlist.ExportWatchlistCsvUseCase;
 import com.imdbselector.application.usecase.watchlist.GetWatchlistItemsUseCase;
 import com.imdbselector.application.usecase.watchlist.ImportWatchlistUseCase;
 import com.imdbselector.application.usecase.watchlist.ListAccessibleWatchlistsUseCase;
@@ -39,6 +40,7 @@ import com.imdbselector.infrastructure.adapter.in.http.WatchlistCrudController;
 import com.imdbselector.infrastructure.adapter.in.http.WatchlistSharingController;
 import com.imdbselector.infrastructure.adapter.out.csv.ClasspathOfficialCatalogSource;
 import com.imdbselector.infrastructure.adapter.out.csv.OpenCsvWatchlistParser;
+import com.imdbselector.infrastructure.adapter.out.csv.OpenCsvWatchlistWriter;
 import com.imdbselector.infrastructure.adapter.out.persistence.DatabaseConfig;
 import com.imdbselector.infrastructure.adapter.out.persistence.JooqMediaItemRepository;
 import com.imdbselector.infrastructure.adapter.out.persistence.JooqTransactionManager;
@@ -97,11 +99,14 @@ public final class AppAssembler implements AutoCloseable {
         JooqWatchlistRepository watchlistRepo = new JooqWatchlistRepository(dsl);
         JooqWatchlistSubscriptionRepository subscriptionRepo = new JooqWatchlistSubscriptionRepository(dsl, clock);
         OpenCsvWatchlistParser csvParser = new OpenCsvWatchlistParser();
+        OpenCsvWatchlistWriter csvWriter = new OpenCsvWatchlistWriter(clock);
         ClasspathOfficialCatalogSource officialCatalogSource = new ClasspathOfficialCatalogSource();
 
         BcryptPasswordHasher passwordHasher = new BcryptPasswordHasher();
         JwtTokenAdapter tokenPort = new JwtTokenAdapter(settings.jwtSecret(), clock, Duration.ofDays(14));
         CinemaRoulette roulette = new CinemaRoulette();
+        GetWatchlistItemsUseCase getWatchlistItems = new GetWatchlistItemsUseCase(
+                watchlistRepo, subscriptionRepo, mediaRepo, userRepo);
 
         return new UseCases(
                 new RegisterUserUseCase(userRepo, passwordHasher, tokenPort, txManager, clock),
@@ -122,7 +127,8 @@ public final class AppAssembler implements AutoCloseable {
                 new ChangeWatchlistVisibilityUseCase(watchlistRepo, txManager, clock),
                 new ListAccessibleWatchlistsUseCase(watchlistRepo, subscriptionRepo, userRepo),
                 new ListPublicWatchlistsUseCase(watchlistRepo, userRepo),
-                new GetWatchlistItemsUseCase(watchlistRepo, subscriptionRepo, mediaRepo, userRepo),
+                getWatchlistItems,
+                new ExportWatchlistCsvUseCase(getWatchlistItems, csvWriter),
                 new SubscribeWatchlistUseCase(watchlistRepo, subscriptionRepo),
                 new UnsubscribeWatchlistUseCase(subscriptionRepo),
                 new SelectRandomMediaUseCase(watchlistRepo, subscriptionRepo, mediaRepo, userRepo, txManager, roulette, clock),
@@ -178,6 +184,11 @@ public final class AppAssembler implements AutoCloseable {
                 Set.of("POST"));
         selectRateLimiter.register(app, "/api/watchlists/{watchlistId}/select");
 
+        RateLimitFilter exportRateLimiter = new RateLimitFilter(
+                20, Duration.ofMinutes(1), clock, settings.trustProxy(), RateLimitFilter.DEFAULT_MAX_TRACKED_KEYS,
+                Set.of("GET"));
+        exportRateLimiter.register(app, "/api/watchlists/{watchlistId}/export");
+
         app.get("/api/health", ctx -> {
             try {
                 dsl.selectOne().queryTimeout(2).execute();
@@ -224,6 +235,7 @@ public final class AppAssembler implements AutoCloseable {
                 useCases.listAccessible(),
                 useCases.listPublic(),
                 useCases.getWatchlistItems(),
+                useCases.exportWatchlistCsv(),
                 authContext
         ).registerRoutes(app);
         new SelectionController(useCases.selectRandomMedia(), authContext).registerRoutes(app);
@@ -261,6 +273,7 @@ public final class AppAssembler implements AutoCloseable {
             ListAccessibleWatchlistsUseCase listAccessible,
             ListPublicWatchlistsUseCase listPublic,
             GetWatchlistItemsUseCase getWatchlistItems,
+            ExportWatchlistCsvUseCase exportWatchlistCsv,
             SubscribeWatchlistUseCase subscribeWatchlist,
             UnsubscribeWatchlistUseCase unsubscribeWatchlist,
             SelectRandomMediaUseCase selectRandomMedia,

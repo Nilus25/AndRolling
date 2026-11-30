@@ -1,5 +1,6 @@
 import { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
 import { Film, ListVideo, User } from 'lucide-react';
+import { api } from './api/client';
 import { AuthPanel } from './components/AuthPanel';
 import { FilterPanel } from './components/FilterPanel';
 import { GuestInfoPanel } from './components/GuestInfoPanel';
@@ -13,6 +14,8 @@ import { useAuth } from './hooks/useAuth';
 import { useRoulette } from './hooks/useRoulette';
 import { useWatchlistItems } from './hooks/useWatchlistItems';
 import { useWatchlists } from './hooks/useWatchlists';
+import { triggerBlobDownload } from './utils/download';
+import { ApiError, getErrorMessage, isAbortError } from './utils/errors';
 
 const AccountModal = lazy(() =>
   import('./components/AccountModal').then((m) => ({ default: m.AccountModal })),
@@ -27,6 +30,7 @@ export function App() {
   const [mobileTab, setMobileTab] = useState<'roulette' | 'watchlist' | 'profile'>('roulette');
   const [guestMode, setGuestMode] = useState(false);
   const [authInitialMode, setAuthInitialMode] = useState<'login' | 'register'>('login');
+  const [exportingCsv, setExportingCsv] = useState(false);
 
   const sessionLoadedRef = useRef<(loadedUserId: string) => Promise<void>>(async () => {});
   const unauthorizedRef = useRef<() => void>(() => {});
@@ -148,6 +152,41 @@ export function App() {
     },
     [auth, itemsState],
   );
+
+  const handleExportCsv = useCallback(async () => {
+    if (isGuest || !watchlistsState.selectedWatchlistId) {
+      return;
+    }
+    setError(null);
+    setExportingCsv(true);
+    try {
+      const { blob, filename } = await api.exportWatchlistCsv(
+        watchlistsState.selectedWatchlistId,
+        itemsState.filter,
+        itemsState.sortBy,
+        itemsState.sortDir,
+        itemsState.quickSearch,
+      );
+      triggerBlobDownload(blob, filename);
+    } catch (err: unknown) {
+      if (isAbortError(err)) return;
+      if (err instanceof ApiError && err.status === 401) {
+        handleUnauthorized();
+        return;
+      }
+      setError(getErrorMessage(err));
+    } finally {
+      setExportingCsv(false);
+    }
+  }, [
+    handleUnauthorized,
+    isGuest,
+    itemsState.filter,
+    itemsState.quickSearch,
+    itemsState.sortBy,
+    itemsState.sortDir,
+    watchlistsState.selectedWatchlistId,
+  ]);
 
   if (!auth.authChecked) {
     return (
@@ -286,6 +325,8 @@ export function App() {
                 quickSearch={itemsState.quickSearch}
                 listResetKey={itemsState.listResetKey}
                 isGuest={isGuest}
+                onExportCsv={!isGuest ? handleExportCsv : undefined}
+                exporting={exportingCsv}
                 onQuickSearchChange={itemsState.setQuickSearch}
                 onChangeSort={itemsState.changeSort}
                 onLoadMore={itemsState.loadMoreItems}
