@@ -58,7 +58,7 @@ describe('useDragScroll', () => {
     expect(onItemClick).toHaveBeenCalledTimes(1);
   });
 
-  it('scrolls 1:1 on mouse drag past threshold and suppresses the trailing click', () => {
+  it('scrolls 1:1 on slow mouse drag and suppresses the trailing click', () => {
     const onItemClick = vi.fn();
     render(<DragScrollHarness onItemClick={onItemClick} />);
     const container = screen.getByTestId('scroll-container');
@@ -66,13 +66,13 @@ describe('useDragScroll', () => {
     container.scrollTop = 50;
 
     fireEvent.pointerDown(container, { pointerId: 1, pointerType: 'mouse', button: 0, clientY: 200 });
-    nowMs += 16;
-    fireEvent.pointerMove(container, { pointerId: 1, pointerType: 'mouse', clientY: 140 });
+    nowMs += 200;
+    fireEvent.pointerMove(container, { pointerId: 1, pointerType: 'mouse', clientY: 160 });
     expect(container).toHaveAttribute('data-dragging', 'true');
-    expect(container.scrollTop).toBe(110);
+    expect(container.scrollTop).toBe(90);
 
     nowMs += 200;
-    fireEvent.pointerUp(container, { pointerId: 1, pointerType: 'mouse', clientY: 140 });
+    fireEvent.pointerUp(container, { pointerId: 1, pointerType: 'mouse', clientY: 160 });
     expect(container).toHaveAttribute('data-dragging', 'false');
 
     fireEvent.click(button);
@@ -82,7 +82,7 @@ describe('useDragScroll', () => {
     expect(onItemClick).toHaveBeenCalledTimes(1);
   });
 
-  it('applies smooth momentum after a fast flick release', () => {
+  it('accelerates fast mouse drags and applies fling momentum on release', () => {
     const frames: FrameRequestCallback[] = [];
     vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback) => {
       frames.push(cb);
@@ -97,17 +97,40 @@ describe('useDragScroll', () => {
     fireEvent.pointerDown(container, { pointerId: 2, pointerType: 'mouse', button: 0, clientY: 300 });
     nowMs += 16;
     fireEvent.pointerMove(container, { pointerId: 2, pointerType: 'mouse', clientY: 240 });
-    nowMs += 16;
-    fireEvent.pointerMove(container, { pointerId: 2, pointerType: 'mouse', clientY: 180 });
-    nowMs += 10;
-    fireEvent.pointerUp(container, { pointerId: 2, pointerType: 'mouse', clientY: 180 });
+    const afterFastDrag = container.scrollTop;
+    expect(afterFastDrag - 100).toBeGreaterThan(60);
 
-    const scrollAtRelease = container.scrollTop;
+    nowMs += 10;
+    fireEvent.pointerUp(container, { pointerId: 2, pointerType: 'mouse', clientY: 240 });
     expect(frames.length).toBe(1);
 
     nowMs += 16;
     frames[0](nowMs);
-    expect(container.scrollTop).toBeGreaterThan(scrollAtRelease);
+    expect(container.scrollTop).toBeGreaterThan(afterFastDrag);
+  });
+
+  it('accelerates consecutive rapid mouse wheel ticks and resets on pause or direction change', () => {
+    render(<DragScrollHarness onItemClick={vi.fn()} />);
+    const container = screen.getByTestId('scroll-container');
+    container.scrollTop = 0;
+
+    fireEvent.wheel(container, { deltaY: 100, deltaMode: 0 });
+    expect(container.scrollTop).toBe(100);
+
+    nowMs += 50;
+    fireEvent.wheel(container, { deltaY: 100, deltaMode: 0 });
+    const secondJump = container.scrollTop - 100;
+    expect(secondJump).toBeGreaterThan(100);
+
+    nowMs += 50;
+    fireEvent.wheel(container, { deltaY: 100, deltaMode: 0 });
+    const thirdJump = container.scrollTop - (100 + secondJump);
+    expect(thirdJump).toBeGreaterThan(secondJump);
+
+    nowMs += 500;
+    const beforePauseTick = container.scrollTop;
+    fireEvent.wheel(container, { deltaY: 100, deltaMode: 0 });
+    expect(container.scrollTop - beforePauseTick).toBe(100);
   });
 
   it('ignores touch pointers so native mobile scrolling remains untouched', () => {

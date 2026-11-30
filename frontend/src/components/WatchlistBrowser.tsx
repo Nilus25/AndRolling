@@ -64,7 +64,7 @@ export function WatchlistBrowser({
   const menuRef = useRef<HTMLDivElement | null>(null);
   const scrollParentRef = useRef<HTMLDivElement | null>(null);
   const optionRefs = useRef<(HTMLButtonElement | null)[]>([]);
-  const { isDragging, dragHandlers } = useDragScroll(scrollParentRef);
+  const { isDragging, dragHandlers } = useDragScroll(scrollParentRef, items.length > 0);
 
   const rowVirtualizer = useVirtualizer({
     count: items.length,
