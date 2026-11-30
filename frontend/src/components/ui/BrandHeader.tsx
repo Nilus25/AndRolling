@@ -10,7 +10,7 @@ export function BrandHeader({ compact = false, clapper = false }: BrandHeaderPro
   return (
     <header
       className={`relative flex items-center gap-3.5 border-b-2 border-[#D946EF]/50 bg-[#0D031F] ${
-        compact ? 'px-5 py-4' : 'px-6 py-5'
+        clapper ? 'min-h-[74px] px-5 py-3' : compact ? 'px-5 py-4' : 'px-6 py-5'
       }`}
     >
       {clapper && (
@@ -25,13 +25,10 @@ export function BrandHeader({ compact = false, clapper = false }: BrandHeaderPro
               d="M 0 1 L 15 17 L 0 33 Z"
               fill="#1C093B"
               stroke="#D946EF"
-              strokeOpacity="0.65"
+              strokeOpacity="0.7"
               strokeWidth="1.5"
               strokeLinejoin="round"
             />
-            <circle cx="4.5" cy="11" r="1.4" fill="#D946EF" fillOpacity="0.75" />
-            <circle cx="9.5" cy="17" r="1.4" fill="#D946EF" fillOpacity="0.75" />
-            <circle cx="4.5" cy="23" r="1.4" fill="#D946EF" fillOpacity="0.75" />
           </svg>
         </>
       )}

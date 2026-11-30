@@ -1,4 +1,4 @@
-const CLAPPER_STRIPES = Array.from({ length: 14 }, (_, idx) => idx);
+const CLAPPER_STRIPES = [0, 1, 2] as const;
 
 interface ClapperStripesProps {
   direction: 'top' | 'bottom';
@@ -6,16 +6,16 @@ interface ClapperStripesProps {
 
 export function ClapperStripes({ direction }: ClapperStripesProps) {
   const skewClass =
-    direction === 'top' ? 'origin-bottom skew-x-[26deg]' : 'origin-top -skew-x-[26deg]';
+    direction === 'top' ? 'origin-bottom skew-x-[24deg]' : 'origin-top -skew-x-[24deg]';
 
   return (
     <div
       aria-hidden="true"
-      className="pointer-events-none absolute inset-0 overflow-hidden [mask-image:linear-gradient(to_right,transparent_0%,transparent_34%,black_58%,black_100%)]"
+      className="pointer-events-none absolute inset-y-0 left-[310px] right-[135px] hidden overflow-hidden md:flex items-stretch justify-center"
     >
-      <div className={`flex h-full gap-9 pl-6 ${skewClass}`}>
+      <div className={`flex h-full gap-8 ${skewClass}`}>
         {CLAPPER_STRIPES.map((idx) => (
-          <div key={idx} className="h-full w-7 shrink-0 bg-[#D946EF]/[0.13]" />
+          <div key={idx} className="h-full w-11 shrink-0 bg-[#D946EF]/22" />
         ))}
       </div>
     </div>

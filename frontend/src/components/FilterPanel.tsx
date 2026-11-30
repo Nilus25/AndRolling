@@ -57,7 +57,7 @@ export function FilterPanel({ metadata, filter, flavor, onChange, onReset }: Fil
 
   return (
     <div>
-      <div className="relative overflow-hidden flex flex-wrap items-center justify-between gap-2 border-b-2 border-[#D946EF]/35 bg-[#0D031F]/85 px-5 py-3">
+      <div className="relative overflow-hidden flex min-h-[74px] flex-wrap items-center justify-between gap-2 border-b-2 border-[#D946EF]/35 bg-[#0D031F]/85 px-5 py-3">
         <ClapperStripes direction="bottom" />
 
         <div className="relative z-10 flex items-center gap-2">
