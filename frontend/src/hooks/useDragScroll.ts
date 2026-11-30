@@ -11,9 +11,16 @@ import {
 
 const DRAG_THRESHOLD_PX = 5;
 const MIN_FLING_VELOCITY = 0.08;
-const STOP_VELOCITY = 0.02;
-const FRICTION_PER_FRAME = 0.94;
+const STOP_VELOCITY = 0.025;
+const FRICTION_PER_FRAME = 0.955;
 const FRAME_MS = 16.67;
+
+const DRAG_ACCEL_THRESHOLD = 0.35;
+const DRAG_MAX_MULTIPLIER = 5.5;
+
+const WHEEL_BURST_WINDOW_MS = 220;
+const WHEEL_ACCEL_STEP = 0.65;
+const WHEEL_MAX_MULTIPLIER = 7;
 
 function prefersReducedMotion(): boolean {
   return (
@@ -23,25 +30,49 @@ function prefersReducedMotion(): boolean {
   );
 }
 
-export function useDragScroll(containerRef: RefObject<HTMLDivElement | null>) {
+function computeDragMultiplier(speedPxPerMs: number): number {
+  if (speedPxPerMs <= DRAG_ACCEL_THRESHOLD) {
+    return 1;
+  }
+  const excess = speedPxPerMs - DRAG_ACCEL_THRESHOLD;
+  return Math.min(DRAG_MAX_MULTIPLIER, 1 + Math.pow(excess, 1.25) * 2.4);
+}
+
+function normalizeWheelDelta(event: WheelEvent, containerHeight: number): number {
+  if (event.deltaMode === 1) {
+    return event.deltaY * 32;
+  }
+  if (event.deltaMode === 2) {
+    return event.deltaY * containerHeight;
+  }
+  return event.deltaY;
+}
+
+export function useDragScroll(
+  containerRef: RefObject<HTMLDivElement | null>,
+  attached = true,
+) {
   const [isDragging, setIsDragging] = useState(false);
 
   const activePointerIdRef = useRef<number | null>(null);
   const startYRef = useRef(0);
-  const startScrollTopRef = useRef(0);
   const lastYRef = useRef(0);
   const lastTimeRef = useRef(0);
-  const velocityRef = useRef(0);
+  const scrollVelocityRef = useRef(0);
   const draggingRef = useRef(false);
   const suppressNextClickRef = useRef(false);
   const momentumFrameRef = useRef<number | null>(null);
+
+  const lastWheelTimeRef = useRef(0);
+  const lastWheelDirRef = useRef(0);
+  const wheelMultiplierRef = useRef(1);
 
   const stopMomentum = useCallback(() => {
     if (momentumFrameRef.current !== null) {
       cancelAnimationFrame(momentumFrameRef.current);
       momentumFrameRef.current = null;
     }
-    velocityRef.current = 0;
+    scrollVelocityRef.current = 0;
   }, []);
 
   useEffect(() => {
@@ -50,14 +81,55 @@ export function useDragScroll(containerRef: RefObject<HTMLDivElement | null>) {
     };
   }, [stopMomentum]);
 
+  useEffect(() => {
+    if (!attached) return;
+    const el = containerRef.current;
+    if (!el) return;
+
+    const handleWheel = (event: WheelEvent) => {
+      if (event.ctrlKey || event.deltaY === 0) return;
+
+      stopMomentum();
+      const rawDelta = normalizeWheelDelta(event, el.clientHeight || 420);
+      const direction = Math.sign(rawDelta);
+      const now = performance.now();
+      const elapsed = now - lastWheelTimeRef.current;
+
+      if (direction === lastWheelDirRef.current && elapsed < WHEEL_BURST_WINDOW_MS) {
+        wheelMultiplierRef.current = Math.min(
+          WHEEL_MAX_MULTIPLIER,
+          wheelMultiplierRef.current + WHEEL_ACCEL_STEP,
+        );
+      } else {
+        wheelMultiplierRef.current = 1;
+      }
+
+      lastWheelTimeRef.current = now;
+      lastWheelDirRef.current = direction;
+
+      const boostedDelta = rawDelta * wheelMultiplierRef.current;
+      const before = el.scrollTop;
+      el.scrollTop = before + boostedDelta;
+
+      if (el.scrollTop !== before) {
+        event.preventDefault();
+      }
+    };
+
+    el.addEventListener('wheel', handleWheel, { passive: false });
+    return () => {
+      el.removeEventListener('wheel', handleWheel);
+    };
+  }, [attached, containerRef, stopMomentum]);
+
   const startMomentum = useCallback(() => {
     if (prefersReducedMotion()) {
-      velocityRef.current = 0;
+      scrollVelocityRef.current = 0;
       return;
     }
     const el = containerRef.current;
-    if (!el || Math.abs(velocityRef.current) < MIN_FLING_VELOCITY) {
-      velocityRef.current = 0;
+    if (!el || Math.abs(scrollVelocityRef.current) < MIN_FLING_VELOCITY) {
+      scrollVelocityRef.current = 0;
       return;
     }
 
@@ -74,12 +146,13 @@ export function useDragScroll(containerRef: RefObject<HTMLDivElement | null>) {
       previousTime = now;
 
       const before = target.scrollTop;
-      target.scrollTop = before - velocityRef.current * dt;
-      velocityRef.current *= Math.pow(FRICTION_PER_FRAME, dt / FRAME_MS);
+      target.scrollTop = before + scrollVelocityRef.current * dt;
+      scrollVelocityRef.current *= Math.pow(FRICTION_PER_FRAME, dt / FRAME_MS);
 
-      const hitBoundary = Math.abs(target.scrollTop - before) < 0.1 && Math.abs(velocityRef.current * dt) >= 0.5;
-      if (Math.abs(velocityRef.current) < STOP_VELOCITY || hitBoundary) {
-        velocityRef.current = 0;
+      const hitBoundary =
+        Math.abs(target.scrollTop - before) < 0.1 && Math.abs(scrollVelocityRef.current * dt) >= 0.5;
+      if (Math.abs(scrollVelocityRef.current) < STOP_VELOCITY || hitBoundary) {
+        scrollVelocityRef.current = 0;
         momentumFrameRef.current = null;
         return;
       }
@@ -99,10 +172,9 @@ export function useDragScroll(containerRef: RefObject<HTMLDivElement | null>) {
       stopMomentum();
       activePointerIdRef.current = e.pointerId;
       startYRef.current = e.clientY;
-      startScrollTopRef.current = el.scrollTop;
       lastYRef.current = e.clientY;
       lastTimeRef.current = performance.now();
-      velocityRef.current = 0;
+      scrollVelocityRef.current = 0;
       draggingRef.current = false;
       suppressNextClickRef.current = false;
     },
@@ -132,16 +204,19 @@ export function useDragScroll(containerRef: RefObject<HTMLDivElement | null>) {
       }
 
       const now = performance.now();
-      const dt = now - lastTimeRef.current;
+      const dt = Math.max(now - lastTimeRef.current, 1);
       const stepDeltaY = e.clientY - lastYRef.current;
-      if (dt > 0) {
-        const instantVelocity = stepDeltaY / dt;
-        velocityRef.current = velocityRef.current * 0.4 + instantVelocity * 0.6;
-      }
+      const pointerSpeed = Math.abs(stepDeltaY) / dt;
+      const multiplier = computeDragMultiplier(pointerSpeed);
+      const scrollStep = -stepDeltaY * multiplier;
+
+      const instantScrollVelocity = scrollStep / dt;
+      scrollVelocityRef.current = scrollVelocityRef.current * 0.35 + instantScrollVelocity * 0.65;
+
       lastYRef.current = e.clientY;
       lastTimeRef.current = now;
 
-      el.scrollTop = startScrollTopRef.current - deltaFromStart;
+      el.scrollTop += scrollStep;
     },
     [containerRef],
   );
@@ -171,7 +246,7 @@ export function useDragScroll(containerRef: RefObject<HTMLDivElement | null>) {
         if (elapsedSinceMove < 80) {
           startMomentum();
         } else {
-          velocityRef.current = 0;
+          scrollVelocityRef.current = 0;
         }
       }
     },
@@ -190,10 +265,6 @@ export function useDragScroll(containerRef: RefObject<HTMLDivElement | null>) {
     e.preventDefault();
   }, []);
 
-  const onWheel = useCallback(() => {
-    stopMomentum();
-  }, [stopMomentum]);
-
   return {
     isDragging,
     dragHandlers: {
@@ -203,7 +274,6 @@ export function useDragScroll(containerRef: RefObject<HTMLDivElement | null>) {
       onPointerCancel: finishDrag,
       onClickCapture,
       onDragStart,
-      onWheel,
     },
   };
 }
