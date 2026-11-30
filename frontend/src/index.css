@@ -194,13 +194,13 @@
 
 .film-sprockets-x {
   height: 12px;
-  background-color: #04000A;
+  background-color: #080400;
   background-image: repeating-linear-gradient(
     to right,
     transparent 0px,
     transparent 8px,
-    rgba(217, 70, 239, 0.45) 8px,
-    rgba(217, 70, 239, 0.45) 18px,
+    rgba(255, 230, 0, 0.48) 8px,
+    rgba(255, 230, 0, 0.48) 18px,
     transparent 18px,
     transparent 26px
   );

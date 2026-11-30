@@ -92,67 +92,68 @@ export function FilmstripReel({ candidates, winner, spinKey, onSpinComplete }: F
   }, [spinKey]);
 
   return (
-    <div className="overflow-hidden rounded-md border-2 border-[#D946EF] bg-[#04000A] shadow-[0_0_24px_rgba(217,70,239,0.4)]">
-      <div className="film-sprockets-x border-b border-[#D946EF]/45" />
-
-      <div ref={containerRef} className="relative overflow-hidden py-3">
-        <div className="pointer-events-none absolute inset-y-0 left-1/2 z-20 w-0.5 -translate-x-1/2 bg-[#39FF14] shadow-[0_0_12px_#39FF14]" />
-        <div className="pointer-events-none absolute left-1/2 top-0 z-20 -translate-x-1/2 text-[10px] font-black text-[#39FF14] drop-shadow-[0_0_6px_#39FF14]">
+    <div className="overflow-hidden rounded-md border-2 border-[#FFE600]/80 bg-[#080400] shadow-[0_0_24px_rgba(255,230,0,0.28)]">
+      <div ref={containerRef} className="relative overflow-hidden">
+        <div className="pointer-events-none absolute inset-y-0 left-1/2 z-20 w-0.5 -translate-x-1/2 bg-[#FFE600] shadow-[0_0_12px_#FFE600]" />
+        <div className="pointer-events-none absolute left-1/2 top-0.5 z-20 -translate-x-1/2 text-[10px] font-black text-[#FFE600] drop-shadow-[0_0_6px_#FFE600]">
           ▼
         </div>
-        <div className="pointer-events-none absolute inset-y-0 left-0 z-10 w-10 bg-gradient-to-r from-[#04000A] to-transparent" />
-        <div className="pointer-events-none absolute inset-y-0 right-0 z-10 w-10 bg-gradient-to-l from-[#04000A] to-transparent" />
+        <div className="pointer-events-none absolute inset-y-0 left-0 z-10 w-10 bg-gradient-to-r from-[#080400] to-transparent" />
+        <div className="pointer-events-none absolute inset-y-0 right-0 z-10 w-10 bg-gradient-to-l from-[#080400] to-transparent" />
 
         <div
-          className="flex"
           style={{
-            gap: `${CELL_GAP}px`,
+            width: `${TOTAL_FRAMES * STEP}px`,
             transform: `translate3d(-${offsetX}px, 0, 0)`,
             transition: animating
               ? `transform ${SPIN_TRANSITION_MS}ms cubic-bezier(0.08, 0.88, 0.12, 1)`
               : 'none',
           }}
         >
-          {frames.map((item, idx) => {
-            const isWinner = idx === WINNER_INDEX;
-            const pocketColor =
-              idx % 2 === 0
-                ? 'border-[#39FF14]/60 text-[#39FF14]'
-                : 'border-[#FF1E8A]/60 text-[#FF5CA8]';
-            return (
-              <div
-                key={`${item.imdbId}-${idx}`}
-                style={{ width: `${CELL_WIDTH}px` }}
-                className={`shrink-0 rounded border-2 bg-[#13052B] p-2.5 ${
-                  isWinner
-                    ? 'border-[#39FF14] shadow-[0_0_16px_rgba(57,255,20,0.45)]'
-                    : 'border-purple-500/40'
-                }`}
-              >
-                <div className="mb-1 flex items-center justify-between text-[10px] font-mono font-bold">
-                  <span className={`rounded border px-1 ${pocketColor}`}>
-                    #{String(idx + 1).padStart(2, '0')}
-                  </span>
-                  {item.rating !== null && (
-                    <span className="inline-flex items-center gap-0.5 text-[#FFE600]">
-                      <Star className="h-2.5 w-2.5 fill-[#FFE600]" />
-                      {item.rating}
+          <div className="film-sprockets-x border-b border-[#FFE600]/35" />
+
+          <div className="flex py-3" style={{ gap: `${CELL_GAP}px` }}>
+            {frames.map((item, idx) => {
+              const isWinner = idx === WINNER_INDEX;
+              const pocketColor =
+                idx % 2 === 0
+                  ? 'border-[#FFE600]/60 text-[#FFE600]'
+                  : 'border-amber-400/50 text-amber-200';
+              return (
+                <div
+                  key={`${item.imdbId}-${idx}`}
+                  style={{ width: `${CELL_WIDTH}px` }}
+                  className={`shrink-0 rounded border-2 bg-[#090118] p-2.5 ${
+                    isWinner
+                      ? 'border-[#FFE600] shadow-[0_0_16px_rgba(255,230,0,0.45)]'
+                      : 'border-[#FFE600]/25'
+                  }`}
+                >
+                  <div className="mb-1 flex items-center justify-between text-[10px] font-mono font-bold">
+                    <span className={`rounded border px-1 ${pocketColor}`}>
+                      #{String(idx + 1).padStart(2, '0')}
                     </span>
-                  )}
+                    {item.rating !== null && (
+                      <span className="inline-flex items-center gap-0.5 text-[#FFE600]">
+                        <Star className="h-2.5 w-2.5 fill-[#FFE600]" />
+                        {item.rating}
+                      </span>
+                    )}
+                  </div>
+                  <div className="truncate font-display text-xs font-extrabold text-white">
+                    {item.title}
+                  </div>
+                  <div className="truncate text-[10px] text-purple-200/75">
+                    {item.releaseYear ?? '—'} &middot; {item.mediaType}
+                  </div>
                 </div>
-                <div className="truncate font-display text-xs font-extrabold text-white">
-                  {item.title}
-                </div>
-                <div className="truncate text-[10px] text-purple-300/75">
-                  {item.releaseYear ?? '—'} &middot; {item.mediaType}
-                </div>
-              </div>
-            );
-          })}
+              );
+            })}
+          </div>
+
+          <div className="film-sprockets-x border-t border-[#FFE600]/35" />
         </div>
       </div>
-
-      <div className="film-sprockets-x border-t border-[#D946EF]/45" />
     </div>
   );
 }
