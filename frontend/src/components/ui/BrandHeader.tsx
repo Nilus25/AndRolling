@@ -7,7 +7,7 @@ interface BrandHeaderProps {
 
 function BrandMark() {
   return (
-    <svg viewBox="0 0 64 64" fill="none" className="h-7 w-7" aria-hidden="true">
+    <svg viewBox="0 0 64 64" fill="none" className="h-8 w-8" aria-hidden="true">
       <defs>
         <filter id="brand-glow-play" x="-45%" y="-45%" width="190%" height="190%">
           <feGaussianBlur stdDeviation="2.5" result="blur" />
@@ -89,8 +89,8 @@ export function BrandHeader({ compact = false, clapper = false }: BrandHeaderPro
       </div>
       <div className="relative z-10">
         <h1
-          className={`font-neon font-normal tracking-wide neon-tube-green ${
-            compact ? 'text-2xl sm:text-3xl' : 'text-2xl'
+          className={`font-neon font-normal leading-none tracking-wide neon-tube-green ${
+            compact ? 'text-[28px] sm:text-[34px]' : 'text-[28px]'
           }`}
         >
           AndRolling
