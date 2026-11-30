@@ -21,11 +21,13 @@ export function BrandHeader({ compact = false, clapper = false }: BrandHeaderPro
             viewBox="0 0 18 34"
             className="pointer-events-none absolute left-0 bottom-[-1px] z-20 h-[34px] w-[18px] translate-y-1/2"
           >
+            <path d="M 0 1 L 15 17 L 0 33 Z" fill="#0D031F" />
             <path
               d="M 0 1 L 15 17 L 0 33 Z"
-              fill="#1C093B"
+              fill="#D946EF"
+              fillOpacity="0.22"
               stroke="#D946EF"
-              strokeOpacity="0.7"
+              strokeOpacity="0.55"
               strokeWidth="1.5"
               strokeLinejoin="round"
             />
