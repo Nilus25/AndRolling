@@ -12,18 +12,20 @@ import {
 const DRAG_THRESHOLD_PX = 5;
 const MIN_FLING_VELOCITY = 0.08;
 const STOP_VELOCITY = 0.025;
-const FRICTION_PER_FRAME = 0.955;
+const FRICTION_PER_FRAME = 0.968;
 const FRAME_MS = 16.67;
 
-const DRAG_ACCEL_THRESHOLD = 0.15;
-const DRAG_MAX_MULTIPLIER = 6;
+const DRAG_ACCEL_THRESHOLD = 0.12;
+const DRAG_MAX_MULTIPLIER = 30;
 
-const EDGE_BASE_SPEED = 0.25;
-const EDGE_MAX_SPEED = 9;
+const EDGE_BASE_SPEED = 0.4;
+const EDGE_MAX_SPEED = 60;
+const EDGE_HOLD_RAMP_PER_SEC = 1.8;
+const EDGE_MAX_HOLD_MULTIPLIER = 6;
 
-const WHEEL_BURST_WINDOW_MS = 380;
-const WHEEL_ACCEL_FACTOR = 1.45;
-const WHEEL_MAX_MULTIPLIER = 9;
+const WHEEL_BURST_WINDOW_MS = 400;
+const WHEEL_ACCEL_FACTOR = 1.6;
+const WHEEL_MAX_MULTIPLIER = 60;
 
 function prefersReducedMotion(): boolean {
   return (
@@ -38,11 +40,16 @@ function computeDragMultiplier(speedPxPerMs: number): number {
     return 1;
   }
   const excess = speedPxPerMs - DRAG_ACCEL_THRESHOLD;
-  return Math.min(DRAG_MAX_MULTIPLIER, 1 + Math.pow(excess, 1.2) * 3.0);
+  return Math.min(DRAG_MAX_MULTIPLIER, 1 + Math.pow(excess, 1.35) * 5.0);
 }
 
-function computeEdgeSpeed(overshootPx: number): number {
-  return Math.min(EDGE_MAX_SPEED, EDGE_BASE_SPEED + Math.pow(overshootPx, 1.25) * 0.012);
+function computeEdgeSpeed(overshootPx: number, holdMs: number): number {
+  const distanceSpeed = EDGE_BASE_SPEED + Math.pow(overshootPx, 1.35) * 0.035;
+  const holdMultiplier = Math.min(
+    EDGE_MAX_HOLD_MULTIPLIER,
+    1 + (holdMs / 1000) * EDGE_HOLD_RAMP_PER_SEC,
+  );
+  return Math.min(EDGE_MAX_SPEED, distanceSpeed * holdMultiplier);
 }
 
 function normalizeWheelDelta(event: WheelEvent, containerHeight: number): number {
@@ -142,7 +149,8 @@ export function useDragScroll(
   const ensureEdgeAutoScroll = useCallback(() => {
     if (edgeFrameRef.current !== null) return;
 
-    let previousTime = performance.now();
+    const holdStartTime = performance.now();
+    let previousTime = holdStartTime;
 
     const step = (now: number) => {
       const target = containerRef.current;
@@ -154,16 +162,17 @@ export function useDragScroll(
       const rect = target.getBoundingClientRect();
       const clientY = pointerClientYRef.current;
       const dt = Math.min(now - previousTime, 64);
+      const holdMs = Math.max(0, now - holdStartTime);
       previousTime = now;
 
       if (clientY < rect.top) {
         const overshoot = rect.top - clientY;
-        const speed = computeEdgeSpeed(overshoot);
+        const speed = computeEdgeSpeed(overshoot, holdMs);
         target.scrollTop += speed * dt;
         scrollVelocityRef.current = speed;
       } else if (clientY > rect.bottom) {
         const overshoot = clientY - rect.bottom;
-        const speed = computeEdgeSpeed(overshoot);
+        const speed = computeEdgeSpeed(overshoot, holdMs);
         target.scrollTop -= speed * dt;
         scrollVelocityRef.current = -speed;
       } else {
