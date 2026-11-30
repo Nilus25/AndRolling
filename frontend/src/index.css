@@ -93,12 +93,6 @@
     inset 0 0 18px rgba(255, 107, 74, 0.24);
 }
 
-@keyframes rainbow-shift {
-  0% { background-position: 0% 50%; }
-  50% { background-position: 100% 50%; }
-  100% { background-position: 0% 50%; }
-}
-
 @keyframes gold-shimmer {
   0% { background-position: 0% 50%; }
   50% { background-position: 100% 50%; }
@@ -171,25 +165,6 @@
 
 .animate-pop-card {
   animation: pop-card 0.25s cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-/* 35mm cinema filmstrip lateral rails */
-.filmstrip-rail {
-  width: 22px;
-  flex-shrink: 0;
-  background-color: #030008;
-  background-image: repeating-linear-gradient(
-    to bottom,
-    transparent 0px,
-    transparent 10px,
-    rgba(217, 70, 239, 0.45) 10px,
-    rgba(217, 70, 239, 0.45) 22px,
-    transparent 22px,
-    transparent 32px
-  );
-  background-size: 10px 32px;
-  background-position: center top;
-  background-repeat: repeat-y;
 }
 
 .film-sprockets-x {
@@ -416,7 +391,6 @@
 @media (prefers-reduced-motion: reduce) {
   .animate-pop-card,
   .golden-ticket-frame,
-  .rainbow-pick-btn,
   .neon-spotlight-left,
   .neon-spotlight-right,
   .animate-spin {

@@ -161,44 +161,40 @@ export function App() {
           </aside>
 
           <main className={`${mobileTab === 'roulette' ? 'block' : 'hidden'} lg:block order-1 lg:order-2 min-w-0`}>
-            <section className="neo-panel-purple flex overflow-hidden">
-              <div className="filmstrip-rail hidden sm:block border-r-2 border-[#D946EF]/45" />
-              <div className="flex-1 min-w-0">
-                <BrandHeader compact />
+            <section className="neo-panel-purple relative overflow-hidden">
+              <BrandHeader compact clapper />
 
-                <div className="p-5 space-y-5">
-                  <FilterPanel
-                    metadata={auth.metadata}
-                    filter={itemsState.filter}
-                    flavor={auth.userDetails.queryFlavor}
-                    onChange={itemsState.setFilter}
-                    onReset={itemsState.resetFilter}
-                  />
+              <FilterPanel
+                metadata={auth.metadata}
+                filter={itemsState.filter}
+                flavor={auth.userDetails.queryFlavor}
+                onChange={itemsState.setFilter}
+                onReset={itemsState.resetFilter}
+              />
 
-                  <PickCard
-                    hasWatchlist={Boolean(watchlistsState.selectedWatchlistId)}
-                    queryValid={itemsState.queryValidation.valid}
-                    candidates={
-                      roulette.reelCandidates.length > 0
-                        ? roulette.reelCandidates
-                        : itemsState.items.map((row) => row.item)
-                    }
-                    candidateCount={itemsState.totalItems}
-                    loading={roulette.picking}
-                    spinning={roulette.reelSpinning}
-                    spinKey={roulette.reelSpinKey}
-                    reelWinner={roulette.reelWinner}
-                    picked={roulette.picked}
-                    pickedIsSeen={pickedIsSeen}
-                    spinHistory={roulette.spinHistory}
-                    onPick={roulette.spin}
-                    onSpinComplete={roulette.handleSpinComplete}
-                    onSelectFromHistory={roulette.selectFromHistory}
-                    onToggleSeen={itemsState.toggleSeen}
-                  />
-                </div>
+              <div className="p-5">
+                <PickCard
+                  hasWatchlist={Boolean(watchlistsState.selectedWatchlistId)}
+                  queryValid={itemsState.queryValidation.valid}
+                  candidates={
+                    roulette.reelCandidates.length > 0
+                      ? roulette.reelCandidates
+                      : itemsState.items.map((row) => row.item)
+                  }
+                  candidateCount={itemsState.totalItems}
+                  loading={roulette.picking}
+                  spinning={roulette.reelSpinning}
+                  spinKey={roulette.reelSpinKey}
+                  reelWinner={roulette.reelWinner}
+                  picked={roulette.picked}
+                  pickedIsSeen={pickedIsSeen}
+                  spinHistory={roulette.spinHistory}
+                  onPick={roulette.spin}
+                  onSpinComplete={roulette.handleSpinComplete}
+                  onSelectFromHistory={roulette.selectFromHistory}
+                  onToggleSeen={itemsState.toggleSeen}
+                />
               </div>
-              <div className="filmstrip-rail hidden sm:block border-l-2 border-[#D946EF]/45" />
             </section>
           </main>
 

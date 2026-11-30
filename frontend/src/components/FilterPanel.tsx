@@ -9,6 +9,7 @@ import {
   toggleTermInQuery,
 } from '../utils/query';
 import { QueryConstructor } from './QueryConstructor';
+import { ClapperStripes } from './ui/ClapperStripes';
 
 interface FilterPanelProps {
   metadata: FilterMetadata | null;
@@ -55,9 +56,11 @@ export function FilterPanel({ metadata, filter, flavor, onChange, onReset }: Fil
   };
 
   return (
-    <div className="space-y-3">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-2">
+    <div>
+      <div className="relative overflow-hidden flex flex-wrap items-center justify-between gap-2 border-b-2 border-[#D946EF]/35 bg-[#0D031F]/85 px-5 py-3">
+        <ClapperStripes direction="bottom" />
+
+        <div className="relative z-10 flex items-center gap-2">
           <button
             type="button"
             aria-expanded={open}
@@ -97,7 +100,7 @@ export function FilterPanel({ metadata, filter, flavor, onChange, onReset }: Fil
           <button
             type="button"
             onClick={onReset}
-            className="inline-flex items-center gap-1 rounded border-2 border-[#FF2E54]/60 bg-[#FF2E54]/10 px-2.5 py-1.5 text-xs font-bold text-[#FF6B8A] hover:bg-[#FF2E54] hover:text-white"
+            className="relative z-10 inline-flex items-center gap-1 rounded border-2 border-[#FF2E54]/60 bg-[#FF2E54]/10 px-2.5 py-1.5 text-xs font-bold text-[#FF6B8A] hover:bg-[#FF2E54] hover:text-white"
           >
             <RotateCcw className="h-3 w-3" aria-hidden="true" />
             <span>Reset Filters</span>
@@ -106,7 +109,8 @@ export function FilterPanel({ metadata, filter, flavor, onChange, onReset }: Fil
       </div>
 
       {open && (
-        <div className="animate-pop-card space-y-4 rounded border-2 border-purple-500/70 bg-[#090118] p-4">
+        <div className="px-5 pt-5">
+          <div className="animate-pop-card space-y-4 rounded border-2 border-purple-500/70 bg-[#090118] p-4">
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
             <input
               type="number"
@@ -265,6 +269,7 @@ export function FilterPanel({ metadata, filter, flavor, onChange, onReset }: Fil
             flavor={flavor}
             onChange={(nextQuery) => onChange({ ...filter, query: nextQuery })}
           />
+          </div>
         </div>
       )}
     </div>
