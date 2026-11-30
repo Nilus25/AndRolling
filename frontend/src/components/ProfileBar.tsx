@@ -186,12 +186,12 @@ export function ProfileBar({
                   href={promptHref}
                   target="_blank"
                   rel="noreferrer"
-                  className="font-bold text-[#39FF14] underline decoration-[#39FF14]/50 underline-offset-2 transition hover:text-[#FFE600] hover:decoration-[#FFE600]"
+                  className="font-bold text-[#FF9E44] underline decoration-[#FF9E44]/55 underline-offset-2 transition hover:text-[#FFE600] hover:decoration-[#FFE600]"
                 >
                   {lastGeneratedPrompt.title}
                 </a>
               ) : (
-                <strong className="font-bold text-[#39FF14]">{lastGeneratedPrompt.title}</strong>
+                <strong className="font-bold text-[#FF9E44]">{lastGeneratedPrompt.title}</strong>
               )}
               {lastGeneratedPrompt.releaseYear ? ` (${lastGeneratedPrompt.releaseYear})` : ''}. Watched it?
             </span>

@@ -134,7 +134,7 @@ export function WatchlistBrowser({
           <span>Cinematheque</span>
           <span
             title={`Loaded ${items.length} of ${totalItems}`}
-            className="rounded bg-[#39FF14] px-2 py-0.5 text-xs font-extrabold text-[#090118]"
+            className="rounded bg-[#FF7A00] px-2 py-0.5 text-xs font-extrabold text-[#090118]"
           >
             {totalItems}
           </span>
@@ -222,14 +222,14 @@ export function WatchlistBrowser({
       </div>
 
       <div className="relative">
-        <Search className="pointer-events-none absolute left-2.5 top-2 h-3.5 w-3.5 text-[#39FF14]" aria-hidden="true" />
+        <Search className="pointer-events-none absolute left-2.5 top-2 h-3.5 w-3.5 text-[#FF9E44]" aria-hidden="true" />
         <input
           type="text"
           aria-label="Quick search watchlist titles and directors"
           value={quickSearch}
           onChange={(e) => onQuickSearchChange(e.target.value)}
           placeholder="Search all pages (title, original title, director)..."
-          className="w-full rounded border border-[#FF7A00]/60 bg-[#090118] pl-8 pr-7 py-1.5 text-xs font-semibold text-white placeholder-orange-200/40 focus:border-[#39FF14] focus:outline-none"
+          className="w-full rounded border border-[#FF7A00]/60 bg-[#090118] pl-8 pr-7 py-1.5 text-xs font-semibold text-white placeholder-orange-200/40 focus:border-[#FF9E44] focus:outline-none"
         />
         {quickSearch && (
           <button

@@ -30,10 +30,10 @@ export const WatchlistRow = memo(function WatchlistRow({
               href={safeHref}
               target="_blank"
               rel="noreferrer"
-              className="inline-flex max-w-full items-center gap-1.5 text-sm font-bold text-white transition hover:text-[#39FF14]"
+              className="group inline-flex max-w-full items-center gap-1.5 text-sm font-bold text-white transition hover:text-[#FFE600]"
             >
               <span className="truncate">{item.title}</span>
-              <ExternalLink className="h-3 w-3 shrink-0 text-[#FF9E44]" aria-hidden="true" />
+              <ExternalLink className="h-3 w-3 shrink-0 text-[#FF9E44] transition group-hover:text-[#FFE600]" aria-hidden="true" />
             </a>
           ) : (
             <span className="inline-flex max-w-full items-center gap-1.5 text-sm font-bold text-white">
