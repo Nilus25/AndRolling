@@ -84,8 +84,8 @@ export function FilterPanel({ metadata, filter, flavor, onChange, onReset }: Fil
             onClick={() => onChange({ ...filter, excludeSeen: !filter.excludeSeen })}
             className={`inline-flex items-center gap-1.5 rounded border-2 px-3.5 py-1.5 text-xs font-bold transition ${
               filter.excludeSeen
-                ? 'border-[#FF1E8A] bg-[#FF1E8A] text-white shadow-[0_0_16px_rgba(255,30,138,0.65)]'
-                : 'border-purple-500/60 bg-[#090118] text-purple-200 hover:border-[#FF1E8A]'
+                ? 'border-[#39FF14] bg-[#39FF14]/15 text-[#39FF14] shadow-[0_0_12px_rgba(57,255,20,0.35)]'
+                : 'border-purple-500/60 bg-[#090118] text-purple-200 hover:border-[#39FF14] hover:text-[#39FF14]'
             }`}
           >
             <EyeOff className="h-3.5 w-3.5" aria-hidden="true" />
@@ -97,7 +97,7 @@ export function FilterPanel({ metadata, filter, flavor, onChange, onReset }: Fil
           <button
             type="button"
             onClick={onReset}
-            className="inline-flex items-center gap-1 rounded border-2 border-[#FF7A00]/60 bg-[#FF7A00]/15 px-2.5 py-1.5 text-xs font-bold text-[#FF9E44] hover:bg-[#FF7A00] hover:text-[#090118]"
+            className="inline-flex items-center gap-1 rounded border-2 border-[#FF2E54]/60 bg-[#FF2E54]/10 px-2.5 py-1.5 text-xs font-bold text-[#FF6B8A] hover:bg-[#FF2E54] hover:text-white"
           >
             <RotateCcw className="h-3 w-3" aria-hidden="true" />
             <span>Reset Filters</span>
@@ -117,7 +117,7 @@ export function FilterPanel({ metadata, filter, flavor, onChange, onReset }: Fil
               placeholder="Min Rating"
               value={filter.minRating}
               onChange={(e) => onChange({ ...filter, minRating: e.target.value })}
-              className="rounded border-2 border-orange-500/50 bg-[#14062B] px-3 py-2 text-xs font-semibold text-[#FF9E44] placeholder-purple-300/40 focus:border-[#FF7A00] focus:outline-none"
+              className="rounded border-2 border-[#FFE600]/45 bg-[#14062B] px-3 py-2 text-xs font-semibold text-[#FFE600] placeholder-purple-300/40 focus:border-[#FFE600] focus:outline-none"
             />
             <input
               type="number"
@@ -128,7 +128,7 @@ export function FilterPanel({ metadata, filter, flavor, onChange, onReset }: Fil
               placeholder="Max Rating"
               value={filter.maxRating}
               onChange={(e) => onChange({ ...filter, maxRating: e.target.value })}
-              className="rounded border-2 border-orange-500/50 bg-[#14062B] px-3 py-2 text-xs font-semibold text-[#FF9E44] placeholder-purple-300/40 focus:border-[#FF7A00] focus:outline-none"
+              className="rounded border-2 border-[#FFE600]/45 bg-[#14062B] px-3 py-2 text-xs font-semibold text-[#FFE600] placeholder-purple-300/40 focus:border-[#FFE600] focus:outline-none"
             />
             <input
               type="number"
@@ -137,7 +137,7 @@ export function FilterPanel({ metadata, filter, flavor, onChange, onReset }: Fil
               placeholder="Min Year"
               value={filter.minYear}
               onChange={(e) => onChange({ ...filter, minYear: e.target.value })}
-              className="rounded border-2 border-purple-500/50 bg-[#14062B] px-3 py-2 text-xs font-semibold text-purple-100 placeholder-purple-300/40 focus:border-purple-400 focus:outline-none"
+              className="rounded border-2 border-purple-500/45 bg-[#14062B] px-3 py-2 text-xs font-semibold text-purple-100 placeholder-purple-300/40 focus:border-purple-400 focus:outline-none"
             />
             <input
               type="number"
@@ -146,7 +146,7 @@ export function FilterPanel({ metadata, filter, flavor, onChange, onReset }: Fil
               placeholder="Max Year"
               value={filter.maxYear}
               onChange={(e) => onChange({ ...filter, maxYear: e.target.value })}
-              className="rounded border-2 border-purple-500/50 bg-[#14062B] px-3 py-2 text-xs font-semibold text-purple-100 placeholder-purple-300/40 focus:border-purple-400 focus:outline-none"
+              className="rounded border-2 border-purple-500/45 bg-[#14062B] px-3 py-2 text-xs font-semibold text-purple-100 placeholder-purple-300/40 focus:border-purple-400 focus:outline-none"
             />
             <input
               type="number"
@@ -156,7 +156,7 @@ export function FilterPanel({ metadata, filter, flavor, onChange, onReset }: Fil
               placeholder="Min Runtime (m)"
               value={filter.minRuntime}
               onChange={(e) => onChange({ ...filter, minRuntime: e.target.value })}
-              className="rounded border-2 border-[#00E5FF]/40 bg-[#14062B] px-3 py-2 text-xs font-semibold text-[#00E5FF] placeholder-purple-300/40 focus:border-[#00E5FF] focus:outline-none"
+              className="rounded border-2 border-[#00E5FF]/45 bg-[#14062B] px-3 py-2 text-xs font-semibold text-[#00E5FF] placeholder-purple-300/40 focus:border-[#00E5FF] focus:outline-none"
             />
             <input
               type="number"
@@ -166,7 +166,7 @@ export function FilterPanel({ metadata, filter, flavor, onChange, onReset }: Fil
               placeholder="Max Runtime (m)"
               value={filter.maxRuntime}
               onChange={(e) => onChange({ ...filter, maxRuntime: e.target.value })}
-              className="rounded border-2 border-[#00E5FF]/40 bg-[#14062B] px-3 py-2 text-xs font-semibold text-[#00E5FF] placeholder-purple-300/40 focus:border-[#00E5FF] focus:outline-none"
+              className="rounded border-2 border-[#00E5FF]/45 bg-[#14062B] px-3 py-2 text-xs font-semibold text-[#00E5FF] placeholder-purple-300/40 focus:border-[#00E5FF] focus:outline-none"
             />
             <input
               type="number"
@@ -176,7 +176,7 @@ export function FilterPanel({ metadata, filter, flavor, onChange, onReset }: Fil
               placeholder="Min Votes"
               value={filter.minVotes}
               onChange={(e) => onChange({ ...filter, minVotes: e.target.value })}
-              className="rounded border-2 border-[#FFE600]/40 bg-[#14062B] px-3 py-2 text-xs font-semibold text-[#FFE600] placeholder-purple-300/40 focus:border-[#FFE600] focus:outline-none"
+              className="rounded border-2 border-purple-500/45 bg-[#14062B] px-3 py-2 text-xs font-semibold text-purple-100 placeholder-purple-300/40 focus:border-purple-400 focus:outline-none"
             />
             <input
               type="number"
@@ -186,7 +186,7 @@ export function FilterPanel({ metadata, filter, flavor, onChange, onReset }: Fil
               placeholder="Max Votes"
               value={filter.maxVotes}
               onChange={(e) => onChange({ ...filter, maxVotes: e.target.value })}
-              className="rounded border-2 border-[#FFE600]/40 bg-[#14062B] px-3 py-2 text-xs font-semibold text-[#FFE600] placeholder-purple-300/40 focus:border-[#FFE600] focus:outline-none"
+              className="rounded border-2 border-purple-500/45 bg-[#14062B] px-3 py-2 text-xs font-semibold text-purple-100 placeholder-purple-300/40 focus:border-purple-400 focus:outline-none"
             />
           </div>
 

@@ -143,7 +143,7 @@ export function PickCard({
               </div>
 
               {picked.rating !== null && (
-                <div className="flex shrink-0 items-center gap-1 rounded border-2 border-[#FF7A00] bg-[#FF7A00] px-3 py-1 text-sm font-extrabold text-[#090118] shadow-[3px_3px_0px_#FFE600]">
+                <div className="flex shrink-0 items-center gap-1 rounded border-2 border-[#FFE600] bg-[#FFE600] px-3 py-1 text-sm font-extrabold text-[#090118] shadow-[3px_3px_0px_rgba(255,230,0,0.35)]">
                   <Star className="h-4 w-4 fill-[#090118]" aria-hidden="true" />
                   <span>{picked.rating}</span>
                 </div>
@@ -170,7 +170,7 @@ export function PickCard({
                     href={pickedHref}
                     target="_blank"
                     rel="noreferrer"
-                    className="inline-flex flex-1 items-center justify-center gap-2 rounded border-2 border-purple-400 bg-[#14062B] px-4 py-2.5 text-xs font-extrabold text-purple-100 transition hover:border-[#FF7A00] hover:text-[#FF9E44]"
+                    className="inline-flex flex-1 items-center justify-center gap-2 rounded border-2 border-purple-400 bg-[#14062B] px-4 py-2.5 text-xs font-extrabold text-purple-100 transition hover:border-[#FFE600] hover:text-[#FFE600]"
                   >
                     <span>Open IMDb</span>
                     <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />

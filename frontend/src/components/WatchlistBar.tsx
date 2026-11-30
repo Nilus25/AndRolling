@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
 import {
+  ChevronDown,
   Copy,
   Globe,
   Link2,
@@ -145,7 +146,7 @@ export function WatchlistBar({
             type="button"
             aria-expanded={panelMode === 'subscribe'}
             onClick={() => setPanelMode((m) => (m === 'subscribe' ? 'none' : 'subscribe'))}
-            className="inline-flex items-center gap-1 rounded border border-purple-400/60 bg-purple-950/60 px-2 py-0.5 text-[11px] font-bold text-purple-200 transition hover:border-[#FF5CA8] hover:text-[#FF5CA8]"
+            className="inline-flex items-center gap-1 rounded border border-[#FF5CA8]/50 bg-[#FF1E8A]/10 px-2 py-0.5 text-[11px] font-bold text-[#FF8DC7] transition hover:border-[#FF1E8A] hover:text-white"
           >
             <Users className="h-3 w-3" aria-hidden="true" />
             <span>{panelMode === 'subscribe' ? 'Close' : 'Follow'}</span>
@@ -154,7 +155,7 @@ export function WatchlistBar({
             type="button"
             aria-expanded={panelMode === 'import'}
             onClick={() => setPanelMode((m) => (m === 'import' ? 'none' : 'import'))}
-            className="inline-flex items-center gap-1 rounded border-2 border-[#FF7A00] bg-[#FF7A00]/15 px-2 py-0.5 text-[11px] font-bold text-[#FF9E44] transition hover:bg-[#FF7A00] hover:text-[#090118]"
+            className="inline-flex items-center gap-1 rounded border-2 border-[#FF1E8A] bg-[#FF1E8A]/15 px-2 py-0.5 text-[11px] font-bold text-[#FF5CA8] transition hover:bg-[#FF1E8A] hover:text-white"
           >
             {panelMode === 'import' ? (
               <X className="h-3 w-3" aria-hidden="true" />
@@ -230,7 +231,7 @@ export function WatchlistBar({
                     <button
                       type="button"
                       onClick={() => void onSubscribePublic(pub.id)}
-                      className="shrink-0 rounded bg-[#39FF14] px-2 py-0.5 text-[10px] font-extrabold text-[#090118]"
+                      className="shrink-0 rounded bg-[#FF2A85] px-2 py-0.5 text-[10px] font-extrabold text-white transition hover:bg-[#FF5CA8]"
                     >
                       Follow
                     </button>
@@ -243,32 +244,38 @@ export function WatchlistBar({
       )}
 
       <div className="flex flex-wrap gap-2">
-        <select
-          aria-label="Active watchlist"
-          value={selectedWatchlistId ?? ''}
-          onChange={(e) => onSelectWatchlist(e.target.value || null)}
-          className="min-w-[140px] flex-1 rounded border-2 border-[#FF1E8A]/50 bg-[#090118] px-2.5 py-2 text-xs font-semibold text-white focus:border-[#FF1E8A] focus:outline-none"
-        >
-          <option value="">Select watchlist...</option>
-          {ownedLists.length > 0 && (
-            <optgroup label="My Watchlists">
-              {ownedLists.map((w) => (
-                <option key={w.id} value={w.id}>
-                  {w.name} ({w.itemCount})
-                </option>
-              ))}
-            </optgroup>
-          )}
-          {subscribedLists.length > 0 && (
-            <optgroup label="Subscribed">
-              {subscribedLists.map((w) => (
-                <option key={w.id} value={w.id}>
-                  {w.name} by {w.ownerName} ({w.itemCount})
-                </option>
-              ))}
-            </optgroup>
-          )}
-        </select>
+        <div className="relative min-w-[140px] flex-1">
+          <select
+            aria-label="Active watchlist"
+            value={selectedWatchlistId ?? ''}
+            onChange={(e) => onSelectWatchlist(e.target.value || null)}
+            className="w-full appearance-none rounded border-2 border-[#FF1E8A]/50 bg-[#090118] pl-2.5 pr-8 py-2 text-xs font-semibold text-white focus:border-[#FF1E8A] focus:outline-none"
+          >
+            <option value="">Select watchlist...</option>
+            {ownedLists.length > 0 && (
+              <optgroup label="My Watchlists">
+                {ownedLists.map((w) => (
+                  <option key={w.id} value={w.id}>
+                    {w.name} ({w.itemCount})
+                  </option>
+                ))}
+              </optgroup>
+            )}
+            {subscribedLists.length > 0 && (
+              <optgroup label="Subscribed">
+                {subscribedLists.map((w) => (
+                  <option key={w.id} value={w.id}>
+                    {w.name} by {w.ownerName} ({w.itemCount})
+                  </option>
+                ))}
+              </optgroup>
+            )}
+          </select>
+          <ChevronDown
+            className="pointer-events-none absolute right-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#FF5CA8]"
+            aria-hidden="true"
+          />
+        </div>
 
         {selected && (
           <div className="hidden lg:flex items-center gap-1.5">
@@ -287,7 +294,7 @@ export function WatchlistBar({
                   onClick={() => updateInputRef.current?.click()}
                   title="Update watchlist from CSV"
                   aria-label="Update watchlist from CSV"
-                  className="inline-flex items-center gap-1 rounded border-2 border-[#FF7A00] bg-[#FF7A00]/15 px-2.5 py-2 text-xs font-bold text-[#FF9E44] transition hover:bg-[#FF7A00] hover:text-[#090118]"
+                  className="inline-flex items-center gap-1 rounded border-2 border-[#FF1E8A] bg-[#FF1E8A]/15 px-2.5 py-2 text-xs font-bold text-[#FF5CA8] transition hover:bg-[#FF1E8A] hover:text-white"
                 >
                   <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
                 </button>
@@ -344,7 +351,7 @@ export function WatchlistBar({
               type="button"
               onClick={() => void copyShareCode(selected.shareCode ?? '')}
               title="Copy share code"
-              className="inline-flex items-center gap-1 rounded border border-[#39FF14]/40 bg-[#39FF14]/10 px-2 py-0.5 font-mono text-[11px] font-bold text-[#39FF14] hover:bg-[#39FF14]/20"
+              className="inline-flex items-center gap-1 rounded border border-[#FF5CA8]/45 bg-[#FF1E8A]/15 px-2 py-0.5 font-mono text-[11px] font-bold text-[#FF8DC7] hover:bg-[#FF1E8A]/25"
             >
               <Copy className="h-2.5 w-2.5" aria-hidden="true" />
               <span>{copied ? 'Copied!' : selected.shareCode}</span>
@@ -361,7 +368,7 @@ export function WatchlistBar({
           </div>
           <div className="rounded border border-[#FF1E8A]/35 bg-[#090118]/80 p-2">
             <p className="text-[10px] uppercase tracking-wider text-pink-300/70">Avg Star</p>
-            <p className="font-display text-base font-extrabold text-[#FF9E44]">
+            <p className="font-display text-base font-extrabold text-[#FFE600]">
               {stats.avgRating ?? '—'}
             </p>
           </div>
