@@ -22,7 +22,7 @@ export function BrandHeader({ compact = false }: BrandHeaderProps) {
         >
           AndRolling
         </h1>
-        <p className="text-xs font-semibold text-[#FF8DC7]">
+        <p className="text-xs font-semibold text-[#FF1E8A]">
           Spin your watchlist. Watch something already.
         </p>
       </div>
