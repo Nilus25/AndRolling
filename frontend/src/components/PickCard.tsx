@@ -141,7 +141,7 @@ export function PickCard({
         <div key={picked.imdbId} className="animate-pop-card ticket-shadow">
           <div className="golden-ticket-frame overflow-hidden">
             <div className="ticket-stub p-5 space-y-4">
-            <div className="flex items-center justify-between border-b border-purple-500/35 pb-2 font-mono text-[10px] font-bold uppercase tracking-widest text-purple-300/80">
+            <div className="flex items-center justify-between border-b border-[#FFE600]/30 pb-2 font-mono text-[10px] font-bold uppercase tracking-widest text-[#FFE600]/65">
               <span className="inline-flex items-center gap-1.5 text-[#FFE600]">
                 <Ticket className="h-3.5 w-3.5" aria-hidden="true" />
                 ADMIT ONE &middot; NOW SHOWING
