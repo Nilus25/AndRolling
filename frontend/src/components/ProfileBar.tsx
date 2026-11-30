@@ -146,7 +146,7 @@ export function ProfileBar({
                       href={safeHref}
                       target="_blank"
                       rel="noreferrer"
-                      className="flex items-center justify-between gap-2 rounded border border-[#39FF14]/25 bg-[#090118]/80 px-2 py-1 text-[11px] font-semibold text-green-100 transition hover:border-[#39FF14] hover:text-[#39FF14]"
+                      className="flex items-center justify-between gap-2 rounded border border-[#39FF14]/25 bg-[#090118]/80 px-2 py-1 text-[11px] font-semibold text-green-100 transition hover:border-[#FFE600] hover:text-[#FFE600]"
                     >
                       <span className="truncate">{item.title}</span>
                       <span className="shrink-0 font-mono text-[10px] text-green-300/70">
