@@ -15,6 +15,7 @@ import {
   VIRTUAL_OVERSCAN,
   VIRTUAL_ROW_ESTIMATE_PX,
 } from '../utils/constants';
+import { useDragScroll } from '../hooks/useDragScroll';
 import { WatchlistRow } from './WatchlistRow';
 
 interface WatchlistBrowserProps {
@@ -63,6 +64,7 @@ export function WatchlistBrowser({
   const menuRef = useRef<HTMLDivElement | null>(null);
   const scrollParentRef = useRef<HTMLDivElement | null>(null);
   const optionRefs = useRef<(HTMLButtonElement | null)[]>([]);
+  const { isDragging, dragHandlers } = useDragScroll(scrollParentRef);
 
   const rowVirtualizer = useVirtualizer({
     count: items.length,
@@ -251,7 +253,10 @@ export function WatchlistBrowser({
             <div
               ref={scrollParentRef}
               onScroll={updateScrollCue}
-              className="scrollbar-none max-h-[420px] overflow-y-auto"
+              {...dragHandlers}
+              className={`scrollbar-none max-h-[420px] overflow-y-auto ${
+                isDragging ? 'cursor-grabbing select-none' : 'cursor-grab'
+              }`}
             >
               <div
                 style={{
