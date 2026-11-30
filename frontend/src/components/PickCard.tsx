@@ -137,8 +137,9 @@ export function PickCard({
       )}
 
       {!spinning && picked && (
-        <div key={picked.imdbId} className="animate-pop-card rainbow-frame overflow-hidden">
-          <div className="ticket-stub p-5 space-y-4">
+        <div key={picked.imdbId} className="animate-pop-card ticket-shadow">
+          <div className="rainbow-frame overflow-hidden">
+            <div className="ticket-stub p-5 space-y-4">
             <div className="flex items-center justify-between border-b border-purple-500/35 pb-2 font-mono text-[10px] font-bold uppercase tracking-widest text-purple-300/80">
               <span className="inline-flex items-center gap-1.5 text-[#FFE600]">
                 <Ticket className="h-3.5 w-3.5" aria-hidden="true" />
@@ -237,6 +238,7 @@ export function PickCard({
                 </button>
               </div>
             </div>
+          </div>
           </div>
         </div>
       )}
