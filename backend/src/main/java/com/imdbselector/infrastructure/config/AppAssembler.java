@@ -22,6 +22,7 @@ import com.imdbselector.application.usecase.watchlist.ImportWatchlistUseCase;
 import com.imdbselector.application.usecase.watchlist.ListAccessibleWatchlistsUseCase;
 import com.imdbselector.application.usecase.watchlist.ListPublicWatchlistsUseCase;
 import com.imdbselector.application.usecase.watchlist.PreviewWatchlistUpdateUseCase;
+import com.imdbselector.application.usecase.watchlist.SeedOfficialWatchlistsUseCase;
 import com.imdbselector.application.usecase.watchlist.SubscribeWatchlistUseCase;
 import com.imdbselector.application.usecase.watchlist.UnsubscribeWatchlistUseCase;
 import com.imdbselector.application.usecase.watchlist.UpdateWatchlistUseCase;
@@ -36,6 +37,7 @@ import com.imdbselector.infrastructure.adapter.in.http.UserController;
 import com.imdbselector.infrastructure.adapter.in.http.WatchlistBrowseController;
 import com.imdbselector.infrastructure.adapter.in.http.WatchlistCrudController;
 import com.imdbselector.infrastructure.adapter.in.http.WatchlistSharingController;
+import com.imdbselector.infrastructure.adapter.out.csv.ClasspathOfficialCatalogSource;
 import com.imdbselector.infrastructure.adapter.out.csv.OpenCsvWatchlistParser;
 import com.imdbselector.infrastructure.adapter.out.persistence.DatabaseConfig;
 import com.imdbselector.infrastructure.adapter.out.persistence.JooqMediaItemRepository;
@@ -55,6 +57,7 @@ import java.time.Clock;
 import java.time.Duration;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 
 /**
  * Manual dependency injection root wiring Domain, Application UseCases, and Infrastructure adapters.
@@ -77,6 +80,9 @@ public final class AppAssembler implements AutoCloseable {
         Clock clock = Clock.systemUTC();
 
         UseCases useCases = createUseCases(dsl, txManager, settings, clock);
+        if (settings.seedOfficialWatchlists()) {
+            useCases.seedOfficialWatchlists().execute();
+        }
         this.javalin = configureHttpServer(dsl, settings, clock, useCases);
     }
 
@@ -91,6 +97,7 @@ public final class AppAssembler implements AutoCloseable {
         JooqWatchlistRepository watchlistRepo = new JooqWatchlistRepository(dsl);
         JooqWatchlistSubscriptionRepository subscriptionRepo = new JooqWatchlistSubscriptionRepository(dsl, clock);
         OpenCsvWatchlistParser csvParser = new OpenCsvWatchlistParser();
+        ClasspathOfficialCatalogSource officialCatalogSource = new ClasspathOfficialCatalogSource();
 
         BcryptPasswordHasher passwordHasher = new BcryptPasswordHasher();
         JwtTokenAdapter tokenPort = new JwtTokenAdapter(settings.jwtSecret(), clock, Duration.ofDays(14));
@@ -118,7 +125,9 @@ public final class AppAssembler implements AutoCloseable {
                 new GetWatchlistItemsUseCase(watchlistRepo, subscriptionRepo, mediaRepo, userRepo),
                 new SubscribeWatchlistUseCase(watchlistRepo, subscriptionRepo),
                 new UnsubscribeWatchlistUseCase(subscriptionRepo),
-                new SelectRandomMediaUseCase(watchlistRepo, subscriptionRepo, mediaRepo, userRepo, txManager, roulette, clock)
+                new SelectRandomMediaUseCase(watchlistRepo, subscriptionRepo, mediaRepo, userRepo, txManager, roulette, clock),
+                new SeedOfficialWatchlistsUseCase(
+                        userRepo, watchlistRepo, mediaRepo, csvParser, officialCatalogSource, txManager, clock)
         );
     }
 
@@ -158,6 +167,16 @@ public final class AppAssembler implements AutoCloseable {
         RateLimitFilter subscribeRateLimiter = new RateLimitFilter(
                 20, Duration.ofMinutes(1), clock, settings.trustProxy(), RateLimitFilter.DEFAULT_MAX_TRACKED_KEYS);
         subscribeRateLimiter.register(app, "/api/watchlists/subscribe");
+
+        RateLimitFilter publicBrowseRateLimiter = new RateLimitFilter(
+                60, Duration.ofMinutes(1), clock, settings.trustProxy(), RateLimitFilter.DEFAULT_MAX_TRACKED_KEYS,
+                Set.of("GET"));
+        publicBrowseRateLimiter.register(app, "/api/watchlists/public", "/api/watchlists/{watchlistId}/items");
+
+        RateLimitFilter selectRateLimiter = new RateLimitFilter(
+                30, Duration.ofMinutes(1), clock, settings.trustProxy(), RateLimitFilter.DEFAULT_MAX_TRACKED_KEYS,
+                Set.of("POST"));
+        selectRateLimiter.register(app, "/api/watchlists/{watchlistId}/select");
 
         app.get("/api/health", ctx -> {
             try {
@@ -244,7 +263,8 @@ public final class AppAssembler implements AutoCloseable {
             GetWatchlistItemsUseCase getWatchlistItems,
             SubscribeWatchlistUseCase subscribeWatchlist,
             UnsubscribeWatchlistUseCase unsubscribeWatchlist,
-            SelectRandomMediaUseCase selectRandomMedia
+            SelectRandomMediaUseCase selectRandomMedia,
+            SeedOfficialWatchlistsUseCase seedOfficialWatchlists
     ) {
     }
 }

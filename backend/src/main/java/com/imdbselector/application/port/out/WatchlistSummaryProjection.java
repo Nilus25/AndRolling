@@ -14,8 +14,21 @@ public record WatchlistSummaryProjection(
         String shareCode,
         int itemCount,
         Instant createdAt,
-        Instant updatedAt
+        Instant updatedAt,
+        boolean official
 ) {
+    public WatchlistSummaryProjection(
+            WatchlistId id,
+            UserId ownerUserId,
+            String name,
+            WatchlistVisibility visibility,
+            String shareCode,
+            int itemCount,
+            Instant createdAt,
+            Instant updatedAt
+    ) {
+        this(id, ownerUserId, name, visibility, shareCode, itemCount, createdAt, updatedAt, false);
+    }
     public boolean isOwnedBy(UserId userId) {
         return userId != null && ownerUserId != null && ownerUserId.equals(userId);
     }

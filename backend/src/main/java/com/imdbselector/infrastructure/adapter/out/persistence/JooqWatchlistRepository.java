@@ -13,7 +13,7 @@ import org.jooq.Condition;
 import org.jooq.DSLContext;
 import org.jooq.Field;
 import org.jooq.Query;
-import org.jooq.Record9;
+import org.jooq.Record10;
 import org.jooq.impl.DSL;
 
 import java.time.Instant;
@@ -87,9 +87,15 @@ public final class JooqWatchlistRepository implements WatchlistRepository, Watch
         return querySummaries(WATCHLISTS.VISIBILITY.eq(WatchlistVisibility.PUBLIC.name()));
     }
 
+    @Override
+    public List<WatchlistSummaryProjection> findOfficialPublicSummaries() {
+        return querySummaries(WATCHLISTS.VISIBILITY.eq(WatchlistVisibility.PUBLIC.name())
+                .and(WATCHLISTS.IS_OFFICIAL.isTrue()));
+    }
+
     private List<WatchlistSummaryProjection> querySummaries(Condition condition) {
         Field<Integer> itemCountField = DSL.count(WATCHLIST_ITEMS.IMDB_ID).as("item_count");
-        List<Record9<UUID, UUID, String, String, String, OffsetDateTime, OffsetDateTime, Integer, UUID>> rows = dsl
+        List<Record10<UUID, UUID, String, String, String, OffsetDateTime, OffsetDateTime, Integer, Boolean, UUID>> rows = dsl
                 .select(
                         WATCHLISTS.ID,
                         WATCHLISTS.OWNER_USER_ID,
@@ -99,6 +105,7 @@ public final class JooqWatchlistRepository implements WatchlistRepository, Watch
                         WATCHLISTS.CREATED_AT,
                         WATCHLISTS.UPDATED_AT,
                         itemCountField,
+                        WATCHLISTS.IS_OFFICIAL,
                         WATCHLISTS.ID
                 )
                 .from(WATCHLISTS)
@@ -117,7 +124,8 @@ public final class JooqWatchlistRepository implements WatchlistRepository, Watch
                         r.get(WATCHLISTS.SHARE_CODE),
                         r.get(itemCountField),
                         r.get(WATCHLISTS.CREATED_AT).toInstant(),
-                        r.get(WATCHLISTS.UPDATED_AT).toInstant()
+                        r.get(WATCHLISTS.UPDATED_AT).toInstant(),
+                        Boolean.TRUE.equals(r.get(WATCHLISTS.IS_OFFICIAL))
                 ))
                 .toList();
     }
@@ -181,7 +189,8 @@ public final class JooqWatchlistRepository implements WatchlistRepository, Watch
                 r.getShareCode(),
                 ids,
                 r.getCreatedAt().toInstant(),
-                r.getUpdatedAt().toInstant()
+                r.getUpdatedAt().toInstant(),
+                Boolean.TRUE.equals(r.getIsOfficial())
         );
     }
 
@@ -199,6 +208,7 @@ public final class JooqWatchlistRepository implements WatchlistRepository, Watch
                     .set(WATCHLISTS.NAME, watchlist.name())
                     .set(WATCHLISTS.VISIBILITY, watchlist.visibility().name())
                     .set(WATCHLISTS.SHARE_CODE, watchlist.shareCode())
+                    .set(WATCHLISTS.IS_OFFICIAL, watchlist.official())
                     .set(WATCHLISTS.CREATED_AT, created)
                     .set(WATCHLISTS.UPDATED_AT, updated)
                     .onConflict(WATCHLISTS.ID)
@@ -206,6 +216,7 @@ public final class JooqWatchlistRepository implements WatchlistRepository, Watch
                     .set(WATCHLISTS.NAME, watchlist.name())
                     .set(WATCHLISTS.VISIBILITY, watchlist.visibility().name())
                     .set(WATCHLISTS.SHARE_CODE, watchlist.shareCode())
+                    .set(WATCHLISTS.IS_OFFICIAL, watchlist.official())
                     .set(WATCHLISTS.UPDATED_AT, updated)
                     .execute();
 

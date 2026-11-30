@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import { Lock, LogIn, UserPlus } from 'lucide-react';
+import { Lock, LogIn, Ticket, UserPlus } from 'lucide-react';
 import { MIN_PASSWORD_LENGTH } from '../utils/constants';
 import { BrandHeader } from './ui/BrandHeader';
 import { ErrorBanner } from './ui/ErrorBanner';
@@ -8,11 +8,20 @@ interface AuthPanelProps {
   onLogin: (username: string, password: string) => Promise<void>;
   onRegister: (username: string, password: string) => Promise<void>;
   onClearError?: () => void;
+  onEnterAsGuest?: () => void;
+  initialMode?: 'login' | 'register';
   error: string | null;
 }
 
-export function AuthPanel({ onLogin, onRegister, onClearError, error }: AuthPanelProps) {
-  const [mode, setMode] = useState<'login' | 'register'>('login');
+export function AuthPanel({
+  onLogin,
+  onRegister,
+  onClearError,
+  onEnterAsGuest,
+  initialMode,
+  error,
+}: AuthPanelProps) {
+  const [mode, setMode] = useState<'login' | 'register'>(initialMode ?? 'login');
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [submitting, setSubmitting] = useState(false);
@@ -127,6 +136,27 @@ export function AuthPanel({ onLogin, onRegister, onClearError, error }: AuthPane
               {submitting ? 'Loading...' : mode === 'login' ? 'Enter Cinema' : 'Create & Enter'}
             </button>
           </form>
+
+          {onEnterAsGuest && (
+            <div className="space-y-2.5 pt-1">
+              <div className="flex items-center gap-3 text-[11px] font-bold uppercase tracking-widest text-purple-300/60">
+                <span className="h-px flex-1 bg-purple-500/35" />
+                <span>or</span>
+                <span className="h-px flex-1 bg-purple-500/35" />
+              </div>
+              <button
+                type="button"
+                onClick={onEnterAsGuest}
+                className="inline-flex w-full items-center justify-center gap-2 rounded border-2 border-purple-500/60 bg-[#090118] px-4 py-2.5 text-xs font-extrabold text-purple-200 transition hover:border-[#39FF14] hover:text-[#39FF14]"
+              >
+                <Ticket className="h-4 w-4" aria-hidden="true" />
+                <span>Enter as Guest</span>
+              </button>
+              <p className="text-center text-[11px] text-purple-200/70">
+                Browse official watchlists &amp; spin the reel without an account
+              </p>
+            </div>
+          )}
         </div>
       </div>
     </div>

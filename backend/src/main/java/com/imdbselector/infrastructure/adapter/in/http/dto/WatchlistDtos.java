@@ -28,7 +28,8 @@ public final class WatchlistDtos {
             boolean owned,
             String ownerName,
             String visibility,
-            String shareCode
+            String shareCode,
+            boolean official
     ) {
         public static WatchlistResponse from(WatchlistSummary summary) {
             return new WatchlistResponse(
@@ -39,7 +40,8 @@ public final class WatchlistDtos {
                     summary.owned(),
                     summary.ownerName(),
                     summary.visibility().name(),
-                    summary.owned() ? summary.shareCode() : null
+                    summary.owned() ? summary.shareCode() : null,
+                    summary.official()
             );
         }
     }

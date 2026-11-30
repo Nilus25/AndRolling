@@ -20,6 +20,8 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.Optional;
+import java.util.Set;
+import java.util.UUID;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -161,5 +163,44 @@ class SecurityHardeningTest {
 
         BcryptPasswordHasher realHasher = new BcryptPasswordHasher();
         assertThat(realHasher.matches("secret123", "not-a-bcrypt-hash")).isFalse();
+    }
+
+    @Test
+    void rateLimiterEnforcesConfiguredGetMethodsAndBucketsByMatchedRoutePattern() throws Exception {
+        Javalin app = Javalin.create();
+        new RateLimitFilter(2, Duration.ofMinutes(1), Clock.systemUTC(), Set.of("GET"))
+                .register(app, "/api/watchlists/{watchlistId}/items");
+        app.get("/api/watchlists/{watchlistId}/items", ctx -> ctx.status(200));
+        app.post("/api/watchlists/{watchlistId}/items", ctx -> ctx.status(200));
+        app.start(0);
+
+        try {
+            HttpClient client = HttpClient.newHttpClient();
+            String base = "http://localhost:" + app.port() + "/api/watchlists/";
+
+            HttpResponse<String> first = client.send(
+                    HttpRequest.newBuilder(URI.create(base + UUID.randomUUID() + "/items")).GET().build(),
+                    HttpResponse.BodyHandlers.ofString());
+            assertThat(first.statusCode()).isEqualTo(200);
+
+            HttpResponse<String> second = client.send(
+                    HttpRequest.newBuilder(URI.create(base + UUID.randomUUID() + "/items")).GET().build(),
+                    HttpResponse.BodyHandlers.ofString());
+            assertThat(second.statusCode()).isEqualTo(200);
+
+            HttpResponse<String> thirdDifferentUuidStillThrottled = client.send(
+                    HttpRequest.newBuilder(URI.create(base + UUID.randomUUID() + "/items")).GET().build(),
+                    HttpResponse.BodyHandlers.ofString());
+            assertThat(thirdDifferentUuidStillThrottled.statusCode()).isEqualTo(429);
+
+            HttpResponse<String> postNotRateLimited = client.send(
+                    HttpRequest.newBuilder(URI.create(base + UUID.randomUUID() + "/items"))
+                            .POST(HttpRequest.BodyPublishers.noBody())
+                            .build(),
+                    HttpResponse.BodyHandlers.ofString());
+            assertThat(postNotRateLimited.statusCode()).isEqualTo(200);
+        } finally {
+            app.stop();
+        }
     }
 }

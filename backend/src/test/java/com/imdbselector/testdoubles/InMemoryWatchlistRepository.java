@@ -61,6 +61,14 @@ public final class InMemoryWatchlistRepository implements WatchlistRepository, W
     }
 
     @Override
+    public List<WatchlistSummaryProjection> findOfficialPublicSummaries() {
+        return store.values().stream()
+                .filter(w -> w.visibility() == WatchlistVisibility.PUBLIC && w.official())
+                .map(InMemoryWatchlistRepository::toProjection)
+                .toList();
+    }
+
+    @Override
     public Optional<Watchlist> findById(WatchlistId id) {
         return Optional.ofNullable(store.get(id));
     }
@@ -107,7 +115,8 @@ public final class InMemoryWatchlistRepository implements WatchlistRepository, W
                 w.shareCode(),
                 w.mediaItemIds().size(),
                 w.createdAt(),
-                w.updatedAt()
+                w.updatedAt(),
+                w.official()
         );
     }
 }

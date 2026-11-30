@@ -1,0 +1,60 @@
+import { Check, LogIn, Ticket, UserPlus } from 'lucide-react';
+
+interface GuestInfoPanelProps {
+  onOpenAuth: (mode: 'login' | 'register') => void;
+}
+
+const GUEST_UNLOCKS = [
+  'Track seen movies & watchlist progress',
+  'Last-session pick reminder',
+  'Import & update your own IMDb CSVs',
+  'Follow & share community watchlists',
+] as const;
+
+export function GuestInfoPanel({ onOpenAuth }: GuestInfoPanelProps) {
+  return (
+    <div className="neo-panel-green p-4 space-y-3">
+      <div className="flex items-center gap-2 border-b border-[#39FF14]/30 pb-2 font-display text-sm font-bold text-[#39FF14]">
+        <Ticket className="h-4 w-4 shrink-0 text-[#39FF14]" aria-hidden="true" />
+        <span>Guest Pass</span>
+      </div>
+
+      <p className="text-xs leading-relaxed text-green-100/85">
+        Guest Mode is read-only. You can browse official public watchlists and spin the reel without an account.
+      </p>
+
+      <div className="space-y-1.5 border-t border-[#39FF14]/25 pt-2.5">
+        <p className="font-mono text-[10px] font-bold uppercase tracking-wider text-green-300/80">
+          Create a free account to unlock
+        </p>
+        <ul className="space-y-1.5 text-xs text-green-100/90">
+          {GUEST_UNLOCKS.map((benefit) => (
+            <li key={benefit} className="flex items-start gap-1.5">
+              <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#39FF14]" aria-hidden="true" />
+              <span>{benefit}</span>
+            </li>
+          ))}
+        </ul>
+      </div>
+
+      <div className="space-y-2 border-t border-[#39FF14]/25 pt-3">
+        <button
+          type="button"
+          onClick={() => onOpenAuth('register')}
+          className="inline-flex w-full items-center justify-center gap-1.5 rounded border-2 border-[#39FF14] bg-[#39FF14] px-3 py-2 text-xs font-extrabold text-[#090118] transition hover:brightness-110"
+        >
+          <UserPlus className="h-3.5 w-3.5" aria-hidden="true" />
+          <span>Create Account</span>
+        </button>
+        <button
+          type="button"
+          onClick={() => onOpenAuth('login')}
+          className="inline-flex w-full items-center justify-center gap-1.5 rounded border-2 border-[#39FF14]/50 bg-[#090118] px-3 py-1.5 text-xs font-bold text-green-200 transition hover:border-[#39FF14] hover:text-[#39FF14]"
+        >
+          <LogIn className="h-3.5 w-3.5" aria-hidden="true" />
+          <span>Sign In</span>
+        </button>
+      </div>
+    </div>
+  );
+}

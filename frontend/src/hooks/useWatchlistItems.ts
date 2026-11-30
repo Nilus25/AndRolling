@@ -20,6 +20,7 @@ import { useDebouncedValue } from './useDebouncedValue';
 
 interface UseWatchlistItemsOptions {
   userId: string | null;
+  isGuest?: boolean;
   selectedWatchlistId: string | null;
   metadata: FilterMetadata | null;
   onError: (msg: string | null) => void;
@@ -30,6 +31,7 @@ interface UseWatchlistItemsOptions {
 
 export function useWatchlistItems({
   userId,
+  isGuest = false,
   selectedWatchlistId,
   metadata,
   onError,
@@ -58,14 +60,27 @@ export function useWatchlistItems({
   const fetchEpochRef = useRef(0);
   const activeAbortRef = useRef<AbortController | null>(null);
 
+  const effectiveFilter = useMemo(
+    () => (isGuest && filter.excludeSeen ? { ...filter, excludeSeen: false } : filter),
+    [filter, isGuest],
+  );
+  const effectiveDebouncedFilter = useMemo(
+    () =>
+      isGuest && debouncedFilter.excludeSeen
+        ? { ...debouncedFilter, excludeSeen: false }
+        : debouncedFilter,
+    [debouncedFilter, isGuest],
+  );
+  const effectiveSortBy: SortBy = isGuest && sortBy === 'UNSEEN' ? 'DEFAULT' : sortBy;
+
   const immediateQueryValidation = useMemo(
-    () => validateQuerySyntax(filter.query, metadata),
-    [filter.query, metadata],
+    () => validateQuerySyntax(effectiveFilter.query, metadata),
+    [effectiveFilter.query, metadata],
   );
 
   const debouncedQueryValidation = useMemo(
-    () => validateQuerySyntax(debouncedFilter.query, metadata),
-    [debouncedFilter.query, metadata],
+    () => validateQuerySyntax(effectiveDebouncedFilter.query, metadata),
+    [effectiveDebouncedFilter.query, metadata],
   );
 
   const hydrateFilterForUser = useCallback((uid: string) => {
@@ -73,9 +88,9 @@ export function useWatchlistItems({
   }, []);
 
   useEffect(() => {
-    if (!userId) return;
+    if (!userId || isGuest) return;
     saveStoredFilter(userId, debouncedFilter);
-  }, [userId, debouncedFilter]);
+  }, [userId, isGuest, debouncedFilter]);
 
   const handleFetchError = useCallback(
     (err: unknown) => {
@@ -92,7 +107,7 @@ export function useWatchlistItems({
   const loadItems = useCallback(async () => {
     activeAbortRef.current?.abort();
 
-    if (!userId || !selectedWatchlistId) {
+    if ((!userId && !isGuest) || !selectedWatchlistId) {
       setItems([]);
       setPage(0);
       setTotalItems(0);
@@ -104,7 +119,7 @@ export function useWatchlistItems({
       return;
     }
 
-    if (debouncedFilter.query.trim() && !debouncedQueryValidation.valid) {
+    if (effectiveDebouncedFilter.query.trim() && !debouncedQueryValidation.valid) {
       return;
     }
 
@@ -116,8 +131,8 @@ export function useWatchlistItems({
     try {
       const data = await apiClient.getWatchlistItems(
         selectedWatchlistId,
-        debouncedFilter,
-        sortBy,
+        effectiveDebouncedFilter,
+        effectiveSortBy,
         sortDir,
         0,
         DEFAULT_PAGE_SIZE,
@@ -143,13 +158,14 @@ export function useWatchlistItems({
     }
   }, [
     apiClient,
-    debouncedFilter,
     debouncedQueryValidation.valid,
     debouncedQuickSearch,
+    effectiveDebouncedFilter,
+    effectiveSortBy,
     handleFetchError,
+    isGuest,
     onError,
     selectedWatchlistId,
-    sortBy,
     sortDir,
     userId,
   ]);
@@ -162,10 +178,10 @@ export function useWatchlistItems({
   }, [loadItems]);
 
   const loadMoreItems = useCallback(async () => {
-    if (!userId || !selectedWatchlistId || !hasMore || loadingItems || loadingMore) {
+    if ((!userId && !isGuest) || !selectedWatchlistId || !hasMore || loadingItems || loadingMore) {
       return;
     }
-    if (debouncedFilter.query.trim() && !debouncedQueryValidation.valid) {
+    if (effectiveDebouncedFilter.query.trim() && !debouncedQueryValidation.valid) {
       return;
     }
 
@@ -176,8 +192,8 @@ export function useWatchlistItems({
     try {
       const data = await apiClient.getWatchlistItems(
         selectedWatchlistId,
-        debouncedFilter,
-        sortBy,
+        effectiveDebouncedFilter,
+        effectiveSortBy,
         sortDir,
         nextPage,
         DEFAULT_PAGE_SIZE,
@@ -206,22 +222,24 @@ export function useWatchlistItems({
     }
   }, [
     apiClient,
-    debouncedFilter,
     debouncedQueryValidation.valid,
     debouncedQuickSearch,
+    effectiveDebouncedFilter,
+    effectiveSortBy,
     handleFetchError,
     hasMore,
+    isGuest,
     loadingItems,
     loadingMore,
     page,
     selectedWatchlistId,
-    sortBy,
     sortDir,
     userId,
   ]);
 
   const toggleSeen = useCallback(
     async (imdbId: string, currentlySeen: boolean) => {
+      if (isGuest) return;
       const previousItems = items;
       const previousUnseen = unseenCount;
       const previousTotal = totalItems;
@@ -258,6 +276,7 @@ export function useWatchlistItems({
       apiClient,
       filter.excludeSeen,
       handleFetchError,
+      isGuest,
       items,
       onError,
       onMeUpdated,
@@ -281,19 +300,19 @@ export function useWatchlistItems({
     setTopGenre(null);
   }, []);
 
-  const listResetKey = `${selectedWatchlistId ?? ''}|${sortBy}|${sortDir}|${debouncedQuickSearch}`;
+  const listResetKey = `${selectedWatchlistId ?? ''}|${effectiveSortBy}|${sortDir}|${debouncedQuickSearch}`;
 
   return {
-    filter,
+    filter: effectiveFilter,
     setFilter,
     resetFilter: useCallback(() => setFilter(EMPTY_FILTER), []),
     hydrateFilterForUser,
-    sortBy,
+    sortBy: effectiveSortBy,
     sortDir,
     changeSort: useCallback((nextSortBy: SortBy, nextSortDir: SortDirection) => {
-      setSortBy(nextSortBy);
+      setSortBy(isGuest && nextSortBy === 'UNSEEN' ? 'DEFAULT' : nextSortBy);
       setSortDir(nextSortDir);
-    }, []),
+    }, [isGuest]),
     quickSearch,
     setQuickSearch,
     items,

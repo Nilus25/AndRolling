@@ -53,9 +53,11 @@ public final class GetWatchlistItemsUseCase {
         Watchlist watchlist = WatchlistAccess.findViewableOrThrow(
                 watchlistRepository, subscriptionRepository, actorId, watchlistId);
         List<MediaItem> items = mediaItemRepository.findByIds(watchlist.mediaItemIds());
-        Set<ImdbId> seenIds = userRepository.findById(actorId)
-                .map(User::seenMediaIds)
-                .orElse(Set.of());
+        Set<ImdbId> seenIds = actorId == null
+                ? Set.of()
+                : userRepository.findById(actorId)
+                        .map(User::seenMediaIds)
+                        .orElse(Set.of());
 
         List<MediaItem> filtered = Watchlist.filterItems(items, criteria, seenIds);
 

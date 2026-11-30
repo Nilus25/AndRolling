@@ -57,4 +57,18 @@ class SecuritySettingsTest {
         SecuritySettings settings = SecuritySettings.fromEnv(Map.of("TRUST_PROXY", "true"), null);
         assertThat(settings.trustProxy()).isTrue();
     }
+
+    @Test
+    void seedsOfficialWatchlistsByDefaultAndHonorsOverride() {
+        SecuritySettings defaults = SecuritySettings.fromEnv(Map.of(), null);
+        assertThat(defaults.seedOfficialWatchlists()).isTrue();
+
+        SecuritySettings disabled = SecuritySettings.fromEnv(Map.of("SEED_OFFICIAL_WATCHLISTS", "false"), null);
+        assertThat(disabled.seedOfficialWatchlists()).isFalse();
+
+        SecuritySettings sixArg = new SecuritySettings(
+                false, SecuritySettings.DEV_FALLBACK_SECRET, "http://localhost:5173", false, false,
+                SecuritySettings.DEFAULT_MAX_UPLOAD_BYTES);
+        assertThat(sixArg.seedOfficialWatchlists()).isFalse();
+    }
 }

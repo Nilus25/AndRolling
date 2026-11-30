@@ -40,7 +40,7 @@ public final class WatchlistAccess {
             WatchlistId watchlistId
     ) {
         Watchlist watchlist = findOrThrow(repo, watchlistId);
-        boolean subscribed = subRepo.isSubscribed(actorId, watchlistId);
+        boolean subscribed = actorId != null && subRepo.isSubscribed(actorId, watchlistId);
         if (!watchlist.canBeViewedBy(actorId, subscribed)) {
             throw new ForbiddenException("You do not have access to this watchlist");
         }

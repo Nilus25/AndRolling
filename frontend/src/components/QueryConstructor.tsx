@@ -29,6 +29,7 @@ interface QueryConstructorProps {
   query: string;
   metadata: FilterMetadata | null;
   flavor: QueryFlavor;
+  isGuest?: boolean;
   onChange: (nextQuery: string) => void;
 }
 
@@ -68,7 +69,13 @@ function chipClassName(chip: QueryChip): string {
   }
 }
 
-export function QueryConstructor({ query, metadata, flavor, onChange }: QueryConstructorProps) {
+export function QueryConstructor({
+  query,
+  metadata,
+  flavor,
+  isGuest = false,
+  onChange,
+}: QueryConstructorProps) {
   const [open, setOpen] = useState(false);
   const [textMode, setTextMode] = useState(false);
   const [dragIndex, setDragIndex] = useState<number | null>(null);
@@ -249,20 +256,24 @@ export function QueryConstructor({ query, metadata, flavor, onChange }: QueryCon
             >
               {formatOperatorLabel('NOT', flavor)}
             </button>
-            <button
-              type="button"
-              onClick={() => onChange(appendClauseToQuery(query, 'unseen', 'AND', metadata))}
-              className="rounded border border-[#39FF14]/55 bg-[#39FF14]/10 px-2 py-0.5 font-mono text-[11px] font-extrabold text-[#39FF14] transition hover:bg-[#39FF14] hover:text-[#061326]"
-            >
-              unseen
-            </button>
-            <button
-              type="button"
-              onClick={() => onChange(appendClauseToQuery(query, 'seen', 'AND', metadata))}
-              className="rounded border border-[#39FF14]/35 bg-[#39FF14]/10 px-2 py-0.5 font-mono text-[11px] font-bold text-[#39FF14]/85 transition hover:bg-[#39FF14] hover:text-[#061326]"
-            >
-              seen
-            </button>
+            {!isGuest && (
+              <>
+                <button
+                  type="button"
+                  onClick={() => onChange(appendClauseToQuery(query, 'unseen', 'AND', metadata))}
+                  className="rounded border border-[#39FF14]/55 bg-[#39FF14]/10 px-2 py-0.5 font-mono text-[11px] font-extrabold text-[#39FF14] transition hover:bg-[#39FF14] hover:text-[#061326]"
+                >
+                  unseen
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onChange(appendClauseToQuery(query, 'seen', 'AND', metadata))}
+                  className="rounded border border-[#39FF14]/35 bg-[#39FF14]/10 px-2 py-0.5 font-mono text-[11px] font-bold text-[#39FF14]/85 transition hover:bg-[#39FF14] hover:text-[#061326]"
+                >
+                  seen
+                </button>
+              </>
+            )}
           </div>
 
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">

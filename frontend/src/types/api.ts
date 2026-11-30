@@ -42,6 +42,7 @@ export interface WatchlistResponse {
   ownerName: string;
   visibility: WatchlistVisibility;
   shareCode: string | null;
+  official: boolean;
 }
 
 export interface WatchlistItemResponse {

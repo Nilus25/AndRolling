@@ -101,7 +101,7 @@ export interface ApiClient {
   markSeen(imdbId: string): Promise<UserResponse>;
   unmarkSeen(imdbId: string): Promise<UserResponse>;
   listWatchlists(signal?: AbortSignal): Promise<WatchlistResponse[]>;
-  listPublicWatchlists(signal?: AbortSignal): Promise<WatchlistResponse[]>;
+  listPublicWatchlists(signal?: AbortSignal, officialOnly?: boolean): Promise<WatchlistResponse[]>;
   importWatchlist(name: string, file: File): Promise<WatchlistResponse>;
   previewWatchlistCsv(watchlistId: string, file: File): Promise<WatchlistUpdatePreviewResponse>;
   updateWatchlistCsv(
@@ -185,7 +185,11 @@ export const api: ApiClient = {
 
   listWatchlists: (signal) => request<WatchlistResponse[]>('/api/watchlists', { signal }),
 
-  listPublicWatchlists: (signal) => request<WatchlistResponse[]>('/api/watchlists/public', { signal }),
+  listPublicWatchlists: (signal, officialOnly) =>
+    request<WatchlistResponse[]>(
+      officialOnly ? '/api/watchlists/public?official=true' : '/api/watchlists/public',
+      { signal },
+    ),
 
   importWatchlist: (name, file) => {
     const form = new FormData();

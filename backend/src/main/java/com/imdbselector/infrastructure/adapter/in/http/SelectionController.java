@@ -21,7 +21,7 @@ public final class SelectionController {
 
     public void registerRoutes(Javalin app) {
         app.post("/api/watchlists/{watchlistId}/select", ctx -> {
-            UserId userId = authContext.requireAuthenticatedUser(ctx);
+            UserId userId = authContext.tryAuthenticatedUser(ctx).orElse(null);
             WatchlistId watchlistId = WatchlistId.fromString(ctx.pathParam("watchlistId"));
             SelectionDtos.SelectRequest req = ctx.body().isBlank()
                     ? SelectionDtos.SelectRequest.empty()

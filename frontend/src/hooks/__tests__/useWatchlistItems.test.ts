@@ -2,6 +2,7 @@ import { act, renderHook, waitFor } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import type { ApiClient } from '../../api/client';
 import type { MediaItemResponse, PagedWatchlistItemsResponse } from '../../types/api';
+import { EMPTY_FILTER } from '../../utils/constants';
 import { useWatchlistItems } from '../useWatchlistItems';
 
 function makeItem(imdbId: string, title: string): MediaItemResponse {
@@ -169,5 +170,60 @@ describe('useWatchlistItems', () => {
     });
 
     expect(result.current.items.map((row) => row.item.imdbId)).toEqual(['tt999']);
+  });
+
+  it('loads items in guest mode, forces excludeSeen=false and sortBy!=UNSEEN, skips storage, and makes toggleSeen a no-op', async () => {
+    const getWatchlistItems = vi
+      .fn<ApiClient['getWatchlistItems']>()
+      .mockResolvedValueOnce(makePage(0, 'tt010', 'Guest Pick 1', true))
+      .mockResolvedValueOnce(makePage(1, 'tt020', 'Guest Pick 2', false));
+
+    const apiClient = createMockApiClient({ getWatchlistItems });
+    const onError = vi.fn();
+    const onUnauthorized = vi.fn();
+    const onMeUpdated = vi.fn().mockResolvedValue(undefined);
+    const setItemSpy = vi.spyOn(Storage.prototype, 'setItem');
+
+    const { result } = renderHook(() =>
+      useWatchlistItems({
+        userId: null,
+        isGuest: true,
+        selectedWatchlistId: 'pub-1',
+        metadata: null,
+        onError,
+        onUnauthorized,
+        onMeUpdated,
+        apiClient,
+      }),
+    );
+
+    await waitFor(() => {
+      expect(result.current.items.map((row) => row.item.imdbId)).toEqual(['tt010']);
+    });
+
+    await act(async () => {
+      await result.current.loadMoreItems();
+    });
+
+    expect(result.current.items.map((row) => row.item.imdbId)).toEqual(['tt010', 'tt020']);
+
+    act(() => {
+      result.current.setFilter({ ...EMPTY_FILTER, excludeSeen: true });
+      result.current.changeSort('UNSEEN', 'DESC');
+    });
+
+    expect(result.current.filter.excludeSeen).toBe(false);
+    expect(result.current.sortBy).toBe('DEFAULT');
+
+    await act(async () => {
+      await result.current.toggleSeen('tt010', false);
+    });
+
+    expect(apiClient.markSeen).not.toHaveBeenCalled();
+    expect(apiClient.unmarkSeen).not.toHaveBeenCalled();
+    expect(onMeUpdated).not.toHaveBeenCalled();
+    expect(setItemSpy).not.toHaveBeenCalled();
+
+    setItemSpy.mockRestore();
   });
 });

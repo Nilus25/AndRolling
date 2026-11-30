@@ -10,11 +10,14 @@ import java.time.Instant;
 import java.util.ArrayDeque;
 import java.util.Deque;
 import java.util.Iterator;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.stream.Collectors;
 
 /**
  * Bounded in-memory sliding-window IP rate limiter for sensitive public endpoints.
@@ -27,25 +30,51 @@ public final class RateLimitFilter {
     private final Clock clock;
     private final boolean trustProxy;
     private final int maxTrackedKeys;
+    private final Set<String> methods;
     private final ConcurrentHashMap<String, Deque<Instant>> hitsByKey = new ConcurrentHashMap<>();
     private final AtomicReference<Instant> lastSweep = new AtomicReference<>(Instant.EPOCH);
 
     public RateLimitFilter(int maxRequests, Duration window, Clock clock) {
-        this(maxRequests, window, clock, false, DEFAULT_MAX_TRACKED_KEYS);
+        this(maxRequests, window, clock, false, DEFAULT_MAX_TRACKED_KEYS, Set.of("POST"));
+    }
+
+    public RateLimitFilter(int maxRequests, Duration window, Clock clock, Set<String> methods) {
+        this(maxRequests, window, clock, false, DEFAULT_MAX_TRACKED_KEYS, methods);
     }
 
     public RateLimitFilter(int maxRequests, Duration window, Clock clock, boolean trustProxy, int maxTrackedKeys) {
+        this(maxRequests, window, clock, trustProxy, maxTrackedKeys, Set.of("POST"));
+    }
+
+    public RateLimitFilter(
+            int maxRequests,
+            Duration window,
+            Clock clock,
+            boolean trustProxy,
+            int maxTrackedKeys,
+            Set<String> methods
+    ) {
         if (maxRequests <= 0) {
             throw new IllegalArgumentException("maxRequests must be positive");
         }
         if (maxTrackedKeys <= 0) {
             throw new IllegalArgumentException("maxTrackedKeys must be positive");
         }
+        if (methods == null || methods.isEmpty()) {
+            throw new IllegalArgumentException("methods must not be empty");
+        }
         this.maxRequests = maxRequests;
         this.window = Objects.requireNonNull(window);
         this.clock = Objects.requireNonNull(clock);
         this.trustProxy = trustProxy;
         this.maxTrackedKeys = maxTrackedKeys;
+        this.methods = methods.stream()
+                .map(m -> Objects.requireNonNull(m, "method must not be null").trim().toUpperCase(Locale.ROOT))
+                .filter(m -> !m.isEmpty())
+                .collect(Collectors.toUnmodifiableSet());
+        if (this.methods.isEmpty()) {
+            throw new IllegalArgumentException("methods must not be empty");
+        }
     }
 
     public void register(Javalin app, String... paths) {
@@ -55,14 +84,17 @@ public final class RateLimitFilter {
     }
 
     private void enforce(Context ctx) {
-        if (!"POST".equalsIgnoreCase(ctx.method().name())) {
+        String method = ctx.method().name().toUpperCase(Locale.ROOT);
+        if (!methods.contains(method)) {
             return;
         }
         Instant now = clock.instant();
         Instant cutoff = now.minus(window);
         sweepIfDue(now, cutoff);
 
-        String key = clientIp(ctx) + ":" + ctx.path();
+        String matched = ctx.matchedPath();
+        String routeKey = (matched == null || matched.isBlank()) ? ctx.path() : matched;
+        String key = clientIp(ctx) + ":" + method + ":" + routeKey;
         if (!hitsByKey.containsKey(key) && hitsByKey.size() >= maxTrackedKeys) {
             evictExpired(cutoff);
             if (hitsByKey.size() >= maxTrackedKeys) {

@@ -54,15 +54,16 @@ public final class WatchlistBrowseController {
         });
 
         app.get("/api/watchlists/public", ctx -> {
-            UserId userId = authContext.requireAuthenticatedUser(ctx);
-            List<WatchlistDtos.WatchlistResponse> list = listPublic.execute(userId).stream()
+            UserId userId = authContext.tryAuthenticatedUser(ctx).orElse(null);
+            boolean officialOnly = userId == null || Boolean.parseBoolean(ctx.queryParam("official"));
+            List<WatchlistDtos.WatchlistResponse> list = listPublic.execute(userId, officialOnly).stream()
                     .map(WatchlistDtos.WatchlistResponse::from)
                     .toList();
             ctx.json(list);
         });
 
         app.get("/api/watchlists/{watchlistId}/items", ctx -> {
-            UserId userId = authContext.requireAuthenticatedUser(ctx);
+            UserId userId = authContext.tryAuthenticatedUser(ctx).orElse(null);
             WatchlistId watchlistId = WatchlistId.fromString(ctx.pathParam("watchlistId"));
 
             FilterCriteria criteria = FilterCriteriaParser.fromQueryParams(ctx);

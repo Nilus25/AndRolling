@@ -6,12 +6,14 @@ import { formatRuntime, formatVotes, sanitizeExternalUrl } from '../utils/format
 interface WatchlistRowProps {
   item: MediaItemResponse;
   seen: boolean;
+  isGuest?: boolean;
   onToggleSeen: (imdbId: string, currentlySeen: boolean) => Promise<void>;
 }
 
 export const WatchlistRow = memo(function WatchlistRow({
   item,
   seen,
+  isGuest = false,
   onToggleSeen,
 }: WatchlistRowProps) {
   const showOriginal = Boolean(
@@ -77,24 +79,26 @@ export const WatchlistRow = memo(function WatchlistRow({
             {item.director && <span className="truncate">{item.director}</span>}
           </div>
 
-          <button
-            type="button"
-            aria-pressed={seen}
-            aria-label={seen ? `Mark ${item.title} unseen` : `Mark ${item.title} seen`}
-            onClick={() => void onToggleSeen(item.imdbId, seen)}
-            className={`relative z-10 inline-flex shrink-0 items-center gap-1.5 rounded border-2 px-2.5 py-0.5 text-xs font-bold transition ${
-              seen
-                ? 'border-[#39FF14] bg-[#39FF14] text-[#090118]'
-                : 'border-[#FF7A00]/60 bg-[#090118] text-orange-100 hover:border-[#39FF14] hover:text-[#39FF14]'
-            }`}
-          >
-            {seen ? (
-              <Check className="h-3.5 w-3.5" aria-hidden="true" />
-            ) : (
-              <Eye className="h-3.5 w-3.5" aria-hidden="true" />
-            )}
-            <span>{seen ? 'Seen' : 'Mark'}</span>
-          </button>
+          {!isGuest && (
+            <button
+              type="button"
+              aria-pressed={seen}
+              aria-label={seen ? `Mark ${item.title} unseen` : `Mark ${item.title} seen`}
+              onClick={() => void onToggleSeen(item.imdbId, seen)}
+              className={`relative z-10 inline-flex shrink-0 items-center gap-1.5 rounded border-2 px-2.5 py-0.5 text-xs font-bold transition ${
+                seen
+                  ? 'border-[#39FF14] bg-[#39FF14] text-[#090118]'
+                  : 'border-[#FF7A00]/60 bg-[#090118] text-orange-100 hover:border-[#39FF14] hover:text-[#39FF14]'
+              }`}
+            >
+              {seen ? (
+                <Check className="h-3.5 w-3.5" aria-hidden="true" />
+              ) : (
+                <Eye className="h-3.5 w-3.5" aria-hidden="true" />
+              )}
+              <span>{seen ? 'Seen' : 'Mark'}</span>
+            </button>
+          )}
         </div>
       </div>
 

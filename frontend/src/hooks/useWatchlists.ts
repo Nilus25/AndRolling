@@ -11,6 +11,7 @@ import { loadStoredWatchlistId, saveStoredWatchlistId } from '../utils/storage';
 
 interface UseWatchlistsOptions {
   userId: string | null;
+  isGuest?: boolean;
   onError: (msg: string | null) => void;
   onUnauthorized: () => void;
   apiClient?: ApiClient;
@@ -18,6 +19,7 @@ interface UseWatchlistsOptions {
 
 export function useWatchlists({
   userId,
+  isGuest = false,
   onError,
   onUnauthorized,
   apiClient = api,
@@ -58,21 +60,49 @@ export function useWatchlists({
     [apiClient],
   );
 
+  const refreshPublicOnly = useCallback(
+    async (signal?: AbortSignal) => {
+      onError(null);
+      try {
+        const pub = await apiClient.listPublicWatchlists(signal, true);
+        if (signal?.aborted) return;
+        setWatchlists([]);
+        setPublicWatchlists(pub);
+      } catch (err: unknown) {
+        handleFailure(err);
+      }
+    },
+    [apiClient, handleFailure, onError],
+  );
+
   const selectedWatchlistId = useMemo(() => {
-    if (!userId || watchlists.length === 0) return null;
-    if (rawSelectedWatchlistId && watchlists.some((w) => w.id === rawSelectedWatchlistId)) {
+    if (isGuest) {
+      if (publicWatchlists.length === 0) return null;
+      if (rawSelectedWatchlistId && publicWatchlists.some((w) => w.id === rawSelectedWatchlistId)) {
+        return rawSelectedWatchlistId;
+      }
+      return publicWatchlists[0].id;
+    }
+
+    if (!userId) return null;
+    const officialPublic = publicWatchlists.filter(
+      (p) => p.official && !watchlists.some((w) => w.id === p.id),
+    );
+    const allSelectable = [...watchlists, ...officialPublic];
+    if (allSelectable.length === 0) return null;
+    if (rawSelectedWatchlistId && allSelectable.some((w) => w.id === rawSelectedWatchlistId)) {
       return rawSelectedWatchlistId;
     }
     const saved = loadStoredWatchlistId(userId);
-    const match = saved ? watchlists.find((w) => w.id === saved) : null;
-    return match ? match.id : watchlists[0].id;
-  }, [rawSelectedWatchlistId, userId, watchlists]);
+    const match = saved ? allSelectable.find((w) => w.id === saved) : null;
+    return match ? match.id : (watchlists[0]?.id ?? officialPublic[0]?.id ?? null);
+  }, [isGuest, publicWatchlists, rawSelectedWatchlistId, userId, watchlists]);
 
   useEffect(() => {
-    if (userId && selectedWatchlistId) {
+    if (userId && !isGuest && selectedWatchlistId) {
       saveStoredWatchlistId(userId, selectedWatchlistId);
     }
-  }, [userId, selectedWatchlistId]);
+  }, [isGuest, userId, selectedWatchlistId]);
 
   const runAction = useCallback(
     async (fn: () => Promise<void>): Promise<boolean> => {
@@ -203,6 +233,7 @@ export function useWatchlists({
     pendingUpdate,
     applyingUpdate,
     refreshWatchlists,
+    refreshPublicOnly,
     importWatchlist,
     previewCsvUpdate,
     confirmCsvUpdate,

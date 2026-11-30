@@ -19,12 +19,18 @@ public final class ListPublicWatchlistsUseCase {
     }
 
     public List<WatchlistSummary> execute(UserId userId) {
-        List<WatchlistSummaryProjection> publicWatchlists = watchlistReadRepository.findPublicSummaries();
+        return execute(userId, false);
+    }
+
+    public List<WatchlistSummary> execute(UserId actorId, boolean officialOnly) {
+        List<WatchlistSummaryProjection> publicWatchlists = (actorId == null || officialOnly)
+                ? watchlistReadRepository.findOfficialPublicSummaries()
+                : watchlistReadRepository.findPublicSummaries();
         Map<UserId, String> ownerNames = WatchlistAccess.ownerNamesMapForProjections(userRepository, publicWatchlists);
         return publicWatchlists.stream()
                 .map(p -> WatchlistSummary.from(
                         p,
-                        p.isOwnedBy(userId),
+                        p.isOwnedBy(actorId),
                         ownerNames.getOrDefault(p.ownerUserId(), "Unknown")))
                 .toList();
     }
