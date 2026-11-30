@@ -7,6 +7,7 @@ import {
   Lock,
   Plus,
   RefreshCw,
+  Star,
   Ticket,
   Trash2,
   Upload,
@@ -367,9 +368,12 @@ export function WatchlistBar({
             <p className="font-display text-base font-extrabold text-[#FF5CA8]">{stats.total}</p>
           </div>
           <div className="rounded border border-[#FF1E8A]/35 bg-[#090118]/80 p-2">
-            <p className="text-[10px] uppercase tracking-wider text-pink-300/70">Avg Star</p>
-            <p className="font-display text-base font-extrabold text-[#FFE600]">
-              {stats.avgRating ?? '—'}
+            <p className="text-[10px] uppercase tracking-wider text-pink-300/70">Avg Rating</p>
+            <p className="inline-flex items-center gap-1 font-display text-base font-extrabold text-[#FFE600]">
+              {stats.avgRating !== null && (
+                <Star className="h-3.5 w-3.5 fill-[#FFE600]" aria-hidden="true" />
+              )}
+              <span>{stats.avgRating ?? '—'}</span>
             </p>
           </div>
           <div className="rounded border border-[#FF1E8A]/35 bg-[#090118]/80 p-2">
