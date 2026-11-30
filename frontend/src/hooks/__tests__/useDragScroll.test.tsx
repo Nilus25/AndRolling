@@ -66,7 +66,7 @@ describe('useDragScroll', () => {
     container.scrollTop = 50;
 
     fireEvent.pointerDown(container, { pointerId: 1, pointerType: 'mouse', button: 0, clientY: 200 });
-    nowMs += 200;
+    nowMs += 400;
     fireEvent.pointerMove(container, { pointerId: 1, pointerType: 'mouse', clientY: 160 });
     expect(container).toHaveAttribute('data-dragging', 'true');
     expect(container.scrollTop).toBe(90);
@@ -92,6 +92,17 @@ describe('useDragScroll', () => {
 
     render(<DragScrollHarness onItemClick={vi.fn()} />);
     const container = screen.getByTestId('scroll-container');
+    vi.spyOn(container, 'getBoundingClientRect').mockReturnValue({
+      top: 100,
+      bottom: 520,
+      left: 0,
+      right: 300,
+      width: 300,
+      height: 420,
+      x: 0,
+      y: 100,
+      toJSON: () => ({}),
+    });
     container.scrollTop = 100;
 
     fireEvent.pointerDown(container, { pointerId: 2, pointerType: 'mouse', button: 0, clientY: 300 });
@@ -107,6 +118,49 @@ describe('useDragScroll', () => {
     nowMs += 16;
     frames[0](nowMs);
     expect(container.scrollTop).toBeGreaterThan(afterFastDrag);
+  });
+
+  it('continuously auto-scrolls faster the further the cursor is held past the panel edge', () => {
+    const frames: FrameRequestCallback[] = [];
+    vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback) => {
+      frames.push(cb);
+      return frames.length;
+    });
+    vi.stubGlobal('cancelAnimationFrame', vi.fn());
+
+    render(<DragScrollHarness onItemClick={vi.fn()} />);
+    const container = screen.getByTestId('scroll-container');
+    vi.spyOn(container, 'getBoundingClientRect').mockReturnValue({
+      top: 200,
+      bottom: 620,
+      left: 0,
+      right: 300,
+      width: 300,
+      height: 420,
+      x: 0,
+      y: 200,
+      toJSON: () => ({}),
+    });
+    container.scrollTop = 100;
+
+    fireEvent.pointerDown(container, { pointerId: 4, pointerType: 'mouse', button: 0, clientY: 300 });
+    nowMs += 16;
+    fireEvent.pointerMove(container, { pointerId: 4, pointerType: 'mouse', clientY: 180 });
+
+    const beforeNearEdge = container.scrollTop;
+    nowMs += 16;
+    frames[frames.length - 1](nowMs);
+    const nearEdgeDelta = container.scrollTop - beforeNearEdge;
+    expect(nearEdgeDelta).toBeGreaterThan(0);
+
+    fireEvent.pointerMove(container, { pointerId: 4, pointerType: 'mouse', clientY: 40 });
+    const beforeFarEdge = container.scrollTop;
+    nowMs += 16;
+    frames[frames.length - 1](nowMs);
+    const farEdgeDelta = container.scrollTop - beforeFarEdge;
+    expect(farEdgeDelta).toBeGreaterThan(nearEdgeDelta);
+
+    fireEvent.pointerUp(container, { pointerId: 4, pointerType: 'mouse', clientY: 40 });
   });
 
   it('accelerates consecutive rapid mouse wheel ticks and resets on pause or direction change', () => {

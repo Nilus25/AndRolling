@@ -1,6 +1,6 @@
 import type { FilterState } from '../types/api';
 
-export const DEFAULT_PAGE_SIZE = 40;
+export const DEFAULT_PAGE_SIZE = 100;
 export const SEARCH_DEBOUNCE_MS = 250;
 export const FILTER_DEBOUNCE_MS = 250;
 export const SPIN_HISTORY_LIMIT = 5;
@@ -9,7 +9,7 @@ export const MIN_RELEASE_YEAR = 1888;
 export const MIN_PASSWORD_LENGTH = 8;
 export const VIRTUAL_ROW_ESTIMATE_PX = 74;
 export const VIRTUAL_OVERSCAN = 5;
-export const PREFETCH_THRESHOLD = 6;
+export const PREFETCH_THRESHOLD = 20;
 export const SPIN_TRANSITION_MS = 1650;
 export const SPIN_COMPLETE_MS = 1750;
 
