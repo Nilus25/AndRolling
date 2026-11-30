@@ -146,10 +146,10 @@ export function ProfileBar({
                       href={safeHref}
                       target="_blank"
                       rel="noreferrer"
-                      className="flex items-center justify-between gap-2 rounded border border-[#39FF14]/25 bg-[#090118]/80 px-2 py-1 text-[11px] font-semibold text-green-100 transition hover:border-[#FFE600] hover:text-[#FFE600]"
+                      className="group flex items-center justify-between gap-2 rounded border border-[#39FF14]/25 bg-[#090118]/80 px-2 py-1 text-[11px] font-semibold text-green-100 transition hover:border-[#FFE600] hover:text-[#FFE600]"
                     >
                       <span className="truncate">{item.title}</span>
-                      <span className="shrink-0 font-mono text-[10px] text-green-300/70">
+                      <span className="shrink-0 font-mono text-[10px] text-green-300/70 transition group-hover:text-[#FFE600]/70">
                         {item.releaseYear ?? '—'}
                       </span>
                     </a>
@@ -189,11 +189,15 @@ export function ProfileBar({
                   className="font-bold text-[#FF9E44] underline decoration-[#FF9E44]/55 underline-offset-2 transition hover:text-[#FFE600] hover:decoration-[#FFE600]"
                 >
                   {lastGeneratedPrompt.title}
+                  {lastGeneratedPrompt.releaseYear ? ` (${lastGeneratedPrompt.releaseYear})` : ''}
                 </a>
               ) : (
-                <strong className="font-bold text-[#FF9E44]">{lastGeneratedPrompt.title}</strong>
+                <strong className="font-bold text-[#FF9E44]">
+                  {lastGeneratedPrompt.title}
+                  {lastGeneratedPrompt.releaseYear ? ` (${lastGeneratedPrompt.releaseYear})` : ''}
+                </strong>
               )}
-              {lastGeneratedPrompt.releaseYear ? ` (${lastGeneratedPrompt.releaseYear})` : ''}. Watched it?
+              . Watched it?
             </span>
           </div>
           <div className="flex gap-2">
