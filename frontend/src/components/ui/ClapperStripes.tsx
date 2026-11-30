@@ -11,7 +11,7 @@ export function ClapperStripes({ direction }: ClapperStripesProps) {
   return (
     <div
       aria-hidden="true"
-      className="pointer-events-none absolute inset-y-0 left-[350px] right-[155px] hidden overflow-hidden px-12 md:flex items-stretch"
+      className="pointer-events-none absolute inset-y-0 left-[378px] right-[127px] hidden overflow-hidden px-12 md:flex items-stretch"
     >
       <div className={`flex h-full w-full gap-10 ${skewClass}`}>
         {CLAPPER_STRIPES.map((idx) => (
