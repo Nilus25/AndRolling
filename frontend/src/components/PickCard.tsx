@@ -122,9 +122,9 @@ export function PickCard({
         type="button"
         disabled={!canPick || loading || spinning}
         onClick={() => void onPick()}
-        className="neo-btn-primary flex w-full items-center justify-center gap-3 px-6 py-4 font-display text-lg font-extrabold tracking-wide disabled:cursor-not-allowed"
+        className="neo-btn-primary flex w-full items-center justify-center gap-3 px-6 py-4 font-neon text-2xl font-normal tracking-wide disabled:cursor-not-allowed"
       >
-        <FilmReelIcon className="h-6 w-6" spinning={loading || spinning} />
+        <FilmReelIcon className="h-7 w-7 shrink-0" spinning={loading || spinning} />
         <span>{buttonLabel}</span>
       </button>
 

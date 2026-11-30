@@ -122,7 +122,7 @@ export function AuthPanel({ onLogin, onRegister, onClearError, error }: AuthPane
             <button
               type="submit"
               disabled={submitting || !username.trim() || !password}
-              className="neo-btn-primary w-full py-3 font-display text-sm font-extrabold uppercase tracking-wide disabled:cursor-not-allowed"
+              className="neo-btn-primary w-full py-3 font-neon text-base tracking-wider uppercase disabled:cursor-not-allowed"
             >
               {submitting ? 'Loading...' : mode === 'login' ? 'Enter Cinema' : 'Create & Enter'}
             </button>
