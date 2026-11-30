@@ -163,28 +163,25 @@ describe('useDragScroll', () => {
     fireEvent.pointerUp(container, { pointerId: 4, pointerType: 'mouse', clientY: 40 });
   });
 
-  it('accelerates consecutive rapid mouse wheel ticks and resets on pause or direction change', () => {
+  it('cancels active drag momentum on wheel without hijacking native mouse-wheel scroll', () => {
+    const cancelSpy = vi.fn();
+    vi.stubGlobal('requestAnimationFrame', vi.fn(() => 7));
+    vi.stubGlobal('cancelAnimationFrame', cancelSpy);
+
     render(<DragScrollHarness onItemClick={vi.fn()} />);
     const container = screen.getByTestId('scroll-container');
-    container.scrollTop = 0;
+    container.scrollTop = 100;
 
-    fireEvent.wheel(container, { deltaY: 100, deltaMode: 0 });
-    expect(container.scrollTop).toBe(100);
+    fireEvent.pointerDown(container, { pointerId: 2, pointerType: 'mouse', button: 0, clientY: 300 });
+    nowMs += 16;
+    fireEvent.pointerMove(container, { pointerId: 2, pointerType: 'mouse', clientY: 240 });
+    nowMs += 10;
+    fireEvent.pointerUp(container, { pointerId: 2, pointerType: 'mouse', clientY: 240 });
 
-    nowMs += 50;
+    const scrollBeforeWheel = container.scrollTop;
     fireEvent.wheel(container, { deltaY: 100, deltaMode: 0 });
-    const secondJump = container.scrollTop - 100;
-    expect(secondJump).toBeGreaterThan(100);
-
-    nowMs += 50;
-    fireEvent.wheel(container, { deltaY: 100, deltaMode: 0 });
-    const thirdJump = container.scrollTop - (100 + secondJump);
-    expect(thirdJump).toBeGreaterThan(secondJump);
-
-    nowMs += 500;
-    const beforePauseTick = container.scrollTop;
-    fireEvent.wheel(container, { deltaY: 100, deltaMode: 0 });
-    expect(container.scrollTop - beforePauseTick).toBe(100);
+    expect(cancelSpy).toHaveBeenCalledWith(7);
+    expect(container.scrollTop).toBe(scrollBeforeWheel);
   });
 
   it('ignores touch pointers so native mobile scrolling remains untouched', () => {

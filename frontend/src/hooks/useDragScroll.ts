@@ -23,10 +23,6 @@ const EDGE_MAX_SPEED = 60;
 const EDGE_HOLD_RAMP_PER_SEC = 1.8;
 const EDGE_MAX_HOLD_MULTIPLIER = 6;
 
-const WHEEL_BURST_WINDOW_MS = 400;
-const WHEEL_ACCEL_FACTOR = 1.6;
-const WHEEL_MAX_MULTIPLIER = 60;
-
 function prefersReducedMotion(): boolean {
   return (
     typeof window !== 'undefined' &&
@@ -52,20 +48,7 @@ function computeEdgeSpeed(overshootPx: number, holdMs: number): number {
   return Math.min(EDGE_MAX_SPEED, distanceSpeed * holdMultiplier);
 }
 
-function normalizeWheelDelta(event: WheelEvent, containerHeight: number): number {
-  if (event.deltaMode === 1) {
-    return event.deltaY * 32;
-  }
-  if (event.deltaMode === 2) {
-    return event.deltaY * containerHeight;
-  }
-  return event.deltaY;
-}
-
-export function useDragScroll(
-  containerRef: RefObject<HTMLDivElement | null>,
-  attached = true,
-) {
+export function useDragScroll(containerRef: RefObject<HTMLDivElement | null>) {
   const [isDragging, setIsDragging] = useState(false);
 
   const activePointerIdRef = useRef<number | null>(null);
@@ -78,10 +61,6 @@ export function useDragScroll(
   const suppressNextClickRef = useRef(false);
   const momentumFrameRef = useRef<number | null>(null);
   const edgeFrameRef = useRef<number | null>(null);
-
-  const lastWheelTimeRef = useRef(0);
-  const lastWheelDirRef = useRef(0);
-  const wheelMultiplierRef = useRef(1);
 
   const stopMomentum = useCallback(() => {
     if (momentumFrameRef.current !== null) {
@@ -104,47 +83,6 @@ export function useDragScroll(
       stopEdgeAutoScroll();
     };
   }, [stopEdgeAutoScroll, stopMomentum]);
-
-  useEffect(() => {
-    if (!attached) return;
-    const el = containerRef.current;
-    if (!el) return;
-
-    const handleWheel = (event: WheelEvent) => {
-      if (event.ctrlKey || event.deltaY === 0) return;
-
-      stopMomentum();
-      const rawDelta = normalizeWheelDelta(event, el.clientHeight || 420);
-      const direction = Math.sign(rawDelta);
-      const now = performance.now();
-      const elapsed = now - lastWheelTimeRef.current;
-
-      if (direction === lastWheelDirRef.current && elapsed < WHEEL_BURST_WINDOW_MS) {
-        wheelMultiplierRef.current = Math.min(
-          WHEEL_MAX_MULTIPLIER,
-          wheelMultiplierRef.current * WHEEL_ACCEL_FACTOR,
-        );
-      } else {
-        wheelMultiplierRef.current = 1;
-      }
-
-      lastWheelTimeRef.current = now;
-      lastWheelDirRef.current = direction;
-
-      const boostedDelta = rawDelta * wheelMultiplierRef.current;
-      const before = el.scrollTop;
-      el.scrollTop = before + boostedDelta;
-
-      if (el.scrollTop !== before) {
-        event.preventDefault();
-      }
-    };
-
-    el.addEventListener('wheel', handleWheel, { passive: false });
-    return () => {
-      el.removeEventListener('wheel', handleWheel);
-    };
-  }, [attached, containerRef, stopMomentum]);
 
   const ensureEdgeAutoScroll = useCallback(() => {
     if (edgeFrameRef.current !== null) return;
@@ -345,6 +283,10 @@ export function useDragScroll(
     e.preventDefault();
   }, []);
 
+  const onWheel = useCallback(() => {
+    stopMomentum();
+  }, [stopMomentum]);
+
   return {
     isDragging,
     dragHandlers: {
@@ -354,6 +296,7 @@ export function useDragScroll(
       onPointerCancel: finishDrag,
       onClickCapture,
       onDragStart,
+      onWheel,
     },
   };
 }
