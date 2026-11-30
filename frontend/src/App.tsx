@@ -162,7 +162,7 @@ export function App() {
 
           <main className={`${mobileTab === 'roulette' ? 'block' : 'hidden'} lg:block order-1 lg:order-2 min-w-0`}>
             <section className="neo-panel-purple flex overflow-hidden">
-              <div className="filmstrip-rail hidden sm:block border-r-2 border-[#B5179E]/45" />
+              <div className="filmstrip-rail hidden sm:block border-r-2 border-[#D946EF]/45" />
               <div className="flex-1 min-w-0">
                 <BrandHeader compact />
 
@@ -198,7 +198,7 @@ export function App() {
                   />
                 </div>
               </div>
-              <div className="filmstrip-rail hidden sm:block border-l-2 border-[#B5179E]/45" />
+              <div className="filmstrip-rail hidden sm:block border-l-2 border-[#D946EF]/45" />
             </section>
           </main>
 

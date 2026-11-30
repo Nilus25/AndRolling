@@ -7,7 +7,7 @@ interface BrandHeaderProps {
 export function BrandHeader({ compact = false }: BrandHeaderProps) {
   return (
     <header
-      className={`flex items-center gap-3.5 border-b-2 border-[#B5179E]/60 bg-[#0D031F] ${
+      className={`flex items-center gap-3.5 border-b-2 border-[#D946EF]/50 bg-[#0D031F] ${
         compact ? 'px-5 py-4' : 'px-6 py-5'
       }`}
     >
