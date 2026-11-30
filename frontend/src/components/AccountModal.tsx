@@ -106,21 +106,21 @@ export function AccountModal({
   };
 
   return (
-    <Modal titleId="account-modal-title" onClose={onClose} panelClassName="neo-panel-purple max-w-md">
-      <div className="flex items-start justify-between gap-4 border-b border-[#B5179E]/45 pb-3">
+    <Modal titleId="account-modal-title" onClose={onClose} panelClassName="neo-panel-green max-w-md">
+      <div className="flex items-start justify-between gap-4 border-b border-[#39FF14]/30 pb-3">
         <div>
           <h3 id="account-modal-title" className="font-display text-lg font-extrabold text-[#39FF14]">
-            Account &amp; Backup
+            Settings
           </h3>
-          <p className="text-xs text-purple-200/80">
+          <p className="text-xs text-green-200/75">
             Signed in as <strong className="text-white">{username}</strong>
           </p>
         </div>
         <button
           type="button"
           onClick={onClose}
-          aria-label="Close account modal"
-          className="rounded border border-purple-400/50 p-1 text-purple-200 hover:border-[#FF1E8A] hover:text-[#FF1E8A]"
+          aria-label="Close settings"
+          className="rounded border border-[#39FF14]/45 bg-[#090118] p-1 text-green-200 transition hover:border-[#FF2E54] hover:text-[#FF2E54]"
         >
           <X className="h-4 w-4" aria-hidden="true" />
         </button>
@@ -129,8 +129,8 @@ export function AccountModal({
       <div className="mt-4 space-y-5 overflow-y-auto pr-1">
         <div className="space-y-2.5">
           <div className="flex items-center justify-between">
-            <div className="flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider text-[#FF8DC7]">
-              <Sparkles className="h-3.5 w-3.5 text-[#00E5FF]" aria-hidden="true" />
+            <div className="flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider text-[#39FF14]">
+              <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
               <span>Query Operator Flavour</span>
             </div>
             {!savingFlavor && flavorSaved && (
@@ -140,7 +140,7 @@ export function AccountModal({
               </span>
             )}
           </div>
-          <p className="text-xs text-purple-200/75">
+          <p className="text-xs text-green-100/70">
             Changes how logical operators appear in the Query Constructor without altering saved filters.
           </p>
           {flavorError && (
@@ -158,18 +158,18 @@ export function AccountModal({
                   onClick={() => void handleSelectFlavor(f.id)}
                   className={`rounded border-2 p-2.5 text-left transition ${
                     active
-                      ? 'border-[#00E5FF] bg-[#00E5FF]/15 shadow-[0_0_12px_rgba(0,229,255,0.25)]'
-                      : 'border-purple-500/40 bg-[#090118] hover:border-purple-300'
+                      ? 'border-[#39FF14] bg-[#39FF14]/12 shadow-[0_0_12px_rgba(57,255,20,0.2)]'
+                      : 'border-[#39FF14]/25 bg-[#090118] hover:border-[#39FF14]/65'
                   }`}
                 >
                   <div className="flex items-center justify-between gap-1">
-                    <span className={`text-xs font-extrabold ${active ? 'text-[#00E5FF]' : 'text-white'}`}>
+                    <span className={`text-xs font-extrabold ${active ? 'text-[#39FF14]' : 'text-white'}`}>
                       {f.name}
                     </span>
                     {active && <Check className="h-3.5 w-3.5 shrink-0 text-[#39FF14]" aria-hidden="true" />}
                   </div>
-                  <p className="mt-0.5 text-[10px] text-purple-200/70">{f.tagline}</p>
-                  <p className="mt-1.5 font-mono text-[10px] font-bold text-[#FFE600]">
+                  <p className="mt-0.5 text-[10px] text-green-100/65">{f.tagline}</p>
+                  <p className="mt-1.5 font-mono text-[10px] font-bold text-green-200/85">
                     Movie {f.andLabel} {f.notLabel} Romance {f.orLabel} TV
                   </p>
                 </button>
@@ -178,9 +178,9 @@ export function AccountModal({
           </div>
         </div>
 
-        <form onSubmit={handleChangePassword} className="border-t border-[#B5179E]/40 pt-4 space-y-3">
-          <div className="flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider text-[#FF8DC7]">
-            <KeyRound className="h-3.5 w-3.5 text-[#39FF14]" aria-hidden="true" />
+        <form onSubmit={handleChangePassword} className="border-t border-[#39FF14]/25 pt-4 space-y-3">
+          <div className="flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider text-[#39FF14]">
+            <KeyRound className="h-3.5 w-3.5" aria-hidden="true" />
             <span>Change Password</span>
           </div>
 
@@ -199,19 +199,19 @@ export function AccountModal({
 
           <div className="space-y-2 text-xs">
             <label className="block space-y-1">
-              <span className="font-semibold text-purple-200/85">Current Password</span>
+              <span className="font-semibold text-green-100/80">Current Password</span>
               <input
                 type="password"
                 required
                 autoComplete="current-password"
                 value={currentPassword}
                 onChange={(e) => setCurrentPassword(e.target.value)}
-                className="w-full rounded border border-[#B5179E]/60 bg-[#090118] px-3 py-2 text-white outline-none focus:border-[#39FF14]"
+                className="w-full rounded border border-[#39FF14]/35 bg-[#090118] px-3 py-2 text-white outline-none focus:border-[#39FF14]"
               />
             </label>
 
             <label className="block space-y-1">
-              <span className="font-semibold text-purple-200/85">New Password</span>
+              <span className="font-semibold text-green-100/80">New Password</span>
               <input
                 type="password"
                 required
@@ -220,12 +220,12 @@ export function AccountModal({
                 value={newPassword}
                 onChange={(e) => setNewPassword(e.target.value)}
                 placeholder={`At least ${MIN_PASSWORD_LENGTH} characters`}
-                className="w-full rounded border border-[#B5179E]/60 bg-[#090118] px-3 py-2 text-white outline-none focus:border-[#39FF14]"
+                className="w-full rounded border border-[#39FF14]/35 bg-[#090118] px-3 py-2 text-white placeholder-green-200/35 outline-none focus:border-[#39FF14]"
               />
             </label>
 
             <label className="block space-y-1">
-              <span className="font-semibold text-purple-200/85">Confirm New Password</span>
+              <span className="font-semibold text-green-100/80">Confirm New Password</span>
               <input
                 type="password"
                 required
@@ -233,7 +233,7 @@ export function AccountModal({
                 autoComplete="new-password"
                 value={confirmPassword}
                 onChange={(e) => setConfirmPassword(e.target.value)}
-                className="w-full rounded border border-[#B5179E]/60 bg-[#090118] px-3 py-2 text-white outline-none focus:border-[#39FF14]"
+                className="w-full rounded border border-[#39FF14]/35 bg-[#090118] px-3 py-2 text-white outline-none focus:border-[#39FF14]"
               />
             </label>
           </div>
@@ -241,18 +241,18 @@ export function AccountModal({
           <button
             type="submit"
             disabled={savingPassword}
-            className="w-full rounded border-2 border-[#39FF14] bg-[#39FF14] px-3 py-2 text-xs font-extrabold text-[#090118] transition hover:bg-[#6CFF4D] disabled:opacity-50"
+            className="w-full rounded border-2 border-[#39FF14] bg-[#39FF14] px-3 py-2 text-xs font-extrabold text-[#090118] transition hover:brightness-110 disabled:opacity-50"
           >
-            {savingPassword ? 'Updating...' : 'Update Password'}
+            Update Password
           </button>
         </form>
 
-        <div className="border-t border-[#B5179E]/40 pt-4 space-y-2.5">
-          <div className="flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider text-[#FF8DC7]">
-            <Download className="h-3.5 w-3.5 text-[#00E5FF]" aria-hidden="true" />
+        <div className="border-t border-[#39FF14]/25 pt-4 space-y-2.5">
+          <div className="flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider text-[#39FF14]">
+            <Download className="h-3.5 w-3.5" aria-hidden="true" />
             <span>Export My Data</span>
           </div>
-          <p className="text-xs text-purple-200/75">
+          <p className="text-xs text-green-100/70">
             Download a JSON backup of your seen history, owned watchlists, and subscribed list summaries.
           </p>
 
@@ -262,7 +262,7 @@ export function AccountModal({
           {exportSuccess && (
             <div
               role="status"
-              className="flex items-center gap-1.5 rounded border border-[#00E5FF] bg-[#041F29] px-3 py-2 text-xs font-semibold text-[#00E5FF]"
+              className="flex items-center gap-1.5 rounded border border-[#39FF14] bg-[#07240D] px-3 py-2 text-xs font-semibold text-[#39FF14]"
             >
               <Check className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
               <span>Backup downloaded.</span>
@@ -273,10 +273,10 @@ export function AccountModal({
             type="button"
             onClick={() => void handleExport()}
             disabled={exporting}
-            className="inline-flex w-full items-center justify-center gap-2 rounded border-2 border-[#00E5FF] bg-[#090118] px-3 py-2 text-xs font-extrabold text-[#00E5FF] transition hover:bg-[#00E5FF] hover:text-[#090118] disabled:opacity-50"
+            className="inline-flex w-full items-center justify-center gap-2 rounded border-2 border-[#39FF14]/70 bg-[#090118] px-3 py-2 text-xs font-extrabold text-[#39FF14] transition hover:bg-[#39FF14] hover:text-[#090118] disabled:opacity-50"
           >
             <Download className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>{exporting ? 'Preparing Backup...' : 'Download JSON Backup'}</span>
+            <span>Download JSON Backup</span>
           </button>
         </div>
       </div>
