@@ -72,6 +72,15 @@ class JooqRepositoriesIntegrationTest extends PostgresTestBase {
 
         Watchlist reloaded = watchlistRepo.findByShareCode("sharecode0123456789abcdef").orElseThrow();
         assertThat(reloaded.mediaItemIds()).hasSize(550);
+        assertThat(reloaded.official()).isFalse();
+
+        Watchlist official = watchlistRepo.save(Watchlist.createOfficial(
+                owner.id(), "Official Showcase", List.of(ids.get(0)), clock.instant()));
+        List<WatchlistSummaryProjection> officialOnly = watchlistRepo.findOfficialPublicSummaries();
+        assertThat(officialOnly).hasSize(1);
+        assertThat(officialOnly.get(0).id()).isEqualTo(official.id());
+        assertThat(officialOnly.get(0).official()).isTrue();
+        assertThat(watchlistRepo.findPublicSummaries()).hasSize(2);
     }
 
     @Test

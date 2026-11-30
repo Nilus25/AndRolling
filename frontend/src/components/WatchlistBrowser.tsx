@@ -28,6 +28,7 @@ interface WatchlistBrowserProps {
   sortDir: SortDirection;
   quickSearch: string;
   listResetKey: string;
+  isGuest?: boolean;
   onQuickSearchChange: (next: string) => void;
   onChangeSort: (nextSortBy: SortBy, nextSortDir: SortDirection) => void;
   onLoadMore: () => void;
@@ -54,6 +55,7 @@ export function WatchlistBrowser({
   sortDir,
   quickSearch,
   listResetKey,
+  isGuest = false,
   onQuickSearchChange,
   onChangeSort,
   onLoadMore,
@@ -124,7 +126,8 @@ export function WatchlistBrowser({
     };
   }, [sortMenuOpen]);
 
-  const activeSortLabel = SORT_OPTIONS.find((o) => o.value === sortBy)?.label ?? 'Default';
+  const sortOptions = isGuest ? SORT_OPTIONS.filter((opt) => opt.value !== 'UNSEEN') : SORT_OPTIONS;
+  const activeSortLabel = sortOptions.find((o) => o.value === sortBy)?.label ?? 'Default';
 
   return (
     <section className="neo-panel-orange p-4 space-y-3">
@@ -180,7 +183,7 @@ export function WatchlistBrowser({
                 aria-label="Sort watchlist items"
                 className="absolute right-0 top-full z-20 mt-1.5 w-44 rounded border-2 border-[#FF7A00] bg-[#090118] p-1 shadow-[0_8px_24px_rgba(0,0,0,0.75)]"
               >
-                {SORT_OPTIONS.map((opt, idx) => {
+                {sortOptions.map((opt, idx) => {
                   const selected = sortBy === opt.value;
                   return (
                     <button
@@ -194,10 +197,10 @@ export function WatchlistBrowser({
                       onKeyDown={(e) => {
                         if (e.key === 'ArrowDown') {
                           e.preventDefault();
-                          optionRefs.current[(idx + 1) % SORT_OPTIONS.length]?.focus();
+                          optionRefs.current[(idx + 1) % sortOptions.length]?.focus();
                         } else if (e.key === 'ArrowUp') {
                           e.preventDefault();
-                          optionRefs.current[(idx - 1 + SORT_OPTIONS.length) % SORT_OPTIONS.length]?.focus();
+                          optionRefs.current[(idx - 1 + sortOptions.length) % sortOptions.length]?.focus();
                         }
                       }}
                       onClick={() => {
@@ -284,6 +287,7 @@ export function WatchlistBrowser({
                       <WatchlistRow
                         item={row.item}
                         seen={row.seen}
+                        isGuest={isGuest}
                         onToggleSeen={onToggleSeen}
                       />
                     </div>

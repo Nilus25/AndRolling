@@ -20,6 +20,7 @@ import java.time.Clock;
 import java.time.Instant;
 import java.util.List;
 import java.util.Objects;
+import java.util.Set;
 
 public final class SelectRandomMediaUseCase {
     public static final int DEFAULT_REEL_SAMPLE_SIZE = 24;
@@ -55,6 +56,9 @@ public final class SelectRandomMediaUseCase {
     }
 
     public SelectionResult executeWithReel(WatchlistId watchlistId, UserId actorId, FilterCriteria criteria) {
+        if (actorId == null) {
+            return executeForGuest(watchlistId, criteria);
+        }
         return transactionPort.inTransaction(() -> {
             Watchlist watchlist = WatchlistAccess.findViewableOrThrow(
                     watchlistRepository, subscriptionRepository, actorId, watchlistId);
@@ -77,5 +81,19 @@ public final class SelectRandomMediaUseCase {
             userRepository.updateLastGenerated(actorId, picked.imdbId(), now);
             return new SelectionResult(picked, reelCandidates);
         });
+    }
+
+    private SelectionResult executeForGuest(WatchlistId watchlistId, FilterCriteria criteria) {
+        Watchlist watchlist = WatchlistAccess.findViewableOrThrow(
+                watchlistRepository, subscriptionRepository, null, watchlistId);
+
+        List<MediaItem> allItems = mediaItemRepository.findByIds(watchlist.mediaItemIds());
+        List<MediaItem> filtered = Watchlist.filterItems(allItems, criteria, Set.of());
+
+        SelectionMode mode = new SelectionMode.Random();
+        MediaItem picked = roulette.spin(filtered, mode);
+        List<MediaItem> reelCandidates = roulette.sampleReelCandidates(
+                filtered, mode, picked.imdbId(), DEFAULT_REEL_SAMPLE_SIZE);
+        return new SelectionResult(picked, reelCandidates);
     }
 }

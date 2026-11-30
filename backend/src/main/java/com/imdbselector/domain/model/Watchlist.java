@@ -26,6 +26,7 @@ public final class Watchlist {
     private final String name;
     private WatchlistVisibility visibility;
     private String shareCode;
+    private final boolean official;
     private List<ImdbId> mediaItemIds;
     private final Instant createdAt;
     private Instant updatedAt;
@@ -40,6 +41,20 @@ public final class Watchlist {
             Instant createdAt,
             Instant updatedAt
     ) {
+        this(id, ownerUserId, name, visibility, shareCode, mediaItemIds, createdAt, updatedAt, false);
+    }
+
+    public Watchlist(
+            WatchlistId id,
+            UserId ownerUserId,
+            String name,
+            WatchlistVisibility visibility,
+            String shareCode,
+            List<ImdbId> mediaItemIds,
+            Instant createdAt,
+            Instant updatedAt,
+            boolean official
+    ) {
         this.id = Objects.requireNonNull(id, "id must not be null");
         this.ownerUserId = ownerUserId;
         if (name == null || name.isBlank()) {
@@ -48,6 +63,7 @@ public final class Watchlist {
         this.name = name.trim();
         this.visibility = visibility == null ? WatchlistVisibility.PRIVATE : visibility;
         this.shareCode = shareCode;
+        this.official = official;
         this.mediaItemIds = deduplicate(mediaItemIds);
         this.createdAt = createdAt == null ? Instant.now() : createdAt;
         this.updatedAt = updatedAt == null ? this.createdAt : updatedAt;
@@ -67,7 +83,23 @@ public final class Watchlist {
                 null,
                 mediaItemIds,
                 now,
-                now
+                now,
+                false
+        );
+    }
+
+    public static Watchlist createOfficial(UserId ownerUserId, String name, List<ImdbId> mediaItemIds, Instant createdAt) {
+        Instant now = Objects.requireNonNull(createdAt, "createdAt must not be null");
+        return new Watchlist(
+                WatchlistId.random(),
+                Objects.requireNonNull(ownerUserId, "ownerUserId must not be null"),
+                name,
+                WatchlistVisibility.PUBLIC,
+                null,
+                mediaItemIds,
+                now,
+                now,
+                true
         );
     }
 
@@ -159,6 +191,10 @@ public final class Watchlist {
 
     public String shareCode() {
         return shareCode;
+    }
+
+    public boolean official() {
+        return official;
     }
 
     public List<ImdbId> mediaItemIds() {

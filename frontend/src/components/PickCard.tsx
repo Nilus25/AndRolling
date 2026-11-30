@@ -72,6 +72,7 @@ const MARQUEE_SLOT_STYLES = [
 interface PickCardProps {
   hasWatchlist: boolean;
   queryValid: boolean;
+  isGuest?: boolean;
   candidates: MediaItemResponse[];
   candidateCount: number;
   loading: boolean;
@@ -90,6 +91,7 @@ interface PickCardProps {
 export function PickCard({
   hasWatchlist,
   queryValid,
+  isGuest = false,
   candidates,
   candidateCount,
   loading,
@@ -207,38 +209,42 @@ export function PickCard({
               </div>
             )}
 
-            <div className="ticket-perforation pt-4">
-              <div className="flex gap-3">
-                {pickedHref && (
-                  <a
-                    href={pickedHref}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="inline-flex flex-1 items-center justify-center gap-2 rounded border-2 border-purple-400 bg-[#14062B] px-4 py-2.5 text-xs font-extrabold text-purple-100 transition hover:border-[#FFE600] hover:text-[#FFE600]"
-                  >
-                    <span>Open IMDb</span>
-                    <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
-                  </a>
-                )}
-                <button
-                  type="button"
-                  aria-pressed={pickedIsSeen}
-                  onClick={() => void onToggleSeen(picked.imdbId, pickedIsSeen)}
-                  className={`inline-flex flex-1 items-center justify-center gap-2 rounded border-2 px-4 py-2.5 text-xs font-extrabold transition ${
-                    pickedIsSeen
-                      ? 'border-[#39FF14] bg-[#39FF14] text-[#090118]'
-                      : 'border-purple-400 bg-[#14062B] text-purple-100 hover:border-[#39FF14] hover:text-[#39FF14]'
-                  }`}
-                >
-                  {pickedIsSeen ? (
-                    <Check className="h-4 w-4" aria-hidden="true" />
-                  ) : (
-                    <Eye className="h-4 w-4" aria-hidden="true" />
+            {(pickedHref || !isGuest) && (
+              <div className="ticket-perforation pt-4">
+                <div className="flex gap-3">
+                  {pickedHref && (
+                    <a
+                      href={pickedHref}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="inline-flex flex-1 items-center justify-center gap-2 rounded border-2 border-purple-400 bg-[#14062B] px-4 py-2.5 text-xs font-extrabold text-purple-100 transition hover:border-[#FFE600] hover:text-[#FFE600]"
+                    >
+                      <span>Open IMDb</span>
+                      <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+                    </a>
                   )}
-                  <span>{pickedIsSeen ? 'Seen' : 'Mark as Seen'}</span>
-                </button>
+                  {!isGuest && (
+                    <button
+                      type="button"
+                      aria-pressed={pickedIsSeen}
+                      onClick={() => void onToggleSeen(picked.imdbId, pickedIsSeen)}
+                      className={`inline-flex flex-1 items-center justify-center gap-2 rounded border-2 px-4 py-2.5 text-xs font-extrabold transition ${
+                        pickedIsSeen
+                          ? 'border-[#39FF14] bg-[#39FF14] text-[#090118]'
+                          : 'border-purple-400 bg-[#14062B] text-purple-100 hover:border-[#39FF14] hover:text-[#39FF14]'
+                      }`}
+                    >
+                      {pickedIsSeen ? (
+                        <Check className="h-4 w-4" aria-hidden="true" />
+                      ) : (
+                        <Eye className="h-4 w-4" aria-hidden="true" />
+                      )}
+                      <span>{pickedIsSeen ? 'Seen' : 'Mark as Seen'}</span>
+                    </button>
+                  )}
+                </div>
               </div>
-            </div>
+            )}
           </div>
           </div>
         </div>

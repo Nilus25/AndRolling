@@ -29,6 +29,7 @@ interface WatchlistBarProps {
   watchlists: WatchlistResponse[];
   publicWatchlists: WatchlistResponse[];
   selectedWatchlistId: string | null;
+  isGuest?: boolean;
   onSelectWatchlist: (id: string | null) => void;
   onImportWatchlist: (name: string, file: File) => Promise<boolean>;
   onUpdateWatchlistCsv: (id: string, file: File) => Promise<boolean>;
@@ -44,6 +45,7 @@ export function WatchlistBar({
   watchlists,
   publicWatchlists,
   selectedWatchlistId,
+  isGuest = false,
   onSelectWatchlist,
   onImportWatchlist,
   onUpdateWatchlistCsv,
@@ -73,7 +75,12 @@ export function WatchlistBar({
     };
   }, []);
 
-  const selected = watchlists.find((w) => w.id === selectedWatchlistId) ?? null;
+  const selected = isGuest
+    ? null
+    : (watchlists.find((w) => w.id === selectedWatchlistId) ??
+      publicWatchlists.find((w) => w.id === selectedWatchlistId) ??
+      null);
+  const isSubscribed = selected ? watchlists.some((w) => w.id === selected.id) : false;
 
   const handleImport = async (e: FormEvent) => {
     e.preventDefault();
@@ -130,6 +137,11 @@ export function WatchlistBar({
 
   const ownedLists = watchlists.filter((w) => w.owned);
   const subscribedLists = watchlists.filter((w) => !w.owned);
+  const officialPublic = isGuest
+    ? publicWatchlists
+    : publicWatchlists.filter(
+        (pub) => pub.official && !watchlists.some((mine) => mine.id === pub.id),
+      );
   const discoverablePublic = publicWatchlists.filter(
     (pub) => !watchlists.some((mine) => mine.id === pub.id),
   );
@@ -142,33 +154,35 @@ export function WatchlistBar({
           <span>Box Office</span>
         </div>
 
-        <div className="hidden lg:flex items-center gap-1.5">
-          <button
-            type="button"
-            aria-expanded={panelMode === 'subscribe'}
-            onClick={() => setPanelMode((m) => (m === 'subscribe' ? 'none' : 'subscribe'))}
-            className="inline-flex items-center gap-1 rounded border border-[#FF5CA8]/50 bg-[#FF1E8A]/10 px-2 py-0.5 text-[11px] font-bold text-[#FF8DC7] transition hover:border-[#FF1E8A] hover:text-white"
-          >
-            <Users className="h-3 w-3" aria-hidden="true" />
-            <span>{panelMode === 'subscribe' ? 'Close' : 'Follow'}</span>
-          </button>
-          <button
-            type="button"
-            aria-expanded={panelMode === 'import'}
-            onClick={() => setPanelMode((m) => (m === 'import' ? 'none' : 'import'))}
-            className="inline-flex items-center gap-1 rounded border-2 border-[#FF1E8A] bg-[#FF1E8A]/15 px-2 py-0.5 text-[11px] font-bold text-[#FF5CA8] transition hover:bg-[#FF1E8A] hover:text-white"
-          >
-            {panelMode === 'import' ? (
-              <X className="h-3 w-3" aria-hidden="true" />
-            ) : (
-              <Plus className="h-3 w-3" aria-hidden="true" />
-            )}
-            <span>{panelMode === 'import' ? 'Cancel' : 'Import'}</span>
-          </button>
-        </div>
+        {!isGuest && (
+          <div className="hidden lg:flex items-center gap-1.5">
+            <button
+              type="button"
+              aria-expanded={panelMode === 'subscribe'}
+              onClick={() => setPanelMode((m) => (m === 'subscribe' ? 'none' : 'subscribe'))}
+              className="inline-flex items-center gap-1 rounded border border-[#FF5CA8]/50 bg-[#FF1E8A]/10 px-2 py-0.5 text-[11px] font-bold text-[#FF8DC7] transition hover:border-[#FF1E8A] hover:text-white"
+            >
+              <Users className="h-3 w-3" aria-hidden="true" />
+              <span>{panelMode === 'subscribe' ? 'Close' : 'Follow'}</span>
+            </button>
+            <button
+              type="button"
+              aria-expanded={panelMode === 'import'}
+              onClick={() => setPanelMode((m) => (m === 'import' ? 'none' : 'import'))}
+              className="inline-flex items-center gap-1 rounded border-2 border-[#FF1E8A] bg-[#FF1E8A]/15 px-2 py-0.5 text-[11px] font-bold text-[#FF5CA8] transition hover:bg-[#FF1E8A] hover:text-white"
+            >
+              {panelMode === 'import' ? (
+                <X className="h-3 w-3" aria-hidden="true" />
+              ) : (
+                <Plus className="h-3 w-3" aria-hidden="true" />
+              )}
+              <span>{panelMode === 'import' ? 'Cancel' : 'Import'}</span>
+            </button>
+          </div>
+        )}
       </div>
 
-      {panelMode === 'import' && (
+      {!isGuest && panelMode === 'import' && (
         <form
           onSubmit={handleImport}
           className="hidden lg:block space-y-2 rounded border-2 border-[#FF1E8A]/60 bg-[#090118] p-3"
@@ -201,7 +215,7 @@ export function WatchlistBar({
         </form>
       )}
 
-      {panelMode === 'subscribe' && (
+      {!isGuest && panelMode === 'subscribe' && (
         <div className="hidden lg:block space-y-2.5 rounded border-2 border-purple-500/60 bg-[#090118] p-3 text-xs">
           <form onSubmit={handleSubscribeCode} className="flex gap-1.5">
             <input
@@ -271,6 +285,15 @@ export function WatchlistBar({
                 ))}
               </optgroup>
             )}
+            {officialPublic.length > 0 && (
+              <optgroup label="Public">
+                {officialPublic.map((w) => (
+                  <option key={w.id} value={w.id}>
+                    {w.name} ({w.itemCount})
+                  </option>
+                ))}
+              </optgroup>
+            )}
           </select>
           <ChevronDown
             className="pointer-events-none absolute right-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#FF5CA8]"
@@ -278,7 +301,7 @@ export function WatchlistBar({
           />
         </div>
 
-        {selected && (
+        {!isGuest && selected && (
           <div className="hidden lg:flex items-center gap-1.5">
             {selected.owned ? (
               <>
@@ -309,7 +332,7 @@ export function WatchlistBar({
                   <Trash2 className="h-4 w-4" aria-hidden="true" />
                 </button>
               </>
-            ) : (
+            ) : isSubscribed ? (
               <button
                 type="button"
                 onClick={() => void onUnsubscribe(selected.id)}
@@ -318,12 +341,21 @@ export function WatchlistBar({
               >
                 Unfollow
               </button>
+            ) : (
+              <button
+                type="button"
+                onClick={() => void onSubscribePublic(selected.id)}
+                title="Follow public watchlist"
+                className="rounded border-2 border-[#FF1E8A] bg-[#FF1E8A]/15 px-2.5 py-2 text-[11px] font-bold text-[#FF5CA8] transition hover:bg-[#FF1E8A] hover:text-white"
+              >
+                Follow
+              </button>
             )}
           </div>
         )}
       </div>
 
-      {selected?.owned && (
+      {!isGuest && selected?.owned && (
         <div className="hidden lg:flex flex-wrap items-center justify-between gap-2 rounded border border-[#FF1E8A]/30 bg-[#090118]/75 px-2.5 py-1.5 text-[11px]">
           <div className="flex items-center gap-1">
             {(['PRIVATE', 'SHARED', 'PUBLIC'] as const).map((vis) => {
@@ -385,7 +417,7 @@ export function WatchlistBar({
         </div>
       )}
 
-      {confirmingDelete && selected && (
+      {!isGuest && confirmingDelete && selected && (
         <ConfirmDialog
           title={`Delete "${selected.name}"?`}
           description="This permanently deletes the watchlist and removes follower access. Your seen history is preserved."

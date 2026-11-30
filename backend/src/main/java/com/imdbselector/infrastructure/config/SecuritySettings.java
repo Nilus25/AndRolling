@@ -11,11 +11,23 @@ public record SecuritySettings(
         String corsOrigin,
         boolean cookieSecure,
         boolean trustProxy,
-        long maxUploadBytes
+        long maxUploadBytes,
+        boolean seedOfficialWatchlists
 ) {
     public static final String DEV_FALLBACK_SECRET = "dev-only-change-me-in-prod-cinema-roulette-secret";
     public static final long DEFAULT_MAX_UPLOAD_BYTES = 5L * 1024 * 1024;
     private static final int MIN_PROD_SECRET_LENGTH = 32;
+
+    public SecuritySettings(
+            boolean prod,
+            String jwtSecret,
+            String corsOrigin,
+            boolean cookieSecure,
+            boolean trustProxy,
+            long maxUploadBytes
+    ) {
+        this(prod, jwtSecret, corsOrigin, cookieSecure, trustProxy, maxUploadBytes, false);
+    }
 
     public static SecuritySettings fromEnv(Map<String, String> env, String corsOriginOverride) {
         String appEnv = env.getOrDefault("APP_ENV", "dev").trim();
@@ -45,6 +57,7 @@ public record SecuritySettings(
 
         boolean cookieSecure = parseBooleanOrDefault(env.get("COOKIE_SECURE"), isProd);
         boolean trustProxy = parseBooleanOrDefault(env.get("TRUST_PROXY"), isProd);
+        boolean seedOfficialWatchlists = parseBooleanOrDefault(env.get("SEED_OFFICIAL_WATCHLISTS"), true);
 
         return new SecuritySettings(
                 isProd,
@@ -52,7 +65,8 @@ public record SecuritySettings(
                 resolvedOrigin,
                 cookieSecure,
                 trustProxy,
-                DEFAULT_MAX_UPLOAD_BYTES
+                DEFAULT_MAX_UPLOAD_BYTES,
+                seedOfficialWatchlists
         );
     }
 

@@ -15,7 +15,8 @@ public record WatchlistSummary(
         boolean owned,
         String ownerName,
         WatchlistVisibility visibility,
-        String shareCode
+        String shareCode,
+        boolean official
 ) {
     public static WatchlistSummary from(Watchlist watchlist, boolean owned, String ownerName) {
         return new WatchlistSummary(
@@ -26,7 +27,8 @@ public record WatchlistSummary(
                 owned,
                 ownerName,
                 watchlist.visibility(),
-                owned ? watchlist.shareCode() : null
+                owned ? watchlist.shareCode() : null,
+                watchlist.official()
         );
     }
 
@@ -39,7 +41,8 @@ public record WatchlistSummary(
                 owned,
                 ownerName,
                 projection.visibility(),
-                owned ? projection.shareCode() : null
+                owned ? projection.shareCode() : null,
+                projection.official()
         );
     }
 }

@@ -23,6 +23,10 @@ import com.imdbselector.application.usecase.watchlist.PreviewWatchlistUpdateUseC
 import com.imdbselector.application.usecase.watchlist.SubscribeWatchlistUseCase;
 import com.imdbselector.application.usecase.watchlist.UnsubscribeWatchlistUseCase;
 import com.imdbselector.application.usecase.watchlist.UpdateWatchlistUseCase;
+import com.imdbselector.domain.model.User;
+import com.imdbselector.domain.model.Watchlist;
+import com.imdbselector.domain.valueobject.ImdbId;
+import com.imdbselector.domain.valueobject.WatchlistVisibility;
 import com.imdbselector.infrastructure.adapter.out.csv.OpenCsvWatchlistParser;
 import com.imdbselector.infrastructure.adapter.out.security.BcryptPasswordHasher;
 import com.imdbselector.infrastructure.adapter.out.security.JwtTokenAdapter;
@@ -45,6 +49,7 @@ import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.time.Duration;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -254,6 +259,202 @@ class WatchlistHttpApiTest {
                     HttpRequest.newBuilder(URI.create(base + "/api/watchlists/" + watchlistId)).DELETE().build(),
                     HttpResponse.BodyHandlers.ofString());
             assertThat(deleteRes.statusCode()).isEqualTo(204);
+        } finally {
+            app.stop();
+        }
+    }
+
+    @Test
+    void allowsGuestAccessToOfficialPublicWatchlistsAndEnforcesAuthOnPrivateRoutes() throws Exception {
+        InMemoryUserRepository userRepo = new InMemoryUserRepository();
+        InMemoryMediaItemRepository mediaRepo = new InMemoryMediaItemRepository();
+        InMemoryWatchlistRepository wlRepo = new InMemoryWatchlistRepository();
+        InMemoryWatchlistSubscriptionRepository subRepo = new InMemoryWatchlistSubscriptionRepository();
+        NoopTransactionPort noopTx = new NoopTransactionPort();
+        Clock clock = Clock.systemUTC();
+        OpenCsvWatchlistParser csvParser = new OpenCsvWatchlistParser();
+        BcryptPasswordHasher hasher = new BcryptPasswordHasher();
+        JwtTokenAdapter tokenPort = new JwtTokenAdapter(
+                "test-secret-at-least-32-chars-long!", clock, Duration.ofHours(1));
+        GetUserDetailsUseCase getDetails = new GetUserDetailsUseCase(userRepo, mediaRepo);
+        AuthRequestContext authContext = new AuthRequestContext(
+                new AuthenticateTokenUseCase(tokenPort, userRepo), false);
+
+        Javalin app = Javalin.create(cfg -> cfg.http.defaultContentType = "application/json");
+        HttpObservability.register(app);
+        SecurityHeaders.register(app);
+        new AuthController(
+                new RegisterUserUseCase(userRepo, hasher, tokenPort, noopTx, clock),
+                new LoginUserUseCase(userRepo, hasher, tokenPort),
+                new LogoutUserUseCase(userRepo),
+                new ChangePasswordUseCase(userRepo, hasher, tokenPort, noopTx),
+                getDetails,
+                authContext
+        ).registerRoutes(app);
+        new UserController(
+                getDetails,
+                new ExportUserDataUseCase(userRepo, wlRepo, subRepo, mediaRepo, clock),
+                new UpdateQueryFlavorUseCase(userRepo, noopTx),
+                new DeleteUserUseCase(userRepo, wlRepo, subRepo, noopTx),
+                new MarkMediaSeenUseCase(userRepo, mediaRepo, noopTx, clock),
+                new UnmarkMediaSeenUseCase(userRepo, noopTx),
+                authContext,
+                clock
+        ).registerRoutes(app);
+        new WatchlistCrudController(
+                new ImportWatchlistUseCase(wlRepo, mediaRepo, csvParser, noopTx, clock),
+                new PreviewWatchlistUpdateUseCase(wlRepo, mediaRepo, csvParser),
+                new UpdateWatchlistUseCase(wlRepo, mediaRepo, userRepo, csvParser, noopTx, clock),
+                new DeleteWatchlistUseCase(wlRepo, subRepo, noopTx),
+                authContext,
+                SecuritySettings.DEFAULT_MAX_UPLOAD_BYTES
+        ).registerRoutes(app);
+        new WatchlistSharingController(
+                new ChangeWatchlistVisibilityUseCase(wlRepo, noopTx, clock),
+                new SubscribeWatchlistUseCase(wlRepo, subRepo),
+                new UnsubscribeWatchlistUseCase(subRepo),
+                authContext
+        ).registerRoutes(app);
+        new WatchlistBrowseController(
+                new ListAccessibleWatchlistsUseCase(wlRepo, subRepo, userRepo),
+                new ListPublicWatchlistsUseCase(wlRepo, userRepo),
+                new GetWatchlistItemsUseCase(wlRepo, subRepo, mediaRepo, userRepo),
+                authContext
+        ).registerRoutes(app);
+
+        mediaRepo.upsertAll(csvParser.parse(
+                new java.io.ByteArrayInputStream(CSV_WITH_BOM.getBytes(StandardCharsets.UTF_8))));
+
+        User curator = userRepo.save(User.create("AndRolling"));
+        Watchlist officialList = wlRepo.save(Watchlist.createOfficial(
+                curator.id(),
+                "Official Starter",
+                List.of(new ImdbId("tt0111161"), new ImdbId("tt0068646")),
+                clock.instant()));
+
+        app.start(0);
+        try {
+            String base = "http://localhost:" + app.port();
+            HttpClient guestClient = HttpClient.newHttpClient();
+            HttpClient memberClient = HttpClient.newBuilder().cookieHandler(new CookieManager()).build();
+            register(memberClient, base, "MemberOne", "password123");
+
+            HttpResponse<String> importUserPublic = sendMultipart(
+                    memberClient, "POST", base + "/api/watchlists",
+                    Map.of("name", "Community Picks"), "file", "picks.csv", CSV_WITH_BOM);
+            assertThat(importUserPublic.statusCode()).isEqualTo(201);
+            String userPublicId = MAPPER.readTree(importUserPublic.body()).get("id").asText();
+            HttpResponse<String> makePublic = memberClient.send(
+                    HttpRequest.newBuilder(URI.create(base + "/api/watchlists/" + userPublicId + "/visibility"))
+                            .header("Content-Type", "application/json")
+                            .method("PATCH", HttpRequest.BodyPublishers.ofString("{\"visibility\":\"PUBLIC\"}"))
+                            .build(),
+                    HttpResponse.BodyHandlers.ofString());
+            assertThat(makePublic.statusCode()).isEqualTo(200);
+
+            HttpResponse<String> importUserPrivate = sendMultipart(
+                    memberClient, "POST", base + "/api/watchlists",
+                    Map.of("name", "Secret List"), "file", "secret.csv", CSV_WITH_BOM);
+            String privateId = MAPPER.readTree(importUserPrivate.body()).get("id").asText();
+
+            HttpResponse<String> importUserShared = sendMultipart(
+                    memberClient, "POST", base + "/api/watchlists",
+                    Map.of("name", "Shared List"), "file", "shared.csv", CSV_WITH_BOM);
+            String sharedId = MAPPER.readTree(importUserShared.body()).get("id").asText();
+            memberClient.send(
+                    HttpRequest.newBuilder(URI.create(base + "/api/watchlists/" + sharedId + "/visibility"))
+                            .header("Content-Type", "application/json")
+                            .method("PATCH", HttpRequest.BodyPublishers.ofString("{\"visibility\":\"SHARED\"}"))
+                            .build(),
+                    HttpResponse.BodyHandlers.ofString());
+
+            HttpResponse<String> guestPublic = guestClient.send(
+                    HttpRequest.newBuilder(URI.create(base + "/api/watchlists/public")).GET().build(),
+                    HttpResponse.BodyHandlers.ofString());
+            assertThat(guestPublic.statusCode()).isEqualTo(200);
+            JsonNode guestList = MAPPER.readTree(guestPublic.body());
+            assertThat(guestList).hasSize(1);
+            assertThat(guestList.get(0).get("id").asText()).isEqualTo(officialList.id().value().toString());
+            assertThat(guestList.get(0).get("official").asBoolean()).isTrue();
+            assertThat(guestList.get(0).get("ownerName").asText()).isEqualTo("AndRolling");
+
+            HttpResponse<String> guestOfficialFalseIgnored = guestClient.send(
+                    HttpRequest.newBuilder(URI.create(base + "/api/watchlists/public?official=false")).GET().build(),
+                    HttpResponse.BodyHandlers.ofString());
+            assertThat(guestOfficialFalseIgnored.statusCode()).isEqualTo(200);
+            assertThat(MAPPER.readTree(guestOfficialFalseIgnored.body())).hasSize(1);
+
+            HttpResponse<String> memberPublic = memberClient.send(
+                    HttpRequest.newBuilder(URI.create(base + "/api/watchlists/public")).GET().build(),
+                    HttpResponse.BodyHandlers.ofString());
+            assertThat(memberPublic.statusCode()).isEqualTo(200);
+            JsonNode memberAll = MAPPER.readTree(memberPublic.body());
+            assertThat(memberAll).hasSize(2);
+            assertThat(memberAll)
+                    .anySatisfy(node -> {
+                        assertThat(node.get("name").asText()).isEqualTo("Official Starter");
+                        assertThat(node.get("official").asBoolean()).isTrue();
+                    })
+                    .anySatisfy(node -> {
+                        assertThat(node.get("name").asText()).isEqualTo("Community Picks");
+                        assertThat(node.get("official").asBoolean()).isFalse();
+                    });
+
+            HttpResponse<String> memberOfficialOnly = memberClient.send(
+                    HttpRequest.newBuilder(URI.create(base + "/api/watchlists/public?official=true")).GET().build(),
+                    HttpResponse.BodyHandlers.ofString());
+            assertThat(memberOfficialOnly.statusCode()).isEqualTo(200);
+            JsonNode memberFiltered = MAPPER.readTree(memberOfficialOnly.body());
+            assertThat(memberFiltered).hasSize(1);
+            assertThat(memberFiltered.get(0).get("official").asBoolean()).isTrue();
+
+            HttpResponse<String> guestOfficialItems = guestClient.send(
+                    HttpRequest.newBuilder(URI.create(
+                            base + "/api/watchlists/" + officialList.id().value() + "/items")).GET().build(),
+                    HttpResponse.BodyHandlers.ofString());
+            assertThat(guestOfficialItems.statusCode()).isEqualTo(200);
+            JsonNode itemsJson = MAPPER.readTree(guestOfficialItems.body());
+            assertThat(itemsJson.get("totalItems").asInt()).isEqualTo(2);
+            assertThat(itemsJson.get("items")).allSatisfy(item -> assertThat(item.get("seen").asBoolean()).isFalse());
+
+            HttpResponse<String> guestCommunityPublicItems = guestClient.send(
+                    HttpRequest.newBuilder(URI.create(
+                            base + "/api/watchlists/" + userPublicId + "/items")).GET().build(),
+                    HttpResponse.BodyHandlers.ofString());
+            assertThat(guestCommunityPublicItems.statusCode()).isEqualTo(200);
+
+            HttpResponse<String> guestPrivateItems = guestClient.send(
+                    HttpRequest.newBuilder(URI.create(
+                            base + "/api/watchlists/" + privateId + "/items")).GET().build(),
+                    HttpResponse.BodyHandlers.ofString());
+            assertThat(guestPrivateItems.statusCode()).isEqualTo(403);
+
+            HttpResponse<String> guestSharedItems = guestClient.send(
+                    HttpRequest.newBuilder(URI.create(
+                            base + "/api/watchlists/" + sharedId + "/items")).GET().build(),
+                    HttpResponse.BodyHandlers.ofString());
+            assertThat(guestSharedItems.statusCode()).isEqualTo(403);
+
+            assertThat(guestClient.send(
+                    HttpRequest.newBuilder(URI.create(base + "/api/watchlists")).GET().build(),
+                    HttpResponse.BodyHandlers.ofString()).statusCode()).isEqualTo(401);
+            assertThat(guestClient.send(
+                    HttpRequest.newBuilder(URI.create(base + "/api/users/me")).GET().build(),
+                    HttpResponse.BodyHandlers.ofString()).statusCode()).isEqualTo(401);
+            assertThat(guestClient.send(
+                    HttpRequest.newBuilder(URI.create(base + "/api/users/me/seen/tt0111161"))
+                            .POST(HttpRequest.BodyPublishers.noBody()).build(),
+                    HttpResponse.BodyHandlers.ofString()).statusCode()).isEqualTo(401);
+            assertThat(guestClient.send(
+                    HttpRequest.newBuilder(URI.create(base + "/api/watchlists/" + officialList.id().value()))
+                            .DELETE().build(),
+                    HttpResponse.BodyHandlers.ofString()).statusCode()).isEqualTo(401);
+            assertThat(guestClient.send(
+                    HttpRequest.newBuilder(URI.create(base + "/api/watchlists/subscribe"))
+                            .header("Content-Type", "application/json")
+                            .POST(HttpRequest.BodyPublishers.ofString("{\"shareCode\":\"abc\"}"))
+                            .build(),
+                    HttpResponse.BodyHandlers.ofString()).statusCode()).isEqualTo(401);
         } finally {
             app.stop();
         }

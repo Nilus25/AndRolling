@@ -2,6 +2,7 @@ import { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react'
 import { Film, ListVideo, User } from 'lucide-react';
 import { AuthPanel } from './components/AuthPanel';
 import { FilterPanel } from './components/FilterPanel';
+import { GuestInfoPanel } from './components/GuestInfoPanel';
 import { PickCard } from './components/PickCard';
 import { ProfileBar } from './components/ProfileBar';
 import { WatchlistBar } from './components/WatchlistBar';
@@ -24,6 +25,8 @@ export function App() {
   const [error, setError] = useState<string | null>(null);
   const [accountModalOpen, setAccountModalOpen] = useState(false);
   const [mobileTab, setMobileTab] = useState<'roulette' | 'watchlist' | 'profile'>('roulette');
+  const [guestMode, setGuestMode] = useState(false);
+  const [authInitialMode, setAuthInitialMode] = useState<'login' | 'register'>('login');
 
   const sessionLoadedRef = useRef<(loadedUserId: string) => Promise<void>>(async () => {});
   const unauthorizedRef = useRef<() => void>(() => {});
@@ -46,14 +49,18 @@ export function App() {
     onSessionLoaded: handleSessionLoaded,
   });
 
+  const isGuest = !auth.userDetails && guestMode;
+
   const watchlistsState = useWatchlists({
     userId: auth.userId,
+    isGuest,
     onError: setError,
     onUnauthorized: handleUnauthorized,
   });
 
   const itemsState = useWatchlistItems({
     userId: auth.userId,
+    isGuest,
     selectedWatchlistId: watchlistsState.selectedWatchlistId,
     metadata: auth.metadata,
     onError: setError,
@@ -70,12 +77,13 @@ export function App() {
   });
 
   const { hydrateFilterForUser, resetItemsAndFilters } = itemsState;
-  const { refreshWatchlists, resetWatchlists } = watchlistsState;
-  const { clearLocalSession, refreshMe, setLastGeneratedPrompt } = auth;
+  const { refreshWatchlists, refreshPublicOnly, resetWatchlists } = watchlistsState;
+  const { clearAuthError, clearLocalSession, refreshMe, setLastGeneratedPrompt } = auth;
   const { resetRoulette } = roulette;
 
   useEffect(() => {
     sessionLoadedRef.current = async (loadedUserId: string) => {
+      setGuestMode(false);
       hydrateFilterForUser(loadedUserId);
       await refreshWatchlists();
     };
@@ -83,6 +91,7 @@ export function App() {
 
   useEffect(() => {
     unauthorizedRef.current = () => {
+      setGuestMode(false);
       clearLocalSession();
       resetWatchlists();
       resetItemsAndFilters();
@@ -93,13 +102,39 @@ export function App() {
 
   useEffect(() => {
     afterSpinRef.current = () => {
+      if (isGuest) return;
       setLastGeneratedPrompt(null);
       void refreshMe();
     };
-  }, [refreshMe, setLastGeneratedPrompt]);
+  }, [isGuest, refreshMe, setLastGeneratedPrompt]);
+
+  const handleEnterAsGuest = useCallback(() => {
+    setError(null);
+    clearAuthError();
+    resetWatchlists();
+    resetItemsAndFilters();
+    resetRoulette();
+    setMobileTab('roulette');
+    setGuestMode(true);
+    void refreshPublicOnly();
+  }, [clearAuthError, refreshPublicOnly, resetItemsAndFilters, resetRoulette, resetWatchlists]);
+
+  const handleExitGuestToAuth = useCallback(
+    (mode: 'login' | 'register') => {
+      setError(null);
+      clearAuthError();
+      resetWatchlists();
+      resetItemsAndFilters();
+      resetRoulette();
+      setAuthInitialMode(mode);
+      setGuestMode(false);
+    },
+    [clearAuthError, resetItemsAndFilters, resetRoulette, resetWatchlists],
+  );
 
   const handleLogout = useCallback(async () => {
     await auth.logout();
+    setGuestMode(false);
     watchlistsState.resetWatchlists();
     itemsState.resetItemsAndFilters();
     roulette.resetRoulette();
@@ -122,18 +157,21 @@ export function App() {
     );
   }
 
-  if (!auth.userDetails) {
+  if (!auth.userDetails && !guestMode) {
     return (
       <AuthPanel
+        key={authInitialMode}
+        initialMode={authInitialMode}
         onLogin={auth.login}
         onRegister={auth.register}
         onClearError={auth.clearAuthError}
+        onEnterAsGuest={handleEnterAsGuest}
         error={auth.authError}
       />
     );
   }
 
-  const seenSet = new Set(auth.userDetails.seenItems.map((item) => item.imdbId));
+  const seenSet = new Set(auth.userDetails?.seenItems.map((item) => item.imdbId) ?? []);
   const pickedIsSeen = roulette.picked ? seenSet.has(roulette.picked.imdbId) : false;
 
   return (
@@ -143,21 +181,25 @@ export function App() {
 
         <div className="grid grid-cols-1 lg:grid-cols-[270px_1fr_310px] gap-6 items-start">
           <aside className={`${mobileTab === 'profile' ? 'block' : 'hidden'} lg:block order-2 lg:order-1`}>
-            <ProfileBar
-              username={auth.userDetails.name}
-              onOpenAccount={() => setAccountModalOpen(true)}
-              onLogout={handleLogout}
-              lastGeneratedPrompt={auth.lastGeneratedPrompt}
-              recentSeen={auth.userDetails.seenItems.slice(0, 5)}
-              onMarkLastSeen={handleMarkLastSeen}
-              onDismissPrompt={() => auth.setLastGeneratedPrompt(null)}
-              stats={{
-                totalSeen: auth.userDetails.seenItems.length,
-                seenInWatchlist: Math.max(0, itemsState.totalItems - itemsState.unseenCount),
-                watchlistTotal: itemsState.totalItems,
-                topGenre: itemsState.topGenre,
-              }}
-            />
+            {isGuest || !auth.userDetails ? (
+              <GuestInfoPanel onOpenAuth={handleExitGuestToAuth} />
+            ) : (
+              <ProfileBar
+                username={auth.userDetails.name}
+                onOpenAccount={() => setAccountModalOpen(true)}
+                onLogout={handleLogout}
+                lastGeneratedPrompt={auth.lastGeneratedPrompt}
+                recentSeen={auth.userDetails.seenItems.slice(0, 5)}
+                onMarkLastSeen={handleMarkLastSeen}
+                onDismissPrompt={() => auth.setLastGeneratedPrompt(null)}
+                stats={{
+                  totalSeen: auth.userDetails.seenItems.length,
+                  seenInWatchlist: Math.max(0, itemsState.totalItems - itemsState.unseenCount),
+                  watchlistTotal: itemsState.totalItems,
+                  topGenre: itemsState.topGenre,
+                }}
+              />
+            )}
           </aside>
 
           <main className={`${mobileTab === 'roulette' ? 'block' : 'hidden'} lg:block order-1 lg:order-2 min-w-0`}>
@@ -167,7 +209,8 @@ export function App() {
               <FilterPanel
                 metadata={auth.metadata}
                 filter={itemsState.filter}
-                flavor={auth.userDetails.queryFlavor}
+                flavor={auth.userDetails?.queryFlavor ?? 'NETFLIX_AND_CHILL'}
+                isGuest={isGuest}
                 onChange={itemsState.setFilter}
                 onReset={itemsState.resetFilter}
               />
@@ -176,6 +219,7 @@ export function App() {
                 <PickCard
                   hasWatchlist={Boolean(watchlistsState.selectedWatchlistId)}
                   queryValid={itemsState.queryValidation.valid}
+                  isGuest={isGuest}
                   candidates={
                     roulette.reelCandidates.length > 0
                       ? roulette.reelCandidates
@@ -203,6 +247,7 @@ export function App() {
               watchlists={watchlistsState.watchlists}
               publicWatchlists={watchlistsState.publicWatchlists}
               selectedWatchlistId={watchlistsState.selectedWatchlistId}
+              isGuest={isGuest}
               onSelectWatchlist={(id) => {
                 watchlistsState.setSelectedWatchlistId(id);
                 roulette.setPicked(null);
@@ -240,6 +285,7 @@ export function App() {
                 sortDir={itemsState.sortDir}
                 quickSearch={itemsState.quickSearch}
                 listResetKey={itemsState.listResetKey}
+                isGuest={isGuest}
                 onQuickSearchChange={itemsState.setQuickSearch}
                 onChangeSort={itemsState.changeSort}
                 onLoadMore={itemsState.loadMoreItems}
@@ -264,9 +310,9 @@ export function App() {
             { id: 'watchlist', label: 'Watchlist', icon: ListVideo, badge: false },
             {
               id: 'profile',
-              label: 'Profile',
+              label: isGuest ? 'Guest' : 'Profile',
               icon: User,
-              badge: Boolean(auth.lastGeneratedPrompt),
+              badge: isGuest ? false : Boolean(auth.lastGeneratedPrompt),
             },
           ] as const
         ).map(({ id, label, icon: Icon, badge }) => {
@@ -297,7 +343,7 @@ export function App() {
       </nav>
 
       <Suspense fallback={null}>
-        {accountModalOpen && (
+        {!isGuest && accountModalOpen && auth.userDetails && (
           <AccountModal
             key={auth.userDetails.queryFlavor}
             username={auth.userDetails.name}
@@ -307,7 +353,7 @@ export function App() {
           />
         )}
 
-        {watchlistsState.pendingUpdate && (
+        {!isGuest && watchlistsState.pendingUpdate && (
           <UpdateDiffModal
             watchlistName={watchlistsState.pendingUpdate.watchlistName}
             fileName={watchlistsState.pendingUpdate.file.name}

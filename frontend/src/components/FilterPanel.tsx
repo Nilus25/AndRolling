@@ -15,11 +15,19 @@ interface FilterPanelProps {
   metadata: FilterMetadata | null;
   filter: FilterState;
   flavor: QueryFlavor;
+  isGuest?: boolean;
   onChange: (next: FilterState) => void;
   onReset: () => void;
 }
 
-export function FilterPanel({ metadata, filter, flavor, onChange, onReset }: FilterPanelProps) {
+export function FilterPanel({
+  metadata,
+  filter,
+  flavor,
+  isGuest = false,
+  onChange,
+  onReset,
+}: FilterPanelProps) {
   const [open, setOpen] = useState(false);
 
   const activeQueryTerms = useMemo(
@@ -41,7 +49,7 @@ export function FilterPanel({ metadata, filter, flavor, onChange, onReset }: Fil
     filter.genres.length +
     filter.mediaTypes.length;
 
-  const hasAnyFilter = activeCount > 0 || filter.excludeSeen;
+  const hasAnyFilter = activeCount > 0 || (!isGuest && filter.excludeSeen);
 
   const handleToggleChip = (label: string, kind: 'genre' | 'mediaType') => {
     const nextQuery = toggleTermInQuery(filter.query, label, kind, metadata);
@@ -81,19 +89,21 @@ export function FilterPanel({ metadata, filter, flavor, onChange, onReset }: Fil
             )}
           </button>
 
-          <button
-            type="button"
-            aria-pressed={filter.excludeSeen}
-            onClick={() => onChange({ ...filter, excludeSeen: !filter.excludeSeen })}
-            className={`inline-flex items-center gap-1.5 rounded border-2 px-3.5 py-1.5 text-xs font-bold transition ${
-              filter.excludeSeen
-                ? 'border-[#39FF14] bg-[#39FF14]/15 text-[#39FF14] shadow-[0_0_12px_rgba(57,255,20,0.35)]'
-                : 'border-purple-500/60 bg-[#090118] text-purple-200 hover:border-[#39FF14] hover:text-[#39FF14]'
-            }`}
-          >
-            <EyeOff className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>{filter.excludeSeen ? 'Unseen Only' : 'Include Seen'}</span>
-          </button>
+          {!isGuest && (
+            <button
+              type="button"
+              aria-pressed={filter.excludeSeen}
+              onClick={() => onChange({ ...filter, excludeSeen: !filter.excludeSeen })}
+              className={`inline-flex items-center gap-1.5 rounded border-2 px-3.5 py-1.5 text-xs font-bold transition ${
+                filter.excludeSeen
+                  ? 'border-[#39FF14] bg-[#39FF14]/15 text-[#39FF14] shadow-[0_0_12px_rgba(57,255,20,0.35)]'
+                  : 'border-purple-500/60 bg-[#090118] text-purple-200 hover:border-[#39FF14] hover:text-[#39FF14]'
+              }`}
+            >
+              <EyeOff className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>{filter.excludeSeen ? 'Unseen Only' : 'Include Seen'}</span>
+            </button>
+          )}
         </div>
 
         {hasAnyFilter && (
@@ -267,6 +277,7 @@ export function FilterPanel({ metadata, filter, flavor, onChange, onReset }: Fil
             query={filter.query}
             metadata={metadata}
             flavor={flavor}
+            isGuest={isGuest}
             onChange={(nextQuery) => onChange({ ...filter, query: nextQuery })}
           />
           </div>

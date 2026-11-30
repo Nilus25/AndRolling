@@ -12,4 +12,6 @@ public interface WatchlistReadRepository {
     List<WatchlistSummaryProjection> findSummariesByIds(Collection<WatchlistId> ids);
 
     List<WatchlistSummaryProjection> findPublicSummaries();
+
+    List<WatchlistSummaryProjection> findOfficialPublicSummaries();
 }
