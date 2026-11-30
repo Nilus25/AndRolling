@@ -20,7 +20,11 @@ export const WatchlistRow = memo(function WatchlistRow({
   const safeHref = sanitizeExternalUrl(item.imdbUrl);
 
   return (
-    <div className={`film-cell flex items-stretch ${seen ? 'film-cell-seen' : ''}`}>
+    <div
+      className={`film-cell group flex items-stretch select-none caret-transparent ${
+        seen ? 'film-cell-seen' : ''
+      }`}
+    >
       <div aria-hidden="true" className="film-cell-rail border-r border-orange-500/35" />
 
       <div className="flex min-w-0 flex-1 flex-col gap-1.5 px-3 py-2.5">
@@ -30,10 +34,13 @@ export const WatchlistRow = memo(function WatchlistRow({
               href={safeHref}
               target="_blank"
               rel="noreferrer"
-              className="group inline-flex max-w-full items-center gap-1.5 text-sm font-bold text-white transition hover:text-[#FFE600]"
+              className="inline-flex max-w-full items-center gap-1.5 text-sm font-bold text-white transition group-hover:text-[#FFE600] after:absolute after:inset-0 after:content-[''] focus:outline-none"
             >
               <span className="truncate">{item.title}</span>
-              <ExternalLink className="h-3 w-3 shrink-0 text-[#FF9E44] transition group-hover:text-[#FFE600]" aria-hidden="true" />
+              <ExternalLink
+                className="h-3 w-3 shrink-0 text-[#FF9E44] transition group-hover:text-[#FFE600]"
+                aria-hidden="true"
+              />
             </a>
           ) : (
             <span className="inline-flex max-w-full items-center gap-1.5 text-sm font-bold text-white">
@@ -75,7 +82,7 @@ export const WatchlistRow = memo(function WatchlistRow({
             aria-pressed={seen}
             aria-label={seen ? `Mark ${item.title} unseen` : `Mark ${item.title} seen`}
             onClick={() => void onToggleSeen(item.imdbId, seen)}
-            className={`inline-flex shrink-0 items-center gap-1.5 rounded border-2 px-2.5 py-0.5 text-xs font-bold transition ${
+            className={`relative z-10 inline-flex shrink-0 items-center gap-1.5 rounded border-2 px-2.5 py-0.5 text-xs font-bold transition ${
               seen
                 ? 'border-[#39FF14] bg-[#39FF14] text-[#090118]'
                 : 'border-[#FF7A00]/60 bg-[#090118] text-orange-100 hover:border-[#39FF14]'
