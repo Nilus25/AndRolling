@@ -172,4 +172,120 @@ class SyncMediaCatalogUseCaseTest {
         assertEquals(91, updated.rtCriticScore());
         assertTrue(repo.findByTmdbId(999001L).isPresent());
     }
+
+    @Test
+    void backfill_skips_claiming_tmdb_id_when_already_owned_by_another_row() {
+        InMemoryMediaItemRepository repo = new InMemoryMediaItemRepository();
+        MediaItem tmdbDiscoveredRow = new MediaItem(
+                MediaId.random(),
+                null,
+                1600L,
+                "The Double Life of Véronique",
+                null,
+                "Krzysztof Kieślowski",
+                new ReleaseYear(1991),
+                null,
+                null,
+                Rating.of("7.5"),
+                942,
+                null,
+                null,
+                98,
+                MediaType.MOVIE,
+                "/veronique.jpg",
+                "fr",
+                "Existing TMDB-only row.",
+                null,
+                Set.of(Genre.DRAMA),
+                MetadataSource.TMDB,
+                null
+        );
+        MediaItem csvRow = new MediaItem(
+                MediaId.random(),
+                new ImdbId("tt0101765"),
+                "The Double Life of Véronique",
+                null,
+                "Krzysztof Kieślowski",
+                new ReleaseYear(1991),
+                Rating.of("7.6"),
+                98,
+                57749,
+                MediaType.MOVIE,
+                null,
+                Set.of(Genre.DRAMA),
+                MetadataSource.CSV
+        );
+        repo.insertMissing(List.of(tmdbDiscoveredRow, csvRow));
+
+        CatalogSyncStateRepository syncStateRepo = new CatalogSyncStateRepository() {
+            @Override
+            public Optional<SyncState> findByFeedName(String feedName) {
+                return Optional.empty();
+            }
+
+            @Override
+            public List<SyncState> findAll() {
+                return List.of();
+            }
+
+            @Override
+            public void save(SyncState state) {
+            }
+        };
+
+        MediaCatalogLookupPort lookupPort = new MediaCatalogLookupPort() {
+            @Override
+            public LookupOutcome lookupByImdbId(ImdbId imdbId) {
+                return new LookupOutcome.Found(new MediaItem(
+                        MediaId.random(),
+                        imdbId,
+                        1600L,
+                        "The Double Life of Véronique",
+                        "La Double Vie de Véronique",
+                        "Krzysztof Kieślowski",
+                        new ReleaseYear(1991),
+                        Rating.of("7.6"),
+                        57749,
+                        Rating.of("7.5"),
+                        942,
+                        null,
+                        86,
+                        98,
+                        MediaType.MOVIE,
+                        "/veronique.jpg",
+                        "fr",
+                        "PL, FR",
+                        "R",
+                        "Overview",
+                        null,
+                        Set.of(Genre.DRAMA),
+                        MetadataSource.COMPOSITE,
+                        Instant.parse("2026-06-01T12:00:00Z")
+                ));
+            }
+
+            @Override
+            public List<MediaItem> discoverPage(String feedName, int page, int minVotes) {
+                return List.of();
+            }
+
+            @Override
+            public Optional<MediaItem> enrichFromOmdb(MediaItem existing) {
+                return Optional.empty();
+            }
+        };
+
+        Clock clock = Clock.fixed(Instant.parse("2026-06-01T12:00:00Z"), ZoneOffset.UTC);
+        SyncMediaCatalogUseCase useCase = new SyncMediaCatalogUseCase(
+                repo, lookupPort, syncStateRepo, clock, 50_000, 0);
+
+        SyncMediaCatalogUseCase.SyncReport report = useCase.execute();
+
+        assertEquals(1, report.backfilledCount());
+        MediaItem updatedCsvRow = repo.findById(csvRow.id()).orElseThrow();
+        assertEquals(null, updatedCsvRow.tmdbId());
+        assertEquals(MetadataSource.COMPOSITE, updatedCsvRow.source());
+        assertEquals("R", updatedCsvRow.rated());
+        assertEquals("PL, FR", updatedCsvRow.originCountry());
+    }
 }

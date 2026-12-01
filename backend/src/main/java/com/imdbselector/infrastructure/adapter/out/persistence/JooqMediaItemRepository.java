@@ -169,7 +169,9 @@ public final class JooqMediaItemRepository implements MediaItemRepository {
             return List.of();
         }
         return fetchWhereLimited(
-                MEDIA_ITEMS.TMDB_ID.isNull().and(MEDIA_ITEMS.IMDB_ID.isNotNull()),
+                MEDIA_ITEMS.TMDB_ID.isNull()
+                        .and(MEDIA_ITEMS.IMDB_ID.isNotNull())
+                        .and(MEDIA_ITEMS.SOURCE.in(MetadataSource.CSV.name(), MetadataSource.OMDB.name())),
                 limit
         );
     }
