@@ -191,6 +191,8 @@ public final class SyncMediaCatalogUseCase {
                 fetched.mediaType(),
                 fetched.posterPath() != null ? fetched.posterPath() : existing.posterPath(),
                 fetched.originalLanguage() != null ? fetched.originalLanguage() : existing.originalLanguage(),
+                fetched.originCountry() != null ? fetched.originCountry() : existing.originCountry(),
+                fetched.rated() != null ? fetched.rated() : existing.rated(),
                 fetched.overview() != null ? fetched.overview() : existing.overview(),
                 existing.imdbUrl() != null ? existing.imdbUrl() : fetched.imdbUrl(),
                 fetched.genres().isEmpty() ? existing.genres() : fetched.genres(),

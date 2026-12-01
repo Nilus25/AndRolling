@@ -30,6 +30,8 @@ export interface MediaItemResponse {
   metacriticScore?: number | null;
   posterPath?: string | null;
   originalLanguage?: string | null;
+  originCountry?: string | null;
+  rated?: string | null;
   overview?: string | null;
   mediaType: string;
   imdbUrl: string | null;

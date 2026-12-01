@@ -35,6 +35,8 @@ public record MediaItem(
         MediaType mediaType,
         String posterPath,
         String originalLanguage,
+        String originCountry,
+        String rated,
         String overview,
         String imdbUrl,
         Set<Genre> genres,
@@ -47,6 +49,8 @@ public record MediaItem(
     public static final int MAX_VOTES = 100_000_000;
     public static final int MAX_POSTER_PATH_LENGTH = 128;
     public static final int MAX_LANGUAGE_LENGTH = 16;
+    public static final int MAX_ORIGIN_COUNTRY_LENGTH = 128;
+    public static final int MAX_RATED_LENGTH = 32;
     public static final int MAX_OVERVIEW_LENGTH = 10_000;
 
     public MediaItem {
@@ -74,6 +78,8 @@ public record MediaItem(
         validateRange(metacriticScore, 0, 100, "metacriticScore");
         posterPath = trimOrNull(posterPath, MAX_POSTER_PATH_LENGTH, "posterPath");
         originalLanguage = trimOrNull(originalLanguage, MAX_LANGUAGE_LENGTH, "originalLanguage");
+        originCountry = trimOrNull(originCountry, MAX_ORIGIN_COUNTRY_LENGTH, "originCountry");
+        rated = trimOrNull(rated, MAX_RATED_LENGTH, "rated");
         overview = trimOrNull(overview, MAX_OVERVIEW_LENGTH, "overview");
         imdbUrl = (imdbUrl == null || imdbUrl.isBlank())
                 ? (imdbId != null ? "https://www.imdb.com/title/" + imdbId.value() + "/" : null)
@@ -82,6 +88,58 @@ public record MediaItem(
                 ? Set.of()
                 : Collections.unmodifiableSet(EnumSet.copyOf(genres));
         source = source == null ? MetadataSource.CSV : source;
+    }
+
+    public MediaItem(
+            MediaId id,
+            ImdbId imdbId,
+            Long tmdbId,
+            String title,
+            String originalTitle,
+            String director,
+            ReleaseYear releaseYear,
+            Rating imdbRating,
+            Integer imdbVotes,
+            Rating tmdbRating,
+            Integer tmdbVotes,
+            Integer rtCriticScore,
+            Integer metacriticScore,
+            Integer runtimeMinutes,
+            MediaType mediaType,
+            String posterPath,
+            String originalLanguage,
+            String overview,
+            String imdbUrl,
+            Set<Genre> genres,
+            MetadataSource source,
+            Instant omdbEnrichedAt
+    ) {
+        this(
+                id,
+                imdbId,
+                tmdbId,
+                title,
+                originalTitle,
+                director,
+                releaseYear,
+                imdbRating,
+                imdbVotes,
+                tmdbRating,
+                tmdbVotes,
+                rtCriticScore,
+                metacriticScore,
+                runtimeMinutes,
+                mediaType,
+                posterPath,
+                originalLanguage,
+                null,
+                null,
+                overview,
+                imdbUrl,
+                genres,
+                source,
+                omdbEnrichedAt
+        );
     }
 
     public MediaItem(

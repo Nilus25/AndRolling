@@ -267,6 +267,7 @@ public final class TmdbCatalogClient {
         Integer tmdbVotes = parseNonNegativeIntOrNull(node, "vote_count");
         String posterPath = trimToLength(textOrNull(node, "poster_path"), MediaItem.MAX_POSTER_PATH_LENGTH);
         String originalLanguage = trimToLength(textOrNull(node, "original_language"), MediaItem.MAX_LANGUAGE_LENGTH);
+        String originCountry = trimToLength(extractOriginCountry(node), MediaItem.MAX_ORIGIN_COUNTRY_LENGTH);
         String overview = trimToLength(textOrNull(node, "overview"), MediaItem.MAX_OVERVIEW_LENGTH);
         String imdbUrl = imdbId != null ? "https://www.imdb.com/title/" + imdbId.value() + "/" : null;
 
@@ -288,6 +289,8 @@ public final class TmdbCatalogClient {
                 mediaType,
                 posterPath,
                 originalLanguage,
+                originCountry,
+                null,
                 overview,
                 imdbUrl,
                 genres,
@@ -346,6 +349,34 @@ public final class TmdbCatalogClient {
             }
         }
         return String.join(", ", creators);
+    }
+
+    private static String extractOriginCountry(JsonNode node) {
+        List<String> codes = new ArrayList<>();
+        JsonNode originCountries = node.path("origin_country");
+        if (originCountries.isArray()) {
+            for (JsonNode entry : originCountries) {
+                String code = entry.asText("").trim().toUpperCase(Locale.ROOT);
+                if (code.length() == 2 && !codes.contains(code)) {
+                    codes.add(code);
+                }
+            }
+        }
+        if (codes.isEmpty()) {
+            JsonNode prodCountries = node.path("production_countries");
+            if (prodCountries.isArray()) {
+                for (JsonNode entry : prodCountries) {
+                    String code = textOrNull(entry, "iso_3166_1");
+                    if (code != null) {
+                        String upper = code.toUpperCase(Locale.ROOT);
+                        if (upper.length() == 2 && !codes.contains(upper)) {
+                            codes.add(upper);
+                        }
+                    }
+                }
+            }
+        }
+        return codes.isEmpty() ? null : String.join(", ", codes);
     }
 
     private static Integer extractFirstEpisodeRuntime(JsonNode runtimes) {

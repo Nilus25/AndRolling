@@ -210,6 +210,8 @@ public final class JooqMediaItemRepository implements MediaItemRepository {
                         MEDIA_TYPES.CODE,
                         MEDIA_ITEMS.POSTER_PATH,
                         MEDIA_ITEMS.ORIGINAL_LANGUAGE,
+                        MEDIA_ITEMS.ORIGIN_COUNTRY,
+                        MEDIA_ITEMS.RATED,
                         MEDIA_ITEMS.OVERVIEW,
                         MEDIA_ITEMS.IMDB_URL,
                         MEDIA_ITEMS.SOURCE,
@@ -242,6 +244,8 @@ public final class JooqMediaItemRepository implements MediaItemRepository {
                         MEDIA_TYPES.CODE,
                         MEDIA_ITEMS.POSTER_PATH,
                         MEDIA_ITEMS.ORIGINAL_LANGUAGE,
+                        MEDIA_ITEMS.ORIGIN_COUNTRY,
+                        MEDIA_ITEMS.RATED,
                         MEDIA_ITEMS.OVERVIEW,
                         MEDIA_ITEMS.IMDB_URL,
                         MEDIA_ITEMS.SOURCE,
@@ -305,6 +309,8 @@ public final class JooqMediaItemRepository implements MediaItemRepository {
                 MediaType.valueOf(r.get(MEDIA_TYPES.CODE)),
                 r.get(MEDIA_ITEMS.POSTER_PATH),
                 r.get(MEDIA_ITEMS.ORIGINAL_LANGUAGE),
+                r.get(MEDIA_ITEMS.ORIGIN_COUNTRY),
+                r.get(MEDIA_ITEMS.RATED),
                 r.get(MEDIA_ITEMS.OVERVIEW),
                 r.get(MEDIA_ITEMS.IMDB_URL),
                 genres,
@@ -540,6 +546,8 @@ public final class JooqMediaItemRepository implements MediaItemRepository {
                 .set(MEDIA_ITEMS.RUNTIME_MINS, item.runtimeMinutes())
                 .set(MEDIA_ITEMS.POSTER_PATH, item.posterPath())
                 .set(MEDIA_ITEMS.ORIGINAL_LANGUAGE, item.originalLanguage())
+                .set(MEDIA_ITEMS.ORIGIN_COUNTRY, item.originCountry())
+                .set(MEDIA_ITEMS.RATED, item.rated())
                 .set(MEDIA_ITEMS.OVERVIEW, item.overview())
                 .set(MEDIA_ITEMS.IMDB_URL, item.imdbUrl())
                 .set(MEDIA_ITEMS.SOURCE, item.source().name())
@@ -584,6 +592,8 @@ public final class JooqMediaItemRepository implements MediaItemRepository {
                 .set(MEDIA_ITEMS.RUNTIME_MINS, item.runtimeMinutes())
                 .set(MEDIA_ITEMS.POSTER_PATH, item.posterPath())
                 .set(MEDIA_ITEMS.ORIGINAL_LANGUAGE, item.originalLanguage())
+                .set(MEDIA_ITEMS.ORIGIN_COUNTRY, item.originCountry())
+                .set(MEDIA_ITEMS.RATED, item.rated())
                 .set(MEDIA_ITEMS.OVERVIEW, item.overview())
                 .set(MEDIA_ITEMS.IMDB_URL, item.imdbUrl())
                 .set(MEDIA_ITEMS.SOURCE, item.source().name())
@@ -608,6 +618,8 @@ public final class JooqMediaItemRepository implements MediaItemRepository {
                 .set(MEDIA_ITEMS.RUNTIME_MINS, DSL.coalesce(DSL.val(item.runtimeMinutes()), MEDIA_ITEMS.RUNTIME_MINS))
                 .set(MEDIA_ITEMS.POSTER_PATH, DSL.coalesce(DSL.val(item.posterPath()), MEDIA_ITEMS.POSTER_PATH))
                 .set(MEDIA_ITEMS.ORIGINAL_LANGUAGE, DSL.coalesce(DSL.val(item.originalLanguage()), MEDIA_ITEMS.ORIGINAL_LANGUAGE))
+                .set(MEDIA_ITEMS.ORIGIN_COUNTRY, DSL.coalesce(DSL.val(item.originCountry()), MEDIA_ITEMS.ORIGIN_COUNTRY))
+                .set(MEDIA_ITEMS.RATED, DSL.coalesce(DSL.val(item.rated()), MEDIA_ITEMS.RATED))
                 .set(MEDIA_ITEMS.OVERVIEW, DSL.coalesce(DSL.val(item.overview()), MEDIA_ITEMS.OVERVIEW))
                 .set(MEDIA_ITEMS.IMDB_URL, DSL.coalesce(DSL.val(item.imdbUrl()), MEDIA_ITEMS.IMDB_URL))
                 .set(MEDIA_ITEMS.SOURCE, item.source().name())

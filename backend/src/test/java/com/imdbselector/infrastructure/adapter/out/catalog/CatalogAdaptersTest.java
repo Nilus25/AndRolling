@@ -67,6 +67,7 @@ class CatalogAdaptersTest {
                   "vote_count": 25000,
                   "poster_path": "/matrix.jpg",
                   "original_language": "en",
+                  "origin_country": ["US"],
                   "overview": "A computer hacker learns about reality.",
                   "genres": [{"id": 28, "name": "Action"}, {"id": 878, "name": "Science Fiction"}],
                   "external_ids": {"imdb_id": "tt0133093"},
@@ -88,6 +89,7 @@ class CatalogAdaptersTest {
         assertEquals(25000, item.tmdbVotes());
         assertEquals("/matrix.jpg", item.posterPath());
         assertEquals("en", item.originalLanguage());
+        assertEquals("US", item.originCountry());
         assertTrue(item.genres().contains(Genre.ACTION));
         assertTrue(item.genres().contains(Genre.SCI_FI));
     }
@@ -146,6 +148,7 @@ class CatalogAdaptersTest {
                       "Response": "True",
                       "Title": "Short Film",
                       "Type": "movie",
+                      "Rated": "PG-13",
                       "Genre": "Short, Drama",
                       "imdbRating": "8.1",
                       "imdbVotes": "1,234",
@@ -196,6 +199,7 @@ class CatalogAdaptersTest {
         assertEquals(1234, enriched.imdbVotes());
         assertEquals(92, enriched.rtCriticScore());
         assertEquals(78, enriched.metacriticScore());
+        assertEquals("PG-13", enriched.rated());
         assertEquals(MediaType.SHORT, enriched.mediaType());
         assertEquals(MetadataSource.COMPOSITE, enriched.source());
         assertNotNull(enriched.omdbEnrichedAt());

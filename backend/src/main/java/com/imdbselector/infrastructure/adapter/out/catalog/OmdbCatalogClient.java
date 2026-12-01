@@ -95,6 +95,7 @@ public final class OmdbCatalogClient {
             Integer imdbVotes = parseImdbVotes(textOrNull(root, "imdbVotes"));
             Integer rtScore = parseRottenTomatoesScore(root.path("Ratings"));
             Integer metacriticScore = parseMetacriticScore(root);
+            String rated = parseRated(textOrNull(root, "Rated"));
 
             Set<Genre> omdbGenres = parseGenres(textOrNull(root, "Genre"));
             MediaType updatedType = existing.mediaType();
@@ -124,6 +125,8 @@ public final class OmdbCatalogClient {
                     updatedType,
                     existing.posterPath(),
                     existing.originalLanguage(),
+                    existing.originCountry(),
+                    rated != null ? rated : existing.rated(),
                     existing.overview(),
                     existing.imdbUrl(),
                     mergedGenres,
@@ -180,6 +183,7 @@ public final class OmdbCatalogClient {
             Integer imdbVotes = parseImdbVotes(textOrNull(root, "imdbVotes"));
             Integer rtScore = parseRottenTomatoesScore(root.path("Ratings"));
             Integer metacriticScore = parseMetacriticScore(root);
+            String rated = parseRated(textOrNull(root, "Rated"));
             String overview = textOrNull(root, "Plot");
             if ("N/A".equalsIgnoreCase(overview)) {
                 overview = null;
@@ -203,6 +207,8 @@ public final class OmdbCatalogClient {
                     mediaType,
                     null,
                     null,
+                    null,
+                    rated,
                     trimToLength(overview, MediaItem.MAX_OVERVIEW_LENGTH),
                     "https://www.imdb.com/title/" + imdbId.value() + "/",
                     genres,
@@ -344,6 +350,13 @@ public final class OmdbCatalogClient {
             }
         }
         return null;
+    }
+
+    private static String parseRated(String raw) {
+        if (raw == null || "N/A".equalsIgnoreCase(raw) || "Not Rated".equalsIgnoreCase(raw)) {
+            return null;
+        }
+        return trimToLength(raw, MediaItem.MAX_RATED_LENGTH);
     }
 
     private static ReleaseYear parseYear(String rawYear) {

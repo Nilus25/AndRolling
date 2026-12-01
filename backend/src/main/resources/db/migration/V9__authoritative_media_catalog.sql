@@ -123,6 +123,8 @@ ALTER TABLE media_items
     ADD COLUMN metacritic_score SMALLINT,
     ADD COLUMN poster_path VARCHAR(128),
     ADD COLUMN original_language VARCHAR(16),
+    ADD COLUMN origin_country VARCHAR(128),
+    ADD COLUMN rated VARCHAR(32),
     ADD COLUMN overview TEXT,
     ADD COLUMN omdb_enriched_at TIMESTAMPTZ,
     ADD COLUMN created_at TIMESTAMPTZ NOT NULL DEFAULT NOW();
