@@ -67,6 +67,8 @@ public final class OpenCsvWatchlistWriter implements CsvWatchlistWriterPort {
     }
 
     private static String[] toRow(int index, MediaItem item, String exportDate) {
+        String imdbId = item.imdbId() != null ? item.imdbId().value() : "";
+        String imdbUrl = item.imdbUrl() != null ? item.imdbUrl() : "";
         String originalTitle = item.originalTitle() != null ? item.originalTitle() : item.title();
         String rating = item.rating() != null ? item.rating().value().toPlainString() : "";
         String runtime = item.runtimeMinutes() != null ? String.valueOf(item.runtimeMinutes()) : "";
@@ -79,13 +81,13 @@ public final class OpenCsvWatchlistWriter implements CsvWatchlistWriterPort {
 
         return new String[] {
                 String.valueOf(index + 1),
-                item.imdbId().value(),
+                imdbId,
                 exportDate,
                 exportDate,
                 "",
                 sanitizeCsvCell(item.title()),
                 sanitizeCsvCell(originalTitle),
-                item.imdbUrl(),
+                imdbUrl,
                 item.mediaType().label(),
                 rating,
                 runtime,

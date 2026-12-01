@@ -7,6 +7,7 @@ import { useWatchlistItems } from '../useWatchlistItems';
 
 function makeItem(imdbId: string, title: string): MediaItemResponse {
   return {
+    id: `media-${imdbId}`,
     imdbId,
     title,
     originalTitle: null,
@@ -77,6 +78,7 @@ function createMockApiClient(overrides: Partial<ApiClient> = {}): ApiClient {
     renameOfficialWatchlist: vi.fn(),
     deleteOfficialWatchlist: vi.fn(),
     reseedOfficialWatchlists: vi.fn(),
+    triggerCatalogSync: vi.fn(),
     ...overrides,
   };
 }
@@ -118,10 +120,10 @@ describe('useWatchlistItems', () => {
     expect(result.current.items.map((row) => row.item.imdbId)).toEqual(['tt001', 'tt002']);
 
     await act(async () => {
-      await result.current.toggleSeen('tt001', false);
+      await result.current.toggleSeen('media-tt001', false);
     });
 
-    expect(apiClient.markSeen).toHaveBeenCalledWith('tt001');
+    expect(apiClient.markSeen).toHaveBeenCalledWith('media-tt001');
     expect(onMeUpdated).toHaveBeenCalledTimes(1);
 
     rerender({ userId: 'u-1', watchlistId: 'wl-1' });

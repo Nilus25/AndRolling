@@ -9,6 +9,7 @@ import com.imdbselector.domain.exception.UnauthorizedException;
 import com.imdbselector.domain.model.User;
 import com.imdbselector.domain.model.Watchlist;
 import com.imdbselector.domain.valueobject.ImdbId;
+import com.imdbselector.domain.valueobject.MediaId;
 import com.imdbselector.domain.valueobject.WatchlistId;
 import com.imdbselector.domain.valueobject.WatchlistVisibility;
 import com.imdbselector.infrastructure.adapter.out.csv.ClasspathOfficialCatalogSource;
@@ -116,17 +117,16 @@ class SeedOfficialWatchlistsUseCaseTest {
         seeder.execute();
         User curator = userRepo.findByName(SeedOfficialWatchlistsUseCase.OFFICIAL_CURATOR_USERNAME).orElseThrow();
         Watchlist first = wlRepo.findByOwnerAndName(curator.id(), "Curated Picks").orElseThrow();
-        assertThat(first.mediaItemIds()).containsExactly(new ImdbId("tt0111161"));
+        MediaId shawshankId = mediaRepo.findByImdbId(new ImdbId("tt0111161")).orElseThrow().id();
+        assertThat(first.mediaItemIds()).containsExactly(shawshankId);
 
         currentCsv.set(CSV_V2);
         seeder.execute();
 
         Watchlist updated = wlRepo.findByOwnerAndName(curator.id(), "Curated Picks").orElseThrow();
+        MediaId godfatherId = mediaRepo.findByImdbId(new ImdbId("tt0068646")).orElseThrow().id();
         assertThat(updated.id()).isEqualTo(first.id());
         assertThat(updated.official()).isTrue();
-        assertThat(updated.mediaItemIds()).containsExactly(
-                new ImdbId("tt0111161"),
-                new ImdbId("tt0068646")
-        );
+        assertThat(updated.mediaItemIds()).containsExactly(shawshankId, godfatherId);
     }
 }

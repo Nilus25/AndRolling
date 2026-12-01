@@ -9,6 +9,7 @@ import com.imdbselector.domain.model.Watchlist;
 import com.imdbselector.domain.valueobject.FilterCriteria;
 import com.imdbselector.domain.valueobject.Genre;
 import com.imdbselector.domain.valueobject.ImdbId;
+import com.imdbselector.domain.valueobject.MediaId;
 import com.imdbselector.domain.valueobject.MediaType;
 import com.imdbselector.domain.valueobject.MetadataSource;
 import com.imdbselector.domain.valueobject.Rating;
@@ -57,26 +58,26 @@ class WatchlistSortingAndCsvMetadataTest {
     void sortsItemsByRuntimeVotesAndUnseenWithNullsLastAndHandlesHugePageIndex() {
         User user = User.register("Nil", "hash");
         MediaItem longMovie = new MediaItem(
-                new ImdbId("tt0000001"), "Alpha", null, "Dir A",
+                MediaId.random(), new ImdbId("tt0000001"), "Alpha", null, "Dir A",
                 new ReleaseYear(2000), Rating.of(8.5), 180, 500000,
                 MediaType.MOVIE, null, Set.of(Genre.DRAMA), MetadataSource.CSV
         );
         MediaItem shortMovie = new MediaItem(
-                new ImdbId("tt0000002"), "Beta", null, "Dir B",
+                MediaId.random(), new ImdbId("tt0000002"), "Beta", null, "Dir B",
                 new ReleaseYear(2020), Rating.of(7.5), 85, 120000,
                 MediaType.MOVIE, null, Set.of(Genre.COMEDY), MetadataSource.CSV
         );
         MediaItem unknownRuntime = new MediaItem(
-                new ImdbId("tt0000003"), "Gamma", null, "Dir C",
+                MediaId.random(), new ImdbId("tt0000003"), "Gamma", null, "Dir C",
                 new ReleaseYear(1995), Rating.of(9.0), null, null,
                 MediaType.MOVIE, null, Set.of(Genre.DRAMA), MetadataSource.CSV
         );
-        user.markAsSeen(longMovie.imdbId());
+        user.markAsSeen(longMovie.id());
 
         Watchlist watchlist = Watchlist.create(
                 user.id(),
                 "Main",
-                List.of(longMovie.imdbId(), shortMovie.imdbId(), unknownRuntime.imdbId())
+                List.of(longMovie.id(), shortMovie.id(), unknownRuntime.id())
         );
 
         GetWatchlistItemsUseCase useCase = new GetWatchlistItemsUseCase(

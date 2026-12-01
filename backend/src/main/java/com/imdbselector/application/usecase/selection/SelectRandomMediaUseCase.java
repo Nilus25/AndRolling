@@ -75,10 +75,10 @@ public final class SelectRandomMediaUseCase {
 
             MediaItem picked = roulette.spin(filtered, mode);
             List<MediaItem> reelCandidates = roulette.sampleReelCandidates(
-                    filtered, mode, picked.imdbId(), DEFAULT_REEL_SAMPLE_SIZE);
+                    filtered, mode, picked.id(), DEFAULT_REEL_SAMPLE_SIZE);
             Instant now = clock.instant();
-            user.recordGenerated(picked.imdbId(), now);
-            userRepository.updateLastGenerated(actorId, picked.imdbId(), now);
+            user.recordGenerated(picked.id(), now);
+            userRepository.updateLastGenerated(actorId, picked.id(), now);
             return new SelectionResult(picked, reelCandidates);
         });
     }
@@ -93,7 +93,7 @@ public final class SelectRandomMediaUseCase {
         SelectionMode mode = new SelectionMode.Random();
         MediaItem picked = roulette.spin(filtered, mode);
         List<MediaItem> reelCandidates = roulette.sampleReelCandidates(
-                filtered, mode, picked.imdbId(), DEFAULT_REEL_SAMPLE_SIZE);
+                filtered, mode, picked.id(), DEFAULT_REEL_SAMPLE_SIZE);
         return new SelectionResult(picked, reelCandidates);
     }
 }

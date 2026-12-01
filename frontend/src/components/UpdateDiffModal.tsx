@@ -151,11 +151,11 @@ export function UpdateDiffModal({
         {activeTab === 'added' && (
           <div className="space-y-2">
             {preview.added.map((item) => {
-              const included = !excludeAdded.has(item.imdbId);
-              const seen = markSeen.has(item.imdbId);
+              const included = !excludeAdded.has(item.id);
+              const seen = markSeen.has(item.id);
               return (
                 <div
-                  key={item.imdbId}
+                  key={item.id}
                   className={`flex flex-wrap items-center justify-between gap-2 rounded border px-3 py-2 text-xs ${
                     included
                       ? 'border-[#00E5A3]/40 bg-[#1F0722]'
@@ -168,7 +168,7 @@ export function UpdateDiffModal({
                       <input
                         type="checkbox"
                         checked={included}
-                        onChange={() => toggleSet(setExcludeAdded, item.imdbId)}
+                        onChange={() => toggleSet(setExcludeAdded, item.id)}
                         className="accent-[#00E5A3]"
                       />
                       <span>Add</span>
@@ -177,7 +177,7 @@ export function UpdateDiffModal({
                       <input
                         type="checkbox"
                         checked={seen}
-                        onChange={() => toggleSet(setMarkSeen, item.imdbId)}
+                        onChange={() => toggleSet(setMarkSeen, item.id)}
                         className="accent-[#FF7A00]"
                       />
                       <Eye className="h-3.5 w-3.5" aria-hidden="true" />
@@ -193,10 +193,10 @@ export function UpdateDiffModal({
         {activeTab === 'removed' && (
           <div className="space-y-2">
             {preview.removed.map((item) => {
-              const kept = keepRemoved.has(item.imdbId);
+              const kept = keepRemoved.has(item.id);
               return (
                 <div
-                  key={item.imdbId}
+                  key={item.id}
                   className={`flex flex-wrap items-center justify-between gap-2 rounded border px-3 py-2 text-xs ${
                     kept
                       ? 'border-[#FF9E44]/60 bg-[#1F0722]'
@@ -208,7 +208,7 @@ export function UpdateDiffModal({
                     <input
                       type="checkbox"
                       checked={kept}
-                      onChange={() => toggleSet(setKeepRemoved, item.imdbId)}
+                      onChange={() => toggleSet(setKeepRemoved, item.id)}
                       className="accent-[#FF7A00]"
                     />
                     <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />

@@ -1,22 +1,14 @@
 package com.imdbselector.domain.valueobject;
 
 import java.util.Arrays;
+import java.util.Optional;
 
 public enum MediaType {
     MOVIE("Movie"),
     TV_SERIES("TV Series"),
-    SHORT("Short"),
-    TV_EPISODE("TV Episode"),
-    TV_MINI_SERIES("TV Mini Series"),
     TV_MOVIE("TV Movie"),
-    TV_SPECIAL("TV Special"),
-    TV_SHORT("TV Short"),
-    VIDEO_GAME("Video Game"),
-    VIDEO("Video"),
-    MUSIC_VIDEO("Music Video"),
-    PODCAST_SERIES("Podcast Series"),
-    PODCAST_EPISODE("Podcast Episode"),
-    OTHER("Other");
+    SHORT("Short"),
+    TV_MINI_SERIES("TV Mini Series");
 
     private final String label;
 
@@ -28,14 +20,18 @@ public enum MediaType {
         return label;
     }
 
-    public static MediaType fromLabel(String raw) {
+    public static Optional<MediaType> tryFromLabel(String raw) {
         if (raw == null || raw.isBlank()) {
-            return OTHER;
+            return Optional.empty();
         }
         String normalized = raw.trim();
         return Arrays.stream(values())
                 .filter(t -> t.label.equalsIgnoreCase(normalized) || t.name().equalsIgnoreCase(normalized))
-                .findFirst()
-                .orElse(OTHER);
+                .findFirst();
+    }
+
+    public static MediaType fromLabel(String raw) {
+        return tryFromLabel(raw)
+                .orElseThrow(() -> new IllegalArgumentException("Unsupported media type: " + raw));
     }
 }

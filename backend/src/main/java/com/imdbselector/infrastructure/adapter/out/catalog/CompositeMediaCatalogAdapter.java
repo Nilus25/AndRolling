@@ -1,0 +1,46 @@
+package com.imdbselector.infrastructure.adapter.out.catalog;
+
+import com.imdbselector.application.port.out.MediaCatalogLookupPort;
+import com.imdbselector.domain.model.MediaItem;
+import com.imdbselector.domain.valueobject.ImdbId;
+
+import java.util.List;
+import java.util.Objects;
+import java.util.Optional;
+
+public final class CompositeMediaCatalogAdapter implements MediaCatalogLookupPort {
+    private final TmdbCatalogClient tmdbClient;
+    private final OmdbCatalogClient omdbClient;
+
+    public CompositeMediaCatalogAdapter(TmdbCatalogClient tmdbClient, OmdbCatalogClient omdbClient) {
+        this.tmdbClient = Objects.requireNonNull(tmdbClient, "tmdbClient must not be null");
+        this.omdbClient = Objects.requireNonNull(omdbClient, "omdbClient must not be null");
+    }
+
+    @Override
+    public LookupOutcome lookupByImdbId(ImdbId imdbId) {
+        Objects.requireNonNull(imdbId, "imdbId must not be null");
+        LookupOutcome tmdbOutcome = tmdbClient.lookupByImdbId(imdbId);
+        if (tmdbOutcome instanceof LookupOutcome.Found found) {
+            if (omdbClient.isConfigured() && omdbClient.hasRemainingBudget()) {
+                return new LookupOutcome.Found(omdbClient.enrichFromOmdb(found.item()).orElse(found.item()));
+            }
+            return tmdbOutcome;
+        }
+        if ((tmdbOutcome instanceof LookupOutcome.NotFound || tmdbOutcome instanceof LookupOutcome.Unavailable)
+                && omdbClient.isConfigured()) {
+            return omdbClient.lookupByImdbId(imdbId);
+        }
+        return tmdbOutcome;
+    }
+
+    @Override
+    public List<MediaItem> discoverPage(String feedName, int page, int minVotes) {
+        return tmdbClient.discoverPage(feedName, page, minVotes);
+    }
+
+    @Override
+    public Optional<MediaItem> enrichFromOmdb(MediaItem existing) {
+        return omdbClient.enrichFromOmdb(existing);
+    }
+}

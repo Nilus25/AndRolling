@@ -3,6 +3,7 @@ package com.imdbselector.domain.model;
 import com.imdbselector.domain.valueobject.FilterCriteria;
 import com.imdbselector.domain.valueobject.Genre;
 import com.imdbselector.domain.valueobject.ImdbId;
+import com.imdbselector.domain.valueobject.MediaId;
 import com.imdbselector.domain.valueobject.MediaType;
 import com.imdbselector.domain.valueobject.MetadataSource;
 import com.imdbselector.domain.valueobject.Rating;
@@ -17,17 +18,17 @@ import static org.assertj.core.api.Assertions.assertThat;
 class WatchlistFilterTest {
 
     private final MediaItem inception = new MediaItem(
-            new ImdbId("tt1375666"), "Inception", "Christopher Nolan",
+            MediaId.random(), new ImdbId("tt1375666"), "Inception", "Christopher Nolan",
             new ReleaseYear(2010), Rating.of(8.8), MediaType.MOVIE, null,
             Set.of(Genre.ACTION, Genre.SCI_FI), MetadataSource.CSV);
 
     private final MediaItem dark = new MediaItem(
-            new ImdbId("tt5753856"), "Dark", "Baran bo Odar",
+            MediaId.random(), new ImdbId("tt5753856"), "Dark", "Baran bo Odar",
             new ReleaseYear(2017), Rating.of(8.7), MediaType.TV_SERIES, null,
             Set.of(Genre.DRAMA, Genre.SCI_FI, Genre.MYSTERY), MetadataSource.CSV);
 
     private final MediaItem unratedShort = new MediaItem(
-            new ImdbId("tt0000001"), "Unrated Experiment", "",
+            MediaId.random(), new ImdbId("tt0000001"), "Unrated Experiment", "",
             null, null, MediaType.SHORT, null,
             Set.of(Genre.DRAMA), MetadataSource.CSV);
 

@@ -3,7 +3,7 @@ package com.imdbselector.testdoubles;
 import com.imdbselector.application.port.out.LegacyMigrationUserReader;
 import com.imdbselector.application.port.out.UserRepository;
 import com.imdbselector.domain.model.User;
-import com.imdbselector.domain.valueobject.ImdbId;
+import com.imdbselector.domain.valueobject.MediaId;
 import com.imdbselector.domain.valueobject.QueryFlavor;
 import com.imdbselector.domain.valueobject.UserId;
 import com.imdbselector.domain.valueobject.UserRole;
@@ -65,26 +65,26 @@ public final class InMemoryUserRepository implements UserRepository, LegacyMigra
     }
 
     @Override
-    public void addSeenMedia(UserId userId, ImdbId imdbId, Instant seenAt) {
+    public void addSeenMedia(UserId userId, MediaId mediaId, Instant seenAt) {
         User user = store.get(userId);
         if (user != null) {
-            user.markAsSeen(imdbId);
+            user.markAsSeen(mediaId);
         }
     }
 
     @Override
-    public void removeSeenMedia(UserId userId, ImdbId imdbId) {
+    public void removeSeenMedia(UserId userId, MediaId mediaId) {
         User user = store.get(userId);
         if (user != null) {
-            user.unmarkAsSeen(imdbId);
+            user.unmarkAsSeen(mediaId);
         }
     }
 
     @Override
-    public void updateLastGenerated(UserId userId, ImdbId imdbId, Instant generatedAt) {
+    public void updateLastGenerated(UserId userId, MediaId mediaId, Instant generatedAt) {
         User user = store.get(userId);
         if (user != null) {
-            user.recordGenerated(imdbId, generatedAt);
+            user.recordGenerated(mediaId, generatedAt);
         }
     }
 
@@ -146,7 +146,7 @@ public final class InMemoryUserRepository implements UserRepository, LegacyMigra
                 user.name(),
                 user.passwordHash(),
                 user.seenMediaIds(),
-                user.lastGeneratedImdbId(),
+                user.lastGeneratedMediaId(),
                 user.lastGeneratedAt(),
                 user.createdAt(),
                 user.queryFlavor(),

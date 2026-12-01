@@ -1,14 +1,20 @@
 package com.imdbselector.application.usecase.admin;
 
 import com.imdbselector.application.port.out.CsvWatchlistParserPort;
+import com.imdbselector.application.port.out.CsvWatchlistParserPort.CsvParseResult;
+import com.imdbselector.application.port.out.MediaCatalogLookupPort;
 import com.imdbselector.application.port.out.MediaItemRepository;
 import com.imdbselector.application.port.out.TransactionPort;
 import com.imdbselector.application.port.out.UserRepository;
 import com.imdbselector.application.port.out.WatchlistRepository;
+import com.imdbselector.application.usecase.catalog.CatalogMediaResolution;
+import com.imdbselector.application.usecase.catalog.CatalogMediaResolution.ResolutionResult;
+import com.imdbselector.application.usecase.catalog.WatchlistImportReport;
+import com.imdbselector.application.usecase.watchlist.ImportWatchlistUseCase.ImportResult;
 import com.imdbselector.application.usecase.watchlist.UpdateWatchlistUseCase;
 import com.imdbselector.domain.model.MediaItem;
 import com.imdbselector.domain.model.Watchlist;
-import com.imdbselector.domain.valueobject.ImdbId;
+import com.imdbselector.domain.valueobject.MediaId;
 import com.imdbselector.domain.valueobject.UserId;
 import com.imdbselector.domain.valueobject.WatchlistId;
 
@@ -25,6 +31,7 @@ public final class UpdateOfficialWatchlistUseCase {
     private final WatchlistRepository watchlistRepository;
     private final MediaItemRepository mediaItemRepository;
     private final CsvWatchlistParserPort csvParser;
+    private final MediaCatalogLookupPort catalogLookup;
     private final TransactionPort transactionPort;
     private final Clock clock;
 
@@ -36,10 +43,23 @@ public final class UpdateOfficialWatchlistUseCase {
             TransactionPort transactionPort,
             Clock clock
     ) {
+        this(userRepository, watchlistRepository, mediaItemRepository, csvParser, null, transactionPort, clock);
+    }
+
+    public UpdateOfficialWatchlistUseCase(
+            UserRepository userRepository,
+            WatchlistRepository watchlistRepository,
+            MediaItemRepository mediaItemRepository,
+            CsvWatchlistParserPort csvParser,
+            MediaCatalogLookupPort catalogLookup,
+            TransactionPort transactionPort,
+            Clock clock
+    ) {
         this.userRepository = Objects.requireNonNull(userRepository);
         this.watchlistRepository = Objects.requireNonNull(watchlistRepository);
         this.mediaItemRepository = Objects.requireNonNull(mediaItemRepository);
         this.csvParser = Objects.requireNonNull(csvParser);
+        this.catalogLookup = catalogLookup;
         this.transactionPort = Objects.requireNonNull(transactionPort);
         this.clock = Objects.requireNonNull(clock);
     }
@@ -48,25 +68,61 @@ public final class UpdateOfficialWatchlistUseCase {
             UserId actorId,
             WatchlistId watchlistId,
             InputStream csvStream,
-            Set<ImdbId> excludeAddedIds,
-            Set<ImdbId> keepRemovedIds
+            Set<MediaId> excludeAddedIds,
+            Set<MediaId> keepRemovedIds
     ) {
-        List<MediaItem> parsed = csvParser.parse(csvStream);
-        Set<ImdbId> incomingIds = new LinkedHashSet<>(parsed.stream().map(MediaItem::imdbId).toList());
-        Set<ImdbId> safeExclude = excludeAddedIds == null ? Set.of() : excludeAddedIds;
-        Set<ImdbId> safeKeep = keepRemovedIds == null ? Set.of() : keepRemovedIds;
+        return executeWithReport(actorId, watchlistId, csvStream, excludeAddedIds, keepRemovedIds).watchlist();
+    }
 
+    public ImportResult executeWithReport(
+            UserId actorId,
+            WatchlistId watchlistId,
+            InputStream csvStream,
+            Set<MediaId> excludeAddedIds,
+            Set<MediaId> keepRemovedIds
+    ) {
+        Set<MediaId> safeExclude = excludeAddedIds == null ? Set.of() : excludeAddedIds;
+        Set<MediaId> safeKeep = keepRemovedIds == null ? Set.of() : keepRemovedIds;
+
+        if (catalogLookup != null) {
+            CsvParseResult csvResult = csvParser.parseEntries(csvStream);
+            return transactionPort.inTransaction(() -> {
+                AdminAuthorization.requireAdmin(userRepository, actorId);
+                Watchlist watchlist = AdminAuthorization.requireOfficialWatchlist(watchlistRepository, watchlistId);
+                ResolutionResult resolution = CatalogMediaResolution.resolveEntries(
+                        mediaItemRepository,
+                        catalogLookup,
+                        csvResult,
+                        CatalogMediaResolution.DEFAULT_EXTERNAL_LOOKUP_CAP
+                );
+                Watchlist saved = applyUpdate(watchlist, resolution.resolvedItems(), safeExclude, safeKeep);
+                return new ImportResult(saved, resolution.report());
+            });
+        }
+
+        List<MediaItem> parsed = csvParser.parse(csvStream);
         return transactionPort.inTransaction(() -> {
             AdminAuthorization.requireAdmin(userRepository, actorId);
             Watchlist watchlist = AdminAuthorization.requireOfficialWatchlist(watchlistRepository, watchlistId);
-            Set<ImdbId> currentIds = new LinkedHashSet<>(watchlist.mediaItemIds());
-            List<ImdbId> finalIds = UpdateWatchlistUseCase.mergeIds(
-                    watchlist.mediaItemIds(), currentIds, incomingIds, safeExclude, safeKeep);
-            Instant now = clock.instant();
-
-            mediaItemRepository.upsertAll(parsed);
-            watchlist.replaceItems(finalIds, now);
-            return watchlistRepository.save(watchlist);
+            List<MediaItem> resolved = CatalogMediaResolution.resolveAndInsertMissing(mediaItemRepository, parsed);
+            Watchlist saved = applyUpdate(watchlist, resolved, safeExclude, safeKeep);
+            return new ImportResult(saved, new WatchlistImportReport(resolved.size(), 0, List.of()));
         });
+    }
+
+    private Watchlist applyUpdate(
+            Watchlist watchlist,
+            List<MediaItem> resolved,
+            Set<MediaId> safeExclude,
+            Set<MediaId> safeKeep
+    ) {
+        Set<MediaId> incomingIds = new LinkedHashSet<>(resolved.stream().map(MediaItem::id).toList());
+        Set<MediaId> currentIds = new LinkedHashSet<>(watchlist.mediaItemIds());
+        List<MediaId> finalIds = UpdateWatchlistUseCase.mergeIds(
+                watchlist.mediaItemIds(), currentIds, incomingIds, safeExclude, safeKeep);
+        Instant now = clock.instant();
+
+        watchlist.replaceItems(finalIds, now);
+        return watchlistRepository.save(watchlist);
     }
 }

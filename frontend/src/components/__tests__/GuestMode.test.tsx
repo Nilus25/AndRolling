@@ -12,6 +12,7 @@ import { WatchlistRow } from '../WatchlistRow';
 
 function makeMediaItem(imdbId = 'tt0111161', title = 'The Shawshank Redemption'): MediaItemResponse {
   return {
+    id: `media-${imdbId}`,
     imdbId,
     title,
     originalTitle: null,
@@ -121,6 +122,33 @@ describe('Guest Mode & Public Watchlists UI', () => {
 
     expect(screen.getByRole('link', { name: /Open IMDb/i })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Mark as Seen|Seen/i })).not.toBeInTheDocument();
+  });
+
+  it('PickCard hides Open IMDb when imdbUrl is null', () => {
+    const tmdbOnly = { ...makeMediaItem('tt0111161', 'TMDB Only Title'), imdbId: null, imdbUrl: null };
+    render(
+      <PickCard
+        hasWatchlist
+        queryValid
+        isGuest={false}
+        candidates={[tmdbOnly]}
+        candidateCount={1}
+        loading={false}
+        spinning={false}
+        spinKey={0}
+        reelWinner={null}
+        picked={tmdbOnly}
+        pickedIsSeen={false}
+        spinHistory={[]}
+        onPick={vi.fn()}
+        onSpinComplete={vi.fn()}
+        onSelectFromHistory={vi.fn()}
+        onToggleSeen={vi.fn()}
+      />,
+    );
+
+    expect(screen.queryByRole('link', { name: /Open IMDb/i })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Mark as Seen/i })).toBeInTheDocument();
   });
 
   it('WatchlistBrowser hides UNSEEN sort option in guest mode', () => {

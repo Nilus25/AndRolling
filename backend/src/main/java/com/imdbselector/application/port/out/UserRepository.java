@@ -1,7 +1,7 @@
 package com.imdbselector.application.port.out;
 
 import com.imdbselector.domain.model.User;
-import com.imdbselector.domain.valueobject.ImdbId;
+import com.imdbselector.domain.valueobject.MediaId;
 import com.imdbselector.domain.valueobject.QueryFlavor;
 import com.imdbselector.domain.valueobject.UserId;
 import com.imdbselector.domain.valueobject.UserRole;
@@ -39,11 +39,11 @@ public interface UserRepository {
 
     void updateRole(UserId userId, UserRole role);
 
-    void addSeenMedia(UserId userId, ImdbId imdbId, Instant seenAt);
+    void addSeenMedia(UserId userId, MediaId mediaId, Instant seenAt);
 
-    void removeSeenMedia(UserId userId, ImdbId imdbId);
+    void removeSeenMedia(UserId userId, MediaId mediaId);
 
-    void updateLastGenerated(UserId userId, ImdbId imdbId, Instant generatedAt);
+    void updateLastGenerated(UserId userId, MediaId mediaId, Instant generatedAt);
 
     void updateQueryFlavor(UserId userId, QueryFlavor flavor);
 

@@ -10,12 +10,15 @@ import com.imdbselector.application.usecase.admin.PreviewOfficialWatchlistUpdate
 import com.imdbselector.application.usecase.admin.RenameOfficialWatchlistUseCase;
 import com.imdbselector.application.usecase.admin.ReseedOfficialWatchlistsUseCase;
 import com.imdbselector.application.usecase.admin.ResetUserPasswordAdminUseCase;
+import com.imdbselector.application.usecase.admin.TriggerCatalogSyncAdminUseCase;
 import com.imdbselector.application.usecase.admin.UpdateOfficialWatchlistUseCase;
 import com.imdbselector.application.usecase.admin.UpdateUserRoleAdminUseCase;
+import com.imdbselector.application.usecase.catalog.SyncMediaCatalogUseCase.SyncReport;
+import com.imdbselector.application.usecase.watchlist.ImportWatchlistUseCase.ImportResult;
 import com.imdbselector.application.usecase.watchlist.SeedOfficialWatchlistsUseCase;
 import com.imdbselector.application.usecase.watchlist.WatchlistSummary;
 import com.imdbselector.domain.model.Watchlist;
-import com.imdbselector.domain.valueobject.ImdbId;
+import com.imdbselector.domain.valueobject.MediaId;
 import com.imdbselector.domain.valueobject.UserId;
 import com.imdbselector.domain.valueobject.UserRole;
 import com.imdbselector.domain.valueobject.WatchlistDiff;
@@ -48,6 +51,7 @@ public final class AdminController {
     private final RenameOfficialWatchlistUseCase renameOfficialWatchlist;
     private final DeleteOfficialWatchlistUseCase deleteOfficialWatchlist;
     private final ReseedOfficialWatchlistsUseCase reseedOfficialWatchlists;
+    private final TriggerCatalogSyncAdminUseCase triggerCatalogSync;
     private final AuthRequestContext authContext;
     private final long maxUploadBytes;
 
@@ -64,6 +68,7 @@ public final class AdminController {
             RenameOfficialWatchlistUseCase renameOfficialWatchlist,
             DeleteOfficialWatchlistUseCase deleteOfficialWatchlist,
             ReseedOfficialWatchlistsUseCase reseedOfficialWatchlists,
+            TriggerCatalogSyncAdminUseCase triggerCatalogSync,
             AuthRequestContext authContext,
             long maxUploadBytes
     ) {
@@ -79,6 +84,7 @@ public final class AdminController {
         this.renameOfficialWatchlist = Objects.requireNonNull(renameOfficialWatchlist);
         this.deleteOfficialWatchlist = Objects.requireNonNull(deleteOfficialWatchlist);
         this.reseedOfficialWatchlists = Objects.requireNonNull(reseedOfficialWatchlists);
+        this.triggerCatalogSync = Objects.requireNonNull(triggerCatalogSync);
         this.authContext = Objects.requireNonNull(authContext);
         if (maxUploadBytes <= 0) {
             throw new IllegalArgumentException("maxUploadBytes must be positive");
@@ -149,11 +155,15 @@ public final class AdminController {
             String name = ctx.formParam("name");
             UploadedFile file = requireBoundedCsv(ctx);
             try (InputStream is = file.content()) {
-                Watchlist created = createOfficialWatchlist.execute(actorId, name, is);
+                ImportResult result = createOfficialWatchlist.executeWithReport(actorId, name, is);
                 log.info("Admin action: actor={} action=CREATE_OFFICIAL_WATCHLIST target={}",
-                        actorId.value(), created.id().value());
+                        actorId.value(), result.watchlist().id().value());
                 ctx.status(201).json(WatchlistDtos.WatchlistResponse.from(
-                        WatchlistSummary.from(created, false, SeedOfficialWatchlistsUseCase.OFFICIAL_CURATOR_USERNAME)));
+                        WatchlistSummary.from(
+                                result.watchlist(),
+                                false,
+                                SeedOfficialWatchlistsUseCase.OFFICIAL_CURATOR_USERNAME),
+                        result.report()));
             }
         });
 
@@ -171,15 +181,19 @@ public final class AdminController {
             UserId actorId = authContext.requireAuthenticatedUser(ctx);
             WatchlistId watchlistId = WatchlistId.fromString(ctx.pathParam("watchlistId"));
             UploadedFile file = requireBoundedCsv(ctx);
-            Set<ImdbId> excludeAddedIds = FilterCriteriaParser.parseImdbIdSet(ctx.formParam("excludeAddedIds"));
-            Set<ImdbId> keepRemovedIds = FilterCriteriaParser.parseImdbIdSet(ctx.formParam("keepRemovedIds"));
+            Set<MediaId> excludeAddedIds = FilterCriteriaParser.parseMediaIdSet(ctx.formParam("excludeAddedIds"));
+            Set<MediaId> keepRemovedIds = FilterCriteriaParser.parseMediaIdSet(ctx.formParam("keepRemovedIds"));
             try (InputStream is = file.content()) {
-                Watchlist updated = updateOfficialWatchlist.execute(
+                ImportResult result = updateOfficialWatchlist.executeWithReport(
                         actorId, watchlistId, is, excludeAddedIds, keepRemovedIds);
                 log.info("Admin action: actor={} action=UPDATE_OFFICIAL_WATCHLIST target={}",
-                        actorId.value(), updated.id().value());
+                        actorId.value(), result.watchlist().id().value());
                 ctx.json(WatchlistDtos.WatchlistResponse.from(
-                        WatchlistSummary.from(updated, false, SeedOfficialWatchlistsUseCase.OFFICIAL_CURATOR_USERNAME)));
+                        WatchlistSummary.from(
+                                result.watchlist(),
+                                false,
+                                SeedOfficialWatchlistsUseCase.OFFICIAL_CURATOR_USERNAME),
+                        result.report()));
             }
         });
 
@@ -214,6 +228,14 @@ public final class AdminController {
                     .map(WatchlistDtos.WatchlistResponse::from)
                     .toList();
             ctx.json(items);
+        });
+
+        app.post("/api/admin/catalog/sync", ctx -> {
+            UserId actorId = authContext.requireAuthenticatedUser(ctx);
+            SyncReport report = triggerCatalogSync.execute(actorId);
+            log.info("Admin action: actor={} action=SYNC_MEDIA_CATALOG backfilled={} discovered={} omdbEnriched={}",
+                    actorId.value(), report.backfilledCount(), report.discoveredCount(), report.omdbEnrichedCount());
+            ctx.json(AdminDtos.CatalogSyncReportResponse.from(report));
         });
     }
 

@@ -2,7 +2,7 @@ package com.imdbselector.infrastructure.adapter.in.http;
 
 import com.imdbselector.domain.valueobject.FilterCriteria;
 import com.imdbselector.domain.valueobject.Genre;
-import com.imdbselector.domain.valueobject.ImdbId;
+import com.imdbselector.domain.valueobject.MediaId;
 import com.imdbselector.domain.valueobject.MediaType;
 import com.imdbselector.domain.valueobject.Rating;
 import com.imdbselector.domain.valueobject.ReleaseYear;
@@ -124,9 +124,9 @@ final class FilterCriteriaParser {
         }
     }
 
-    static Set<ImdbId> parseImdbIdSet(String raw) {
+    static Set<MediaId> parseMediaIdSet(String raw) {
         return splitCsv(raw).stream()
-                .map(ImdbId::new)
+                .map(MediaId::fromString)
                 .collect(Collectors.toSet());
     }
 

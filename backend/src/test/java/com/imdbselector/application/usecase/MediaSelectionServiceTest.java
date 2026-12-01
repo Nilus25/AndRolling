@@ -9,6 +9,7 @@ import com.imdbselector.domain.model.Watchlist;
 import com.imdbselector.domain.valueobject.FilterCriteria;
 import com.imdbselector.domain.valueobject.Genre;
 import com.imdbselector.domain.valueobject.ImdbId;
+import com.imdbselector.domain.valueobject.MediaId;
 import com.imdbselector.domain.valueobject.MediaType;
 import com.imdbselector.domain.valueobject.MetadataSource;
 import com.imdbselector.domain.valueobject.Rating;
@@ -33,14 +34,14 @@ class MediaSelectionServiceTest {
 
     @Test
     void selectsUnseenItemAndPersistsLastGeneratedOnUser() {
-        MediaItem item1 = new MediaItem(new ImdbId("tt0111161"), "Shawshank", "Darabont",
+        MediaItem item1 = new MediaItem(MediaId.random(), new ImdbId("tt0111161"), "Shawshank", "Darabont",
                 new ReleaseYear(1994), Rating.of(9.3), MediaType.MOVIE, null, Set.of(Genre.DRAMA), MetadataSource.CSV);
-        MediaItem item2 = new MediaItem(new ImdbId("tt0068646"), "Godfather", "Coppola",
+        MediaItem item2 = new MediaItem(MediaId.random(), new ImdbId("tt0068646"), "Godfather", "Coppola",
                 new ReleaseYear(1972), Rating.of(9.2), MediaType.MOVIE, null, Set.of(Genre.DRAMA), MetadataSource.CSV);
 
         User user = User.create("Nil");
-        user.markAsSeen(item1.imdbId());
-        Watchlist watchlist = Watchlist.create(user.id(), "Favorites", List.of(item1.imdbId(), item2.imdbId()));
+        user.markAsSeen(item1.id());
+        Watchlist watchlist = Watchlist.create(user.id(), "Favorites", List.of(item1.id(), item2.id()));
 
         InMemoryUserRepository userRepo = new InMemoryUserRepository(user);
         InMemoryWatchlistRepository wlRepo = new InMemoryWatchlistRepository(watchlist);
@@ -58,20 +59,20 @@ class MediaSelectionServiceTest {
 
         assertThat(picked).isEqualTo(item2);
         User updatedUser = userRepo.findById(user.id()).orElseThrow();
-        assertThat(updatedUser.lastGeneratedImdbId()).isEqualTo(item2.imdbId());
+        assertThat(updatedUser.lastGeneratedMediaId()).isEqualTo(item2.id());
         assertThat(updatedUser.lastGeneratedAt()).isEqualTo(fixedNow);
     }
 
     @Test
     void returnsDistinctRandomReelCandidatesFromEligiblePool() {
         List<MediaItem> pool = List.of(
-                new MediaItem(new ImdbId("tt0000001"), "One", "D1", null, null, MediaType.MOVIE, null, Set.of(Genre.DRAMA), MetadataSource.CSV),
-                new MediaItem(new ImdbId("tt0000002"), "Two", "D2", null, null, MediaType.MOVIE, null, Set.of(Genre.DRAMA), MetadataSource.CSV),
-                new MediaItem(new ImdbId("tt0000003"), "Three", "D3", null, null, MediaType.MOVIE, null, Set.of(Genre.DRAMA), MetadataSource.CSV),
-                new MediaItem(new ImdbId("tt0000004"), "Four", "D4", null, null, MediaType.MOVIE, null, Set.of(Genre.DRAMA), MetadataSource.CSV)
+                new MediaItem(MediaId.random(), new ImdbId("tt0000001"), "One", "D1", null, null, MediaType.MOVIE, null, Set.of(Genre.DRAMA), MetadataSource.CSV),
+                new MediaItem(MediaId.random(), new ImdbId("tt0000002"), "Two", "D2", null, null, MediaType.MOVIE, null, Set.of(Genre.DRAMA), MetadataSource.CSV),
+                new MediaItem(MediaId.random(), new ImdbId("tt0000003"), "Three", "D3", null, null, MediaType.MOVIE, null, Set.of(Genre.DRAMA), MetadataSource.CSV),
+                new MediaItem(MediaId.random(), new ImdbId("tt0000004"), "Four", "D4", null, null, MediaType.MOVIE, null, Set.of(Genre.DRAMA), MetadataSource.CSV)
         );
         User user = User.create("Nil");
-        Watchlist watchlist = Watchlist.create(user.id(), "All", pool.stream().map(MediaItem::imdbId).toList());
+        Watchlist watchlist = Watchlist.create(user.id(), "All", pool.stream().map(MediaItem::id).toList());
         SelectRandomMediaUseCase useCase = new SelectRandomMediaUseCase(
                 new InMemoryWatchlistRepository(watchlist),
                 new InMemoryWatchlistSubscriptionRepository(),

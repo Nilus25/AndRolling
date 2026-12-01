@@ -1,6 +1,6 @@
 package com.imdbselector.domain.model;
 
-import com.imdbselector.domain.valueobject.ImdbId;
+import com.imdbselector.domain.valueobject.MediaId;
 import com.imdbselector.domain.valueobject.QueryFlavor;
 import com.imdbselector.domain.valueobject.UserId;
 import com.imdbselector.domain.valueobject.UserRole;
@@ -15,8 +15,8 @@ public final class User {
     private final UserId id;
     private final String name;
     private String passwordHash;
-    private final Set<ImdbId> seenMediaIds;
-    private ImdbId lastGeneratedImdbId;
+    private final Set<MediaId> seenMediaIds;
+    private MediaId lastGeneratedMediaId;
     private Instant lastGeneratedAt;
     private final Instant createdAt;
     private QueryFlavor queryFlavor;
@@ -27,47 +27,47 @@ public final class User {
             UserId id,
             String name,
             String passwordHash,
-            Set<ImdbId> seenMediaIds,
-            ImdbId lastGeneratedImdbId,
+            Set<MediaId> seenMediaIds,
+            MediaId lastGeneratedMediaId,
             Instant lastGeneratedAt,
             Instant createdAt
     ) {
-        this(id, name, passwordHash, seenMediaIds, lastGeneratedImdbId, lastGeneratedAt, createdAt, QueryFlavor.NETFLIX_AND_CHILL, 0);
+        this(id, name, passwordHash, seenMediaIds, lastGeneratedMediaId, lastGeneratedAt, createdAt, QueryFlavor.NETFLIX_AND_CHILL, 0);
     }
 
     public User(
             UserId id,
             String name,
             String passwordHash,
-            Set<ImdbId> seenMediaIds,
-            ImdbId lastGeneratedImdbId,
+            Set<MediaId> seenMediaIds,
+            MediaId lastGeneratedMediaId,
             Instant lastGeneratedAt,
             Instant createdAt,
             QueryFlavor queryFlavor
     ) {
-        this(id, name, passwordHash, seenMediaIds, lastGeneratedImdbId, lastGeneratedAt, createdAt, queryFlavor, 0);
+        this(id, name, passwordHash, seenMediaIds, lastGeneratedMediaId, lastGeneratedAt, createdAt, queryFlavor, 0);
     }
 
     public User(
             UserId id,
             String name,
             String passwordHash,
-            Set<ImdbId> seenMediaIds,
-            ImdbId lastGeneratedImdbId,
+            Set<MediaId> seenMediaIds,
+            MediaId lastGeneratedMediaId,
             Instant lastGeneratedAt,
             Instant createdAt,
             QueryFlavor queryFlavor,
             int tokenVersion
     ) {
-        this(id, name, passwordHash, seenMediaIds, lastGeneratedImdbId, lastGeneratedAt, createdAt, queryFlavor, tokenVersion, UserRole.USER);
+        this(id, name, passwordHash, seenMediaIds, lastGeneratedMediaId, lastGeneratedAt, createdAt, queryFlavor, tokenVersion, UserRole.USER);
     }
 
     public User(
             UserId id,
             String name,
             String passwordHash,
-            Set<ImdbId> seenMediaIds,
-            ImdbId lastGeneratedImdbId,
+            Set<MediaId> seenMediaIds,
+            MediaId lastGeneratedMediaId,
             Instant lastGeneratedAt,
             Instant createdAt,
             QueryFlavor queryFlavor,
@@ -84,7 +84,7 @@ public final class User {
         this.name = name.trim();
         this.passwordHash = passwordHash;
         this.seenMediaIds = seenMediaIds == null ? new LinkedHashSet<>() : new LinkedHashSet<>(seenMediaIds);
-        this.lastGeneratedImdbId = lastGeneratedImdbId;
+        this.lastGeneratedMediaId = lastGeneratedMediaId;
         this.lastGeneratedAt = lastGeneratedAt;
         this.createdAt = createdAt == null ? Instant.now() : createdAt;
         this.queryFlavor = queryFlavor == null ? QueryFlavor.NETFLIX_AND_CHILL : queryFlavor;
@@ -107,18 +107,18 @@ public final class User {
         return new User(UserId.random(), name, passwordHash, Set.of(), null, null, createdAt, QueryFlavor.NETFLIX_AND_CHILL, 0);
     }
 
-    public void markAsSeen(ImdbId imdbId) {
-        Objects.requireNonNull(imdbId, "imdbId must not be null");
-        seenMediaIds.add(imdbId);
+    public void markAsSeen(MediaId mediaId) {
+        Objects.requireNonNull(mediaId, "mediaId must not be null");
+        seenMediaIds.add(mediaId);
     }
 
-    public void unmarkAsSeen(ImdbId imdbId) {
-        Objects.requireNonNull(imdbId, "imdbId must not be null");
-        seenMediaIds.remove(imdbId);
+    public void unmarkAsSeen(MediaId mediaId) {
+        Objects.requireNonNull(mediaId, "mediaId must not be null");
+        seenMediaIds.remove(mediaId);
     }
 
-    public void recordGenerated(ImdbId imdbId, Instant generatedAt) {
-        this.lastGeneratedImdbId = Objects.requireNonNull(imdbId, "imdbId must not be null");
+    public void recordGenerated(MediaId mediaId, Instant generatedAt) {
+        this.lastGeneratedMediaId = Objects.requireNonNull(mediaId, "mediaId must not be null");
         this.lastGeneratedAt = Objects.requireNonNull(generatedAt, "generatedAt must not be null");
     }
 
@@ -145,12 +145,12 @@ public final class User {
         return role == UserRole.ADMIN;
     }
 
-    public boolean hasSeen(ImdbId imdbId) {
-        return seenMediaIds.contains(imdbId);
+    public boolean hasSeen(MediaId mediaId) {
+        return seenMediaIds.contains(mediaId);
     }
 
     public boolean isLastGeneratedUnseen() {
-        return lastGeneratedImdbId != null && !seenMediaIds.contains(lastGeneratedImdbId);
+        return lastGeneratedMediaId != null && !seenMediaIds.contains(lastGeneratedMediaId);
     }
 
     public UserId id() {
@@ -165,12 +165,12 @@ public final class User {
         return passwordHash;
     }
 
-    public Set<ImdbId> seenMediaIds() {
+    public Set<MediaId> seenMediaIds() {
         return Collections.unmodifiableSet(seenMediaIds);
     }
 
-    public ImdbId lastGeneratedImdbId() {
-        return lastGeneratedImdbId;
+    public MediaId lastGeneratedMediaId() {
+        return lastGeneratedMediaId;
     }
 
     public Instant lastGeneratedAt() {

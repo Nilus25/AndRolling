@@ -140,7 +140,7 @@ export function PickCard({
       )}
 
       {!spinning && picked && (
-        <div key={picked.imdbId} className="animate-pop-card ticket-shadow">
+        <div key={picked.id} className="animate-pop-card ticket-shadow">
           <div className="golden-ticket-frame overflow-hidden">
             <div className="ticket-stub p-5 space-y-4">
             <div className="flex items-center justify-between border-b border-[#FFE600]/30 pb-2 font-mono text-[10px] font-bold uppercase tracking-widest text-[#FFE600]/65">
@@ -148,7 +148,7 @@ export function PickCard({
                 <Ticket className="h-3.5 w-3.5" aria-hidden="true" />
                 ADMIT ONE &middot; NOW SHOWING
               </span>
-              <span>SCREEN 01 &middot; {picked.imdbId}</span>
+              <span>SCREEN 01 &middot; {picked.imdbId ?? picked.id.slice(0, 8).toUpperCase()}</span>
             </div>
 
             <div className="flex items-start justify-between gap-3">
@@ -227,7 +227,7 @@ export function PickCard({
                     <button
                       type="button"
                       aria-pressed={pickedIsSeen}
-                      onClick={() => void onToggleSeen(picked.imdbId, pickedIsSeen)}
+                      onClick={() => void onToggleSeen(picked.id, pickedIsSeen)}
                       className={`inline-flex flex-1 items-center justify-center gap-2 rounded border-2 px-4 py-2.5 text-xs font-extrabold transition ${
                         pickedIsSeen
                           ? 'border-[#39FF14] bg-[#39FF14] text-[#090118]'
@@ -262,11 +262,11 @@ export function PickCard({
           <div className="flex flex-wrap gap-1.5">
             {spinHistory.map((entry, idx) => {
               const { item, colorIndex } = entry;
-              const isCurrent = picked?.imdbId === item.imdbId;
+              const isCurrent = picked?.id === item.id;
               const slotStyle = MARQUEE_SLOT_STYLES[colorIndex % MARQUEE_SLOT_STYLES.length];
               return (
                 <button
-                  key={item.imdbId}
+                  key={item.id}
                   type="button"
                   onClick={() => onSelectFromHistory(item)}
                   className={`inline-flex max-w-[200px] items-center gap-1.5 rounded border px-2 py-1 text-[11px] font-bold transition ${

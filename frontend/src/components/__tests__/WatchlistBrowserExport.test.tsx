@@ -7,6 +7,7 @@ import { WatchlistBrowser } from '../WatchlistBrowser';
 
 function makeMediaItem(imdbId = 'tt0111161', title = 'The Shawshank Redemption'): MediaItemResponse {
   return {
+    id: `media-${imdbId}`,
     imdbId,
     title,
     originalTitle: null,

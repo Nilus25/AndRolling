@@ -3,7 +3,7 @@ package com.imdbselector.infrastructure.adapter.out.persistence;
 import com.imdbselector.application.port.out.LegacyMigrationUserReader;
 import com.imdbselector.application.port.out.UserRepository;
 import com.imdbselector.domain.model.User;
-import com.imdbselector.domain.valueobject.ImdbId;
+import com.imdbselector.domain.valueobject.MediaId;
 import com.imdbselector.domain.valueobject.QueryFlavor;
 import com.imdbselector.domain.valueobject.UserId;
 import com.imdbselector.domain.valueobject.UserRole;
@@ -50,12 +50,12 @@ public final class JooqUserRepository implements UserRepository, LegacyMigration
     @Override
     public List<User> findAll() {
         Result<UsersRecord> rows = dsl.selectFrom(USERS).orderBy(USERS.NAME.asc()).fetch();
-        Map<UUID, Set<ImdbId>> seenByUser = dsl.selectFrom(USER_SEEN_MEDIA)
+        Map<UUID, Set<MediaId>> seenByUser = dsl.selectFrom(USER_SEEN_MEDIA)
                 .fetch()
                 .stream()
                 .collect(Collectors.groupingBy(
                         r -> r.get(USER_SEEN_MEDIA.USER_ID),
-                        Collectors.mapping(r -> new ImdbId(r.get(USER_SEEN_MEDIA.IMDB_ID)), Collectors.toSet())
+                        Collectors.mapping(r -> new MediaId(r.get(USER_SEEN_MEDIA.MEDIA_ID)), Collectors.toSet())
                 ));
 
         return rows.map(r -> mapUser(r, seenByUser.getOrDefault(r.getId(), Set.of())));
@@ -75,7 +75,7 @@ public final class JooqUserRepository implements UserRepository, LegacyMigration
 
     @Override
     public List<AdminUserSummary> findAllAdminSummaries() {
-        Field<Integer> seenCountField = DSL.countDistinct(USER_SEEN_MEDIA.IMDB_ID).as("seen_count");
+        Field<Integer> seenCountField = DSL.countDistinct(USER_SEEN_MEDIA.MEDIA_ID).as("seen_count");
         Field<Integer> watchlistCountField = DSL.countDistinct(WATCHLISTS.ID).as("watchlist_count");
         return dsl.select(
                         USERS.ID,
@@ -140,19 +140,19 @@ public final class JooqUserRepository implements UserRepository, LegacyMigration
         if (record == null) {
             return Optional.empty();
         }
-        Set<ImdbId> seen = dsl.select(USER_SEEN_MEDIA.IMDB_ID)
+        Set<MediaId> seen = dsl.select(USER_SEEN_MEDIA.MEDIA_ID)
                 .from(USER_SEEN_MEDIA)
                 .where(USER_SEEN_MEDIA.USER_ID.eq(record.getId()))
-                .orderBy(USER_SEEN_MEDIA.SEEN_AT.desc(), USER_SEEN_MEDIA.IMDB_ID.asc())
-                .fetch(r -> new ImdbId(r.value1()))
+                .orderBy(USER_SEEN_MEDIA.SEEN_AT.desc(), USER_SEEN_MEDIA.MEDIA_ID.asc())
+                .fetch(r -> new MediaId(r.value1()))
                 .stream()
                 .collect(Collectors.toCollection(LinkedHashSet::new));
 
         return Optional.of(mapUser(record, seen));
     }
 
-    private User mapUser(UsersRecord record, Set<ImdbId> seen) {
-        String lastId = record.getLastGeneratedImdbId();
+    private User mapUser(UsersRecord record, Set<MediaId> seen) {
+        UUID lastId = record.getLastGeneratedMediaId();
         OffsetDateTime lastAt = record.getLastGeneratedAt();
         Integer rawVersion = record.getTokenVersion();
         return new User(
@@ -160,7 +160,7 @@ public final class JooqUserRepository implements UserRepository, LegacyMigration
                 record.getName(),
                 record.getPasswordHash(),
                 seen,
-                lastId == null ? null : new ImdbId(lastId),
+                lastId == null ? null : new MediaId(lastId),
                 lastAt == null ? null : lastAt.toInstant(),
                 record.getCreatedAt().toInstant(),
                 QueryFlavor.fromString(record.getQueryFlavor()),
@@ -176,13 +176,13 @@ public final class JooqUserRepository implements UserRepository, LegacyMigration
             OffsetDateTime now = clock.instant().atOffset(ZoneOffset.UTC);
             OffsetDateTime created = user.createdAt().atOffset(ZoneOffset.UTC);
             OffsetDateTime lastGenAt = user.lastGeneratedAt() == null ? null : user.lastGeneratedAt().atOffset(ZoneOffset.UTC);
-            String lastGenId = user.lastGeneratedImdbId() == null ? null : user.lastGeneratedImdbId().value();
+            UUID lastGenId = user.lastGeneratedMediaId() == null ? null : user.lastGeneratedMediaId().value();
 
             tx.insertInto(USERS)
                     .set(USERS.ID, user.id().value())
                     .set(USERS.NAME, user.name())
                     .set(USERS.PASSWORD_HASH, user.passwordHash())
-                    .set(USERS.LAST_GENERATED_IMDB_ID, lastGenId)
+                    .set(USERS.LAST_GENERATED_MEDIA_ID, lastGenId)
                     .set(USERS.LAST_GENERATED_AT, lastGenAt)
                     .set(USERS.CREATED_AT, created)
                     .set(USERS.QUERY_FLAVOR, user.queryFlavor().name())
@@ -192,15 +192,15 @@ public final class JooqUserRepository implements UserRepository, LegacyMigration
                     .doUpdate()
                     .set(USERS.NAME, user.name())
                     .set(USERS.PASSWORD_HASH, user.passwordHash())
-                    .set(USERS.LAST_GENERATED_IMDB_ID, lastGenId)
+                    .set(USERS.LAST_GENERATED_MEDIA_ID, lastGenId)
                     .set(USERS.LAST_GENERATED_AT, lastGenAt)
                     .set(USERS.QUERY_FLAVOR, user.queryFlavor().name())
                     .set(USERS.TOKEN_VERSION, user.tokenVersion())
                     .set(USERS.ROLE, user.role().name())
                     .execute();
 
-            Set<String> seenRawIds = user.seenMediaIds().stream()
-                    .map(ImdbId::value)
+            Set<UUID> seenRawIds = user.seenMediaIds().stream()
+                    .map(MediaId::value)
                     .collect(Collectors.toSet());
 
             if (seenRawIds.isEmpty()) {
@@ -210,16 +210,16 @@ public final class JooqUserRepository implements UserRepository, LegacyMigration
             } else {
                 tx.deleteFrom(USER_SEEN_MEDIA)
                         .where(USER_SEEN_MEDIA.USER_ID.eq(user.id().value())
-                                .and(USER_SEEN_MEDIA.IMDB_ID.notIn(seenRawIds)))
+                                .and(USER_SEEN_MEDIA.MEDIA_ID.notIn(seenRawIds)))
                         .execute();
             }
 
             List<Query> insertQueries = new ArrayList<>(user.seenMediaIds().size());
-            for (ImdbId imdbId : user.seenMediaIds()) {
+            for (MediaId mediaId : user.seenMediaIds()) {
                 insertQueries.add(
                         tx.insertInto(USER_SEEN_MEDIA)
                                 .set(USER_SEEN_MEDIA.USER_ID, user.id().value())
-                                .set(USER_SEEN_MEDIA.IMDB_ID, imdbId.value())
+                                .set(USER_SEEN_MEDIA.MEDIA_ID, mediaId.value())
                                 .set(USER_SEEN_MEDIA.SEEN_AT, now)
                                 .onConflictDoNothing()
                 );
@@ -233,27 +233,27 @@ public final class JooqUserRepository implements UserRepository, LegacyMigration
     }
 
     @Override
-    public void addSeenMedia(UserId userId, ImdbId imdbId, Instant seenAt) {
+    public void addSeenMedia(UserId userId, MediaId mediaId, Instant seenAt) {
         dsl.insertInto(USER_SEEN_MEDIA)
                 .set(USER_SEEN_MEDIA.USER_ID, userId.value())
-                .set(USER_SEEN_MEDIA.IMDB_ID, imdbId.value())
+                .set(USER_SEEN_MEDIA.MEDIA_ID, mediaId.value())
                 .set(USER_SEEN_MEDIA.SEEN_AT, seenAt.atOffset(ZoneOffset.UTC))
                 .onConflictDoNothing()
                 .execute();
     }
 
     @Override
-    public void removeSeenMedia(UserId userId, ImdbId imdbId) {
+    public void removeSeenMedia(UserId userId, MediaId mediaId) {
         dsl.deleteFrom(USER_SEEN_MEDIA)
                 .where(USER_SEEN_MEDIA.USER_ID.eq(userId.value())
-                        .and(USER_SEEN_MEDIA.IMDB_ID.eq(imdbId.value())))
+                        .and(USER_SEEN_MEDIA.MEDIA_ID.eq(mediaId.value())))
                 .execute();
     }
 
     @Override
-    public void updateLastGenerated(UserId userId, ImdbId imdbId, Instant generatedAt) {
+    public void updateLastGenerated(UserId userId, MediaId mediaId, Instant generatedAt) {
         dsl.update(USERS)
-                .set(USERS.LAST_GENERATED_IMDB_ID, imdbId.value())
+                .set(USERS.LAST_GENERATED_MEDIA_ID, mediaId.value())
                 .set(USERS.LAST_GENERATED_AT, generatedAt.atOffset(ZoneOffset.UTC))
                 .where(USERS.ID.eq(userId.value()))
                 .execute();

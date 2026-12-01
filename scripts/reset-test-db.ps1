@@ -13,7 +13,7 @@ if (Test-Path $Jdk25) {
 }
 
 Write-Host "Resetting database tables in imdbselector-postgres..."
-docker exec imdbselector-postgres psql -U imdb -d imdbselector -c "TRUNCATE TABLE watchlist_subscriptions, watchlist_items, user_seen_media, watchlists, users, media_item_genres, media_items RESTART IDENTITY CASCADE;"
+docker exec imdbselector-postgres psql -U imdb -d imdbselector -c "TRUNCATE TABLE catalog_sync_state, watchlist_subscriptions, watchlist_items, user_seen_media, watchlists, users, media_item_genres, media_items RESTART IDENTITY CASCADE;"
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
 $env:DB_URL = "jdbc:postgresql://localhost:5433/imdbselector"

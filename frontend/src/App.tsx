@@ -252,13 +252,44 @@ export function App() {
     );
   }
 
-  const seenSet = new Set(auth.userDetails?.seenItems.map((item) => item.imdbId) ?? []);
-  const pickedIsSeen = roulette.picked ? seenSet.has(roulette.picked.imdbId) : false;
+  const seenSet = new Set(auth.userDetails?.seenItems.map((item) => item.id) ?? []);
+  const pickedIsSeen = roulette.picked ? seenSet.has(roulette.picked.id) : false;
 
   return (
     <div className="min-h-screen pb-12">
       <div className="mx-auto max-w-[1680px] px-4 sm:px-6 lg:px-8 pt-6 pb-24 lg:pb-6 space-y-4">
         {error && <ErrorBanner message={error} onDismiss={() => setError(null)} />}
+        {watchlistsState.lastImportReport && watchlistsState.lastImportReport.skippedItems.length > 0 && (
+          <div className="flex items-start justify-between gap-3 rounded-md border-2 border-[#FF7A00] bg-[#240D02] px-4 py-3 text-xs text-orange-100 shadow-[4px_4px_0px_#FF7A00]">
+            <div className="space-y-1">
+              <p className="font-bold text-[#FFE600]">
+                Import summary: {watchlistsState.lastImportReport.linkedCount} linked,{' '}
+                {watchlistsState.lastImportReport.newlyCatalogedCount} newly cataloged,{' '}
+                {watchlistsState.lastImportReport.skippedItems.length} skipped
+              </p>
+              <ul className="list-disc pl-4 space-y-0.5 text-orange-200/90">
+                {watchlistsState.lastImportReport.skippedItems.slice(0, 8).map((s, idx) => (
+                  <li key={`${s.imdbId}-${idx}`}>
+                    <span className="font-mono">{s.imdbId || '—'}</span>{' '}
+                    {s.title ? `(${s.title})` : ''} — {s.reason}
+                  </li>
+                ))}
+                {watchlistsState.lastImportReport.skippedItems.length > 8 && (
+                  <li>
+                    +{watchlistsState.lastImportReport.skippedItems.length - 8} more skipped
+                  </li>
+                )}
+              </ul>
+            </div>
+            <button
+              type="button"
+              onClick={watchlistsState.dismissImportReport}
+              className="shrink-0 rounded border border-[#FF7A00]/60 px-2 py-1 font-bold text-orange-200 hover:border-[#FFE600] hover:text-[#FFE600]"
+            >
+              Dismiss
+            </button>
+          </div>
+        )}
 
         <div className="grid grid-cols-1 lg:grid-cols-[270px_1fr_310px] gap-6 items-start">
           <aside className={`${mobileTab === 'profile' ? 'block' : 'hidden'} lg:block order-2 lg:order-1`}>

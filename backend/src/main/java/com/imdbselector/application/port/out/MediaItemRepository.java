@@ -1,18 +1,41 @@
 package com.imdbselector.application.port.out;
 
 import com.imdbselector.domain.model.MediaItem;
+import com.imdbselector.domain.valueobject.Genre;
 import com.imdbselector.domain.valueobject.ImdbId;
+import com.imdbselector.domain.valueobject.MediaId;
+import com.imdbselector.domain.valueobject.MediaType;
 
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
 public interface MediaItemRepository {
-    void upsertAll(List<MediaItem> items);
+    Optional<MediaItem> findById(MediaId id);
 
-    Optional<MediaItem> findById(ImdbId imdbId);
+    List<MediaItem> findByIds(Collection<MediaId> ids);
 
-    List<MediaItem> findByIds(Collection<ImdbId> imdbIds);
+    Optional<MediaItem> findByImdbId(ImdbId imdbId);
+
+    List<MediaItem> findByImdbIds(Collection<ImdbId> imdbIds);
+
+    Optional<MediaItem> findByTmdbId(long tmdbId);
+
+    List<MediaItem> findByTmdbIds(Collection<Long> tmdbIds);
+
+    void insertMissing(List<MediaItem> items);
+
+    void upsertAuthoritative(List<MediaItem> items);
+
+    List<Genre> findDistinctGenres();
+
+    List<MediaType> findDistinctMediaTypes();
+
+    Optional<Integer> findMinReleaseYear();
+
+    List<MediaItem> findItemsNeedingTmdbBackfill(int limit);
+
+    List<MediaItem> findItemsNeedingOmdbEnrichment(int limit);
 
     long countAll();
 }

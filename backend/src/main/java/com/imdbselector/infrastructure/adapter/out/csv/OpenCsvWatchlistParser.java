@@ -5,6 +5,7 @@ import com.imdbselector.domain.exception.InvalidCsvException;
 import com.imdbselector.domain.model.MediaItem;
 import com.imdbselector.domain.valueobject.Genre;
 import com.imdbselector.domain.valueobject.ImdbId;
+import com.imdbselector.domain.valueobject.MediaId;
 import com.imdbselector.domain.valueobject.MediaType;
 import com.imdbselector.domain.valueobject.MetadataSource;
 import com.imdbselector.domain.valueobject.Rating;
@@ -20,12 +21,66 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
 public final class OpenCsvWatchlistParser implements CsvWatchlistParserPort {
     public static final int MAX_CSV_ROWS = 20_000;
     private static final String UTF8_BOM = "\uFEFF";
+    private static final Pattern IMDB_ID_PATTERN = Pattern.compile("^tt\\d{5,}$");
+
+    @Override
+    public CsvParseResult parseEntries(InputStream csvStream) {
+        if (csvStream == null) {
+            throw new InvalidCsvException("CSV input stream must not be null");
+        }
+        List<CsvWatchlistEntry> validEntries = new ArrayList<>();
+        List<SkippedCsvEntry> skippedEntries = new ArrayList<>();
+        try (CSVReaderHeaderAware reader = new CSVReaderHeaderAware(new InputStreamReader(csvStream, StandardCharsets.UTF_8))) {
+            int rowCount = 0;
+            Map<String, String> row;
+            while ((row = reader.readMap()) != null) {
+                rowCount++;
+                if (rowCount > MAX_CSV_ROWS) {
+                    throw new InvalidCsvException("CSV exceeds maximum allowed row count of " + MAX_CSV_ROWS);
+                }
+                String rawId = blankToNull(firstPresent(row, "Const", "const"));
+                String rawTitle = blankToNull(firstPresent(row, "Title", "title"));
+                String rawType = blankToNull(firstPresent(row, "Title Type", "Type"));
+                if (rawId == null && rawTitle == null && rawType == null) {
+                    continue;
+                }
+                if (rawId == null || !IMDB_ID_PATTERN.matcher(rawId).matches()) {
+                    skippedEntries.add(new SkippedCsvEntry(
+                            rawId == null ? "" : rawId,
+                            rawTitle == null ? "" : rawTitle,
+                            rawType == null ? "" : rawType,
+                            SkipReason.INVALID_IMDB_ID
+                    ));
+                    continue;
+                }
+                Optional<MediaType> mediaTypeOpt = MediaType.tryFromLabel(rawType);
+                if (mediaTypeOpt.isEmpty()) {
+                    skippedEntries.add(new SkippedCsvEntry(
+                            rawId,
+                            rawTitle == null ? "" : rawTitle,
+                            rawType == null ? "" : rawType,
+                            SkipReason.UNSUPPORTED_MEDIA_TYPE
+                    ));
+                    continue;
+                }
+                validEntries.add(new CsvWatchlistEntry(new ImdbId(rawId), mediaTypeOpt.get(), rawTitle));
+            }
+        } catch (IOException | CsvValidationException | IllegalArgumentException e) {
+            throw new InvalidCsvException("Failed to parse IMDB CSV: " + e.getMessage());
+        }
+        if (validEntries.isEmpty() && skippedEntries.isEmpty()) {
+            throw new InvalidCsvException("CSV contained no valid IMDB media items");
+        }
+        return new CsvParseResult(List.copyOf(validEntries), List.copyOf(skippedEntries));
+    }
 
     @Override
     public List<MediaItem> parse(InputStream csvStream) {
@@ -47,17 +102,21 @@ public final class OpenCsvWatchlistParser implements CsvWatchlistParserPort {
                     continue;
                 }
                 ImdbId imdbId = new ImdbId(rawId);
+                Optional<MediaType> mediaTypeOpt = MediaType.tryFromLabel(firstPresent(row, "Title Type", "Type"));
+                if (mediaTypeOpt.isEmpty()) {
+                    continue;
+                }
                 String originalTitle = blankToNull(firstPresent(row, "Original Title", "original_title"));
                 String director = nullToEmpty(firstPresent(row, "Directors", "Director"));
                 ReleaseYear year = parseYear(firstPresent(row, "Year"));
                 Rating rating = parseRating(firstPresent(row, "IMDb Rating", "Rating"));
                 Integer runtimeMinutes = parseNonNegativeInt(firstPresent(row, "Runtime (mins)", "Runtime"));
                 Integer numVotes = parseNonNegativeInt(firstPresent(row, "Num Votes", "Votes"));
-                MediaType mediaType = MediaType.fromLabel(firstPresent(row, "Title Type", "Type"));
                 String url = firstPresent(row, "URL", "url");
                 Set<Genre> genres = parseGenres(firstPresent(row, "Genres", "Genre"));
 
                 items.add(new MediaItem(
+                        MediaId.random(),
                         imdbId,
                         rawTitle,
                         originalTitle,
@@ -66,7 +125,7 @@ public final class OpenCsvWatchlistParser implements CsvWatchlistParserPort {
                         rating,
                         runtimeMinutes,
                         numVotes,
-                        mediaType,
+                        mediaTypeOpt.get(),
                         url,
                         genres,
                         MetadataSource.CSV
@@ -152,7 +211,8 @@ public final class OpenCsvWatchlistParser implements CsvWatchlistParserPort {
         return Arrays.stream(raw.split(","))
                 .map(String::trim)
                 .filter(s -> !s.isEmpty())
-                .map(Genre::fromLabel)
+                .map(Genre::tryFromLabel)
+                .flatMap(Optional::stream)
                 .collect(Collectors.toSet());
     }
 }

@@ -8,7 +8,7 @@ import com.imdbselector.application.usecase.user.UnmarkMediaSeenUseCase;
 import com.imdbselector.application.usecase.user.UpdateQueryFlavorUseCase;
 import com.imdbselector.application.usecase.user.UserExportData;
 import com.imdbselector.domain.model.User;
-import com.imdbselector.domain.valueobject.ImdbId;
+import com.imdbselector.domain.valueobject.MediaId;
 import com.imdbselector.domain.valueobject.QueryFlavor;
 import com.imdbselector.domain.valueobject.UserId;
 import com.imdbselector.infrastructure.adapter.in.http.dto.UserDtos;
@@ -82,17 +82,17 @@ public final class UserController {
             ctx.status(204);
         });
 
-        app.post("/api/users/me/seen/{imdbId}", ctx -> {
+        app.post("/api/users/me/seen/{mediaId}", ctx -> {
             UserId userId = authContext.requireAuthenticatedUser(ctx);
-            ImdbId imdbId = new ImdbId(ctx.pathParam("imdbId"));
-            User updated = markMediaSeen.execute(userId, imdbId);
+            MediaId mediaId = MediaId.fromString(ctx.pathParam("mediaId"));
+            User updated = markMediaSeen.execute(userId, mediaId);
             ctx.json(UserDtos.UserResponse.from(updated));
         });
 
-        app.delete("/api/users/me/seen/{imdbId}", ctx -> {
+        app.delete("/api/users/me/seen/{mediaId}", ctx -> {
             UserId userId = authContext.requireAuthenticatedUser(ctx);
-            ImdbId imdbId = new ImdbId(ctx.pathParam("imdbId"));
-            User updated = unmarkMediaSeen.execute(userId, imdbId);
+            MediaId mediaId = MediaId.fromString(ctx.pathParam("mediaId"));
+            User updated = unmarkMediaSeen.execute(userId, mediaId);
             ctx.json(UserDtos.UserResponse.from(updated));
         });
     }

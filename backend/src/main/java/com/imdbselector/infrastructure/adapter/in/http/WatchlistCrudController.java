@@ -2,11 +2,12 @@ package com.imdbselector.infrastructure.adapter.in.http;
 
 import com.imdbselector.application.usecase.watchlist.DeleteWatchlistUseCase;
 import com.imdbselector.application.usecase.watchlist.ImportWatchlistUseCase;
+import com.imdbselector.application.usecase.watchlist.ImportWatchlistUseCase.ImportResult;
 import com.imdbselector.application.usecase.watchlist.PreviewWatchlistUpdateUseCase;
 import com.imdbselector.application.usecase.watchlist.UpdateWatchlistUseCase;
 import com.imdbselector.application.usecase.watchlist.WatchlistSummary;
 import com.imdbselector.domain.model.Watchlist;
-import com.imdbselector.domain.valueobject.ImdbId;
+import com.imdbselector.domain.valueobject.MediaId;
 import com.imdbselector.domain.valueobject.UserId;
 import com.imdbselector.domain.valueobject.WatchlistDiff;
 import com.imdbselector.domain.valueobject.WatchlistId;
@@ -52,9 +53,9 @@ public final class WatchlistCrudController {
             String name = ctx.formParam("name");
             UploadedFile file = requireBoundedCsv(ctx);
             try (InputStream is = file.content()) {
-                Watchlist created = importWatchlist.execute(userId, name, is);
+                ImportResult result = importWatchlist.executeWithReport(userId, name, is);
                 ctx.status(201).json(WatchlistDtos.WatchlistResponse.from(
-                        WatchlistSummary.from(created, true, "You")));
+                        WatchlistSummary.from(result.watchlist(), true, "You"), result.report()));
             }
         });
 
@@ -72,14 +73,14 @@ public final class WatchlistCrudController {
             UserId userId = authContext.requireAuthenticatedUser(ctx);
             WatchlistId watchlistId = WatchlistId.fromString(ctx.pathParam("watchlistId"));
             UploadedFile file = requireBoundedCsv(ctx);
-            Set<ImdbId> excludeAddedIds = FilterCriteriaParser.parseImdbIdSet(ctx.formParam("excludeAddedIds"));
-            Set<ImdbId> keepRemovedIds = FilterCriteriaParser.parseImdbIdSet(ctx.formParam("keepRemovedIds"));
-            Set<ImdbId> markSeenIds = FilterCriteriaParser.parseImdbIdSet(ctx.formParam("markSeenIds"));
+            Set<MediaId> excludeAddedIds = FilterCriteriaParser.parseMediaIdSet(ctx.formParam("excludeAddedIds"));
+            Set<MediaId> keepRemovedIds = FilterCriteriaParser.parseMediaIdSet(ctx.formParam("keepRemovedIds"));
+            Set<MediaId> markSeenIds = FilterCriteriaParser.parseMediaIdSet(ctx.formParam("markSeenIds"));
             try (InputStream is = file.content()) {
-                Watchlist updated = updateWatchlist.execute(
+                ImportResult result = updateWatchlist.executeWithReport(
                         userId, watchlistId, is, excludeAddedIds, keepRemovedIds, markSeenIds);
                 ctx.json(WatchlistDtos.WatchlistResponse.from(
-                        WatchlistSummary.from(updated, true, "You")));
+                        WatchlistSummary.from(result.watchlist(), true, "You"), result.report()));
             }
         });
 

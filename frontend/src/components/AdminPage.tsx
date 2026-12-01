@@ -104,6 +104,23 @@ export function AdminPage({
     }
   };
 
+  const handleRunSync = async () => {
+    setBusy(true);
+    setError(null);
+    setNotice(null);
+    try {
+      const report = await apiClient.triggerCatalogSync();
+      setNotice(
+        `Catalog sync completed: ${report.backfilledCount} backfilled, ${report.discoveredCount} discovered, ${report.omdbEnrichedCount} OMDb enriched.`,
+      );
+      await loadAll();
+    } catch (err: unknown) {
+      setError(getErrorMessage(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const handleRenameSubmit = async (watchlistId: string) => {
     if (!renameValue.trim()) return;
     setBusy(true);
@@ -277,9 +294,19 @@ export function AdminPage({
         {isAdmin && (
           <>
             <section className="space-y-2">
-              <h2 className="text-sm font-semibold uppercase tracking-wider text-slate-300">
-                System Overview
-              </h2>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h2 className="text-sm font-semibold uppercase tracking-wider text-slate-300">
+                  System Overview
+                </h2>
+                <button
+                  type="button"
+                  onClick={() => void handleRunSync()}
+                  disabled={busy}
+                  className="rounded border border-cyan-500/60 bg-slate-800 px-3 py-1 text-xs text-cyan-200 hover:border-cyan-400 disabled:opacity-50"
+                >
+                  Run Sync Batch
+                </button>
+              </div>
               <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
                 {[
                   ['Users', overview?.totalUsers],

@@ -1,5 +1,6 @@
 package com.imdbselector.infrastructure.adapter.in.http.dto;
 
+import com.imdbselector.application.usecase.catalog.WatchlistImportReport;
 import com.imdbselector.application.usecase.watchlist.PagedWatchlistItems;
 import com.imdbselector.application.usecase.watchlist.WatchlistItemView;
 import com.imdbselector.application.usecase.watchlist.WatchlistSummary;
@@ -20,6 +21,39 @@ public final class WatchlistDtos {
     public record VisibilityRequest(String visibility) {
     }
 
+    public record SkippedImportItemResponse(
+            String imdbId,
+            String title,
+            String rawType,
+            String reason
+    ) {
+        public static SkippedImportItemResponse from(WatchlistImportReport.SkippedImportItem item) {
+            return new SkippedImportItemResponse(
+                    item.imdbId(),
+                    item.title(),
+                    item.rawType(),
+                    item.reason().name()
+            );
+        }
+    }
+
+    public record WatchlistImportReportResponse(
+            int linkedCount,
+            int newlyCatalogedCount,
+            List<SkippedImportItemResponse> skippedItems
+    ) {
+        public static WatchlistImportReportResponse from(WatchlistImportReport report) {
+            if (report == null) {
+                return null;
+            }
+            return new WatchlistImportReportResponse(
+                    report.linkedCount(),
+                    report.newlyCatalogedCount(),
+                    report.skippedItems().stream().map(SkippedImportItemResponse::from).toList()
+            );
+        }
+    }
+
     public record WatchlistResponse(
             UUID id,
             String name,
@@ -29,9 +63,14 @@ public final class WatchlistDtos {
             String ownerName,
             String visibility,
             String shareCode,
-            boolean official
+            boolean official,
+            WatchlistImportReportResponse importReport
     ) {
         public static WatchlistResponse from(WatchlistSummary summary) {
+            return from(summary, null);
+        }
+
+        public static WatchlistResponse from(WatchlistSummary summary, WatchlistImportReport report) {
             return new WatchlistResponse(
                     summary.id().value(),
                     summary.name(),
@@ -41,7 +80,8 @@ public final class WatchlistDtos {
                     summary.ownerName(),
                     summary.visibility().name(),
                     summary.owned() ? summary.shareCode() : null,
-                    summary.official()
+                    summary.official(),
+                    WatchlistImportReportResponse.from(report)
             );
         }
     }

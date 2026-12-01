@@ -7,7 +7,7 @@ public sealed interface SelectionMode permits SelectionMode.Random, SelectionMod
     record Random() implements SelectionMode {
     }
 
-    record NotSeen(Set<ImdbId> seenMediaIds) implements SelectionMode {
+    record NotSeen(Set<MediaId> seenMediaIds) implements SelectionMode {
         public NotSeen {
             seenMediaIds = seenMediaIds == null ? Set.of() : Set.copyOf(seenMediaIds);
         }

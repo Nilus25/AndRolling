@@ -15,6 +15,7 @@ import com.imdbselector.domain.model.User;
 import com.imdbselector.domain.model.Watchlist;
 import com.imdbselector.domain.valueobject.FilterCriteria;
 import com.imdbselector.domain.valueobject.ImdbId;
+import com.imdbselector.domain.valueobject.MediaId;
 import com.imdbselector.domain.valueobject.WatchlistDiff;
 import com.imdbselector.domain.valueobject.WatchlistVisibility;
 import com.imdbselector.infrastructure.adapter.out.csv.OpenCsvWatchlistParser;
@@ -71,7 +72,8 @@ class WatchlistServiceTest {
         ListAccessibleWatchlistsUseCase listAccessible = new ListAccessibleWatchlistsUseCase(wlRepo, subRepo, userRepo);
 
         Watchlist created = importWatchlist.execute(owner.id(), "Classics", new ByteArrayInputStream(CSV_V1.getBytes(StandardCharsets.UTF_8)));
-        assertThat(created.mediaItemIds()).containsExactly(new ImdbId("tt0111161"));
+        MediaId shawshankId = mediaRepo.findByImdbId(new ImdbId("tt0111161")).orElseThrow().id();
+        assertThat(created.mediaItemIds()).containsExactly(shawshankId);
 
         assertThatThrownBy(() -> importWatchlist.execute(owner.id(), "Classics", new ByteArrayInputStream(CSV_V1.getBytes(StandardCharsets.UTF_8))))
                 .isInstanceOf(DuplicateResourceException.class);
@@ -80,7 +82,8 @@ class WatchlistServiceTest {
                 .isInstanceOf(ForbiddenException.class);
 
         Watchlist updated = updateWatchlist.execute(owner.id(), created.id(), new ByteArrayInputStream(CSV_V2.getBytes(StandardCharsets.UTF_8)));
-        assertThat(updated.mediaItemIds()).containsExactly(new ImdbId("tt0068646"));
+        MediaId godfatherId = mediaRepo.findByImdbId(new ImdbId("tt0068646")).orElseThrow().id();
+        assertThat(updated.mediaItemIds()).containsExactly(godfatherId);
 
         Watchlist shared = changeVisibility.execute(owner.id(), created.id(), WatchlistVisibility.SHARED);
         assertThat(shared.shareCode()).hasSize(24);
@@ -101,18 +104,18 @@ class WatchlistServiceTest {
         assertThat(listAccessible.execute(friend.id())).hasSize(1);
 
         WatchlistDiff diff = previewUpdate.execute(owner.id(), created.id(), new ByteArrayInputStream(CSV_V1.getBytes(StandardCharsets.UTF_8)));
-        assertThat(diff.added()).extracting(MediaItem::imdbId).containsExactly(new ImdbId("tt0111161"));
-        assertThat(diff.removed()).extracting(MediaItem::imdbId).containsExactly(new ImdbId("tt0068646"));
+        assertThat(diff.added()).extracting(MediaItem::id).containsExactly(shawshankId);
+        assertThat(diff.removed()).extracting(MediaItem::id).containsExactly(godfatherId);
 
         Watchlist selective = updateWatchlist.execute(
                 owner.id(),
                 created.id(),
                 new ByteArrayInputStream(CSV_V1.getBytes(StandardCharsets.UTF_8)),
                 Set.of(),
-                Set.of(new ImdbId("tt0068646")),
-                Set.of(new ImdbId("tt0111161"))
+                Set.of(godfatherId),
+                Set.of(shawshankId)
         );
-        assertThat(selective.mediaItemIds()).containsExactlyInAnyOrder(new ImdbId("tt0068646"), new ImdbId("tt0111161"));
-        assertThat(userRepo.findById(owner.id()).orElseThrow().seenMediaIds()).contains(new ImdbId("tt0111161"));
+        assertThat(selective.mediaItemIds()).containsExactlyInAnyOrder(godfatherId, shawshankId);
+        assertThat(userRepo.findById(owner.id()).orElseThrow().seenMediaIds()).contains(shawshankId);
     }
 }

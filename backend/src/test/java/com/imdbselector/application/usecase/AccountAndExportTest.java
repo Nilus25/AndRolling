@@ -10,6 +10,7 @@ import com.imdbselector.domain.model.User;
 import com.imdbselector.domain.model.Watchlist;
 import com.imdbselector.domain.valueobject.Genre;
 import com.imdbselector.domain.valueobject.ImdbId;
+import com.imdbselector.domain.valueobject.MediaId;
 import com.imdbselector.domain.valueobject.MediaType;
 import com.imdbselector.domain.valueobject.MetadataSource;
 import com.imdbselector.domain.valueobject.WatchlistVisibility;
@@ -76,21 +77,21 @@ class AccountAndExportTest {
         userRepo.save(nil);
         userRepo.save(friend);
 
-        MediaItem m1 = new MediaItem(new ImdbId("tt0111161"), "Shawshank", "Darabont",
+        MediaItem m1 = new MediaItem(MediaId.random(), new ImdbId("tt0111161"), "Shawshank", "Darabont",
                 null, null, MediaType.MOVIE, null, Set.of(Genre.DRAMA), MetadataSource.CSV);
-        MediaItem m2 = new MediaItem(new ImdbId("tt0468569"), "The Dark Knight", "Nolan",
+        MediaItem m2 = new MediaItem(MediaId.random(), new ImdbId("tt0468569"), "The Dark Knight", "Nolan",
                 null, null, MediaType.MOVIE, null, Set.of(Genre.ACTION), MetadataSource.CSV);
-        MediaItem m3 = new MediaItem(new ImdbId("tt1375666"), "Inception", "Nolan",
+        MediaItem m3 = new MediaItem(MediaId.random(), new ImdbId("tt1375666"), "Inception", "Nolan",
                 null, null, MediaType.MOVIE, null, Set.of(Genre.SCI_FI), MetadataSource.CSV);
-        mediaRepo.upsertAll(List.of(m1, m2, m3));
+        mediaRepo.upsertAuthoritative(List.of(m1, m2, m3));
 
-        nil.markAsSeen(m1.imdbId());
+        nil.markAsSeen(m1.id());
         userRepo.save(nil);
 
-        Watchlist owned = Watchlist.create(nil.id(), "My Favorites", List.of(m1.imdbId(), m2.imdbId()));
-        Watchlist friendShared = Watchlist.create(friend.id(), "Alex Picks", List.of(m3.imdbId()));
+        Watchlist owned = Watchlist.create(nil.id(), "My Favorites", List.of(m1.id(), m2.id()));
+        Watchlist friendShared = Watchlist.create(friend.id(), "Alex Picks", List.of(m3.id()));
         friendShared.changeVisibility(WatchlistVisibility.SHARED, "SHARE123", fixedClock.instant());
-        Watchlist friendPrivate = Watchlist.create(friend.id(), "Alex Private", List.of(m3.imdbId()));
+        Watchlist friendPrivate = Watchlist.create(friend.id(), "Alex Private", List.of(m3.id()));
         watchlistRepo.save(owned);
         watchlistRepo.save(friendShared);
         watchlistRepo.save(friendPrivate);

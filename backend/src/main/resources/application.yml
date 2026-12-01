@@ -27,3 +27,15 @@ rateLimit:
   maxTrackedKeys: ${RATE_LIMIT_MAX_TRACKED_KEYS:10000}
   authMaxRequests: ${RATE_LIMIT_AUTH_MAX_REQUESTS:10}
   authWindowSeconds: ${RATE_LIMIT_AUTH_WINDOW_SECONDS:60}
+
+catalog:
+  tmdbAccessToken: ${TMDB_ACCESS_TOKEN:}
+  tmdbBaseUrl: ${TMDB_BASE_URL:https://api.themoviedb.org/3}
+  omdbApiKey: ${OMDB_API_KEY:}
+  omdbBaseUrl: ${OMDB_BASE_URL:https://www.omdbapi.com}
+  enableOmdb: ${CATALOG_ENABLE_OMDB:false}
+  omdbDailyBudget: ${OMDB_DAILY_BUDGET:950}
+  syncEnabled: ${CATALOG_SYNC_ENABLED:false}
+  syncIntervalMinutes: ${CATALOG_SYNC_INTERVAL_MINUTES:60}
+  syncMaxItems: ${CATALOG_SYNC_MAX_ITEMS:50000}
+  discoveryMinVotes: ${CATALOG_DISCOVERY_MIN_VOTES:5}

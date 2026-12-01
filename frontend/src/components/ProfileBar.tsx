@@ -142,7 +142,7 @@ export function ProfileBar({
                   const safeHref = sanitizeExternalUrl(item.imdbUrl);
                   return safeHref ? (
                     <a
-                      key={item.imdbId}
+                      key={item.id}
                       href={safeHref}
                       target="_blank"
                       rel="noreferrer"
@@ -155,7 +155,7 @@ export function ProfileBar({
                     </a>
                   ) : (
                     <div
-                      key={item.imdbId}
+                      key={item.id}
                       className="flex items-center justify-between gap-2 rounded border border-[#39FF14]/25 bg-[#090118]/80 px-2 py-1 text-[11px] font-semibold text-green-100"
                     >
                       <span className="truncate">{item.title}</span>
@@ -204,7 +204,7 @@ export function ProfileBar({
             <button
               type="button"
               disabled={isPromptMarked}
-              onClick={() => handleMarkPromptSeen(lastGeneratedPrompt.imdbId)}
+              onClick={() => handleMarkPromptSeen(lastGeneratedPrompt.id)}
               className={`inline-flex flex-1 items-center justify-center gap-1 rounded border-2 px-2.5 py-1 font-bold transition ${
                 isPromptMarked
                   ? 'border-[#39FF14] bg-[#39FF14] font-extrabold text-[#090118]'

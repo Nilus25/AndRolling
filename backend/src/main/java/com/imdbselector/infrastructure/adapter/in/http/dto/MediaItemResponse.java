@@ -5,9 +5,12 @@ import com.imdbselector.domain.valueobject.Genre;
 
 import java.math.BigDecimal;
 import java.util.List;
+import java.util.UUID;
 
 public record MediaItemResponse(
+        UUID id,
         String imdbId,
+        Long tmdbId,
         String title,
         String originalTitle,
         String director,
@@ -15,13 +18,26 @@ public record MediaItemResponse(
         BigDecimal rating,
         Integer runtimeMinutes,
         Integer numVotes,
+        BigDecimal imdbRating,
+        Integer imdbVotes,
+        BigDecimal tmdbRating,
+        Integer tmdbVotes,
+        Integer rtCriticScore,
+        Integer metacriticScore,
+        String posterPath,
+        String originalLanguage,
+        String originCountry,
+        String rated,
+        String overview,
         String mediaType,
         String imdbUrl,
         List<String> genres
 ) {
     public static MediaItemResponse from(MediaItem item) {
         return new MediaItemResponse(
-                item.imdbId().value(),
+                item.id().value(),
+                item.imdbId() == null ? null : item.imdbId().value(),
+                item.tmdbId(),
                 item.title(),
                 item.originalTitle(),
                 item.director(),
@@ -29,6 +45,17 @@ public record MediaItemResponse(
                 item.rating() == null ? null : item.rating().value(),
                 item.runtimeMinutes(),
                 item.numVotes(),
+                item.imdbRating() == null ? null : item.imdbRating().value(),
+                item.imdbVotes(),
+                item.tmdbRating() == null ? null : item.tmdbRating().value(),
+                item.tmdbVotes(),
+                item.rtCriticScore(),
+                item.metacriticScore(),
+                item.posterPath(),
+                item.originalLanguage(),
+                item.originCountry(),
+                item.rated(),
+                item.overview(),
                 item.mediaType().label(),
                 item.imdbUrl(),
                 item.genres().stream().map(Genre::label).sorted().toList()

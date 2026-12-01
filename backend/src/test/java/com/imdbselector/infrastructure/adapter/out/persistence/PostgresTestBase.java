@@ -37,6 +37,6 @@ abstract class PostgresTestBase {
 
     @BeforeEach
     void cleanTables() {
-        dsl.execute("TRUNCATE TABLE watchlist_subscriptions, watchlist_items, user_seen_media, watchlists, users, media_item_genres, media_items RESTART IDENTITY CASCADE");
+        dsl.execute("TRUNCATE TABLE catalog_sync_state, watchlist_subscriptions, watchlist_items, user_seen_media, watchlists, users, media_item_genres, media_items RESTART IDENTITY CASCADE");
     }
 }

@@ -5,7 +5,7 @@ import com.imdbselector.application.port.out.UserRepository;
 import com.imdbselector.domain.exception.ResourceNotFoundException;
 import com.imdbselector.domain.model.MediaItem;
 import com.imdbselector.domain.model.User;
-import com.imdbselector.domain.valueobject.ImdbId;
+import com.imdbselector.domain.valueobject.MediaId;
 import com.imdbselector.domain.valueobject.UserId;
 
 import java.util.List;
@@ -25,12 +25,12 @@ public final class GetUserDetailsUseCase {
     public UserDetails execute(UserId userId) {
         User user = userRepository.findById(userId)
                 .orElseThrow(() -> new ResourceNotFoundException("User not found: " + userId.value()));
-        MediaItem lastGenerated = user.lastGeneratedImdbId() == null
+        MediaItem lastGenerated = user.lastGeneratedMediaId() == null
                 ? null
-                : mediaItemRepository.findById(user.lastGeneratedImdbId()).orElse(null);
+                : mediaItemRepository.findById(user.lastGeneratedMediaId()).orElse(null);
 
-        Map<ImdbId, MediaItem> byId = mediaItemRepository.findByIds(user.seenMediaIds()).stream()
-                .collect(Collectors.toMap(MediaItem::imdbId, item -> item, (a, b) -> a));
+        Map<MediaId, MediaItem> byId = mediaItemRepository.findByIds(user.seenMediaIds()).stream()
+                .collect(Collectors.toMap(MediaItem::id, item -> item, (a, b) -> a));
         List<MediaItem> seenItems = user.seenMediaIds().stream()
                 .map(byId::get)
                 .filter(Objects::nonNull)

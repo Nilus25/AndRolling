@@ -5,6 +5,7 @@ import com.imdbselector.domain.model.User;
 import com.imdbselector.domain.model.Watchlist;
 import com.imdbselector.domain.valueobject.Genre;
 import com.imdbselector.domain.valueobject.ImdbId;
+import com.imdbselector.domain.valueobject.MediaId;
 import com.imdbselector.domain.valueobject.MediaType;
 import com.imdbselector.domain.valueobject.MetadataSource;
 import org.junit.jupiter.api.Test;
@@ -34,6 +35,7 @@ class JooqTransactionManagerIntegrationTest extends PostgresTestBase {
         userRepo.save(owner);
 
         MediaItem item = new MediaItem(
+                MediaId.random(),
                 new ImdbId("tt0111161"),
                 "The Shawshank Redemption",
                 "Frank Darabont",
@@ -46,8 +48,8 @@ class JooqTransactionManagerIntegrationTest extends PostgresTestBase {
         );
 
         assertThatThrownBy(() -> txManager.inTransaction(() -> {
-            mediaRepo.upsertAll(List.of(item));
-            watchlistRepo.save(Watchlist.create(owner.id(), "Atomic List", List.of(item.imdbId()), clock.instant()));
+            mediaRepo.insertMissing(List.of(item));
+            watchlistRepo.save(Watchlist.create(owner.id(), "Atomic List", List.of(item.id()), clock.instant()));
             throw new IllegalStateException("Simulated failure after nested dsl.transaction");
         })).isInstanceOf(IllegalStateException.class);
 
@@ -67,6 +69,7 @@ class JooqTransactionManagerIntegrationTest extends PostgresTestBase {
         userRepo.save(owner);
 
         MediaItem item = new MediaItem(
+                MediaId.random(),
                 new ImdbId("tt0068646"),
                 "The Godfather",
                 "Francis Ford Coppola",
@@ -79,8 +82,8 @@ class JooqTransactionManagerIntegrationTest extends PostgresTestBase {
         );
 
         txManager.inTransaction(() -> {
-            mediaRepo.upsertAll(List.of(item));
-            watchlistRepo.save(Watchlist.create(owner.id(), "Committed List", List.of(item.imdbId()), clock.instant()));
+            mediaRepo.insertMissing(List.of(item));
+            watchlistRepo.save(Watchlist.create(owner.id(), "Committed List", List.of(item.id()), clock.instant()));
         });
 
         assertThat(dsl.fetchCount(MEDIA_ITEMS)).isEqualTo(1);

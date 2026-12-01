@@ -4,7 +4,7 @@ import com.imdbselector.application.port.out.TransactionPort;
 import com.imdbselector.application.port.out.UserRepository;
 import com.imdbselector.domain.exception.ResourceNotFoundException;
 import com.imdbselector.domain.model.User;
-import com.imdbselector.domain.valueobject.ImdbId;
+import com.imdbselector.domain.valueobject.MediaId;
 import com.imdbselector.domain.valueobject.UserId;
 
 import java.util.Objects;
@@ -18,12 +18,12 @@ public final class UnmarkMediaSeenUseCase {
         this.transactionPort = Objects.requireNonNull(transactionPort);
     }
 
-    public User execute(UserId userId, ImdbId imdbId) {
+    public User execute(UserId userId, MediaId mediaId) {
         return transactionPort.inTransaction(() -> {
             User user = userRepository.findById(userId)
                     .orElseThrow(() -> new ResourceNotFoundException("User not found: " + userId.value()));
-            userRepository.removeSeenMedia(userId, imdbId);
-            user.unmarkAsSeen(imdbId);
+            userRepository.removeSeenMedia(userId, mediaId);
+            user.unmarkAsSeen(mediaId);
             return user;
         });
     }

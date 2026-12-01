@@ -9,7 +9,7 @@ import com.imdbselector.domain.exception.ResourceNotFoundException;
 import com.imdbselector.domain.model.MediaItem;
 import com.imdbselector.domain.model.User;
 import com.imdbselector.domain.model.Watchlist;
-import com.imdbselector.domain.valueobject.ImdbId;
+import com.imdbselector.domain.valueobject.MediaId;
 import com.imdbselector.domain.valueobject.UserId;
 import com.imdbselector.domain.valueobject.WatchlistId;
 
@@ -54,13 +54,13 @@ public final class ExportUserDataUseCase {
                 .toList();
         Map<UserId, String> ownerNames = WatchlistAccess.ownerNamesMap(userRepository, subscribed);
 
-        Set<ImdbId> allMediaIds = new LinkedHashSet<>(user.seenMediaIds());
+        Set<MediaId> allMediaIds = new LinkedHashSet<>(user.seenMediaIds());
         for (Watchlist watchlist : owned) {
             allMediaIds.addAll(watchlist.mediaItemIds());
         }
 
-        Map<ImdbId, MediaItem> mediaById = mediaItemRepository.findByIds(allMediaIds).stream()
-                .collect(Collectors.toMap(MediaItem::imdbId, item -> item, (a, b) -> a));
+        Map<MediaId, MediaItem> mediaById = mediaItemRepository.findByIds(allMediaIds).stream()
+                .collect(Collectors.toMap(MediaItem::id, item -> item, (a, b) -> a));
 
         List<MediaItem> seenMovies = user.seenMediaIds().stream()
                 .map(mediaById::get)

@@ -1,6 +1,7 @@
 import type {
   AdminOverviewResponse,
   AdminUserResponse,
+  CatalogSyncReportResponse,
   FilterMetadata,
   FilterState,
   PagedWatchlistItemsResponse,
@@ -101,8 +102,8 @@ export interface ApiClient {
   updatePreferences(queryFlavor: QueryFlavor): Promise<UserResponse>;
   changePassword(currentPassword: string, newPassword: string): Promise<void>;
   fetchUserExport(signal?: AbortSignal): Promise<{ blob: Blob; filename: string }>;
-  markSeen(imdbId: string): Promise<UserResponse>;
-  unmarkSeen(imdbId: string): Promise<UserResponse>;
+  markSeen(mediaId: string): Promise<UserResponse>;
+  unmarkSeen(mediaId: string): Promise<UserResponse>;
   listWatchlists(signal?: AbortSignal): Promise<WatchlistResponse[]>;
   listPublicWatchlists(signal?: AbortSignal, officialOnly?: boolean): Promise<WatchlistResponse[]>;
   importWatchlist(name: string, file: File): Promise<WatchlistResponse>;
@@ -152,6 +153,7 @@ export interface ApiClient {
   renameOfficialWatchlist(watchlistId: string, name: string): Promise<WatchlistResponse>;
   deleteOfficialWatchlist(watchlistId: string): Promise<void>;
   reseedOfficialWatchlists(): Promise<WatchlistResponse[]>;
+  triggerCatalogSync(): Promise<CatalogSyncReportResponse>;
 }
 
 export const api: ApiClient = {
@@ -204,11 +206,11 @@ export const api: ApiClient = {
     return { blob, filename };
   },
 
-  markSeen: (imdbId) =>
-    request<UserResponse>(`/api/users/me/seen/${encodeURIComponent(imdbId)}`, { method: 'POST' }),
+  markSeen: (mediaId) =>
+    request<UserResponse>(`/api/users/me/seen/${encodeURIComponent(mediaId)}`, { method: 'POST' }),
 
-  unmarkSeen: (imdbId) =>
-    request<UserResponse>(`/api/users/me/seen/${encodeURIComponent(imdbId)}`, { method: 'DELETE' }),
+  unmarkSeen: (mediaId) =>
+    request<UserResponse>(`/api/users/me/seen/${encodeURIComponent(mediaId)}`, { method: 'DELETE' }),
 
   listWatchlists: (signal) => request<WatchlistResponse[]>('/api/watchlists', { signal }),
 
@@ -418,4 +420,7 @@ export const api: ApiClient = {
 
   reseedOfficialWatchlists: () =>
     request<WatchlistResponse[]>('/api/admin/official-watchlists/reseed', { method: 'POST' }),
+
+  triggerCatalogSync: () =>
+    request<CatalogSyncReportResponse>('/api/admin/catalog/sync', { method: 'POST' }),
 };
