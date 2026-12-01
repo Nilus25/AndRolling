@@ -8,6 +8,7 @@ import com.imdbselector.domain.model.MediaItem;
 import com.imdbselector.domain.model.User;
 import com.imdbselector.domain.valueobject.Genre;
 import com.imdbselector.domain.valueobject.ImdbId;
+import com.imdbselector.domain.valueobject.MediaId;
 import com.imdbselector.domain.valueobject.MediaType;
 import com.imdbselector.domain.valueobject.MetadataSource;
 import com.imdbselector.domain.valueobject.UserId;
@@ -31,9 +32,9 @@ class UserServiceTest {
     @Test
     void surfacesUnseenLastGeneratedPromptUntilMarkedAsSeen() {
         InMemoryMediaItemRepository mediaRepo = new InMemoryMediaItemRepository();
-        MediaItem item = new MediaItem(new ImdbId("tt0111161"), "Shawshank", "Darabont",
+        MediaItem item = new MediaItem(MediaId.random(), new ImdbId("tt0111161"), "Shawshank", "Darabont",
                 null, null, MediaType.MOVIE, null, Set.of(Genre.DRAMA), MetadataSource.CSV);
-        mediaRepo.upsertAll(List.of(item));
+        mediaRepo.upsertAuthoritative(List.of(item));
 
         InMemoryUserRepository userRepo = new InMemoryUserRepository();
         GetUserDetailsUseCase getDetails = new GetUserDetailsUseCase(userRepo, mediaRepo);
@@ -41,12 +42,12 @@ class UserServiceTest {
                 userRepo, mediaRepo, new NoopTransactionPort(), Clock.systemUTC());
 
         User user = User.create("Nil");
-        user.recordGenerated(item.imdbId(), Instant.now());
+        user.recordGenerated(item.id(), Instant.now());
         userRepo.save(user);
 
         assertThat(getDetails.execute(user.id()).unseenLastGeneratedPrompt()).contains(item);
 
-        markSeen.execute(user.id(), item.imdbId());
+        markSeen.execute(user.id(), item.id());
         assertThat(getDetails.execute(user.id()).unseenLastGeneratedPrompt()).isEmpty();
     }
 
@@ -59,7 +60,7 @@ class UserServiceTest {
 
         MarkMediaSeenUseCase markSeen = new MarkMediaSeenUseCase(
                 userRepo, mediaRepo, new NoopTransactionPort(), Clock.systemUTC());
-        assertThatThrownBy(() -> markSeen.execute(user.id(), new ImdbId("tt9999999")))
+        assertThatThrownBy(() -> markSeen.execute(user.id(), MediaId.random()))
                 .isInstanceOf(ResourceNotFoundException.class);
 
         DeleteUserUseCase deleteUser = new DeleteUserUseCase(

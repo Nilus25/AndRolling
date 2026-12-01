@@ -5,11 +5,12 @@ import com.imdbselector.application.port.out.MediaItemRepository;
 import com.imdbselector.application.port.out.TransactionPort;
 import com.imdbselector.application.port.out.UserRepository;
 import com.imdbselector.application.port.out.WatchlistRepository;
+import com.imdbselector.application.usecase.catalog.CatalogMediaResolution;
 import com.imdbselector.domain.exception.DuplicateResourceException;
 import com.imdbselector.domain.model.MediaItem;
 import com.imdbselector.domain.model.User;
 import com.imdbselector.domain.model.Watchlist;
-import com.imdbselector.domain.valueobject.ImdbId;
+import com.imdbselector.domain.valueobject.MediaId;
 import com.imdbselector.domain.valueobject.UserId;
 
 import java.io.InputStream;
@@ -50,7 +51,6 @@ public final class CreateOfficialWatchlistUseCase {
         }
         String normalizedName = name.trim();
         List<MediaItem> parsed = csvParser.parse(csvStream);
-        List<ImdbId> orderedIds = new ArrayList<>(new LinkedHashSet<>(parsed.stream().map(MediaItem::imdbId).toList()));
 
         return transactionPort.inTransaction(() -> {
             AdminAuthorization.requireAdmin(userRepository, actorId);
@@ -59,7 +59,8 @@ public final class CreateOfficialWatchlistUseCase {
             if (watchlistRepository.findByOwnerAndName(curator.id(), normalizedName).isPresent()) {
                 throw new DuplicateResourceException("Official watchlist already exists: " + normalizedName);
             }
-            mediaItemRepository.upsertAll(parsed);
+            List<MediaItem> resolved = CatalogMediaResolution.resolveAndInsertMissing(mediaItemRepository, parsed);
+            List<MediaId> orderedIds = new ArrayList<>(new LinkedHashSet<>(resolved.stream().map(MediaItem::id).toList()));
             Watchlist official = Watchlist.createOfficial(curator.id(), normalizedName, orderedIds, now);
             return watchlistRepository.save(official);
         });

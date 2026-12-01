@@ -5,7 +5,7 @@ import com.imdbselector.application.port.out.TransactionPort;
 import com.imdbselector.application.port.out.UserRepository;
 import com.imdbselector.domain.exception.ResourceNotFoundException;
 import com.imdbselector.domain.model.User;
-import com.imdbselector.domain.valueobject.ImdbId;
+import com.imdbselector.domain.valueobject.MediaId;
 import com.imdbselector.domain.valueobject.UserId;
 
 import java.time.Clock;
@@ -29,14 +29,14 @@ public final class MarkMediaSeenUseCase {
         this.clock = Objects.requireNonNull(clock);
     }
 
-    public User execute(UserId userId, ImdbId imdbId) {
+    public User execute(UserId userId, MediaId mediaId) {
         return transactionPort.inTransaction(() -> {
             User user = userRepository.findById(userId)
                     .orElseThrow(() -> new ResourceNotFoundException("User not found: " + userId.value()));
-            mediaItemRepository.findById(imdbId)
-                    .orElseThrow(() -> new ResourceNotFoundException("Media item not found: " + imdbId.value()));
-            userRepository.addSeenMedia(userId, imdbId, clock.instant());
-            user.markAsSeen(imdbId);
+            mediaItemRepository.findById(mediaId)
+                    .orElseThrow(() -> new ResourceNotFoundException("Media item not found: " + mediaId.value()));
+            userRepository.addSeenMedia(userId, mediaId, clock.instant());
+            user.markAsSeen(mediaId);
             return user;
         });
     }

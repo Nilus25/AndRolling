@@ -8,7 +8,7 @@ import com.imdbselector.domain.model.MediaItem;
 import com.imdbselector.domain.model.User;
 import com.imdbselector.domain.model.Watchlist;
 import com.imdbselector.domain.valueobject.FilterCriteria;
-import com.imdbselector.domain.valueobject.ImdbId;
+import com.imdbselector.domain.valueobject.MediaId;
 import com.imdbselector.domain.valueobject.SortBy;
 import com.imdbselector.domain.valueobject.SortDirection;
 import com.imdbselector.domain.valueobject.UserId;
@@ -53,7 +53,7 @@ public final class GetWatchlistItemsUseCase {
         Watchlist watchlist = WatchlistAccess.findViewableOrThrow(
                 watchlistRepository, subscriptionRepository, actorId, watchlistId);
         List<MediaItem> items = mediaItemRepository.findByIds(watchlist.mediaItemIds());
-        Set<ImdbId> seenIds = actorId == null
+        Set<MediaId> seenIds = actorId == null
                 ? Set.of()
                 : userRepository.findById(actorId)
                         .map(User::seenMediaIds)
@@ -62,8 +62,8 @@ public final class GetWatchlistItemsUseCase {
         List<MediaItem> filtered = Watchlist.filterItems(items, criteria, seenIds);
 
         List<WatchlistItemView> views = filtered.stream()
-                .filter(item -> criteria == null || !criteria.excludeSeen() || !seenIds.contains(item.imdbId()))
-                .map(item -> new WatchlistItemView(item, seenIds.contains(item.imdbId())))
+                .filter(item -> criteria == null || !criteria.excludeSeen() || !seenIds.contains(item.id()))
+                .map(item -> new WatchlistItemView(item, seenIds.contains(item.id())))
                 .toList();
 
         return WatchlistItemSorter.sort(views, sortBy, sortDirection);

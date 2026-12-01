@@ -3,12 +3,14 @@ package com.imdbselector.domain.model;
 import com.imdbselector.domain.valueobject.FilterCriteria;
 import com.imdbselector.domain.valueobject.Genre;
 import com.imdbselector.domain.valueobject.ImdbId;
+import com.imdbselector.domain.valueobject.MediaId;
 import com.imdbselector.domain.valueobject.MediaType;
 import com.imdbselector.domain.valueobject.MetadataSource;
 import com.imdbselector.domain.valueobject.Rating;
 import com.imdbselector.domain.valueobject.ReleaseYear;
 
 import java.net.URI;
+import java.time.Instant;
 import java.util.Collections;
 import java.util.EnumSet;
 import java.util.Locale;
@@ -16,36 +18,65 @@ import java.util.Objects;
 import java.util.Set;
 
 public record MediaItem(
+        MediaId id,
         ImdbId imdbId,
+        Long tmdbId,
         String title,
         String originalTitle,
         String director,
         ReleaseYear releaseYear,
-        Rating rating,
+        Rating imdbRating,
+        Integer imdbVotes,
+        Rating tmdbRating,
+        Integer tmdbVotes,
+        Integer rtCriticScore,
+        Integer metacriticScore,
         Integer runtimeMinutes,
-        Integer numVotes,
         MediaType mediaType,
+        String posterPath,
+        String originalLanguage,
+        String overview,
         String imdbUrl,
         Set<Genre> genres,
-        MetadataSource source
+        MetadataSource source,
+        Instant omdbEnrichedAt
 ) {
+    public static final int MAX_TITLE_LENGTH = 512;
+    public static final int MAX_DIRECTOR_LENGTH = 1000;
+    public static final int MAX_RUNTIME_MINUTES = 5_000;
+    public static final int MAX_VOTES = 100_000_000;
+    public static final int MAX_POSTER_PATH_LENGTH = 128;
+    public static final int MAX_LANGUAGE_LENGTH = 16;
+    public static final int MAX_OVERVIEW_LENGTH = 10_000;
+
     public MediaItem {
-        Objects.requireNonNull(imdbId, "imdbId must not be null");
+        Objects.requireNonNull(id, "id must not be null");
+        Objects.requireNonNull(mediaType, "mediaType must not be null");
+        if (tmdbId != null && tmdbId <= 0) {
+            throw new IllegalArgumentException("tmdbId must be positive");
+        }
         if (title == null || title.isBlank()) {
             throw new IllegalArgumentException("title must not be blank");
         }
-        if (runtimeMinutes != null && runtimeMinutes < 0) {
-            throw new IllegalArgumentException("runtimeMinutes must be >= 0");
-        }
-        if (numVotes != null && numVotes < 0) {
-            throw new IllegalArgumentException("numVotes must be >= 0");
-        }
         title = title.trim();
-        originalTitle = (originalTitle == null || originalTitle.isBlank()) ? null : originalTitle.trim();
+        if (title.length() > MAX_TITLE_LENGTH) {
+            throw new IllegalArgumentException("title exceeds max length " + MAX_TITLE_LENGTH);
+        }
+        originalTitle = trimOrNull(originalTitle, MAX_TITLE_LENGTH, "originalTitle");
         director = director == null ? "" : director.trim();
-        mediaType = mediaType == null ? MediaType.OTHER : mediaType;
-        imdbUrl = imdbUrl == null || imdbUrl.isBlank()
-                ? "https://www.imdb.com/title/" + imdbId.value() + "/"
+        if (director.length() > MAX_DIRECTOR_LENGTH) {
+            throw new IllegalArgumentException("director exceeds max length " + MAX_DIRECTOR_LENGTH);
+        }
+        validateRange(runtimeMinutes, 0, MAX_RUNTIME_MINUTES, "runtimeMinutes");
+        validateRange(imdbVotes, 0, MAX_VOTES, "imdbVotes");
+        validateRange(tmdbVotes, 0, MAX_VOTES, "tmdbVotes");
+        validateRange(rtCriticScore, 0, 100, "rtCriticScore");
+        validateRange(metacriticScore, 0, 100, "metacriticScore");
+        posterPath = trimOrNull(posterPath, MAX_POSTER_PATH_LENGTH, "posterPath");
+        originalLanguage = trimOrNull(originalLanguage, MAX_LANGUAGE_LENGTH, "originalLanguage");
+        overview = trimOrNull(overview, MAX_OVERVIEW_LENGTH, "overview");
+        imdbUrl = (imdbUrl == null || imdbUrl.isBlank())
+                ? (imdbId != null ? "https://www.imdb.com/title/" + imdbId.value() + "/" : null)
                 : validateImdbUrl(imdbUrl.trim());
         genres = (genres == null || genres.isEmpty())
                 ? Set.of()
@@ -54,6 +85,48 @@ public record MediaItem(
     }
 
     public MediaItem(
+            MediaId id,
+            ImdbId imdbId,
+            String title,
+            String originalTitle,
+            String director,
+            ReleaseYear releaseYear,
+            Rating rating,
+            Integer runtimeMinutes,
+            Integer numVotes,
+            MediaType mediaType,
+            String imdbUrl,
+            Set<Genre> genres,
+            MetadataSource source
+    ) {
+        this(
+                id,
+                imdbId,
+                null,
+                title,
+                originalTitle,
+                director,
+                releaseYear,
+                rating,
+                numVotes,
+                null,
+                null,
+                null,
+                null,
+                runtimeMinutes,
+                mediaType,
+                null,
+                null,
+                null,
+                imdbUrl,
+                genres,
+                source,
+                null
+        );
+    }
+
+    public MediaItem(
+            MediaId id,
             ImdbId imdbId,
             String title,
             String director,
@@ -64,7 +137,29 @@ public record MediaItem(
             Set<Genre> genres,
             MetadataSource source
     ) {
-        this(imdbId, title, null, director, releaseYear, rating, null, null, mediaType, imdbUrl, genres, source);
+        this(
+                id,
+                imdbId,
+                title,
+                null,
+                director,
+                releaseYear,
+                rating,
+                null,
+                null,
+                mediaType,
+                imdbUrl,
+                genres,
+                source
+        );
+    }
+
+    public Rating rating() {
+        return imdbRating != null ? imdbRating : tmdbRating;
+    }
+
+    public Integer numVotes() {
+        return imdbVotes != null ? imdbVotes : tmdbVotes;
     }
 
     public boolean matches(FilterCriteria criteria) {
@@ -88,13 +183,14 @@ public record MediaItem(
         if (criteria.minRating() == null && criteria.maxRating() == null) {
             return true;
         }
-        if (rating == null) {
+        Rating effectiveRating = rating();
+        if (effectiveRating == null) {
             return false;
         }
-        if (criteria.minRating() != null && rating.compareTo(criteria.minRating()) < 0) {
+        if (criteria.minRating() != null && effectiveRating.compareTo(criteria.minRating()) < 0) {
             return false;
         }
-        return criteria.maxRating() == null || rating.compareTo(criteria.maxRating()) <= 0;
+        return criteria.maxRating() == null || effectiveRating.compareTo(criteria.maxRating()) <= 0;
     }
 
     private boolean matchesYear(FilterCriteria criteria) {
@@ -127,13 +223,14 @@ public record MediaItem(
         if (criteria.minVotes() == null && criteria.maxVotes() == null) {
             return true;
         }
-        if (numVotes == null) {
+        Integer effectiveVotes = numVotes();
+        if (effectiveVotes == null) {
             return false;
         }
-        if (criteria.minVotes() != null && numVotes < criteria.minVotes()) {
+        if (criteria.minVotes() != null && effectiveVotes < criteria.minVotes()) {
             return false;
         }
-        return criteria.maxVotes() == null || numVotes <= criteria.maxVotes();
+        return criteria.maxVotes() == null || effectiveVotes <= criteria.maxVotes();
     }
 
     private boolean matchesGenres(FilterCriteria criteria) {
@@ -168,6 +265,23 @@ public record MediaItem(
 
     private boolean matchesQuery(FilterCriteria criteria, boolean seen) {
         return criteria.compiledQuery() == null || criteria.compiledQuery().evaluate(this, seen);
+    }
+
+    private static String trimOrNull(String raw, int maxLength, String fieldName) {
+        if (raw == null || raw.isBlank()) {
+            return null;
+        }
+        String trimmed = raw.trim();
+        if (trimmed.length() > maxLength) {
+            throw new IllegalArgumentException(fieldName + " exceeds max length " + maxLength);
+        }
+        return trimmed;
+    }
+
+    private static void validateRange(Integer value, int min, int max, String fieldName) {
+        if (value != null && (value < min || value > max)) {
+            throw new IllegalArgumentException(fieldName + " must be between " + min + " and " + max);
+        }
     }
 
     private static String validateImdbUrl(String candidate) {

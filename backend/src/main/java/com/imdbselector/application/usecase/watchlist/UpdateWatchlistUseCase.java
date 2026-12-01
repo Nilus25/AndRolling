@@ -5,10 +5,11 @@ import com.imdbselector.application.port.out.MediaItemRepository;
 import com.imdbselector.application.port.out.TransactionPort;
 import com.imdbselector.application.port.out.UserRepository;
 import com.imdbselector.application.port.out.WatchlistRepository;
+import com.imdbselector.application.usecase.catalog.CatalogMediaResolution;
 import com.imdbselector.domain.exception.ResourceNotFoundException;
 import com.imdbselector.domain.model.MediaItem;
 import com.imdbselector.domain.model.Watchlist;
-import com.imdbselector.domain.valueobject.ImdbId;
+import com.imdbselector.domain.valueobject.MediaId;
 import com.imdbselector.domain.valueobject.UserId;
 import com.imdbselector.domain.valueobject.WatchlistId;
 
@@ -53,31 +54,31 @@ public final class UpdateWatchlistUseCase {
             UserId actorId,
             WatchlistId watchlistId,
             InputStream csvStream,
-            Set<ImdbId> excludeAddedIds,
-            Set<ImdbId> keepRemovedIds,
-            Set<ImdbId> markSeenIds
+            Set<MediaId> excludeAddedIds,
+            Set<MediaId> keepRemovedIds,
+            Set<MediaId> markSeenIds
     ) {
         List<MediaItem> parsed = csvParser.parse(csvStream);
-        Set<ImdbId> incomingIds = new LinkedHashSet<>(parsed.stream().map(MediaItem::imdbId).toList());
-        Set<ImdbId> safeExclude = excludeAddedIds == null ? Set.of() : excludeAddedIds;
-        Set<ImdbId> safeKeep = keepRemovedIds == null ? Set.of() : keepRemovedIds;
-        Set<ImdbId> safeMarkSeen = markSeenIds == null ? Set.of() : markSeenIds;
+        Set<MediaId> safeExclude = excludeAddedIds == null ? Set.of() : excludeAddedIds;
+        Set<MediaId> safeKeep = keepRemovedIds == null ? Set.of() : keepRemovedIds;
+        Set<MediaId> safeMarkSeen = markSeenIds == null ? Set.of() : markSeenIds;
 
         return transactionPort.inTransaction(() -> {
             Watchlist watchlist = WatchlistAccess.findOwnedOrThrow(watchlistRepository, actorId, watchlistId);
-            Set<ImdbId> currentIds = new LinkedHashSet<>(watchlist.mediaItemIds());
+            List<MediaItem> resolved = CatalogMediaResolution.resolveAndInsertMissing(mediaItemRepository, parsed);
+            Set<MediaId> incomingIds = new LinkedHashSet<>(resolved.stream().map(MediaItem::id).toList());
+            Set<MediaId> currentIds = new LinkedHashSet<>(watchlist.mediaItemIds());
 
-            List<ImdbId> finalIds = mergeIds(watchlist.mediaItemIds(), currentIds, incomingIds, safeExclude, safeKeep);
+            List<MediaId> finalIds = mergeIds(watchlist.mediaItemIds(), currentIds, incomingIds, safeExclude, safeKeep);
             Instant now = clock.instant();
 
-            mediaItemRepository.upsertAll(parsed);
             watchlist.replaceItems(finalIds, now);
             Watchlist saved = watchlistRepository.save(watchlist);
 
             if (!safeMarkSeen.isEmpty()) {
                 userRepository.findById(actorId)
                         .orElseThrow(() -> new ResourceNotFoundException("User not found: " + actorId.value()));
-                for (ImdbId seenId : safeMarkSeen) {
+                for (MediaId seenId : safeMarkSeen) {
                     if (incomingIds.contains(seenId) || currentIds.contains(seenId)) {
                         userRepository.addSeenMedia(actorId, seenId, now);
                     }
@@ -88,20 +89,20 @@ public final class UpdateWatchlistUseCase {
         });
     }
 
-    public static List<ImdbId> mergeIds(
-            List<ImdbId> currentOrder,
-            Set<ImdbId> currentIds,
-            Set<ImdbId> incomingIds,
-            Set<ImdbId> excludeAddedIds,
-            Set<ImdbId> keepRemovedIds
+    public static List<MediaId> mergeIds(
+            List<MediaId> currentOrder,
+            Set<MediaId> currentIds,
+            Set<MediaId> incomingIds,
+            Set<MediaId> excludeAddedIds,
+            Set<MediaId> keepRemovedIds
     ) {
-        List<ImdbId> finalIds = new ArrayList<>();
-        for (ImdbId existingId : currentOrder) {
+        List<MediaId> finalIds = new ArrayList<>();
+        for (MediaId existingId : currentOrder) {
             if (incomingIds.contains(existingId) || keepRemovedIds.contains(existingId)) {
                 finalIds.add(existingId);
             }
         }
-        for (ImdbId incomingId : incomingIds) {
+        for (MediaId incomingId : incomingIds) {
             if (!currentIds.contains(incomingId) && !excludeAddedIds.contains(incomingId)) {
                 finalIds.add(incomingId);
             }

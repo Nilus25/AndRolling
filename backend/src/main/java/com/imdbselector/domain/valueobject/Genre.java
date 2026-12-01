@@ -1,6 +1,7 @@
 package com.imdbselector.domain.valueobject;
 
 import java.util.Arrays;
+import java.util.Optional;
 
 public enum Genre {
     ACTION("Action"),
@@ -29,8 +30,7 @@ public enum Genre {
     TALK_SHOW("Talk-Show"),
     THRILLER("Thriller"),
     WAR("War"),
-    WESTERN("Western"),
-    OTHER("Other");
+    WESTERN("Western");
 
     private final String label;
 
@@ -42,14 +42,18 @@ public enum Genre {
         return label;
     }
 
-    public static Genre fromLabel(String raw) {
+    public static Optional<Genre> tryFromLabel(String raw) {
         if (raw == null || raw.isBlank()) {
-            return OTHER;
+            return Optional.empty();
         }
         String normalized = raw.trim();
         return Arrays.stream(values())
                 .filter(g -> g.label.equalsIgnoreCase(normalized) || g.name().equalsIgnoreCase(normalized))
-                .findFirst()
-                .orElse(OTHER);
+                .findFirst();
+    }
+
+    public static Genre fromLabel(String raw) {
+        return tryFromLabel(raw)
+                .orElseThrow(() -> new IllegalArgumentException("Unsupported genre: " + raw));
     }
 }

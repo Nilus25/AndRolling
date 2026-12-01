@@ -6,6 +6,7 @@ import com.imdbselector.domain.model.Watchlist;
 import com.imdbselector.domain.valueobject.FilterCriteria;
 import com.imdbselector.domain.valueobject.Genre;
 import com.imdbselector.domain.valueobject.ImdbId;
+import com.imdbselector.domain.valueobject.MediaId;
 import com.imdbselector.domain.valueobject.MediaType;
 import com.imdbselector.domain.valueobject.MetadataSource;
 import com.imdbselector.domain.valueobject.Rating;
@@ -21,6 +22,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 class QueryParserAndEvaluatorTest {
 
     private final MediaItem horrorDramaMovie = new MediaItem(
+            MediaId.random(),
             new ImdbId("tt0081505"),
             "The Shining",
             "The Shining",
@@ -36,6 +38,7 @@ class QueryParserAndEvaluatorTest {
     );
 
     private final MediaItem horrorDramaRomanceMovie = new MediaItem(
+            MediaId.random(),
             new ImdbId("tt0103874"),
             "Dracula",
             "Bram Stoker's Dracula",
@@ -51,6 +54,7 @@ class QueryParserAndEvaluatorTest {
     );
 
     private final MediaItem tvSeries = new MediaItem(
+            MediaId.random(),
             new ImdbId("tt5753856"),
             "Dark",
             "Dark",
@@ -66,6 +70,7 @@ class QueryParserAndEvaluatorTest {
     );
 
     private final MediaItem foreignClassic = new MediaItem(
+            MediaId.random(),
             new ImdbId("tt0060196"),
             "The Good, the Bad and the Ugly",
             "Il buono, il brutto, il cattivo",
@@ -81,6 +86,7 @@ class QueryParserAndEvaluatorTest {
     );
 
     private final MediaItem missingMetadataShort = new MediaItem(
+            MediaId.random(),
             new ImdbId("tt9999999"),
             "Mystery Reel",
             null,
@@ -149,7 +155,7 @@ class QueryParserAndEvaluatorTest {
     @Test
     void supportsSeenAndUnseenPredicatesInQuery() {
         QueryExpression expr = QueryParser.parse("Movie AND unseen");
-        Set<ImdbId> seenIds = Set.of(horrorDramaMovie.imdbId());
+        Set<MediaId> seenIds = Set.of(horrorDramaMovie.id());
 
         List<MediaItem> result = Watchlist.filterItems(
                 List.of(horrorDramaMovie, foreignClassic, tvSeries),

@@ -10,6 +10,7 @@ import com.imdbselector.domain.model.User;
 import com.imdbselector.domain.model.Watchlist;
 import com.imdbselector.domain.valueobject.Genre;
 import com.imdbselector.domain.valueobject.ImdbId;
+import com.imdbselector.domain.valueobject.MediaId;
 import com.imdbselector.domain.valueobject.MediaType;
 import com.imdbselector.domain.valueobject.MetadataSource;
 import com.imdbselector.domain.valueobject.QueryFlavor;
@@ -128,7 +129,7 @@ class AdminUseCasesTest {
         assertThat(updated.tokenVersion()).isEqualTo(1);
 
         MediaItem item = new MediaItem(
-                new ImdbId("tt0111161"), "The Shawshank Redemption", null, "Frank Darabont",
+                MediaId.random(), new ImdbId("tt0111161"), "The Shawshank Redemption", null, "Frank Darabont",
                 new ReleaseYear(1994), new Rating(new BigDecimal("9.3")), 142, 2900000,
                 MediaType.MOVIE, "https://www.imdb.com/title/tt0111161/",
                 Set.of(Genre.fromLabel("Drama")), MetadataSource.CSV

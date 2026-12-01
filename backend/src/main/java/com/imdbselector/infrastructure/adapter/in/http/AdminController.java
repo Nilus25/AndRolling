@@ -15,7 +15,7 @@ import com.imdbselector.application.usecase.admin.UpdateUserRoleAdminUseCase;
 import com.imdbselector.application.usecase.watchlist.SeedOfficialWatchlistsUseCase;
 import com.imdbselector.application.usecase.watchlist.WatchlistSummary;
 import com.imdbselector.domain.model.Watchlist;
-import com.imdbselector.domain.valueobject.ImdbId;
+import com.imdbselector.domain.valueobject.MediaId;
 import com.imdbselector.domain.valueobject.UserId;
 import com.imdbselector.domain.valueobject.UserRole;
 import com.imdbselector.domain.valueobject.WatchlistDiff;
@@ -171,8 +171,8 @@ public final class AdminController {
             UserId actorId = authContext.requireAuthenticatedUser(ctx);
             WatchlistId watchlistId = WatchlistId.fromString(ctx.pathParam("watchlistId"));
             UploadedFile file = requireBoundedCsv(ctx);
-            Set<ImdbId> excludeAddedIds = FilterCriteriaParser.parseImdbIdSet(ctx.formParam("excludeAddedIds"));
-            Set<ImdbId> keepRemovedIds = FilterCriteriaParser.parseImdbIdSet(ctx.formParam("keepRemovedIds"));
+            Set<MediaId> excludeAddedIds = FilterCriteriaParser.parseMediaIdSet(ctx.formParam("excludeAddedIds"));
+            Set<MediaId> keepRemovedIds = FilterCriteriaParser.parseMediaIdSet(ctx.formParam("keepRemovedIds"));
             try (InputStream is = file.content()) {
                 Watchlist updated = updateOfficialWatchlist.execute(
                         actorId, watchlistId, is, excludeAddedIds, keepRemovedIds);

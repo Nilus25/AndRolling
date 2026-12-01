@@ -5,6 +5,7 @@ import com.imdbselector.domain.exception.InvalidCsvException;
 import com.imdbselector.domain.model.MediaItem;
 import com.imdbselector.domain.valueobject.Genre;
 import com.imdbselector.domain.valueobject.ImdbId;
+import com.imdbselector.domain.valueobject.MediaId;
 import com.imdbselector.domain.valueobject.MediaType;
 import com.imdbselector.domain.valueobject.MetadataSource;
 import com.imdbselector.domain.valueobject.Rating;
@@ -20,6 +21,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
 
@@ -47,17 +49,21 @@ public final class OpenCsvWatchlistParser implements CsvWatchlistParserPort {
                     continue;
                 }
                 ImdbId imdbId = new ImdbId(rawId);
+                Optional<MediaType> mediaTypeOpt = MediaType.tryFromLabel(firstPresent(row, "Title Type", "Type"));
+                if (mediaTypeOpt.isEmpty()) {
+                    continue;
+                }
                 String originalTitle = blankToNull(firstPresent(row, "Original Title", "original_title"));
                 String director = nullToEmpty(firstPresent(row, "Directors", "Director"));
                 ReleaseYear year = parseYear(firstPresent(row, "Year"));
                 Rating rating = parseRating(firstPresent(row, "IMDb Rating", "Rating"));
                 Integer runtimeMinutes = parseNonNegativeInt(firstPresent(row, "Runtime (mins)", "Runtime"));
                 Integer numVotes = parseNonNegativeInt(firstPresent(row, "Num Votes", "Votes"));
-                MediaType mediaType = MediaType.fromLabel(firstPresent(row, "Title Type", "Type"));
                 String url = firstPresent(row, "URL", "url");
                 Set<Genre> genres = parseGenres(firstPresent(row, "Genres", "Genre"));
 
                 items.add(new MediaItem(
+                        MediaId.random(),
                         imdbId,
                         rawTitle,
                         originalTitle,
@@ -66,7 +72,7 @@ public final class OpenCsvWatchlistParser implements CsvWatchlistParserPort {
                         rating,
                         runtimeMinutes,
                         numVotes,
-                        mediaType,
+                        mediaTypeOpt.get(),
                         url,
                         genres,
                         MetadataSource.CSV
@@ -152,7 +158,8 @@ public final class OpenCsvWatchlistParser implements CsvWatchlistParserPort {
         return Arrays.stream(raw.split(","))
                 .map(String::trim)
                 .filter(s -> !s.isEmpty())
-                .map(Genre::fromLabel)
+                .map(Genre::tryFromLabel)
+                .flatMap(Optional::stream)
                 .collect(Collectors.toSet());
     }
 }

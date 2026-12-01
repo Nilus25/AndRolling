@@ -1,7 +1,7 @@
 package com.imdbselector.domain.model;
 
 import com.imdbselector.domain.valueobject.FilterCriteria;
-import com.imdbselector.domain.valueobject.ImdbId;
+import com.imdbselector.domain.valueobject.MediaId;
 import com.imdbselector.domain.valueobject.UserId;
 import com.imdbselector.domain.valueobject.WatchlistDiff;
 import com.imdbselector.domain.valueobject.WatchlistId;
@@ -24,7 +24,7 @@ public final class Watchlist {
     private WatchlistVisibility visibility;
     private String shareCode;
     private final boolean official;
-    private List<ImdbId> mediaItemIds;
+    private List<MediaId> mediaItemIds;
     private final Instant createdAt;
     private Instant updatedAt;
 
@@ -34,7 +34,7 @@ public final class Watchlist {
             String name,
             WatchlistVisibility visibility,
             String shareCode,
-            List<ImdbId> mediaItemIds,
+            List<MediaId> mediaItemIds,
             Instant createdAt,
             Instant updatedAt
     ) {
@@ -47,7 +47,7 @@ public final class Watchlist {
             String name,
             WatchlistVisibility visibility,
             String shareCode,
-            List<ImdbId> mediaItemIds,
+            List<MediaId> mediaItemIds,
             Instant createdAt,
             Instant updatedAt,
             boolean official
@@ -66,11 +66,11 @@ public final class Watchlist {
         this.updatedAt = updatedAt == null ? this.createdAt : updatedAt;
     }
 
-    public static Watchlist create(UserId ownerUserId, String name, List<ImdbId> mediaItemIds) {
+    public static Watchlist create(UserId ownerUserId, String name, List<MediaId> mediaItemIds) {
         return create(ownerUserId, name, mediaItemIds, Instant.now());
     }
 
-    public static Watchlist create(UserId ownerUserId, String name, List<ImdbId> mediaItemIds, Instant createdAt) {
+    public static Watchlist create(UserId ownerUserId, String name, List<MediaId> mediaItemIds, Instant createdAt) {
         Instant now = Objects.requireNonNull(createdAt, "createdAt must not be null");
         return new Watchlist(
                 WatchlistId.random(),
@@ -85,7 +85,7 @@ public final class Watchlist {
         );
     }
 
-    public static Watchlist createOfficial(UserId ownerUserId, String name, List<ImdbId> mediaItemIds, Instant createdAt) {
+    public static Watchlist createOfficial(UserId ownerUserId, String name, List<MediaId> mediaItemIds, Instant createdAt) {
         Instant now = Objects.requireNonNull(createdAt, "createdAt must not be null");
         return new Watchlist(
                 WatchlistId.random(),
@@ -114,7 +114,7 @@ public final class Watchlist {
         return visibility == WatchlistVisibility.SHARED && isSubscribed;
     }
 
-    public void replaceItems(List<ImdbId> newMediaItemIds, Instant updatedAt) {
+    public void replaceItems(List<MediaId> newMediaItemIds, Instant updatedAt) {
         this.mediaItemIds = deduplicate(newMediaItemIds);
         this.updatedAt = Objects.requireNonNull(updatedAt, "updatedAt must not be null");
     }
@@ -134,42 +134,41 @@ public final class Watchlist {
     }
 
     public WatchlistDiff diffAgainst(List<MediaItem> currentItems, List<MediaItem> incomingItems) {
-        Set<ImdbId> currentIds = new LinkedHashSet<>(this.mediaItemIds);
-        Map<ImdbId, MediaItem> incomingById = new LinkedHashMap<>();
+        Set<MediaId> currentIds = new LinkedHashSet<>(this.mediaItemIds);
+        Map<MediaId, MediaItem> incomingById = new LinkedHashMap<>();
         if (incomingItems != null) {
             for (MediaItem item : incomingItems) {
-                incomingById.putIfAbsent(item.imdbId(), item);
+                incomingById.putIfAbsent(item.id(), item);
             }
         }
 
         List<MediaItem> added = incomingById.values().stream()
-                .filter(item -> !currentIds.contains(item.imdbId()))
+                .filter(item -> !currentIds.contains(item.id()))
                 .toList();
 
         List<MediaItem> removed = (currentItems == null ? List.<MediaItem>of() : currentItems).stream()
-                .filter(item -> !incomingById.containsKey(item.imdbId()))
+                .filter(item -> !incomingById.containsKey(item.id()))
                 .toList();
 
         return new WatchlistDiff(added, removed);
     }
 
-    
     public static List<MediaItem> filterItems(List<MediaItem> items, FilterCriteria criteria) {
         return filterItems(items, criteria, Set.of());
     }
 
-    public static List<MediaItem> filterItems(List<MediaItem> items, FilterCriteria criteria, Set<ImdbId> seenIds) {
+    public static List<MediaItem> filterItems(List<MediaItem> items, FilterCriteria criteria, Set<MediaId> seenIds) {
         if (items == null || items.isEmpty()) {
             return List.of();
         }
         FilterCriteria effective = criteria == null ? FilterCriteria.unfiltered() : criteria;
-        Set<ImdbId> effectiveSeen = seenIds == null ? Set.of() : seenIds;
+        Set<MediaId> effectiveSeen = seenIds == null ? Set.of() : seenIds;
         return items.stream()
-                .filter(item -> item.matches(effective, effectiveSeen.contains(item.imdbId())))
+                .filter(item -> item.matches(effective, effectiveSeen.contains(item.id())))
                 .toList();
     }
 
-    private static List<ImdbId> deduplicate(List<ImdbId> ids) {
+    private static List<MediaId> deduplicate(List<MediaId> ids) {
         if (ids == null || ids.isEmpty()) {
             return List.of();
         }
@@ -200,7 +199,7 @@ public final class Watchlist {
         return official;
     }
 
-    public List<ImdbId> mediaItemIds() {
+    public List<MediaId> mediaItemIds() {
         return Collections.unmodifiableList(mediaItemIds);
     }
 

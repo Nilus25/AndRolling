@@ -4,7 +4,7 @@ import com.imdbselector.application.port.out.WatchlistReadRepository;
 import com.imdbselector.application.port.out.WatchlistRepository;
 import com.imdbselector.application.port.out.WatchlistSummaryProjection;
 import com.imdbselector.domain.model.Watchlist;
-import com.imdbselector.domain.valueobject.ImdbId;
+import com.imdbselector.domain.valueobject.MediaId;
 import com.imdbselector.domain.valueobject.UserId;
 import com.imdbselector.domain.valueobject.WatchlistId;
 import com.imdbselector.domain.valueobject.WatchlistVisibility;
@@ -94,7 +94,7 @@ public final class JooqWatchlistRepository implements WatchlistRepository, Watch
     }
 
     private List<WatchlistSummaryProjection> querySummaries(Condition condition) {
-        Field<Integer> itemCountField = DSL.count(WATCHLIST_ITEMS.IMDB_ID).as("item_count");
+        Field<Integer> itemCountField = DSL.count(WATCHLIST_ITEMS.MEDIA_ID).as("item_count");
         List<Record10<UUID, UUID, String, String, String, OffsetDateTime, OffsetDateTime, Integer, Boolean, UUID>> rows = dsl
                 .select(
                         WATCHLISTS.ID,
@@ -154,13 +154,13 @@ public final class JooqWatchlistRepository implements WatchlistRepository, Watch
             return List.of();
         }
         List<UUID> ids = rows.stream().map(WatchlistsRecord::getId).toList();
-        Map<UUID, List<ImdbId>> itemsByWatchlist = dsl.selectFrom(WATCHLIST_ITEMS)
+        Map<UUID, List<MediaId>> itemsByWatchlist = dsl.selectFrom(WATCHLIST_ITEMS)
                 .where(WATCHLIST_ITEMS.WATCHLIST_ID.in(ids))
                 .fetch()
                 .stream()
                 .collect(Collectors.groupingBy(
                         r -> r.get(WATCHLIST_ITEMS.WATCHLIST_ID),
-                        Collectors.mapping(r -> new ImdbId(r.get(WATCHLIST_ITEMS.IMDB_ID)), Collectors.toList())
+                        Collectors.mapping(r -> new MediaId(r.get(WATCHLIST_ITEMS.MEDIA_ID)), Collectors.toList())
                 ));
 
         return rows.stream()
@@ -172,14 +172,14 @@ public final class JooqWatchlistRepository implements WatchlistRepository, Watch
         if (record == null) {
             return Optional.empty();
         }
-        List<ImdbId> ids = dsl.select(WATCHLIST_ITEMS.IMDB_ID)
+        List<MediaId> ids = dsl.select(WATCHLIST_ITEMS.MEDIA_ID)
                 .from(WATCHLIST_ITEMS)
                 .where(WATCHLIST_ITEMS.WATCHLIST_ID.eq(record.getId()))
-                .fetch(r -> new ImdbId(r.value1()));
+                .fetch(r -> new MediaId(r.value1()));
         return Optional.of(mapRecord(record, ids));
     }
 
-    private Watchlist mapRecord(WatchlistsRecord r, List<ImdbId> ids) {
+    private Watchlist mapRecord(WatchlistsRecord r, List<MediaId> ids) {
         UUID ownerUuid = r.getOwnerUserId();
         return new Watchlist(
                 new WatchlistId(r.getId()),
@@ -225,11 +225,11 @@ public final class JooqWatchlistRepository implements WatchlistRepository, Watch
                     .execute();
 
             List<Query> insertQueries = new ArrayList<>(watchlist.mediaItemIds().size());
-            for (ImdbId imdbId : watchlist.mediaItemIds()) {
+            for (MediaId mediaId : watchlist.mediaItemIds()) {
                 insertQueries.add(
                         tx.insertInto(WATCHLIST_ITEMS)
                                 .set(WATCHLIST_ITEMS.WATCHLIST_ID, watchlist.id().value())
-                                .set(WATCHLIST_ITEMS.IMDB_ID, imdbId.value())
+                                .set(WATCHLIST_ITEMS.MEDIA_ID, mediaId.value())
                                 .set(WATCHLIST_ITEMS.ADDED_AT, updated)
                                 .onConflictDoNothing()
                 );

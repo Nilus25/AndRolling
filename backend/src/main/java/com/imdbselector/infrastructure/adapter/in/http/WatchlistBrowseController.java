@@ -1,5 +1,6 @@
 package com.imdbselector.infrastructure.adapter.in.http;
 
+import com.imdbselector.application.usecase.catalog.GetFilterMetadataUseCase;
 import com.imdbselector.application.usecase.watchlist.ExportWatchlistCsvUseCase;
 import com.imdbselector.application.usecase.watchlist.GetWatchlistItemsUseCase;
 import com.imdbselector.application.usecase.watchlist.ListAccessibleWatchlistsUseCase;
@@ -7,9 +8,6 @@ import com.imdbselector.application.usecase.watchlist.ListPublicWatchlistsUseCas
 import com.imdbselector.application.usecase.watchlist.PagedWatchlistItems;
 import com.imdbselector.application.usecase.watchlist.WatchlistCsvExport;
 import com.imdbselector.domain.valueobject.FilterCriteria;
-import com.imdbselector.domain.valueobject.Genre;
-import com.imdbselector.domain.valueobject.MediaType;
-import com.imdbselector.domain.valueobject.ReleaseYear;
 import com.imdbselector.domain.valueobject.SortBy;
 import com.imdbselector.domain.valueobject.SortDirection;
 import com.imdbselector.domain.valueobject.UserId;
@@ -17,9 +15,7 @@ import com.imdbselector.domain.valueobject.WatchlistId;
 import com.imdbselector.infrastructure.adapter.in.http.dto.WatchlistDtos;
 import io.javalin.Javalin;
 
-import java.util.Arrays;
 import java.util.List;
-import java.util.Map;
 import java.util.Objects;
 
 public final class WatchlistBrowseController {
@@ -27,6 +23,7 @@ public final class WatchlistBrowseController {
     private final ListPublicWatchlistsUseCase listPublic;
     private final GetWatchlistItemsUseCase getWatchlistItems;
     private final ExportWatchlistCsvUseCase exportWatchlistCsv;
+    private final GetFilterMetadataUseCase getFilterMetadata;
     private final AuthRequestContext authContext;
 
     public WatchlistBrowseController(
@@ -34,21 +31,19 @@ public final class WatchlistBrowseController {
             ListPublicWatchlistsUseCase listPublic,
             GetWatchlistItemsUseCase getWatchlistItems,
             ExportWatchlistCsvUseCase exportWatchlistCsv,
+            GetFilterMetadataUseCase getFilterMetadata,
             AuthRequestContext authContext
     ) {
         this.listAccessible = Objects.requireNonNull(listAccessible);
         this.listPublic = Objects.requireNonNull(listPublic);
         this.getWatchlistItems = Objects.requireNonNull(getWatchlistItems);
         this.exportWatchlistCsv = Objects.requireNonNull(exportWatchlistCsv);
+        this.getFilterMetadata = Objects.requireNonNull(getFilterMetadata);
         this.authContext = Objects.requireNonNull(authContext);
     }
 
     public void registerRoutes(Javalin app) {
-        app.get("/api/metadata/filters", ctx -> ctx.json(Map.of(
-                "genres", Arrays.stream(Genre.values()).map(Genre::label).toList(),
-                "mediaTypes", Arrays.stream(MediaType.values()).map(MediaType::label).toList(),
-                "minYear", ReleaseYear.MIN_YEAR
-        )));
+        app.get("/api/metadata/filters", ctx -> ctx.json(getFilterMetadata.execute()));
 
         app.get("/api/watchlists", ctx -> {
             UserId userId = authContext.requireAuthenticatedUser(ctx);

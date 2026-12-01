@@ -7,6 +7,7 @@ import com.imdbselector.application.usecase.auth.ChangePasswordUseCase;
 import com.imdbselector.application.usecase.auth.LoginUserUseCase;
 import com.imdbselector.application.usecase.auth.LogoutUserUseCase;
 import com.imdbselector.application.usecase.auth.RegisterUserUseCase;
+import com.imdbselector.application.usecase.catalog.GetFilterMetadataUseCase;
 import com.imdbselector.application.usecase.user.DeleteUserUseCase;
 import com.imdbselector.application.usecase.user.ExportUserDataUseCase;
 import com.imdbselector.application.usecase.user.GetUserDetailsUseCase;
@@ -24,9 +25,9 @@ import com.imdbselector.application.usecase.watchlist.PreviewWatchlistUpdateUseC
 import com.imdbselector.application.usecase.watchlist.SubscribeWatchlistUseCase;
 import com.imdbselector.application.usecase.watchlist.UnsubscribeWatchlistUseCase;
 import com.imdbselector.application.usecase.watchlist.UpdateWatchlistUseCase;
+import com.imdbselector.domain.model.MediaItem;
 import com.imdbselector.domain.model.User;
 import com.imdbselector.domain.model.Watchlist;
-import com.imdbselector.domain.valueobject.ImdbId;
 import com.imdbselector.domain.valueobject.WatchlistVisibility;
 import com.imdbselector.infrastructure.adapter.out.csv.OpenCsvWatchlistParser;
 import com.imdbselector.infrastructure.adapter.out.csv.OpenCsvWatchlistWriter;
@@ -56,6 +57,7 @@ import java.time.Duration;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -137,6 +139,7 @@ class WatchlistHttpApiTest {
                 new ListPublicWatchlistsUseCase(wlRepo, userRepo),
                 getWatchlistItems,
                 new ExportWatchlistCsvUseCase(getWatchlistItems, new OpenCsvWatchlistWriter(clock)),
+                new GetFilterMetadataUseCase(mediaRepo),
                 authContext
         ).registerRoutes(app);
 
@@ -168,6 +171,15 @@ class WatchlistHttpApiTest {
             String watchlistId = created.get("id").asText();
             assertThat(created.get("itemCount").asInt()).isEqualTo(2);
 
+            HttpResponse<String> populatedMetadataRes = ownerClient.send(
+                    HttpRequest.newBuilder(URI.create(base + "/api/metadata/filters")).GET().build(),
+                    HttpResponse.BodyHandlers.ofString());
+            assertThat(populatedMetadataRes.statusCode()).isEqualTo(200);
+            JsonNode populatedMeta = MAPPER.readTree(populatedMetadataRes.body());
+            assertThat(populatedMeta.get("genres").toString()).contains("Crime", "Drama");
+            assertThat(populatedMeta.get("mediaTypes").toString()).contains("Movie");
+            assertThat(populatedMeta.get("minYear").asInt()).isEqualTo(1972);
+
             HttpResponse<String> previewRes = sendMultipart(
                     ownerClient, "POST", base + "/api/watchlists/" + watchlistId + "/import/preview",
                     Map.of(), "file", "update.csv", CSV_UPDATE);
@@ -175,16 +187,25 @@ class WatchlistHttpApiTest {
             JsonNode preview = MAPPER.readTree(previewRes.body());
             assertThat(preview.get("added")).hasSize(1);
             assertThat(preview.get("removed")).hasSize(1);
+            String darkKnightId = preview.get("added").get(0).get("id").asText();
+            String godfatherId = preview.get("removed").get(0).get("id").asText();
 
             HttpResponse<String> applyRes = sendMultipart(
                     ownerClient, "PUT", base + "/api/watchlists/" + watchlistId + "/import",
-                    Map.of("keepRemovedIds", "tt0068646", "markSeenIds", "tt0468569"),
+                    Map.of("keepRemovedIds", godfatherId, "markSeenIds", darkKnightId),
                     "file", "update.csv", CSV_UPDATE);
             assertThat(applyRes.statusCode()).isEqualTo(200);
             assertThat(MAPPER.readTree(applyRes.body()).get("itemCount").asInt()).isEqualTo(3);
 
+            HttpResponse<String> invalidSeen = ownerClient.send(
+                    HttpRequest.newBuilder(URI.create(base + "/api/users/me/seen/not-a-uuid"))
+                            .POST(HttpRequest.BodyPublishers.noBody())
+                            .build(),
+                    HttpResponse.BodyHandlers.ofString());
+            assertThat(invalidSeen.statusCode()).isEqualTo(400);
+
             HttpResponse<String> unknownSeen = ownerClient.send(
-                    HttpRequest.newBuilder(URI.create(base + "/api/users/me/seen/tt9999999"))
+                    HttpRequest.newBuilder(URI.create(base + "/api/users/me/seen/" + UUID.randomUUID()))
                             .POST(HttpRequest.BodyPublishers.noBody())
                             .build(),
                     HttpResponse.BodyHandlers.ofString());
@@ -330,17 +351,19 @@ class WatchlistHttpApiTest {
                 new ListPublicWatchlistsUseCase(wlRepo, userRepo),
                 getWatchlistItems,
                 new ExportWatchlistCsvUseCase(getWatchlistItems, new OpenCsvWatchlistWriter(clock)),
+                new GetFilterMetadataUseCase(mediaRepo),
                 authContext
         ).registerRoutes(app);
 
-        mediaRepo.upsertAll(csvParser.parse(
-                new java.io.ByteArrayInputStream(CSV_WITH_BOM.getBytes(StandardCharsets.UTF_8))));
+        List<MediaItem> parsed = csvParser.parse(
+                new ByteArrayInputStream(CSV_WITH_BOM.getBytes(StandardCharsets.UTF_8)));
+        mediaRepo.upsertAuthoritative(parsed);
 
         User curator = userRepo.save(User.create("AndRolling"));
         Watchlist officialList = wlRepo.save(Watchlist.createOfficial(
                 curator.id(),
                 "Official Starter",
-                List.of(new ImdbId("tt0111161"), new ImdbId("tt0068646")),
+                parsed.stream().map(MediaItem::id).toList(),
                 clock.instant()));
 
         app.start(0);
@@ -453,7 +476,7 @@ class WatchlistHttpApiTest {
                     HttpRequest.newBuilder(URI.create(base + "/api/users/me")).GET().build(),
                     HttpResponse.BodyHandlers.ofString()).statusCode()).isEqualTo(401);
             assertThat(guestClient.send(
-                    HttpRequest.newBuilder(URI.create(base + "/api/users/me/seen/tt0111161"))
+                    HttpRequest.newBuilder(URI.create(base + "/api/users/me/seen/" + UUID.randomUUID()))
                             .POST(HttpRequest.BodyPublishers.noBody()).build(),
                     HttpResponse.BodyHandlers.ofString()).statusCode()).isEqualTo(401);
             assertThat(guestClient.send(
@@ -523,6 +546,7 @@ class WatchlistHttpApiTest {
                 new ListPublicWatchlistsUseCase(wlRepo, userRepo),
                 getWatchlistItems,
                 new ExportWatchlistCsvUseCase(getWatchlistItems, new OpenCsvWatchlistWriter(clock)),
+                new GetFilterMetadataUseCase(mediaRepo),
                 authContext
         ).registerRoutes(app);
 
@@ -549,8 +573,22 @@ class WatchlistHttpApiTest {
             assertThat(importRes.statusCode()).isEqualTo(201);
             String watchlistId = MAPPER.readTree(importRes.body()).get("id").asText();
 
+            HttpResponse<String> initialItemsRes = ownerClient.send(
+                    HttpRequest.newBuilder(URI.create(base + "/api/watchlists/" + watchlistId + "/items"))
+                            .GET().build(),
+                    HttpResponse.BodyHandlers.ofString());
+            assertThat(initialItemsRes.statusCode()).isEqualTo(200);
+            String shawshankId = null;
+            for (JsonNode entry : MAPPER.readTree(initialItemsRes.body()).get("items")) {
+                if ("tt0111161".equals(entry.get("item").get("imdbId").asText())) {
+                    shawshankId = entry.get("item").get("id").asText();
+                    break;
+                }
+            }
+            assertThat(shawshankId).isNotNull();
+
             HttpResponse<String> markSeenRes = ownerClient.send(
-                    HttpRequest.newBuilder(URI.create(base + "/api/users/me/seen/tt0111161"))
+                    HttpRequest.newBuilder(URI.create(base + "/api/users/me/seen/" + shawshankId))
                             .POST(HttpRequest.BodyPublishers.noBody())
                             .build(),
                     HttpResponse.BodyHandlers.ofString());

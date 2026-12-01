@@ -6,7 +6,7 @@ import com.imdbselector.application.usecase.watchlist.PreviewWatchlistUpdateUseC
 import com.imdbselector.application.usecase.watchlist.UpdateWatchlistUseCase;
 import com.imdbselector.application.usecase.watchlist.WatchlistSummary;
 import com.imdbselector.domain.model.Watchlist;
-import com.imdbselector.domain.valueobject.ImdbId;
+import com.imdbselector.domain.valueobject.MediaId;
 import com.imdbselector.domain.valueobject.UserId;
 import com.imdbselector.domain.valueobject.WatchlistDiff;
 import com.imdbselector.domain.valueobject.WatchlistId;
@@ -72,9 +72,9 @@ public final class WatchlistCrudController {
             UserId userId = authContext.requireAuthenticatedUser(ctx);
             WatchlistId watchlistId = WatchlistId.fromString(ctx.pathParam("watchlistId"));
             UploadedFile file = requireBoundedCsv(ctx);
-            Set<ImdbId> excludeAddedIds = FilterCriteriaParser.parseImdbIdSet(ctx.formParam("excludeAddedIds"));
-            Set<ImdbId> keepRemovedIds = FilterCriteriaParser.parseImdbIdSet(ctx.formParam("keepRemovedIds"));
-            Set<ImdbId> markSeenIds = FilterCriteriaParser.parseImdbIdSet(ctx.formParam("markSeenIds"));
+            Set<MediaId> excludeAddedIds = FilterCriteriaParser.parseMediaIdSet(ctx.formParam("excludeAddedIds"));
+            Set<MediaId> keepRemovedIds = FilterCriteriaParser.parseMediaIdSet(ctx.formParam("keepRemovedIds"));
+            Set<MediaId> markSeenIds = FilterCriteriaParser.parseMediaIdSet(ctx.formParam("markSeenIds"));
             try (InputStream is = file.content()) {
                 Watchlist updated = updateWatchlist.execute(
                         userId, watchlistId, is, excludeAddedIds, keepRemovedIds, markSeenIds);

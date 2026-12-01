@@ -3,6 +3,7 @@ package com.imdbselector.infrastructure.adapter.out.csv;
 import com.imdbselector.domain.model.MediaItem;
 import com.imdbselector.domain.valueobject.Genre;
 import com.imdbselector.domain.valueobject.ImdbId;
+import com.imdbselector.domain.valueobject.MediaId;
 import com.imdbselector.domain.valueobject.MediaType;
 import com.imdbselector.domain.valueobject.MetadataSource;
 import com.imdbselector.domain.valueobject.Rating;
@@ -29,6 +30,7 @@ class OpenCsvWatchlistWriterTest {
         OpenCsvWatchlistWriter writer = new OpenCsvWatchlistWriter(fixedClock);
 
         MediaItem fullItem = new MediaItem(
+                MediaId.random(),
                 new ImdbId("tt0111161"),
                 "The Shawshank Redemption",
                 null,
@@ -43,6 +45,7 @@ class OpenCsvWatchlistWriterTest {
                 MetadataSource.CSV
         );
         MediaItem minimalItem = new MediaItem(
+                MediaId.random(),
                 new ImdbId("tt9999999"),
                 "Upcoming Short",
                 "Original Upcoming Short",
@@ -148,6 +151,48 @@ class OpenCsvWatchlistWriterTest {
     }
 
     @Test
+    void handlesNullImdbIdAndNullImdbUrlSafely() throws Exception {
+        Clock fixedClock = Clock.fixed(Instant.parse("2026-11-30T12:00:00Z"), ZoneOffset.UTC);
+        OpenCsvWatchlistWriter writer = new OpenCsvWatchlistWriter(fixedClock);
+
+        MediaItem tmdbOnly = new MediaItem(
+                MediaId.random(),
+                null,
+                550L,
+                "Fight Club",
+                "Fight Club",
+                "David Fincher",
+                new ReleaseYear(1999),
+                null,
+                null,
+                Rating.of("8.4"),
+                28000,
+                null,
+                null,
+                139,
+                MediaType.MOVIE,
+                "/poster.jpg",
+                "en",
+                "Overview",
+                null,
+                Set.of(Genre.DRAMA),
+                MetadataSource.TMDB,
+                null
+        );
+
+        byte[] csvBytes = writer.write(List.of(tmdbOnly));
+        try (CSVReader reader = new CSVReader(
+                new InputStreamReader(new ByteArrayInputStream(csvBytes), StandardCharsets.UTF_8))) {
+            List<String[]> rows = reader.readAll();
+            assertThat(rows).hasSize(2);
+            assertThat(rows.get(1)[1]).isEmpty();
+            assertThat(rows.get(1)[7]).isEmpty();
+            assertThat(rows.get(1)[9]).isEqualTo("8.4");
+            assertThat(rows.get(1)[13]).isEqualTo("28000");
+        }
+    }
+
+    @Test
     void neutralizesCsvFormulaInjectionPayloadsAndRemainsParseable() throws Exception {
         Clock fixedClock = Clock.fixed(Instant.parse("2026-11-30T12:00:00Z"), ZoneOffset.UTC);
         OpenCsvWatchlistWriter writer = new OpenCsvWatchlistWriter(fixedClock);
@@ -191,6 +236,7 @@ class OpenCsvWatchlistWriterTest {
 
     private static MediaItem itemWithText(String id, String title, String originalTitle, String director) {
         return new MediaItem(
+                MediaId.random(),
                 new ImdbId(id),
                 title,
                 originalTitle,

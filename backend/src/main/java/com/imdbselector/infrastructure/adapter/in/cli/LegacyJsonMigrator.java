@@ -8,11 +8,13 @@ import com.imdbselector.application.port.out.PasswordHasherPort;
 import com.imdbselector.application.port.out.TransactionPort;
 import com.imdbselector.application.port.out.UserRepository;
 import com.imdbselector.application.port.out.WatchlistRepository;
+import com.imdbselector.application.usecase.catalog.CatalogMediaResolution;
 import com.imdbselector.domain.model.MediaItem;
 import com.imdbselector.domain.model.User;
 import com.imdbselector.domain.model.Watchlist;
 import com.imdbselector.domain.valueobject.Genre;
 import com.imdbselector.domain.valueobject.ImdbId;
+import com.imdbselector.domain.valueobject.MediaId;
 import com.imdbselector.domain.valueobject.MediaType;
 import com.imdbselector.domain.valueobject.MetadataSource;
 import com.imdbselector.domain.valueobject.Rating;
@@ -130,25 +132,28 @@ public final class LegacyJsonMigrator {
         }
         String username = raw.name().trim();
         List<MediaItem> seenItems = toMediaItems(raw.seenMovies());
-        List<MediaItem> allToUpsert = new ArrayList<>(seenItems);
+        List<MediaItem> allToResolve = new ArrayList<>(seenItems);
         MediaItem lastGenerated = toMediaItem(raw.lastMovieGenerated());
         if (lastGenerated != null) {
-            allToUpsert.add(lastGenerated);
+            allToResolve.add(lastGenerated);
         }
 
         transactionPort.inTransaction(() -> {
-            mediaRepo.upsertAll(allToUpsert);
+            List<MediaItem> resolved = CatalogMediaResolution.resolveAndInsertMissing(mediaRepo, allToResolve);
+            List<MediaItem> resolvedSeen = resolved.subList(0, seenItems.size());
+            MediaItem resolvedLast = lastGenerated != null ? resolved.get(resolved.size() - 1) : null;
+
             Optional<User> existing = userRepo.findByName(username);
             User user = existing.orElseGet(() -> registerWithInitialPassword(username, defaultPassword));
-            for (MediaItem seen : seenItems) {
-                user.markAsSeen(seen.imdbId());
+            for (MediaItem seen : resolvedSeen) {
+                user.markAsSeen(seen.id());
             }
             Instant now = clock.instant();
-            if (lastGenerated != null) {
-                user.recordGenerated(lastGenerated.imdbId(), now);
+            if (resolvedLast != null) {
+                user.recordGenerated(resolvedLast.id(), now);
             }
             userRepo.save(user);
-            log.info("Migrated user '{}' ({} seen items)", user.name(), seenItems.size());
+            log.info("Migrated user '{}' ({} seen items)", user.name(), resolvedSeen.size());
         });
     }
 
@@ -181,10 +186,10 @@ public final class LegacyJsonMigrator {
         }
         String watchlistName = raw.name().trim();
         List<MediaItem> items = toMediaItems(raw.watchList());
-        List<ImdbId> ids = items.stream().map(MediaItem::imdbId).toList();
 
         transactionPort.inTransaction(() -> {
-            mediaRepo.upsertAll(items);
+            List<MediaItem> resolved = CatalogMediaResolution.resolveAndInsertMissing(mediaRepo, items);
+            List<MediaId> ids = resolved.stream().map(MediaItem::id).toList();
             Instant now = clock.instant();
             Watchlist watchlist = watchlistRepo.findByOwnerAndName(owner.id(), watchlistName)
                     .map(existing -> {
@@ -229,16 +234,26 @@ public final class LegacyJsonMigrator {
         if (m == null || m.IMDBTag() == null || m.IMDBTag().isBlank() || m.title() == null || m.title().isBlank()) {
             return null;
         }
+        Optional<MediaType> mediaTypeOpt = MediaType.tryFromLabel(m.type());
+        if (mediaTypeOpt.isEmpty()) {
+            return null;
+        }
         ReleaseYear year = parseYear(m.year());
         Rating rating = parseRating(m.rating());
-        Set<Genre> genres = m.genres() == null ? Set.of() : m.genres().stream().map(Genre::fromLabel).collect(Collectors.toSet());
+        Set<Genre> genres = m.genres() == null
+                ? Set.of()
+                : m.genres().stream()
+                        .map(Genre::tryFromLabel)
+                        .flatMap(Optional::stream)
+                        .collect(Collectors.toSet());
         return new MediaItem(
+                MediaId.random(),
                 new ImdbId(m.IMDBTag()),
                 m.title(),
                 m.director(),
                 year,
                 rating,
-                MediaType.fromLabel(m.type()),
+                mediaTypeOpt.get(),
                 m.URL(),
                 genres,
                 MetadataSource.CSV

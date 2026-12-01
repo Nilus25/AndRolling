@@ -4,10 +4,11 @@ import com.imdbselector.application.port.out.CsvWatchlistParserPort;
 import com.imdbselector.application.port.out.MediaItemRepository;
 import com.imdbselector.application.port.out.TransactionPort;
 import com.imdbselector.application.port.out.WatchlistRepository;
+import com.imdbselector.application.usecase.catalog.CatalogMediaResolution;
 import com.imdbselector.domain.exception.DuplicateResourceException;
 import com.imdbselector.domain.model.MediaItem;
 import com.imdbselector.domain.model.Watchlist;
-import com.imdbselector.domain.valueobject.ImdbId;
+import com.imdbselector.domain.valueobject.MediaId;
 import com.imdbselector.domain.valueobject.UserId;
 
 import java.io.InputStream;
@@ -48,13 +49,13 @@ public final class ImportWatchlistUseCase {
     public Watchlist execute(UserId ownerId, String name, InputStream csvStream) {
         String trimmed = name == null ? "" : name.trim();
         List<MediaItem> parsed = csvParser.parse(csvStream);
-        List<ImdbId> ids = parsed.stream().map(MediaItem::imdbId).toList();
 
         return transactionPort.inTransaction(() -> {
             watchlistRepository.findByOwnerAndName(ownerId, trimmed).ifPresent(existing -> {
                 throw new DuplicateResourceException("You already have a watchlist named: " + trimmed);
             });
-            mediaItemRepository.upsertAll(parsed);
+            List<MediaItem> resolved = CatalogMediaResolution.resolveAndInsertMissing(mediaItemRepository, parsed);
+            List<MediaId> ids = resolved.stream().map(MediaItem::id).toList();
             return watchlistRepository.save(Watchlist.create(ownerId, trimmed, ids, clock.instant()));
         });
     }

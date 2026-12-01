@@ -5,10 +5,11 @@ import com.imdbselector.application.port.out.MediaItemRepository;
 import com.imdbselector.application.port.out.TransactionPort;
 import com.imdbselector.application.port.out.UserRepository;
 import com.imdbselector.application.port.out.WatchlistRepository;
+import com.imdbselector.application.usecase.catalog.CatalogMediaResolution;
 import com.imdbselector.application.usecase.watchlist.UpdateWatchlistUseCase;
 import com.imdbselector.domain.model.MediaItem;
 import com.imdbselector.domain.model.Watchlist;
-import com.imdbselector.domain.valueobject.ImdbId;
+import com.imdbselector.domain.valueobject.MediaId;
 import com.imdbselector.domain.valueobject.UserId;
 import com.imdbselector.domain.valueobject.WatchlistId;
 
@@ -48,23 +49,23 @@ public final class UpdateOfficialWatchlistUseCase {
             UserId actorId,
             WatchlistId watchlistId,
             InputStream csvStream,
-            Set<ImdbId> excludeAddedIds,
-            Set<ImdbId> keepRemovedIds
+            Set<MediaId> excludeAddedIds,
+            Set<MediaId> keepRemovedIds
     ) {
         List<MediaItem> parsed = csvParser.parse(csvStream);
-        Set<ImdbId> incomingIds = new LinkedHashSet<>(parsed.stream().map(MediaItem::imdbId).toList());
-        Set<ImdbId> safeExclude = excludeAddedIds == null ? Set.of() : excludeAddedIds;
-        Set<ImdbId> safeKeep = keepRemovedIds == null ? Set.of() : keepRemovedIds;
+        Set<MediaId> safeExclude = excludeAddedIds == null ? Set.of() : excludeAddedIds;
+        Set<MediaId> safeKeep = keepRemovedIds == null ? Set.of() : keepRemovedIds;
 
         return transactionPort.inTransaction(() -> {
             AdminAuthorization.requireAdmin(userRepository, actorId);
             Watchlist watchlist = AdminAuthorization.requireOfficialWatchlist(watchlistRepository, watchlistId);
-            Set<ImdbId> currentIds = new LinkedHashSet<>(watchlist.mediaItemIds());
-            List<ImdbId> finalIds = UpdateWatchlistUseCase.mergeIds(
+            List<MediaItem> resolved = CatalogMediaResolution.resolveAndInsertMissing(mediaItemRepository, parsed);
+            Set<MediaId> incomingIds = new LinkedHashSet<>(resolved.stream().map(MediaItem::id).toList());
+            Set<MediaId> currentIds = new LinkedHashSet<>(watchlist.mediaItemIds());
+            List<MediaId> finalIds = UpdateWatchlistUseCase.mergeIds(
                     watchlist.mediaItemIds(), currentIds, incomingIds, safeExclude, safeKeep);
             Instant now = clock.instant();
 
-            mediaItemRepository.upsertAll(parsed);
             watchlist.replaceItems(finalIds, now);
             return watchlistRepository.save(watchlist);
         });

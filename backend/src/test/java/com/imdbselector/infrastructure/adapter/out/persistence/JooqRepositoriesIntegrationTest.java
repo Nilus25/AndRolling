@@ -1,17 +1,20 @@
 package com.imdbselector.infrastructure.adapter.out.persistence;
 
+import com.imdbselector.application.port.out.CatalogSyncStateRepository;
 import com.imdbselector.application.port.out.WatchlistSummaryProjection;
 import com.imdbselector.domain.model.MediaItem;
 import com.imdbselector.domain.model.User;
 import com.imdbselector.domain.model.Watchlist;
 import com.imdbselector.domain.valueobject.Genre;
 import com.imdbselector.domain.valueobject.ImdbId;
+import com.imdbselector.domain.valueobject.MediaId;
 import com.imdbselector.domain.valueobject.MediaType;
 import com.imdbselector.domain.valueobject.MetadataSource;
 import com.imdbselector.domain.valueobject.QueryFlavor;
 import com.imdbselector.domain.valueobject.Rating;
 import com.imdbselector.domain.valueobject.ReleaseYear;
 import com.imdbselector.domain.valueobject.WatchlistVisibility;
+import org.jooq.exception.DataAccessException;
 import org.junit.jupiter.api.Test;
 
 import java.time.Clock;
@@ -26,6 +29,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class JooqRepositoriesIntegrationTest extends PostgresTestBase {
 
@@ -40,11 +44,13 @@ class JooqRepositoriesIntegrationTest extends PostgresTestBase {
         userRepo.save(owner);
 
         List<MediaItem> batch = new ArrayList<>();
-        List<ImdbId> ids = new ArrayList<>();
+        List<MediaId> ids = new ArrayList<>();
         for (int i = 1; i <= 550; i++) {
+            MediaId mediaId = MediaId.random();
             ImdbId imdbId = new ImdbId(String.format("tt%07d", i));
-            ids.add(imdbId);
+            ids.add(mediaId);
             batch.add(new MediaItem(
+                    mediaId,
                     imdbId,
                     "Movie " + i,
                     "Director " + i,
@@ -57,7 +63,7 @@ class JooqRepositoriesIntegrationTest extends PostgresTestBase {
             ));
         }
 
-        mediaRepo.upsertAll(batch);
+        mediaRepo.insertMissing(batch);
         Watchlist saved = watchlistRepo.save(Watchlist.create(owner.id(), "Big List", ids, clock.instant()));
         watchlistRepo.updateVisibility(saved.id(), WatchlistVisibility.PUBLIC, "sharecode0123456789abcdef", clock.instant());
 
@@ -92,11 +98,11 @@ class JooqRepositoriesIntegrationTest extends PostgresTestBase {
         User user = User.register("ConcurrentUser", "hash1", clock.instant());
         userRepo.save(user);
 
-        ImdbId id1 = new ImdbId("tt0000001");
-        ImdbId id2 = new ImdbId("tt0000002");
-        mediaRepo.upsertAll(List.of(
-                new MediaItem(id1, "One", "D1", null, null, MediaType.MOVIE, null, Set.of(Genre.DRAMA), MetadataSource.CSV),
-                new MediaItem(id2, "Two", "D2", null, null, MediaType.MOVIE, null, Set.of(Genre.COMEDY), MetadataSource.CSV)
+        MediaId id1 = MediaId.random();
+        MediaId id2 = MediaId.random();
+        mediaRepo.insertMissing(List.of(
+                new MediaItem(id1, new ImdbId("tt0000001"), "One", "D1", null, null, MediaType.MOVIE, null, Set.of(Genre.DRAMA), MetadataSource.CSV),
+                new MediaItem(id2, new ImdbId("tt0000002"), "Two", "D2", null, null, MediaType.MOVIE, null, Set.of(Genre.COMEDY), MetadataSource.CSV)
         ));
 
         CountDownLatch ready = new CountDownLatch(2);
@@ -128,5 +134,163 @@ class JooqRepositoriesIntegrationTest extends PostgresTestBase {
         assertThat(reloaded.seenMediaIds()).containsExactlyInAnyOrder(id1, id2);
         assertThat(reloaded.queryFlavor()).isEqualTo(QueryFlavor.MOVIE_GEEK);
         assertThat(reloaded.tokenVersion()).isEqualTo(1);
+    }
+
+    @Test
+    void enforcesAuthoritativeInsertMissingVsUpsertAuthoritativeNullableImdbAndSyncState() {
+        Instant t0 = Instant.parse("2026-12-01T10:00:00Z");
+        Clock clock = Clock.fixed(t0, ZoneOffset.UTC);
+        JooqMediaItemRepository mediaRepo = new JooqMediaItemRepository(dsl, clock);
+        JooqCatalogSyncStateRepository syncRepo = new JooqCatalogSyncStateRepository(dsl);
+        JooqUserRepository userRepo = new JooqUserRepository(dsl, clock);
+        JooqWatchlistRepository watchlistRepo = new JooqWatchlistRepository(dsl);
+
+        MediaItem authoritative = new MediaItem(
+                MediaId.random(),
+                new ImdbId("tt0111161"),
+                278L,
+                "The Shawshank Redemption",
+                "The Shawshank Redemption",
+                "Frank Darabont",
+                new ReleaseYear(1994),
+                Rating.of("9.3"),
+                2_900_000,
+                Rating.of("8.7"),
+                27_000,
+                91,
+                82,
+                142,
+                MediaType.MOVIE,
+                "/9cqNxx0GxF0bflZmeSMuL5tnGzr.jpg",
+                "en",
+                "Framed in the 1940s...",
+                "https://www.imdb.com/title/tt0111161/",
+                Set.of(Genre.DRAMA, Genre.CRIME),
+                MetadataSource.COMPOSITE,
+                t0
+        );
+        mediaRepo.upsertAuthoritative(List.of(authoritative));
+
+        MediaItem csvAttempt = new MediaItem(
+                MediaId.random(),
+                new ImdbId("tt0111161"),
+                "Overwritten Title",
+                "Bad Director",
+                new ReleaseYear(1995),
+                Rating.of("1.0"),
+                MediaType.SHORT,
+                null,
+                Set.of(Genre.COMEDY),
+                MetadataSource.CSV
+        );
+        mediaRepo.insertMissing(List.of(csvAttempt));
+
+        MediaItem reloadedAuth = mediaRepo.findByImdbId(new ImdbId("tt0111161")).orElseThrow();
+        assertThat(reloadedAuth.id()).isEqualTo(authoritative.id());
+        assertThat(reloadedAuth.title()).isEqualTo("The Shawshank Redemption");
+        assertThat(reloadedAuth.imdbRating()).isEqualTo(Rating.of("9.3"));
+        assertThat(reloadedAuth.rtCriticScore()).isEqualTo(91);
+        assertThat(reloadedAuth.metacriticScore()).isEqualTo(82);
+        assertThat(reloadedAuth.genres()).containsExactlyInAnyOrder(Genre.DRAMA, Genre.CRIME);
+
+        MediaItem tmdbUpdate = new MediaItem(
+                MediaId.random(),
+                new ImdbId("tt0111161"),
+                278L,
+                "The Shawshank Redemption",
+                "The Shawshank Redemption",
+                "Frank Darabont",
+                new ReleaseYear(1994),
+                null,
+                null,
+                Rating.of("8.8"),
+                28_000,
+                null,
+                null,
+                142,
+                MediaType.MOVIE,
+                "/9cqNxx0GxF0bflZmeSMuL5tnGzr.jpg",
+                "en",
+                "Updated overview",
+                null,
+                Set.of(Genre.DRAMA, Genre.CRIME),
+                MetadataSource.TMDB,
+                null
+        );
+        mediaRepo.upsertAuthoritative(List.of(tmdbUpdate));
+        MediaItem merged = mediaRepo.findByTmdbId(278L).orElseThrow();
+        assertThat(merged.id()).isEqualTo(authoritative.id());
+        assertThat(merged.tmdbRating()).isEqualTo(Rating.of("8.8"));
+        assertThat(merged.rtCriticScore()).isEqualTo(91);
+        assertThat(merged.omdbEnrichedAt()).isEqualTo(t0);
+
+        MediaItem tmdbOnly = new MediaItem(
+                MediaId.random(),
+                null,
+                999999L,
+                "Festival Short",
+                null,
+                "Director",
+                new ReleaseYear(2024),
+                null,
+                null,
+                Rating.of("7.6"),
+                450,
+                null,
+                null,
+                18,
+                MediaType.SHORT,
+                "/short.jpg",
+                "ca",
+                "Catalan festival short",
+                null,
+                Set.of(Genre.SHORT),
+                MetadataSource.TMDB,
+                null
+        );
+        mediaRepo.insertMissing(List.of(tmdbOnly));
+        MediaItem reloadedTmdbOnly = mediaRepo.findByTmdbIds(List.of(999999L)).get(0);
+        assertThat(reloadedTmdbOnly.imdbId()).isNull();
+        assertThat(reloadedTmdbOnly.imdbUrl()).isNull();
+        assertThat(reloadedTmdbOnly.rating()).isEqualTo(Rating.of("7.6"));
+
+        MediaItem needsBackfillAndOmdb = new MediaItem(
+                MediaId.random(),
+                new ImdbId("tt0068646"),
+                "The Godfather",
+                "Francis Ford Coppola",
+                new ReleaseYear(1972),
+                Rating.of("9.2"),
+                MediaType.MOVIE,
+                null,
+                Set.of(Genre.CRIME, Genre.DRAMA),
+                MetadataSource.CSV
+        );
+        mediaRepo.insertMissing(List.of(needsBackfillAndOmdb));
+
+        assertThat(mediaRepo.findDistinctGenres())
+                .containsExactly(Genre.CRIME, Genre.DRAMA, Genre.SHORT);
+        assertThat(mediaRepo.findDistinctMediaTypes())
+                .containsExactly(MediaType.MOVIE, MediaType.SHORT);
+        assertThat(mediaRepo.findMinReleaseYear()).contains(1972);
+        assertThat(mediaRepo.findItemsNeedingTmdbBackfill(10))
+                .extracting(MediaItem::id)
+                .containsExactly(needsBackfillAndOmdb.id());
+        assertThat(mediaRepo.findItemsNeedingOmdbEnrichment(10))
+                .extracting(MediaItem::id)
+                .containsExactly(needsBackfillAndOmdb.id());
+
+        syncRepo.save(new CatalogSyncStateRepository.SyncState("movie_popular", 3, t0));
+        CatalogSyncStateRepository.SyncState loadedState = syncRepo.findByFeedName("movie_popular").orElseThrow();
+        assertThat(loadedState.nextPage()).isEqualTo(3);
+        assertThat(loadedState.lastRunAt()).isEqualTo(t0);
+        assertThat(syncRepo.findAll()).hasSize(1);
+
+        User owner = User.register("RestrictOwner", "hash", t0);
+        owner.recordGenerated(authoritative.id(), t0);
+        userRepo.save(owner);
+        watchlistRepo.save(Watchlist.create(owner.id(), "Protected", List.of(authoritative.id()), t0));
+        assertThatThrownBy(() -> userRepo.deleteById(owner.id()))
+                .isInstanceOf(DataAccessException.class);
     }
 }

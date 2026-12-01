@@ -20,6 +20,7 @@ import com.imdbselector.application.usecase.auth.ChangePasswordUseCase;
 import com.imdbselector.application.usecase.auth.LoginUserUseCase;
 import com.imdbselector.application.usecase.auth.LogoutUserUseCase;
 import com.imdbselector.application.usecase.auth.RegisterUserUseCase;
+import com.imdbselector.application.usecase.catalog.GetFilterMetadataUseCase;
 import com.imdbselector.application.usecase.selection.SelectRandomMediaUseCase;
 import com.imdbselector.application.usecase.user.DeleteUserUseCase;
 import com.imdbselector.application.usecase.user.ExportUserDataUseCase;
@@ -172,6 +173,7 @@ public final class AppAssembler implements AutoCloseable {
                 new ListPublicWatchlistsUseCase(watchlistRepo, userRepo),
                 getWatchlistItems,
                 new ExportWatchlistCsvUseCase(getWatchlistItems, csvWriter),
+                new GetFilterMetadataUseCase(mediaRepo),
                 new SubscribeWatchlistUseCase(watchlistRepo, subscriptionRepo),
                 new UnsubscribeWatchlistUseCase(subscriptionRepo),
                 new SelectRandomMediaUseCase(watchlistRepo, subscriptionRepo, mediaRepo, userRepo, txManager, roulette, clock),
@@ -295,6 +297,7 @@ public final class AppAssembler implements AutoCloseable {
                 useCases.listPublic(),
                 useCases.getWatchlistItems(),
                 useCases.exportWatchlistCsv(),
+                useCases.getFilterMetadata(),
                 authContext
         ).registerRoutes(app);
         new SelectionController(useCases.selectRandomMedia(), authContext).registerRoutes(app);
@@ -349,6 +352,7 @@ public final class AppAssembler implements AutoCloseable {
             ListPublicWatchlistsUseCase listPublic,
             GetWatchlistItemsUseCase getWatchlistItems,
             ExportWatchlistCsvUseCase exportWatchlistCsv,
+            GetFilterMetadataUseCase getFilterMetadata,
             SubscribeWatchlistUseCase subscribeWatchlist,
             UnsubscribeWatchlistUseCase unsubscribeWatchlist,
             SelectRandomMediaUseCase selectRandomMedia,

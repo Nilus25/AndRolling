@@ -15,6 +15,7 @@ import com.imdbselector.domain.model.User;
 import com.imdbselector.domain.model.Watchlist;
 import com.imdbselector.domain.valueobject.Genre;
 import com.imdbselector.domain.valueobject.ImdbId;
+import com.imdbselector.domain.valueobject.MediaId;
 import com.imdbselector.domain.valueobject.MediaType;
 import com.imdbselector.domain.valueobject.MetadataSource;
 import com.imdbselector.domain.valueobject.WatchlistVisibility;
@@ -75,11 +76,11 @@ class SelectionHttpApiTest {
                 authContext
         ).registerRoutes(app);
 
-        MediaItem m1 = new MediaItem(new ImdbId("tt0111161"), "Shawshank", "Darabont",
+        MediaItem m1 = new MediaItem(MediaId.random(), new ImdbId("tt0111161"), "Shawshank", "Darabont",
                 null, null, MediaType.MOVIE, null, Set.of(Genre.DRAMA), MetadataSource.CSV);
-        MediaItem m2 = new MediaItem(new ImdbId("tt0468569"), "Dark Knight", "Nolan",
+        MediaItem m2 = new MediaItem(MediaId.random(), new ImdbId("tt0468569"), "Dark Knight", "Nolan",
                 null, null, MediaType.MOVIE, null, Set.of(Genre.ACTION), MetadataSource.CSV);
-        mediaRepo.upsertAll(List.of(m1, m2));
+        mediaRepo.upsertAuthoritative(List.of(m1, m2));
 
         app.start(0);
         try {
@@ -101,7 +102,7 @@ class SelectionHttpApiTest {
                     HttpResponse.BodyHandlers.ofString());
 
             User owner = userRepo.findByName("OwnerSel").orElseThrow();
-            Watchlist wl = wlRepo.save(Watchlist.create(owner.id(), "Mine", List.of(m1.imdbId(), m2.imdbId()), clock.instant()));
+            Watchlist wl = wlRepo.save(Watchlist.create(owner.id(), "Mine", List.of(m1.id(), m2.id()), clock.instant()));
 
             HttpResponse<String> selected = ownerClient.send(
                     HttpRequest.newBuilder(URI.create(base + "/api/watchlists/" + wl.id().value() + "/select"))
@@ -111,6 +112,7 @@ class SelectionHttpApiTest {
                     HttpResponse.BodyHandlers.ofString());
             assertThat(selected.statusCode()).isEqualTo(200);
             JsonNode body = MAPPER.readTree(selected.body());
+            assertThat(body.get("picked").get("id").asText()).isEqualTo(m1.id().value().toString());
             assertThat(body.get("picked").get("imdbId").asText()).isEqualTo("tt0111161");
 
             HttpResponse<String> noMatch = ownerClient.send(
@@ -154,19 +156,19 @@ class SelectionHttpApiTest {
                 authContext
         ).registerRoutes(app);
 
-        MediaItem m1 = new MediaItem(new ImdbId("tt0111161"), "Shawshank", "Darabont",
+        MediaItem m1 = new MediaItem(MediaId.random(), new ImdbId("tt0111161"), "Shawshank", "Darabont",
                 null, null, MediaType.MOVIE, null, Set.of(Genre.DRAMA), MetadataSource.CSV);
-        MediaItem m2 = new MediaItem(new ImdbId("tt0468569"), "Dark Knight", "Nolan",
+        MediaItem m2 = new MediaItem(MediaId.random(), new ImdbId("tt0468569"), "Dark Knight", "Nolan",
                 null, null, MediaType.MOVIE, null, Set.of(Genre.ACTION), MetadataSource.CSV);
-        mediaRepo.upsertAll(List.of(m1, m2));
+        mediaRepo.upsertAuthoritative(List.of(m1, m2));
 
         User curator = userRepo.save(User.create("AndRolling"));
         Watchlist publicList = wlRepo.save(Watchlist.createOfficial(
-                curator.id(), "Official", List.of(m1.imdbId(), m2.imdbId()), clock.instant()));
+                curator.id(), "Official", List.of(m1.id(), m2.id()), clock.instant()));
         Watchlist privateList = wlRepo.save(Watchlist.create(
-                curator.id(), "Private", List.of(m1.imdbId()), clock.instant()));
+                curator.id(), "Private", List.of(m1.id()), clock.instant()));
         Watchlist sharedList = Watchlist.create(
-                curator.id(), "Shared", List.of(m1.imdbId()), clock.instant());
+                curator.id(), "Shared", List.of(m1.id()), clock.instant());
         sharedList.changeVisibility(WatchlistVisibility.SHARED, "SHARECODE123456789012345", clock.instant());
         wlRepo.save(sharedList);
 
@@ -183,6 +185,8 @@ class SelectionHttpApiTest {
                     HttpResponse.BodyHandlers.ofString());
             assertThat(guestPublicSpin.statusCode()).isEqualTo(200);
             JsonNode body = MAPPER.readTree(guestPublicSpin.body());
+            assertThat(body.get("picked").get("id").asText())
+                    .isIn(m1.id().value().toString(), m2.id().value().toString());
             assertThat(body.get("picked").get("imdbId").asText()).isIn("tt0111161", "tt0468569");
             assertThat(body.get("reelCandidates")).isNotEmpty();
 

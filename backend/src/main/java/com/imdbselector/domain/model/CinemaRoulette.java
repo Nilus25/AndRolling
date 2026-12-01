@@ -1,7 +1,7 @@
 package com.imdbselector.domain.model;
 
 import com.imdbselector.domain.exception.NoMatchingMediaException;
-import com.imdbselector.domain.valueobject.ImdbId;
+import com.imdbselector.domain.valueobject.MediaId;
 import com.imdbselector.domain.valueobject.SelectionMode;
 
 import java.util.ArrayList;
@@ -30,7 +30,7 @@ public final class CinemaRoulette {
     public List<MediaItem> sampleReelCandidates(
             List<MediaItem> candidates,
             SelectionMode mode,
-            ImdbId excludedId,
+            MediaId excludedId,
             int maxCount
     ) {
         if (maxCount <= 0) {
@@ -39,7 +39,7 @@ public final class CinemaRoulette {
         List<MediaItem> pool = eligiblePool(candidates, mode);
         List<MediaItem> mutable = new ArrayList<>();
         for (MediaItem item : pool) {
-            if (excludedId == null || !item.imdbId().equals(excludedId)) {
+            if (excludedId == null || !item.id().equals(excludedId)) {
                 mutable.add(item);
             }
         }
@@ -61,8 +61,8 @@ public final class CinemaRoulette {
 
         List<MediaItem> pool = switch (mode) {
             case SelectionMode.Random() -> candidates;
-            case SelectionMode.NotSeen(Set<ImdbId> seenIds) -> candidates.stream()
-                    .filter(item -> !seenIds.contains(item.imdbId()))
+            case SelectionMode.NotSeen(Set<MediaId> seenIds) -> candidates.stream()
+                    .filter(item -> !seenIds.contains(item.id()))
                     .toList();
         };
 
