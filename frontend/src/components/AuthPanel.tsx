@@ -100,10 +100,9 @@ export function AuthPanel({
                 id="auth-username"
                 type="text"
                 required
-                autoComplete="off"
+                autoComplete="username"
                 value={username}
                 onChange={(e) => setUsername(e.target.value)}
-                placeholder="your_handle"
                 className="w-full rounded border-2 border-purple-500/70 bg-[#090118] px-3.5 py-2.5 text-sm text-white placeholder-purple-300/40 focus:border-[#39FF14] focus:outline-none"
               />
             </div>
