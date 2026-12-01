@@ -37,6 +37,7 @@ public final class SyncMediaCatalogUseCase {
     private final Clock clock;
     private final int maxCatalogItems;
     private final int discoveryMinVotes;
+    private final Object syncLock = new Object();
 
     public SyncMediaCatalogUseCase(
             MediaItemRepository mediaItemRepository,
@@ -55,10 +56,26 @@ public final class SyncMediaCatalogUseCase {
     }
 
     public SyncReport execute() {
-        int backfilledCount = runTmdbBackfill();
-        int discoveredCount = runTmdbDiscovery();
-        int omdbEnrichedCount = runOmdbEnrichment();
-        return new SyncReport(backfilledCount, discoveredCount, omdbEnrichedCount);
+        synchronized (syncLock) {
+            int backfilledCount = runTmdbBackfill();
+            int discoveredCount = runTmdbDiscovery();
+            int omdbEnrichedCount = runOmdbEnrichment();
+            return new SyncReport(backfilledCount, discoveredCount, omdbEnrichedCount);
+        }
+    }
+
+    public TmdbSyncReport executeTmdbPass() {
+        synchronized (syncLock) {
+            int backfilledCount = runTmdbBackfill();
+            int discoveredCount = runTmdbDiscovery();
+            return new TmdbSyncReport(backfilledCount, discoveredCount);
+        }
+    }
+
+    public int executeOmdbPass() {
+        synchronized (syncLock) {
+            return runOmdbEnrichment();
+        }
     }
 
     private int runTmdbBackfill() {
@@ -238,6 +255,12 @@ public final class SyncMediaCatalogUseCase {
     }
 
     private record BackfillMatch(MediaItem existing, MediaItem fetched) {
+    }
+
+    public record TmdbSyncReport(
+            int backfilledCount,
+            int discoveredCount
+    ) {
     }
 
     public record SyncReport(

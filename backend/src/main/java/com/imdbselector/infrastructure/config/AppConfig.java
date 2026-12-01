@@ -71,6 +71,7 @@ public record AppConfig(
             int omdbDailyBudget,
             boolean syncEnabled,
             int syncIntervalMinutes,
+            int omdbSyncIntervalMinutes,
             int syncMaxItems,
             int discoveryMinVotes
     ) {
