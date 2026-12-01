@@ -5,6 +5,7 @@ import { SPIN_COMPLETE_MS } from '../../utils/constants';
 import { FilmstripReel } from '../FilmstripReel';
 
 const SAMPLE_ITEM: MediaItemResponse = {
+  id: '00000000-0000-0000-0000-000000000001',
   imdbId: 'tt0133093',
   title: 'The Matrix',
   originalTitle: null,

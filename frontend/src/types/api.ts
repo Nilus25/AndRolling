@@ -5,14 +5,16 @@ export interface UserResponse {
   id: string;
   name: string;
   role?: UserRole;
-  lastGeneratedImdbId: string | null;
+  lastGeneratedMediaId: string | null;
   lastGeneratedAt: string | null;
   seenCount: number;
   queryFlavor: QueryFlavor;
 }
 
 export interface MediaItemResponse {
-  imdbId: string;
+  id: string;
+  imdbId: string | null;
+  tmdbId?: number | null;
   title: string;
   originalTitle: string | null;
   director: string;
@@ -20,8 +22,17 @@ export interface MediaItemResponse {
   rating: number | null;
   runtimeMinutes: number | null;
   numVotes: number | null;
+  imdbRating?: number | null;
+  imdbVotes?: number | null;
+  tmdbRating?: number | null;
+  tmdbVotes?: number | null;
+  rtCriticScore?: number | null;
+  metacriticScore?: number | null;
+  posterPath?: string | null;
+  originalLanguage?: string | null;
+  overview?: string | null;
   mediaType: string;
-  imdbUrl: string;
+  imdbUrl: string | null;
   genres: string[];
 }
 
@@ -53,6 +64,25 @@ export interface AdminUserResponse {
 
 export type WatchlistVisibility = 'PRIVATE' | 'SHARED' | 'PUBLIC';
 
+export interface SkippedImportItemResponse {
+  imdbId: string;
+  title: string;
+  rawType: string;
+  reason: string;
+}
+
+export interface WatchlistImportReportResponse {
+  linkedCount: number;
+  newlyCatalogedCount: number;
+  skippedItems: SkippedImportItemResponse[];
+}
+
+export interface CatalogSyncReportResponse {
+  backfilledCount: number;
+  discoveredCount: number;
+  omdbEnrichedCount: number;
+}
+
 export interface WatchlistResponse {
   id: string;
   name: string;
@@ -63,6 +93,7 @@ export interface WatchlistResponse {
   visibility: WatchlistVisibility;
   shareCode: string | null;
   official: boolean;
+  importReport?: WatchlistImportReportResponse | null;
 }
 
 export interface WatchlistItemResponse {

@@ -91,7 +91,7 @@ export const WatchlistRow = memo(function WatchlistRow({
               type="button"
               aria-pressed={seen}
               aria-label={seen ? `Mark ${item.title} unseen` : `Mark ${item.title} seen`}
-              onClick={() => void onToggleSeen(item.imdbId, seen)}
+              onClick={() => void onToggleSeen(item.id, seen)}
               className={`relative z-10 inline-flex shrink-0 items-center gap-1.5 rounded border-2 px-2.5 py-0.5 text-xs font-bold transition ${
                 seen
                   ? 'border-[#39FF14] bg-[#39FF14] text-[#090118]'

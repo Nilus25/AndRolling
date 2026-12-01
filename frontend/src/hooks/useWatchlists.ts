@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { api, type ApiClient } from '../api/client';
 import type {
+  WatchlistImportReportResponse,
   WatchlistResponse,
   WatchlistUpdateApplyOptions,
   WatchlistUpdatePreviewResponse,
@@ -34,6 +35,7 @@ export function useWatchlists({
     preview: WatchlistUpdatePreviewResponse;
   } | null>(null);
   const [applyingUpdate, setApplyingUpdate] = useState(false);
+  const [lastImportReport, setLastImportReport] = useState<WatchlistImportReportResponse | null>(null);
 
   const handleFailure = useCallback(
     (err: unknown) => {
@@ -123,6 +125,7 @@ export function useWatchlists({
     (name: string, file: File) =>
       runAction(async () => {
         const created = await apiClient.importWatchlist(name, file);
+        setLastImportReport(created.importReport ?? null);
         await refreshWatchlists();
         setSelectedWatchlistId(created.id);
       }),
@@ -150,7 +153,12 @@ export function useWatchlists({
       setApplyingUpdate(true);
       onError(null);
       try {
-        await apiClient.updateWatchlistCsv(pendingUpdate.watchlistId, pendingUpdate.file, options);
+        const updated = await apiClient.updateWatchlistCsv(
+          pendingUpdate.watchlistId,
+          pendingUpdate.file,
+          options,
+        );
+        setLastImportReport(updated.importReport ?? null);
         setPendingUpdate(null);
         await Promise.all([refreshWatchlists(), afterUpdate()]);
       } catch (err: unknown) {
@@ -219,11 +227,16 @@ export function useWatchlists({
     [apiClient, refreshWatchlists, runAction, selectedWatchlistId],
   );
 
+  const dismissImportReport = useCallback(() => {
+    setLastImportReport(null);
+  }, []);
+
   const resetWatchlists = useCallback(() => {
     setWatchlists([]);
     setPublicWatchlists([]);
     setSelectedWatchlistId(null);
     setPendingUpdate(null);
+    setLastImportReport(null);
   }, []);
 
   return {
@@ -233,6 +246,8 @@ export function useWatchlists({
     setSelectedWatchlistId,
     pendingUpdate,
     applyingUpdate,
+    lastImportReport,
+    dismissImportReport,
     refreshWatchlists,
     refreshPublicOnly,
     importWatchlist,

@@ -79,11 +79,11 @@ export function useRoulette({
       setPicked(reelWinner);
       onAfterSpinComplete();
       setSpinHistory((prev) => {
-        const existing = prev.find((entry) => entry.item.imdbId === reelWinner.imdbId);
+        const existing = prev.find((entry) => entry.item.id === reelWinner.id);
         const colorIndex = existing
           ? existing.colorIndex
           : nextColorIndexRef.current++ % SPIN_HISTORY_LIMIT;
-        const filtered = prev.filter((entry) => entry.item.imdbId !== reelWinner.imdbId);
+        const filtered = prev.filter((entry) => entry.item.id !== reelWinner.id);
         return [{ item: reelWinner, colorIndex }, ...filtered].slice(0, SPIN_HISTORY_LIMIT);
       });
       void fireRainbowConfetti();

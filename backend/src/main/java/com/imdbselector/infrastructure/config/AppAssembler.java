@@ -13,6 +13,7 @@ import com.imdbselector.application.usecase.admin.PreviewOfficialWatchlistUpdate
 import com.imdbselector.application.usecase.admin.RenameOfficialWatchlistUseCase;
 import com.imdbselector.application.usecase.admin.ReseedOfficialWatchlistsUseCase;
 import com.imdbselector.application.usecase.admin.ResetUserPasswordAdminUseCase;
+import com.imdbselector.application.usecase.admin.TriggerCatalogSyncAdminUseCase;
 import com.imdbselector.application.usecase.admin.UpdateOfficialWatchlistUseCase;
 import com.imdbselector.application.usecase.admin.UpdateUserRoleAdminUseCase;
 import com.imdbselector.application.usecase.auth.AuthenticateTokenUseCase;
@@ -21,6 +22,7 @@ import com.imdbselector.application.usecase.auth.LoginUserUseCase;
 import com.imdbselector.application.usecase.auth.LogoutUserUseCase;
 import com.imdbselector.application.usecase.auth.RegisterUserUseCase;
 import com.imdbselector.application.usecase.catalog.GetFilterMetadataUseCase;
+import com.imdbselector.application.usecase.catalog.SyncMediaCatalogUseCase;
 import com.imdbselector.application.usecase.selection.SelectRandomMediaUseCase;
 import com.imdbselector.application.usecase.user.DeleteUserUseCase;
 import com.imdbselector.application.usecase.user.ExportUserDataUseCase;
@@ -52,10 +54,15 @@ import com.imdbselector.infrastructure.adapter.in.http.UserController;
 import com.imdbselector.infrastructure.adapter.in.http.WatchlistBrowseController;
 import com.imdbselector.infrastructure.adapter.in.http.WatchlistCrudController;
 import com.imdbselector.infrastructure.adapter.in.http.WatchlistSharingController;
+import com.imdbselector.infrastructure.adapter.in.scheduler.CatalogSyncScheduler;
+import com.imdbselector.infrastructure.adapter.out.catalog.CompositeMediaCatalogAdapter;
+import com.imdbselector.infrastructure.adapter.out.catalog.OmdbCatalogClient;
+import com.imdbselector.infrastructure.adapter.out.catalog.TmdbCatalogClient;
 import com.imdbselector.infrastructure.adapter.out.csv.ClasspathOfficialCatalogSource;
 import com.imdbselector.infrastructure.adapter.out.csv.OpenCsvWatchlistParser;
 import com.imdbselector.infrastructure.adapter.out.csv.OpenCsvWatchlistWriter;
 import com.imdbselector.infrastructure.adapter.out.persistence.DatabaseConfig;
+import com.imdbselector.infrastructure.adapter.out.persistence.JooqCatalogSyncStateRepository;
 import com.imdbselector.infrastructure.adapter.out.persistence.JooqMediaItemRepository;
 import com.imdbselector.infrastructure.adapter.out.persistence.JooqTransactionManager;
 import com.imdbselector.infrastructure.adapter.out.persistence.JooqUserRepository;
@@ -69,6 +76,7 @@ import io.javalin.config.SizeUnit;
 import io.javalin.json.JavalinJackson;
 import org.jooq.DSLContext;
 
+import java.net.http.HttpClient;
 import java.time.Clock;
 import java.time.Duration;
 import java.util.Map;
@@ -77,6 +85,7 @@ import java.util.Set;
 
 public final class AppAssembler implements AutoCloseable {
     private final HikariDataSource dataSource;
+    private final CatalogSyncScheduler catalogSyncScheduler;
     private final Javalin javalin;
 
     public AppAssembler(AppConfig config) {
@@ -84,6 +93,7 @@ public final class AppAssembler implements AutoCloseable {
         AppConfig.DatabaseConfigProps db = config.database();
         AppConfig.PoolConfig pool = db.pool();
         SecuritySettings settings = SecuritySettings.fromConfig(config.security());
+        CatalogSettings catalogSettings = CatalogSettings.fromConfig(config.catalog());
         this.dataSource = DatabaseConfig.createDataSource(
                 db.url(),
                 db.user(),
@@ -101,10 +111,15 @@ public final class AppAssembler implements AutoCloseable {
         DSLContext dsl = DatabaseConfig.createDsl(txManager);
         Clock clock = Clock.systemUTC();
 
-        UseCases useCases = createUseCases(dsl, txManager, settings, clock);
+        UseCases useCases = createUseCases(dsl, txManager, settings, catalogSettings, clock);
         if (settings.seedOfficialWatchlists()) {
             useCases.seedOfficialWatchlists().execute();
         }
+        this.catalogSyncScheduler = new CatalogSyncScheduler(
+                useCases.syncMediaCatalog(),
+                catalogSettings.syncEnabled(),
+                catalogSettings.syncIntervalMinutes()
+        );
         this.javalin = configureHttpServer(dsl, settings, clock, useCases);
     }
 
@@ -114,6 +129,7 @@ public final class AppAssembler implements AutoCloseable {
 
     public AppAssembler(String jdbcUrl, String dbUser, String dbPassword, SecuritySettings settings) {
         Objects.requireNonNull(settings, "settings must not be null");
+        CatalogSettings catalogSettings = CatalogSettings.disabled();
         this.dataSource = DatabaseConfig.createDataSource(jdbcUrl, dbUser, dbPassword);
         DatabaseConfig.migrate(this.dataSource);
 
@@ -121,10 +137,15 @@ public final class AppAssembler implements AutoCloseable {
         DSLContext dsl = DatabaseConfig.createDsl(txManager);
         Clock clock = Clock.systemUTC();
 
-        UseCases useCases = createUseCases(dsl, txManager, settings, clock);
+        UseCases useCases = createUseCases(dsl, txManager, settings, catalogSettings, clock);
         if (settings.seedOfficialWatchlists()) {
             useCases.seedOfficialWatchlists().execute();
         }
+        this.catalogSyncScheduler = new CatalogSyncScheduler(
+                useCases.syncMediaCatalog(),
+                catalogSettings.syncEnabled(),
+                catalogSettings.syncIntervalMinutes()
+        );
         this.javalin = configureHttpServer(dsl, settings, clock, useCases);
     }
 
@@ -132,15 +153,48 @@ public final class AppAssembler implements AutoCloseable {
             DSLContext dsl,
             JooqTransactionManager txManager,
             SecuritySettings settings,
+            CatalogSettings catalogSettings,
             Clock clock
     ) {
         JooqMediaItemRepository mediaRepo = new JooqMediaItemRepository(dsl, clock);
+        JooqCatalogSyncStateRepository syncStateRepo = new JooqCatalogSyncStateRepository(dsl);
         JooqUserRepository userRepo = new JooqUserRepository(dsl, clock);
         JooqWatchlistRepository watchlistRepo = new JooqWatchlistRepository(dsl);
         JooqWatchlistSubscriptionRepository subscriptionRepo = new JooqWatchlistSubscriptionRepository(dsl, clock);
         OpenCsvWatchlistParser csvParser = new OpenCsvWatchlistParser();
         OpenCsvWatchlistWriter csvWriter = new OpenCsvWatchlistWriter(clock);
         ClasspathOfficialCatalogSource officialCatalogSource = new ClasspathOfficialCatalogSource();
+
+        ObjectMapper httpJsonMapper = new ObjectMapper();
+        HttpClient httpClient = HttpClient.newBuilder()
+                .connectTimeout(Duration.ofSeconds(10))
+                .build();
+        TmdbCatalogClient tmdbClient = new TmdbCatalogClient(
+                httpClient,
+                httpJsonMapper,
+                catalogSettings.tmdbBaseUrl(),
+                catalogSettings.tmdbAccessToken()
+        );
+        OmdbCatalogClient omdbClient = new OmdbCatalogClient(
+                httpClient,
+                httpJsonMapper,
+                clock,
+                catalogSettings.omdbBaseUrl(),
+                catalogSettings.omdbApiKey(),
+                catalogSettings.enableOmdb(),
+                catalogSettings.omdbDailyBudget()
+        );
+        CompositeMediaCatalogAdapter catalogLookup = new CompositeMediaCatalogAdapter(tmdbClient, omdbClient);
+        boolean externalCatalogConfigured = tmdbClient.isConfigured() || omdbClient.isConfigured();
+
+        SyncMediaCatalogUseCase syncMediaCatalogUseCase = new SyncMediaCatalogUseCase(
+                mediaRepo,
+                catalogLookup,
+                syncStateRepo,
+                clock,
+                catalogSettings.syncMaxItems(),
+                catalogSettings.discoveryMinVotes()
+        );
 
         BcryptPasswordHasher passwordHasher = new BcryptPasswordHasher();
         JwtTokenAdapter tokenPort = new JwtTokenAdapter(settings.jwtSecret(), clock, Duration.ofDays(14));
@@ -150,7 +204,16 @@ public final class AppAssembler implements AutoCloseable {
         DeleteUserUseCase deleteUserUseCase = new DeleteUserUseCase(
                 userRepo, watchlistRepo, subscriptionRepo, txManager);
         SeedOfficialWatchlistsUseCase seedOfficialWatchlistsUseCase = new SeedOfficialWatchlistsUseCase(
-                userRepo, watchlistRepo, mediaRepo, csvParser, officialCatalogSource, txManager, clock);
+                userRepo,
+                watchlistRepo,
+                mediaRepo,
+                csvParser,
+                officialCatalogSource,
+                catalogLookup,
+                externalCatalogConfigured,
+                txManager,
+                clock
+        );
 
         return new UseCases(
                 new RegisterUserUseCase(userRepo, passwordHasher, tokenPort, txManager, clock),
@@ -164,9 +227,9 @@ public final class AppAssembler implements AutoCloseable {
                 deleteUserUseCase,
                 new MarkMediaSeenUseCase(userRepo, mediaRepo, txManager, clock),
                 new UnmarkMediaSeenUseCase(userRepo, txManager),
-                new ImportWatchlistUseCase(watchlistRepo, mediaRepo, csvParser, txManager, clock),
-                new PreviewWatchlistUpdateUseCase(watchlistRepo, mediaRepo, csvParser),
-                new UpdateWatchlistUseCase(watchlistRepo, mediaRepo, userRepo, csvParser, txManager, clock),
+                new ImportWatchlistUseCase(watchlistRepo, mediaRepo, csvParser, catalogLookup, txManager, clock),
+                new PreviewWatchlistUpdateUseCase(watchlistRepo, mediaRepo, csvParser, catalogLookup),
+                new UpdateWatchlistUseCase(watchlistRepo, mediaRepo, userRepo, csvParser, catalogLookup, txManager, clock),
                 new DeleteWatchlistUseCase(watchlistRepo, subscriptionRepo, txManager),
                 new ChangeWatchlistVisibilityUseCase(watchlistRepo, txManager, clock),
                 new ListAccessibleWatchlistsUseCase(watchlistRepo, subscriptionRepo, userRepo),
@@ -178,18 +241,20 @@ public final class AppAssembler implements AutoCloseable {
                 new UnsubscribeWatchlistUseCase(subscriptionRepo),
                 new SelectRandomMediaUseCase(watchlistRepo, subscriptionRepo, mediaRepo, userRepo, txManager, roulette, clock),
                 seedOfficialWatchlistsUseCase,
+                syncMediaCatalogUseCase,
                 new GetAdminOverviewUseCase(userRepo, watchlistRepo, mediaRepo),
                 new ListUsersAdminUseCase(userRepo),
                 new UpdateUserRoleAdminUseCase(userRepo, txManager),
                 new ResetUserPasswordAdminUseCase(userRepo, passwordHasher, txManager),
                 new DeleteUserAdminUseCase(userRepo, deleteUserUseCase, txManager),
                 new ListOfficialWatchlistsAdminUseCase(userRepo, watchlistRepo),
-                new CreateOfficialWatchlistUseCase(userRepo, watchlistRepo, mediaRepo, csvParser, txManager, clock),
-                new PreviewOfficialWatchlistUpdateUseCase(userRepo, watchlistRepo, mediaRepo, csvParser),
-                new UpdateOfficialWatchlistUseCase(userRepo, watchlistRepo, mediaRepo, csvParser, txManager, clock),
+                new CreateOfficialWatchlistUseCase(userRepo, watchlistRepo, mediaRepo, csvParser, catalogLookup, txManager, clock),
+                new PreviewOfficialWatchlistUpdateUseCase(userRepo, watchlistRepo, mediaRepo, csvParser, catalogLookup),
+                new UpdateOfficialWatchlistUseCase(userRepo, watchlistRepo, mediaRepo, csvParser, catalogLookup, txManager, clock),
                 new RenameOfficialWatchlistUseCase(userRepo, watchlistRepo, txManager, clock),
                 new DeleteOfficialWatchlistUseCase(userRepo, watchlistRepo, subscriptionRepo, txManager),
-                new ReseedOfficialWatchlistsUseCase(userRepo, seedOfficialWatchlistsUseCase)
+                new ReseedOfficialWatchlistsUseCase(userRepo, seedOfficialWatchlistsUseCase),
+                new TriggerCatalogSyncAdminUseCase(userRepo, syncMediaCatalogUseCase)
         );
     }
 
@@ -314,6 +379,7 @@ public final class AppAssembler implements AutoCloseable {
                 useCases.renameOfficialWatchlist(),
                 useCases.deleteOfficialWatchlist(),
                 useCases.reseedOfficialWatchlists(),
+                useCases.triggerCatalogSync(),
                 authContext,
                 settings.maxUploadBytes()
         ).registerRoutes(app);
@@ -327,6 +393,7 @@ public final class AppAssembler implements AutoCloseable {
 
     @Override
     public void close() {
+        catalogSyncScheduler.close();
         javalin.stop();
         dataSource.close();
     }
@@ -357,6 +424,7 @@ public final class AppAssembler implements AutoCloseable {
             UnsubscribeWatchlistUseCase unsubscribeWatchlist,
             SelectRandomMediaUseCase selectRandomMedia,
             SeedOfficialWatchlistsUseCase seedOfficialWatchlists,
+            SyncMediaCatalogUseCase syncMediaCatalog,
             GetAdminOverviewUseCase getAdminOverview,
             ListUsersAdminUseCase listUsersAdmin,
             UpdateUserRoleAdminUseCase updateUserRoleAdmin,
@@ -368,7 +436,8 @@ public final class AppAssembler implements AutoCloseable {
             UpdateOfficialWatchlistUseCase updateOfficialWatchlist,
             RenameOfficialWatchlistUseCase renameOfficialWatchlist,
             DeleteOfficialWatchlistUseCase deleteOfficialWatchlist,
-            ReseedOfficialWatchlistsUseCase reseedOfficialWatchlists
+            ReseedOfficialWatchlistsUseCase reseedOfficialWatchlists,
+            TriggerCatalogSyncAdminUseCase triggerCatalogSync
     ) {
     }
 }

@@ -137,7 +137,7 @@ export function FilmstripReel({ candidates, winner, spinKey, onSpinComplete }: F
               const palette = REEL_POCKET_PALETTE[idx % REEL_POCKET_PALETTE.length];
               return (
                 <div
-                  key={`${item.imdbId}-${idx}`}
+                  key={`${item.id}-${idx}`}
                   style={{ width: `${CELL_WIDTH}px` }}
                   className={`shrink-0 rounded border-2 bg-[#090118] p-2.5 ${
                     isWinner

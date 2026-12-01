@@ -2,6 +2,7 @@ package com.imdbselector.infrastructure.adapter.in.http.dto;
 
 import com.imdbselector.application.port.out.UserRepository;
 import com.imdbselector.application.usecase.admin.AdminOverview;
+import com.imdbselector.application.usecase.catalog.SyncMediaCatalogUseCase.SyncReport;
 
 import java.time.Instant;
 import java.util.UUID;
@@ -53,6 +54,20 @@ public final class AdminDtos {
                     summary.createdAt(),
                     summary.seenCount(),
                     summary.ownedWatchlistCount()
+            );
+        }
+    }
+
+    public record CatalogSyncReportResponse(
+            int backfilledCount,
+            int discoveredCount,
+            int omdbEnrichedCount
+    ) {
+        public static CatalogSyncReportResponse from(SyncReport report) {
+            return new CatalogSyncReportResponse(
+                    report.backfilledCount(),
+                    report.discoveredCount(),
+                    report.omdbEnrichedCount()
             );
         }
     }

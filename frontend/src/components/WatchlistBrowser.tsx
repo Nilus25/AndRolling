@@ -278,7 +278,7 @@ export function WatchlistBrowser({
                   if (!row) return null;
                   return (
                     <div
-                      key={row.item.imdbId}
+                      key={row.item.id}
                       ref={rowVirtualizer.measureElement}
                       data-index={virtualRow.index}
                       style={{

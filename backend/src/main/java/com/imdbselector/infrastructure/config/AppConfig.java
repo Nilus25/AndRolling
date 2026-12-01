@@ -16,7 +16,8 @@ public record AppConfig(
         ServerConfig server,
         DatabaseConfigProps database,
         SecurityConfigProps security,
-        RateLimitConfig rateLimit
+        RateLimitConfig rateLimit,
+        CatalogConfigProps catalog
 ) {
     private static final String CONFIG_RESOURCE = "/application.yml";
     private static final Pattern ENV_PLACEHOLDER = Pattern.compile("\\$\\{([^:}]+)(?::([^}]*))?}");
@@ -58,6 +59,20 @@ public record AppConfig(
             int maxTrackedKeys,
             int authMaxRequests,
             int authWindowSeconds
+    ) {
+    }
+
+    public record CatalogConfigProps(
+            String tmdbAccessToken,
+            String tmdbBaseUrl,
+            String omdbApiKey,
+            String omdbBaseUrl,
+            boolean enableOmdb,
+            int omdbDailyBudget,
+            boolean syncEnabled,
+            int syncIntervalMinutes,
+            int syncMaxItems,
+            int discoveryMinVotes
     ) {
     }
 

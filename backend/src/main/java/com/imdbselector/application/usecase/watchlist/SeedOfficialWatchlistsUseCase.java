@@ -1,6 +1,8 @@
 package com.imdbselector.application.usecase.watchlist;
 
 import com.imdbselector.application.port.out.CsvWatchlistParserPort;
+import com.imdbselector.application.port.out.MediaCatalogLookupPort;
+import com.imdbselector.application.port.out.MediaCatalogLookupPort.LookupOutcome;
 import com.imdbselector.application.port.out.MediaItemRepository;
 import com.imdbselector.application.port.out.OfficialCatalogSourcePort;
 import com.imdbselector.application.port.out.TransactionPort;
@@ -35,6 +37,8 @@ public final class SeedOfficialWatchlistsUseCase {
     private final MediaItemRepository mediaItemRepository;
     private final CsvWatchlistParserPort csvParser;
     private final OfficialCatalogSourcePort officialCatalogSourcePort;
+    private final MediaCatalogLookupPort catalogLookup;
+    private final boolean externalCatalogConfigured;
     private final TransactionPort transactionPort;
     private final Clock clock;
 
@@ -47,11 +51,37 @@ public final class SeedOfficialWatchlistsUseCase {
             TransactionPort transactionPort,
             Clock clock
     ) {
+        this(
+                userRepository,
+                watchlistRepository,
+                mediaItemRepository,
+                csvParser,
+                officialCatalogSourcePort,
+                null,
+                false,
+                transactionPort,
+                clock
+        );
+    }
+
+    public SeedOfficialWatchlistsUseCase(
+            UserRepository userRepository,
+            WatchlistRepository watchlistRepository,
+            MediaItemRepository mediaItemRepository,
+            CsvWatchlistParserPort csvParser,
+            OfficialCatalogSourcePort officialCatalogSourcePort,
+            MediaCatalogLookupPort catalogLookup,
+            boolean externalCatalogConfigured,
+            TransactionPort transactionPort,
+            Clock clock
+    ) {
         this.userRepository = Objects.requireNonNull(userRepository);
         this.watchlistRepository = Objects.requireNonNull(watchlistRepository);
         this.mediaItemRepository = Objects.requireNonNull(mediaItemRepository);
         this.csvParser = Objects.requireNonNull(csvParser);
         this.officialCatalogSourcePort = Objects.requireNonNull(officialCatalogSourcePort);
+        this.catalogLookup = catalogLookup;
+        this.externalCatalogConfigured = externalCatalogConfigured;
         this.transactionPort = Objects.requireNonNull(transactionPort);
         this.clock = Objects.requireNonNull(clock);
     }
@@ -98,6 +128,15 @@ public final class SeedOfficialWatchlistsUseCase {
                         resolved = existingByImdbId.get(imdbId);
                     } else if (imdbId != null && newlyAddedByImdbId.containsKey(imdbId)) {
                         resolved = newlyAddedByImdbId.get(imdbId);
+                    } else if (externalCatalogConfigured && catalogLookup != null && imdbId != null) {
+                        LookupOutcome outcome = catalogLookup.lookupByImdbId(imdbId);
+                        if (outcome instanceof LookupOutcome.Found found) {
+                            resolved = found.item();
+                            newlyAddedByImdbId.put(imdbId, resolved);
+                            missingItems.add(resolved);
+                        } else {
+                            continue;
+                        }
                     } else {
                         if (imdbId != null) {
                             newlyAddedByImdbId.put(imdbId, candidate);

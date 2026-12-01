@@ -54,6 +54,7 @@ function createMockApiClient(overrides: Partial<ApiClient> = {}): ApiClient {
     renameOfficialWatchlist: vi.fn(),
     deleteOfficialWatchlist: vi.fn(),
     reseedOfficialWatchlists: vi.fn(),
+    triggerCatalogSync: vi.fn(),
     ...overrides,
   };
 }

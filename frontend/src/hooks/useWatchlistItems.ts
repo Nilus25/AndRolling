@@ -201,8 +201,8 @@ export function useWatchlistItems({
       );
       if (epoch !== fetchEpochRef.current) return;
       setItems((prev) => {
-        const existingIds = new Set(prev.map((row) => row.item.imdbId));
-        const fresh = data.items.filter((row) => !existingIds.has(row.item.imdbId));
+        const existingIds = new Set(prev.map((row) => row.item.id));
+        const fresh = data.items.filter((row) => !existingIds.has(row.item.id));
         return [...prev, ...fresh];
       });
       setPage(data.page);
@@ -238,7 +238,7 @@ export function useWatchlistItems({
   ]);
 
   const toggleSeen = useCallback(
-    async (imdbId: string, currentlySeen: boolean) => {
+    async (mediaId: string, currentlySeen: boolean) => {
       if (isGuest) return;
       const previousItems = items;
       const previousUnseen = unseenCount;
@@ -246,10 +246,10 @@ export function useWatchlistItems({
 
       setItems((prev) => {
         if (filter.excludeSeen && !currentlySeen) {
-          return prev.filter((row) => row.item.imdbId !== imdbId);
+          return prev.filter((row) => row.item.id !== mediaId);
         }
         return prev.map((row) =>
-          row.item.imdbId === imdbId ? { ...row, seen: !currentlySeen } : row,
+          row.item.id === mediaId ? { ...row, seen: !currentlySeen } : row,
         );
       });
       setUnseenCount((prev) => Math.max(0, currentlySeen ? prev + 1 : prev - 1));
@@ -260,9 +260,9 @@ export function useWatchlistItems({
       onError(null);
       try {
         if (currentlySeen) {
-          await apiClient.unmarkSeen(imdbId);
+          await apiClient.unmarkSeen(mediaId);
         } else {
-          await apiClient.markSeen(imdbId);
+          await apiClient.markSeen(mediaId);
         }
         await onMeUpdated();
       } catch (err: unknown) {
