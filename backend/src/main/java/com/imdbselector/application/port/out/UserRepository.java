@@ -4,14 +4,30 @@ import com.imdbselector.domain.model.User;
 import com.imdbselector.domain.valueobject.ImdbId;
 import com.imdbselector.domain.valueobject.QueryFlavor;
 import com.imdbselector.domain.valueobject.UserId;
+import com.imdbselector.domain.valueobject.UserRole;
 
 import java.time.Instant;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 
 public interface UserRepository {
+    record AdminUserSummary(
+            UserId id,
+            String name,
+            UserRole role,
+            Instant createdAt,
+            int seenCount,
+            int ownedWatchlistCount
+    ) {
+    }
+
     Map<UserId, String> findNamesByIds(Set<UserId> ids);
+
+    List<AdminUserSummary> findAllAdminSummaries();
+
+    long countByRole(UserRole role);
 
     Optional<User> findById(UserId id);
 
@@ -20,6 +36,8 @@ public interface UserRepository {
     Optional<Integer> findTokenVersionById(UserId id);
 
     User save(User user);
+
+    void updateRole(UserId userId, UserRole role);
 
     void addSeenMedia(UserId userId, ImdbId imdbId, Instant seenAt);
 

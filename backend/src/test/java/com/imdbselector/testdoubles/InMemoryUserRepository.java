@@ -6,6 +6,7 @@ import com.imdbselector.domain.model.User;
 import com.imdbselector.domain.valueobject.ImdbId;
 import com.imdbselector.domain.valueobject.QueryFlavor;
 import com.imdbselector.domain.valueobject.UserId;
+import com.imdbselector.domain.valueobject.UserRole;
 
 import java.time.Instant;
 import java.util.HashMap;
@@ -119,6 +120,26 @@ public final class InMemoryUserRepository implements UserRepository, LegacyMigra
         store.remove(id);
     }
 
+    @Override
+    public List<AdminUserSummary> findAllAdminSummaries() {
+        return store.values().stream()
+                .map(u -> new AdminUserSummary(u.id(), u.name(), u.role(), u.createdAt(), u.seenMediaIds().size(), 0))
+                .toList();
+    }
+
+    @Override
+    public long countByRole(UserRole role) {
+        return store.values().stream().filter(u -> u.role() == role).count();
+    }
+
+    @Override
+    public void updateRole(UserId userId, UserRole role) {
+        User user = store.get(userId);
+        if (user != null) {
+            user.changeRole(role);
+        }
+    }
+
     private static User copyOf(User user) {
         return new User(
                 user.id(),
@@ -129,7 +150,8 @@ public final class InMemoryUserRepository implements UserRepository, LegacyMigra
                 user.lastGeneratedAt(),
                 user.createdAt(),
                 user.queryFlavor(),
-                user.tokenVersion()
+                user.tokenVersion(),
+                user.role()
         );
     }
 }

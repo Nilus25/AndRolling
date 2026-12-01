@@ -19,6 +19,7 @@ public final class UserDtos {
     public record UserResponse(
             UUID id,
             String name,
+            String role,
             String lastGeneratedImdbId,
             Instant lastGeneratedAt,
             int seenCount,
@@ -28,6 +29,7 @@ public final class UserDtos {
             return new UserResponse(
                     user.id().value(),
                     user.name(),
+                    user.role().name(),
                     user.lastGeneratedImdbId() == null ? null : user.lastGeneratedImdbId().value(),
                     user.lastGeneratedAt(),
                     user.seenMediaIds().size(),
@@ -39,6 +41,7 @@ public final class UserDtos {
     public record UserDetailsResponse(
             UUID id,
             String name,
+            String role,
             String queryFlavor,
             MediaItemResponse unseenLastGeneratedPrompt,
             List<MediaItemResponse> seenItems
@@ -47,6 +50,7 @@ public final class UserDtos {
             return new UserDetailsResponse(
                     details.user().id().value(),
                     details.user().name(),
+                    details.user().role().name(),
                     details.user().queryFlavor().name(),
                     details.unseenLastGeneratedPrompt().map(MediaItemResponse::from).orElse(null),
                     details.seenItems().stream().map(MediaItemResponse::from).toList()

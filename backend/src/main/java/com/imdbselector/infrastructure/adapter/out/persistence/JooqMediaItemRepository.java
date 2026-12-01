@@ -166,4 +166,10 @@ public final class JooqMediaItemRepository implements MediaItemRepository {
                 MetadataSource.valueOf(r.get(MEDIA_ITEMS.SOURCE))
         );
     }
+
+    @Override
+    public long countAll() {
+        Integer count = dsl.selectCount().from(MEDIA_ITEMS).fetchOne(0, Integer.class);
+        return count == null ? 0L : count.longValue();
+    }
 }

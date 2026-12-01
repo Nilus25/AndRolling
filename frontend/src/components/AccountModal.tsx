@@ -12,7 +12,9 @@ import { Modal } from './ui/Modal';
 interface AccountModalProps {
   username: string;
   queryFlavor: QueryFlavor;
+  isAdmin?: boolean;
   onFlavorUpdated: (next: QueryFlavor) => void;
+  onOpenAdmin?: () => void;
   onClose: () => void;
   apiClient?: ApiClient;
 }
@@ -20,7 +22,9 @@ interface AccountModalProps {
 export function AccountModal({
   username,
   queryFlavor,
+  isAdmin = false,
   onFlavorUpdated,
+  onOpenAdmin,
   onClose,
   apiClient = api,
 }: AccountModalProps) {
@@ -283,6 +287,21 @@ export function AccountModal({
             <span>Download JSON Backup</span>
           </button>
         </div>
+
+        {isAdmin && onOpenAdmin && (
+          <div className="border-t border-purple-500/30 pt-4">
+            <button
+              type="button"
+              onClick={() => {
+                onClose();
+                onOpenAdmin();
+              }}
+              className="w-full rounded border-2 border-[#00E5FF]/60 bg-[#061326] px-3 py-2 text-xs font-extrabold text-[#00E5FF] transition hover:border-[#00E5FF] hover:bg-[#00E5FF]/15"
+            >
+              Open Admin Panel
+            </button>
+          </div>
+        )}
       </div>
     </Modal>
   );

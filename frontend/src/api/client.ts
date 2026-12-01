@@ -1,4 +1,6 @@
 import type {
+  AdminOverviewResponse,
+  AdminUserResponse,
   FilterMetadata,
   FilterState,
   PagedWatchlistItemsResponse,
@@ -8,6 +10,7 @@ import type {
   SortDirection,
   UserDetailsResponse,
   UserResponse,
+  UserRole,
   WatchlistResponse,
   WatchlistUpdateApplyOptions,
   WatchlistUpdatePreviewResponse,
@@ -133,6 +136,22 @@ export interface ApiClient {
     signal?: AbortSignal,
   ): Promise<{ blob: Blob; filename: string }>;
   selectRandom(watchlistId: string, filter: FilterState): Promise<SelectionResponse>;
+  getAdminOverview(signal?: AbortSignal): Promise<AdminOverviewResponse>;
+  listAdminUsers(signal?: AbortSignal): Promise<AdminUserResponse[]>;
+  updateAdminUserRole(userId: string, role: UserRole): Promise<void>;
+  resetAdminUserPassword(userId: string, newPassword: string): Promise<void>;
+  deleteAdminUser(userId: string): Promise<void>;
+  listOfficialWatchlistsAdmin(signal?: AbortSignal): Promise<WatchlistResponse[]>;
+  createOfficialWatchlist(name: string, file: File): Promise<WatchlistResponse>;
+  previewOfficialWatchlistCsv(watchlistId: string, file: File): Promise<WatchlistUpdatePreviewResponse>;
+  updateOfficialWatchlistCsv(
+    watchlistId: string,
+    file: File,
+    options?: Pick<WatchlistUpdateApplyOptions, 'excludeAddedIds' | 'keepRemovedIds'>,
+  ): Promise<WatchlistResponse>;
+  renameOfficialWatchlist(watchlistId: string, name: string): Promise<WatchlistResponse>;
+  deleteOfficialWatchlist(watchlistId: string): Promise<void>;
+  reseedOfficialWatchlists(): Promise<WatchlistResponse[]>;
 }
 
 export const api: ApiClient = {
@@ -329,4 +348,74 @@ export const api: ApiClient = {
         query: filter.query.trim() || null,
       }),
     }),
+
+  getAdminOverview: (signal) => request<AdminOverviewResponse>('/api/admin/overview', { signal }),
+
+  listAdminUsers: (signal) => request<AdminUserResponse[]>('/api/admin/users', { signal }),
+
+  updateAdminUserRole: (userId, role) =>
+    request<void>(`/api/admin/users/${encodeURIComponent(userId)}/role`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ role }),
+    }),
+
+  resetAdminUserPassword: (userId, newPassword) =>
+    request<void>(`/api/admin/users/${encodeURIComponent(userId)}/password`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ newPassword }),
+    }),
+
+  deleteAdminUser: (userId) =>
+    request<void>(`/api/admin/users/${encodeURIComponent(userId)}`, { method: 'DELETE' }),
+
+  listOfficialWatchlistsAdmin: (signal) =>
+    request<WatchlistResponse[]>('/api/admin/official-watchlists', { signal }),
+
+  createOfficialWatchlist: (name, file) => {
+    const form = new FormData();
+    form.append('name', name);
+    form.append('file', file);
+    return request<WatchlistResponse>('/api/admin/official-watchlists', { method: 'POST', body: form });
+  },
+
+  previewOfficialWatchlistCsv: (watchlistId, file) => {
+    const form = new FormData();
+    form.append('file', file);
+    return request<WatchlistUpdatePreviewResponse>(
+      `/api/admin/official-watchlists/${encodeURIComponent(watchlistId)}/import/preview`,
+      { method: 'POST', body: form },
+    );
+  },
+
+  updateOfficialWatchlistCsv: (watchlistId, file, options) => {
+    const form = new FormData();
+    form.append('file', file);
+    if (options?.excludeAddedIds.length) {
+      form.append('excludeAddedIds', options.excludeAddedIds.join(','));
+    }
+    if (options?.keepRemovedIds.length) {
+      form.append('keepRemovedIds', options.keepRemovedIds.join(','));
+    }
+    return request<WatchlistResponse>(
+      `/api/admin/official-watchlists/${encodeURIComponent(watchlistId)}/import`,
+      { method: 'PUT', body: form },
+    );
+  },
+
+  renameOfficialWatchlist: (watchlistId, name) =>
+    request<WatchlistResponse>(`/api/admin/official-watchlists/${encodeURIComponent(watchlistId)}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name }),
+    }),
+
+  deleteOfficialWatchlist: (watchlistId) =>
+    request<void>(`/api/admin/official-watchlists/${encodeURIComponent(watchlistId)}`, {
+      method: 'DELETE',
+    }),
+
+  reseedOfficialWatchlists: () =>
+    request<WatchlistResponse[]>('/api/admin/official-watchlists/reseed', { method: 'POST' }),
 };

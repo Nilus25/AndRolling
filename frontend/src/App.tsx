@@ -23,6 +23,9 @@ const AccountModal = lazy(() =>
 const UpdateDiffModal = lazy(() =>
   import('./components/UpdateDiffModal').then((m) => ({ default: m.UpdateDiffModal })),
 );
+const AdminPage = lazy(() =>
+  import('./components/AdminPage').then((m) => ({ default: m.AdminPage })),
+);
 
 export function App() {
   const [error, setError] = useState<string | null>(null);
@@ -31,6 +34,27 @@ export function App() {
   const [guestMode, setGuestMode] = useState(false);
   const [authInitialMode, setAuthInitialMode] = useState<'login' | 'register'>('login');
   const [exportingCsv, setExportingCsv] = useState(false);
+  const [isAdminRoute, setIsAdminRoute] = useState(() => window.location.pathname === '/admin');
+
+  useEffect(() => {
+    const onPopState = () => setIsAdminRoute(window.location.pathname === '/admin');
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, []);
+
+  const navigateToAdmin = useCallback(() => {
+    if (window.location.pathname !== '/admin') {
+      window.history.pushState(null, '', '/admin');
+    }
+    setIsAdminRoute(true);
+  }, []);
+
+  const navigateToHome = useCallback(() => {
+    if (window.location.pathname !== '/') {
+      window.history.pushState(null, '', '/');
+    }
+    setIsAdminRoute(false);
+  }, []);
 
   const sessionLoadedRef = useRef<(loadedUserId: string) => Promise<void>>(async () => {});
   const unauthorizedRef = useRef<() => void>(() => {});
@@ -193,6 +217,24 @@ export function App() {
       <div className="min-h-screen flex items-center justify-center text-sm font-bold text-[#FF8DC7]">
         Loading AndRolling...
       </div>
+    );
+  }
+
+  if (isAdminRoute) {
+    return (
+      <Suspense
+        fallback={
+          <div className="min-h-screen flex items-center justify-center text-sm font-bold text-[#00E5FF]">
+            Loading Admin...
+          </div>
+        }
+      >
+        <AdminPage
+          userDetails={auth.userDetails}
+          authLoading={!auth.authChecked}
+          onBackToApp={navigateToHome}
+        />
+      </Suspense>
     );
   }
 
@@ -389,7 +431,9 @@ export function App() {
             key={auth.userDetails.queryFlavor}
             username={auth.userDetails.name}
             queryFlavor={auth.userDetails.queryFlavor}
+            isAdmin={auth.userDetails.role === 'ADMIN'}
             onFlavorUpdated={auth.updateQueryFlavorLocal}
+            onOpenAdmin={navigateToAdmin}
             onClose={() => setAccountModalOpen(false)}
           />
         )}

@@ -1,0 +1,230 @@
+package com.imdbselector.infrastructure.adapter.in.http;
+
+import com.imdbselector.application.usecase.admin.CreateOfficialWatchlistUseCase;
+import com.imdbselector.application.usecase.admin.DeleteOfficialWatchlistUseCase;
+import com.imdbselector.application.usecase.admin.DeleteUserAdminUseCase;
+import com.imdbselector.application.usecase.admin.GetAdminOverviewUseCase;
+import com.imdbselector.application.usecase.admin.ListOfficialWatchlistsAdminUseCase;
+import com.imdbselector.application.usecase.admin.ListUsersAdminUseCase;
+import com.imdbselector.application.usecase.admin.PreviewOfficialWatchlistUpdateUseCase;
+import com.imdbselector.application.usecase.admin.RenameOfficialWatchlistUseCase;
+import com.imdbselector.application.usecase.admin.ReseedOfficialWatchlistsUseCase;
+import com.imdbselector.application.usecase.admin.ResetUserPasswordAdminUseCase;
+import com.imdbselector.application.usecase.admin.UpdateOfficialWatchlistUseCase;
+import com.imdbselector.application.usecase.admin.UpdateUserRoleAdminUseCase;
+import com.imdbselector.application.usecase.watchlist.SeedOfficialWatchlistsUseCase;
+import com.imdbselector.application.usecase.watchlist.WatchlistSummary;
+import com.imdbselector.domain.model.Watchlist;
+import com.imdbselector.domain.valueobject.ImdbId;
+import com.imdbselector.domain.valueobject.UserId;
+import com.imdbselector.domain.valueobject.UserRole;
+import com.imdbselector.domain.valueobject.WatchlistDiff;
+import com.imdbselector.domain.valueobject.WatchlistId;
+import com.imdbselector.infrastructure.adapter.in.http.dto.AdminDtos;
+import com.imdbselector.infrastructure.adapter.in.http.dto.WatchlistDtos;
+import io.javalin.Javalin;
+import io.javalin.http.Context;
+import io.javalin.http.UploadedFile;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+import java.io.InputStream;
+import java.util.List;
+import java.util.Objects;
+import java.util.Set;
+
+public final class AdminController {
+    private static final Logger log = LoggerFactory.getLogger(AdminController.class);
+
+    private final GetAdminOverviewUseCase getOverview;
+    private final ListUsersAdminUseCase listUsers;
+    private final UpdateUserRoleAdminUseCase updateUserRole;
+    private final ResetUserPasswordAdminUseCase resetUserPassword;
+    private final DeleteUserAdminUseCase deleteUser;
+    private final ListOfficialWatchlistsAdminUseCase listOfficialWatchlists;
+    private final CreateOfficialWatchlistUseCase createOfficialWatchlist;
+    private final PreviewOfficialWatchlistUpdateUseCase previewOfficialUpdate;
+    private final UpdateOfficialWatchlistUseCase updateOfficialWatchlist;
+    private final RenameOfficialWatchlistUseCase renameOfficialWatchlist;
+    private final DeleteOfficialWatchlistUseCase deleteOfficialWatchlist;
+    private final ReseedOfficialWatchlistsUseCase reseedOfficialWatchlists;
+    private final AuthRequestContext authContext;
+    private final long maxUploadBytes;
+
+    public AdminController(
+            GetAdminOverviewUseCase getOverview,
+            ListUsersAdminUseCase listUsers,
+            UpdateUserRoleAdminUseCase updateUserRole,
+            ResetUserPasswordAdminUseCase resetUserPassword,
+            DeleteUserAdminUseCase deleteUser,
+            ListOfficialWatchlistsAdminUseCase listOfficialWatchlists,
+            CreateOfficialWatchlistUseCase createOfficialWatchlist,
+            PreviewOfficialWatchlistUpdateUseCase previewOfficialUpdate,
+            UpdateOfficialWatchlistUseCase updateOfficialWatchlist,
+            RenameOfficialWatchlistUseCase renameOfficialWatchlist,
+            DeleteOfficialWatchlistUseCase deleteOfficialWatchlist,
+            ReseedOfficialWatchlistsUseCase reseedOfficialWatchlists,
+            AuthRequestContext authContext,
+            long maxUploadBytes
+    ) {
+        this.getOverview = Objects.requireNonNull(getOverview);
+        this.listUsers = Objects.requireNonNull(listUsers);
+        this.updateUserRole = Objects.requireNonNull(updateUserRole);
+        this.resetUserPassword = Objects.requireNonNull(resetUserPassword);
+        this.deleteUser = Objects.requireNonNull(deleteUser);
+        this.listOfficialWatchlists = Objects.requireNonNull(listOfficialWatchlists);
+        this.createOfficialWatchlist = Objects.requireNonNull(createOfficialWatchlist);
+        this.previewOfficialUpdate = Objects.requireNonNull(previewOfficialUpdate);
+        this.updateOfficialWatchlist = Objects.requireNonNull(updateOfficialWatchlist);
+        this.renameOfficialWatchlist = Objects.requireNonNull(renameOfficialWatchlist);
+        this.deleteOfficialWatchlist = Objects.requireNonNull(deleteOfficialWatchlist);
+        this.reseedOfficialWatchlists = Objects.requireNonNull(reseedOfficialWatchlists);
+        this.authContext = Objects.requireNonNull(authContext);
+        if (maxUploadBytes <= 0) {
+            throw new IllegalArgumentException("maxUploadBytes must be positive");
+        }
+        this.maxUploadBytes = maxUploadBytes;
+    }
+
+    public void registerRoutes(Javalin app) {
+        app.get("/api/admin/overview", ctx -> {
+            UserId actorId = authContext.requireAuthenticatedUser(ctx);
+            ctx.json(AdminDtos.AdminOverviewResponse.from(getOverview.execute(actorId)));
+        });
+
+        app.get("/api/admin/users", ctx -> {
+            UserId actorId = authContext.requireAuthenticatedUser(ctx);
+            List<AdminDtos.AdminUserResponse> users = listUsers.execute(actorId).stream()
+                    .map(AdminDtos.AdminUserResponse::from)
+                    .toList();
+            ctx.json(users);
+        });
+
+        app.patch("/api/admin/users/{userId}/role", ctx -> {
+            UserId actorId = authContext.requireAuthenticatedUser(ctx);
+            UserId targetId = UserId.fromString(ctx.pathParam("userId"));
+            AdminDtos.UpdateUserRoleRequest req = ctx.bodyAsClass(AdminDtos.UpdateUserRoleRequest.class);
+            if (req == null || req.role() == null || req.role().isBlank()) {
+                throw new IllegalArgumentException("Role must not be blank");
+            }
+            UserRole newRole = UserRole.fromString(req.role());
+            updateUserRole.execute(actorId, targetId, newRole);
+            log.info("Admin action: actor={} action=UPDATE_USER_ROLE target={} role={}",
+                    actorId.value(), targetId.value(), newRole.name());
+            ctx.status(204);
+        });
+
+        app.post("/api/admin/users/{userId}/password", ctx -> {
+            UserId actorId = authContext.requireAuthenticatedUser(ctx);
+            UserId targetId = UserId.fromString(ctx.pathParam("userId"));
+            AdminDtos.ResetUserPasswordRequest req = ctx.bodyAsClass(AdminDtos.ResetUserPasswordRequest.class);
+            if (req == null) {
+                throw new IllegalArgumentException("Request body must not be null");
+            }
+            resetUserPassword.execute(actorId, targetId, req.newPassword());
+            log.info("Admin action: actor={} action=RESET_USER_PASSWORD target={}",
+                    actorId.value(), targetId.value());
+            ctx.status(204);
+        });
+
+        app.delete("/api/admin/users/{userId}", ctx -> {
+            UserId actorId = authContext.requireAuthenticatedUser(ctx);
+            UserId targetId = UserId.fromString(ctx.pathParam("userId"));
+            deleteUser.execute(actorId, targetId);
+            log.info("Admin action: actor={} action=DELETE_USER target={}",
+                    actorId.value(), targetId.value());
+            ctx.status(204);
+        });
+
+        app.get("/api/admin/official-watchlists", ctx -> {
+            UserId actorId = authContext.requireAuthenticatedUser(ctx);
+            List<WatchlistDtos.WatchlistResponse> items = listOfficialWatchlists.execute(actorId).stream()
+                    .map(WatchlistDtos.WatchlistResponse::from)
+                    .toList();
+            ctx.json(items);
+        });
+
+        app.post("/api/admin/official-watchlists", ctx -> {
+            UserId actorId = authContext.requireAuthenticatedUser(ctx);
+            String name = ctx.formParam("name");
+            UploadedFile file = requireBoundedCsv(ctx);
+            try (InputStream is = file.content()) {
+                Watchlist created = createOfficialWatchlist.execute(actorId, name, is);
+                log.info("Admin action: actor={} action=CREATE_OFFICIAL_WATCHLIST target={}",
+                        actorId.value(), created.id().value());
+                ctx.status(201).json(WatchlistDtos.WatchlistResponse.from(
+                        WatchlistSummary.from(created, false, SeedOfficialWatchlistsUseCase.OFFICIAL_CURATOR_USERNAME)));
+            }
+        });
+
+        app.post("/api/admin/official-watchlists/{watchlistId}/import/preview", ctx -> {
+            UserId actorId = authContext.requireAuthenticatedUser(ctx);
+            WatchlistId watchlistId = WatchlistId.fromString(ctx.pathParam("watchlistId"));
+            UploadedFile file = requireBoundedCsv(ctx);
+            try (InputStream is = file.content()) {
+                WatchlistDiff diff = previewOfficialUpdate.execute(actorId, watchlistId, is);
+                ctx.json(WatchlistDtos.WatchlistUpdatePreviewResponse.from(diff));
+            }
+        });
+
+        app.put("/api/admin/official-watchlists/{watchlistId}/import", ctx -> {
+            UserId actorId = authContext.requireAuthenticatedUser(ctx);
+            WatchlistId watchlistId = WatchlistId.fromString(ctx.pathParam("watchlistId"));
+            UploadedFile file = requireBoundedCsv(ctx);
+            Set<ImdbId> excludeAddedIds = FilterCriteriaParser.parseImdbIdSet(ctx.formParam("excludeAddedIds"));
+            Set<ImdbId> keepRemovedIds = FilterCriteriaParser.parseImdbIdSet(ctx.formParam("keepRemovedIds"));
+            try (InputStream is = file.content()) {
+                Watchlist updated = updateOfficialWatchlist.execute(
+                        actorId, watchlistId, is, excludeAddedIds, keepRemovedIds);
+                log.info("Admin action: actor={} action=UPDATE_OFFICIAL_WATCHLIST target={}",
+                        actorId.value(), updated.id().value());
+                ctx.json(WatchlistDtos.WatchlistResponse.from(
+                        WatchlistSummary.from(updated, false, SeedOfficialWatchlistsUseCase.OFFICIAL_CURATOR_USERNAME)));
+            }
+        });
+
+        app.patch("/api/admin/official-watchlists/{watchlistId}", ctx -> {
+            UserId actorId = authContext.requireAuthenticatedUser(ctx);
+            WatchlistId watchlistId = WatchlistId.fromString(ctx.pathParam("watchlistId"));
+            AdminDtos.RenameWatchlistRequest req = ctx.bodyAsClass(AdminDtos.RenameWatchlistRequest.class);
+            if (req == null) {
+                throw new IllegalArgumentException("Request body must not be null");
+            }
+            Watchlist renamed = renameOfficialWatchlist.execute(actorId, watchlistId, req.name());
+            log.info("Admin action: actor={} action=RENAME_OFFICIAL_WATCHLIST target={}",
+                    actorId.value(), renamed.id().value());
+            ctx.json(WatchlistDtos.WatchlistResponse.from(
+                    WatchlistSummary.from(renamed, false, SeedOfficialWatchlistsUseCase.OFFICIAL_CURATOR_USERNAME)));
+        });
+
+        app.delete("/api/admin/official-watchlists/{watchlistId}", ctx -> {
+            UserId actorId = authContext.requireAuthenticatedUser(ctx);
+            WatchlistId watchlistId = WatchlistId.fromString(ctx.pathParam("watchlistId"));
+            deleteOfficialWatchlist.execute(actorId, watchlistId);
+            log.info("Admin action: actor={} action=DELETE_OFFICIAL_WATCHLIST target={}",
+                    actorId.value(), watchlistId.value());
+            ctx.status(204);
+        });
+
+        app.post("/api/admin/official-watchlists/reseed", ctx -> {
+            UserId actorId = authContext.requireAuthenticatedUser(ctx);
+            reseedOfficialWatchlists.execute(actorId);
+            log.info("Admin action: actor={} action=RESEED_OFFICIAL_WATCHLISTS", actorId.value());
+            List<WatchlistDtos.WatchlistResponse> items = listOfficialWatchlists.execute(actorId).stream()
+                    .map(WatchlistDtos.WatchlistResponse::from)
+                    .toList();
+            ctx.json(items);
+        });
+    }
+
+    private UploadedFile requireBoundedCsv(Context ctx) {
+        UploadedFile file = ctx.uploadedFile("file");
+        if (file == null) {
+            throw new IllegalArgumentException("Missing CSV file part 'file'");
+        }
+        if (file.size() > maxUploadBytes) {
+            throw new IllegalArgumentException("CSV file exceeds maximum allowed size");
+        }
+        return file;
+    }
+}

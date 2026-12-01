@@ -65,6 +65,18 @@ function createMockApiClient(overrides: Partial<ApiClient> = {}): ApiClient {
     markSeen: vi.fn().mockResolvedValue(undefined),
     unmarkSeen: vi.fn().mockResolvedValue(undefined),
     selectRandom: vi.fn(),
+    getAdminOverview: vi.fn(),
+    listAdminUsers: vi.fn(),
+    updateAdminUserRole: vi.fn(),
+    resetAdminUserPassword: vi.fn(),
+    deleteAdminUser: vi.fn(),
+    listOfficialWatchlistsAdmin: vi.fn(),
+    createOfficialWatchlist: vi.fn(),
+    previewOfficialWatchlistCsv: vi.fn(),
+    updateOfficialWatchlistCsv: vi.fn(),
+    renameOfficialWatchlist: vi.fn(),
+    deleteOfficialWatchlist: vi.fn(),
+    reseedOfficialWatchlists: vi.fn(),
     ...overrides,
   };
 }

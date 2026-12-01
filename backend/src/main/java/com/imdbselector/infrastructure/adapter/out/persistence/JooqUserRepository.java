@@ -6,10 +6,13 @@ import com.imdbselector.domain.model.User;
 import com.imdbselector.domain.valueobject.ImdbId;
 import com.imdbselector.domain.valueobject.QueryFlavor;
 import com.imdbselector.domain.valueobject.UserId;
+import com.imdbselector.domain.valueobject.UserRole;
 import com.imdbselector.infrastructure.jooq.tables.records.UsersRecord;
 import org.jooq.DSLContext;
+import org.jooq.Field;
 import org.jooq.Query;
 import org.jooq.Result;
+import org.jooq.impl.DSL;
 
 import java.time.Clock;
 import java.time.Instant;
@@ -27,6 +30,7 @@ import java.util.stream.Collectors;
 
 import static com.imdbselector.infrastructure.jooq.Tables.USERS;
 import static com.imdbselector.infrastructure.jooq.Tables.USER_SEEN_MEDIA;
+import static com.imdbselector.infrastructure.jooq.Tables.WATCHLISTS;
 
 public final class JooqUserRepository implements UserRepository, LegacyMigrationUserReader {
     private static final int BATCH_SIZE = 500;
@@ -67,6 +71,50 @@ public final class JooqUserRepository implements UserRepository, LegacyMigration
                 .from(USERS)
                 .where(USERS.ID.in(uuids))
                 .fetchMap(r -> new UserId(r.get(USERS.ID)), r -> r.get(USERS.NAME));
+    }
+
+    @Override
+    public List<AdminUserSummary> findAllAdminSummaries() {
+        Field<Integer> seenCountField = DSL.countDistinct(USER_SEEN_MEDIA.IMDB_ID).as("seen_count");
+        Field<Integer> watchlistCountField = DSL.countDistinct(WATCHLISTS.ID).as("watchlist_count");
+        return dsl.select(
+                        USERS.ID,
+                        USERS.NAME,
+                        USERS.ROLE,
+                        USERS.CREATED_AT,
+                        seenCountField,
+                        watchlistCountField
+                )
+                .from(USERS)
+                .leftJoin(USER_SEEN_MEDIA).on(USER_SEEN_MEDIA.USER_ID.eq(USERS.ID))
+                .leftJoin(WATCHLISTS).on(WATCHLISTS.OWNER_USER_ID.eq(USERS.ID))
+                .groupBy(USERS.ID, USERS.NAME, USERS.ROLE, USERS.CREATED_AT)
+                .orderBy(USERS.CREATED_AT.asc(), USERS.NAME.asc())
+                .fetch(r -> new AdminUserSummary(
+                        new UserId(r.get(USERS.ID)),
+                        r.get(USERS.NAME),
+                        UserRole.fromString(r.get(USERS.ROLE)),
+                        r.get(USERS.CREATED_AT).toInstant(),
+                        r.get(seenCountField),
+                        r.get(watchlistCountField)
+                ));
+    }
+
+    @Override
+    public long countByRole(UserRole role) {
+        Integer count = dsl.selectCount()
+                .from(USERS)
+                .where(USERS.ROLE.eq(role.name()))
+                .fetchOne(0, Integer.class);
+        return count == null ? 0L : count.longValue();
+    }
+
+    @Override
+    public void updateRole(UserId userId, UserRole role) {
+        dsl.update(USERS)
+                .set(USERS.ROLE, role.name())
+                .where(USERS.ID.eq(userId.value()))
+                .execute();
     }
 
     @Override
@@ -116,7 +164,8 @@ public final class JooqUserRepository implements UserRepository, LegacyMigration
                 lastAt == null ? null : lastAt.toInstant(),
                 record.getCreatedAt().toInstant(),
                 QueryFlavor.fromString(record.getQueryFlavor()),
-                rawVersion == null ? 0 : rawVersion
+                rawVersion == null ? 0 : rawVersion,
+                UserRole.fromString(record.getRole())
         );
     }
 
@@ -138,6 +187,7 @@ public final class JooqUserRepository implements UserRepository, LegacyMigration
                     .set(USERS.CREATED_AT, created)
                     .set(USERS.QUERY_FLAVOR, user.queryFlavor().name())
                     .set(USERS.TOKEN_VERSION, user.tokenVersion())
+                    .set(USERS.ROLE, user.role().name())
                     .onConflict(USERS.ID)
                     .doUpdate()
                     .set(USERS.NAME, user.name())
@@ -146,6 +196,7 @@ public final class JooqUserRepository implements UserRepository, LegacyMigration
                     .set(USERS.LAST_GENERATED_AT, lastGenAt)
                     .set(USERS.QUERY_FLAVOR, user.queryFlavor().name())
                     .set(USERS.TOKEN_VERSION, user.tokenVersion())
+                    .set(USERS.ROLE, user.role().name())
                     .execute();
 
             Set<String> seenRawIds = user.seenMediaIds().stream()

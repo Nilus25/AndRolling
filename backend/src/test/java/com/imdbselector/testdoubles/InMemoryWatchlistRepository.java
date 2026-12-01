@@ -119,4 +119,14 @@ public final class InMemoryWatchlistRepository implements WatchlistRepository, W
                 w.official()
         );
     }
+
+    @Override
+    public long countAll() {
+        return store.size();
+    }
+
+    @Override
+    public long countOfficial() {
+        return store.values().stream().filter(Watchlist::official).count();
+    }
 }
