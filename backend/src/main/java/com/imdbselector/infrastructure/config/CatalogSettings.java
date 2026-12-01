@@ -10,7 +10,9 @@ public record CatalogSettings(
         boolean enableOmdb,
         int omdbDailyBudget,
         boolean syncEnabled,
+        boolean tmdbSyncEnabled,
         int syncIntervalMinutes,
+        int omdbSyncIntervalMinutes,
         int syncMaxItems,
         int discoveryMinVotes
 ) {
@@ -23,6 +25,8 @@ public record CatalogSettings(
                 false,
                 950,
                 false,
+                true,
+                60,
                 60,
                 50_000,
                 5
@@ -41,7 +45,9 @@ public record CatalogSettings(
                 props.enableOmdb(),
                 props.omdbDailyBudget() > 0 ? props.omdbDailyBudget() : 950,
                 props.syncEnabled(),
+                props.tmdbSyncEnabled(),
                 props.syncIntervalMinutes() > 0 ? props.syncIntervalMinutes() : 60,
+                props.omdbSyncIntervalMinutes() > 0 ? props.omdbSyncIntervalMinutes() : 60,
                 props.syncMaxItems() > 0 ? props.syncMaxItems() : 50_000,
                 props.discoveryMinVotes() >= 0 ? props.discoveryMinVotes() : 5
         );
@@ -59,7 +65,9 @@ public record CatalogSettings(
                 Boolean.parseBoolean(env.getOrDefault("CATALOG_ENABLE_OMDB", "false")),
                 parsePositiveInt(env.get("OMDB_DAILY_BUDGET"), 950),
                 Boolean.parseBoolean(env.getOrDefault("CATALOG_SYNC_ENABLED", "false")),
+                Boolean.parseBoolean(env.getOrDefault("TMDB_SYNC_ENABLED", "true")),
                 parsePositiveInt(env.get("CATALOG_SYNC_INTERVAL_MINUTES"), 60),
+                parsePositiveInt(env.get("OMDB_SYNC_INTERVAL_MINUTES"), 60),
                 parsePositiveInt(env.get("CATALOG_SYNC_MAX_ITEMS"), 50_000),
                 parseNonNegativeInt(env.get("CATALOG_DISCOVERY_MIN_VOTES"), 5)
         );

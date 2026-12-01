@@ -118,7 +118,10 @@ public final class AppAssembler implements AutoCloseable {
         this.catalogSyncScheduler = new CatalogSyncScheduler(
                 useCases.syncMediaCatalog(),
                 catalogSettings.syncEnabled(),
-                catalogSettings.syncIntervalMinutes()
+                catalogSettings.tmdbSyncEnabled() && !catalogSettings.tmdbAccessToken().isBlank(),
+                catalogSettings.syncIntervalMinutes(),
+                catalogSettings.enableOmdb() && !catalogSettings.omdbApiKey().isBlank(),
+                catalogSettings.omdbSyncIntervalMinutes()
         );
         this.javalin = configureHttpServer(dsl, settings, clock, useCases);
     }
@@ -144,7 +147,10 @@ public final class AppAssembler implements AutoCloseable {
         this.catalogSyncScheduler = new CatalogSyncScheduler(
                 useCases.syncMediaCatalog(),
                 catalogSettings.syncEnabled(),
-                catalogSettings.syncIntervalMinutes()
+                catalogSettings.tmdbSyncEnabled() && !catalogSettings.tmdbAccessToken().isBlank(),
+                catalogSettings.syncIntervalMinutes(),
+                catalogSettings.enableOmdb() && !catalogSettings.omdbApiKey().isBlank(),
+                catalogSettings.omdbSyncIntervalMinutes()
         );
         this.javalin = configureHttpServer(dsl, settings, clock, useCases);
     }

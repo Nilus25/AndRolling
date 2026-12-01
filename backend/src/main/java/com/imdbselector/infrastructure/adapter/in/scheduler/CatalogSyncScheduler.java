@@ -1,7 +1,7 @@
 package com.imdbselector.infrastructure.adapter.in.scheduler;
 
 import com.imdbselector.application.usecase.catalog.SyncMediaCatalogUseCase;
-import com.imdbselector.application.usecase.catalog.SyncMediaCatalogUseCase.SyncReport;
+import com.imdbselector.application.usecase.catalog.SyncMediaCatalogUseCase.TmdbSyncReport;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -14,47 +14,94 @@ public final class CatalogSyncScheduler implements AutoCloseable {
     private static final Logger log = LoggerFactory.getLogger(CatalogSyncScheduler.class);
 
     private final SyncMediaCatalogUseCase syncUseCase;
-    private final ScheduledExecutorService executor;
+    private final ScheduledExecutorService tmdbExecutor;
+    private final ScheduledExecutorService omdbExecutor;
 
     public CatalogSyncScheduler(
             SyncMediaCatalogUseCase syncUseCase,
             boolean enabled,
-            int intervalMinutes
+            int tmdbIntervalMinutes
+    ) {
+        this(syncUseCase, enabled, enabled, tmdbIntervalMinutes, false, tmdbIntervalMinutes);
+    }
+
+    public CatalogSyncScheduler(
+            SyncMediaCatalogUseCase syncUseCase,
+            boolean enabled,
+            boolean tmdbEnabled,
+            int tmdbIntervalMinutes,
+            boolean omdbEnabled,
+            int omdbIntervalMinutes
     ) {
         this.syncUseCase = Objects.requireNonNull(syncUseCase, "syncUseCase must not be null");
         if (!enabled) {
-            this.executor = null;
+            this.tmdbExecutor = null;
+            this.omdbExecutor = null;
             return;
         }
-        int safeIntervalMinutes = Math.max(1, intervalMinutes);
-        this.executor = Executors.newSingleThreadScheduledExecutor(runnable -> {
-            Thread thread = new Thread(runnable, "catalog-sync-scheduler");
-            thread.setDaemon(true);
-            return thread;
-        });
-        this.executor.scheduleWithFixedDelay(
-                this::runSafely,
-                safeIntervalMinutes,
-                safeIntervalMinutes,
-                TimeUnit.MINUTES
-        );
-        log.info("CatalogSyncScheduler started with interval={} minutes", safeIntervalMinutes);
+        if (tmdbEnabled) {
+            int safeTmdbMinutes = Math.max(1, tmdbIntervalMinutes);
+            this.tmdbExecutor = Executors.newSingleThreadScheduledExecutor(runnable -> {
+                Thread thread = new Thread(runnable, "catalog-tmdb-sync-scheduler");
+                thread.setDaemon(true);
+                return thread;
+            });
+            this.tmdbExecutor.scheduleWithFixedDelay(
+                    this::runTmdbSafely,
+                    safeTmdbMinutes,
+                    safeTmdbMinutes,
+                    TimeUnit.MINUTES
+            );
+            log.info("CatalogSyncScheduler TMDB pass started with interval={} minutes", safeTmdbMinutes);
+        } else {
+            this.tmdbExecutor = null;
+        }
+
+        if (omdbEnabled) {
+            int safeOmdbMinutes = Math.max(1, omdbIntervalMinutes);
+            this.omdbExecutor = Executors.newSingleThreadScheduledExecutor(runnable -> {
+                Thread thread = new Thread(runnable, "catalog-omdb-sync-scheduler");
+                thread.setDaemon(true);
+                return thread;
+            });
+            this.omdbExecutor.scheduleWithFixedDelay(
+                    this::runOmdbSafely,
+                    safeOmdbMinutes,
+                    safeOmdbMinutes,
+                    TimeUnit.MINUTES
+            );
+            log.info("CatalogSyncScheduler OMDb pass started with interval={} minutes", safeOmdbMinutes);
+        } else {
+            this.omdbExecutor = null;
+        }
     }
 
-    private void runSafely() {
+    private void runTmdbSafely() {
         try {
-            SyncReport report = syncUseCase.execute();
-            log.info("Catalog sync batch completed: backfilled={} discovered={} omdbEnriched={}",
-                    report.backfilledCount(), report.discoveredCount(), report.omdbEnrichedCount());
+            TmdbSyncReport report = syncUseCase.executeTmdbPass();
+            log.info("TMDB sync batch completed: backfilled={} discovered={}",
+                    report.backfilledCount(), report.discoveredCount());
         } catch (RuntimeException ex) {
-            log.warn("Catalog sync batch failed: {}", ex.getMessage());
+            log.warn("TMDB sync batch failed: {}", ex.getMessage());
+        }
+    }
+
+    private void runOmdbSafely() {
+        try {
+            int enrichedCount = syncUseCase.executeOmdbPass();
+            log.info("OMDb enrichment batch completed: omdbEnriched={}", enrichedCount);
+        } catch (RuntimeException ex) {
+            log.warn("OMDb enrichment batch failed: {}", ex.getMessage());
         }
     }
 
     @Override
     public void close() {
-        if (executor != null) {
-            executor.shutdownNow();
+        if (tmdbExecutor != null) {
+            tmdbExecutor.shutdownNow();
+        }
+        if (omdbExecutor != null) {
+            omdbExecutor.shutdownNow();
         }
     }
 }

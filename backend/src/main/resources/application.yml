@@ -36,6 +36,8 @@ catalog:
   enableOmdb: ${CATALOG_ENABLE_OMDB:false}
   omdbDailyBudget: ${OMDB_DAILY_BUDGET:950}
   syncEnabled: ${CATALOG_SYNC_ENABLED:false}
+  tmdbSyncEnabled: ${TMDB_SYNC_ENABLED:true}
   syncIntervalMinutes: ${CATALOG_SYNC_INTERVAL_MINUTES:60}
+  omdbSyncIntervalMinutes: ${OMDB_SYNC_INTERVAL_MINUTES:60}
   syncMaxItems: ${CATALOG_SYNC_MAX_ITEMS:50000}
   discoveryMinVotes: ${CATALOG_DISCOVERY_MIN_VOTES:5}

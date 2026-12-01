@@ -353,10 +353,14 @@ public final class OmdbCatalogClient {
     }
 
     private static String parseRated(String raw) {
-        if (raw == null || "N/A".equalsIgnoreCase(raw) || "Not Rated".equalsIgnoreCase(raw)) {
+        if (raw == null || "N/A".equalsIgnoreCase(raw.trim())) {
             return null;
         }
-        return trimToLength(raw, MediaItem.MAX_RATED_LENGTH);
+        String trimmed = raw.trim();
+        if ("Not Rated".equalsIgnoreCase(trimmed) || "Unrated".equalsIgnoreCase(trimmed)) {
+            return "Unrated";
+        }
+        return trimToLength(trimmed, MediaItem.MAX_RATED_LENGTH);
     }
 
     private static ReleaseYear parseYear(String rawYear) {

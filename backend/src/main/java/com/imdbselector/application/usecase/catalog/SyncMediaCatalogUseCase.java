@@ -11,11 +11,14 @@ import com.imdbselector.domain.valueobject.MetadataSource;
 
 import java.time.Clock;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import java.util.UUID;
 
 public final class SyncMediaCatalogUseCase {
     public static final int DEFAULT_BACKFILL_BATCH_SIZE = 20;
@@ -34,6 +37,7 @@ public final class SyncMediaCatalogUseCase {
     private final Clock clock;
     private final int maxCatalogItems;
     private final int discoveryMinVotes;
+    private final Object syncLock = new Object();
 
     public SyncMediaCatalogUseCase(
             MediaItemRepository mediaItemRepository,
@@ -52,10 +56,26 @@ public final class SyncMediaCatalogUseCase {
     }
 
     public SyncReport execute() {
-        int backfilledCount = runTmdbBackfill();
-        int discoveredCount = runTmdbDiscovery();
-        int omdbEnrichedCount = runOmdbEnrichment();
-        return new SyncReport(backfilledCount, discoveredCount, omdbEnrichedCount);
+        synchronized (syncLock) {
+            int backfilledCount = runTmdbBackfill();
+            int discoveredCount = runTmdbDiscovery();
+            int omdbEnrichedCount = runOmdbEnrichment();
+            return new SyncReport(backfilledCount, discoveredCount, omdbEnrichedCount);
+        }
+    }
+
+    public TmdbSyncReport executeTmdbPass() {
+        synchronized (syncLock) {
+            int backfilledCount = runTmdbBackfill();
+            int discoveredCount = runTmdbDiscovery();
+            return new TmdbSyncReport(backfilledCount, discoveredCount);
+        }
+    }
+
+    public int executeOmdbPass() {
+        synchronized (syncLock) {
+            return runOmdbEnrichment();
+        }
     }
 
     private int runTmdbBackfill() {
@@ -63,21 +83,51 @@ public final class SyncMediaCatalogUseCase {
         if (candidates.isEmpty()) {
             return 0;
         }
-        List<MediaItem> updated = new ArrayList<>();
+        List<BackfillMatch> matches = new ArrayList<>();
+        List<Long> candidateTmdbIds = new ArrayList<>();
         for (MediaItem existing : candidates) {
             if (existing.imdbId() == null) {
                 continue;
             }
             LookupOutcome outcome = catalogLookup.lookupByImdbId(existing.imdbId());
             if (outcome instanceof LookupOutcome.Found found) {
-                updated.add(mergeAuthoritative(existing, found.item()));
+                matches.add(new BackfillMatch(existing, found.item()));
+                if (found.item().tmdbId() != null) {
+                    candidateTmdbIds.add(found.item().tmdbId());
+                }
             } else if (outcome instanceof LookupOutcome.RateLimited) {
                 break;
             }
         }
-        if (!updated.isEmpty()) {
-            mediaItemRepository.upsertAuthoritative(updated);
+        if (matches.isEmpty()) {
+            return 0;
         }
+
+        Map<Long, UUID> existingTmdbOwners = new HashMap<>();
+        if (!candidateTmdbIds.isEmpty()) {
+            for (MediaItem byTmdb : mediaItemRepository.findByTmdbIds(candidateTmdbIds)) {
+                if (byTmdb.tmdbId() != null) {
+                    existingTmdbOwners.put(byTmdb.tmdbId(), byTmdb.id().value());
+                }
+            }
+        }
+
+        Set<Long> claimedInBatch = new HashSet<>();
+        List<MediaItem> updated = new ArrayList<>(matches.size());
+        for (BackfillMatch match : matches) {
+            Long tmdbId = match.fetched().tmdbId();
+            boolean tmdbCollision = false;
+            if (tmdbId != null) {
+                UUID ownerId = existingTmdbOwners.get(tmdbId);
+                if ((ownerId != null && !ownerId.equals(match.existing().id().value()))
+                        || !claimedInBatch.add(tmdbId)) {
+                    tmdbCollision = true;
+                }
+            }
+            updated.add(mergeAuthoritative(match.existing(), match.fetched(), !tmdbCollision));
+        }
+
+        mediaItemRepository.upsertAuthoritative(updated);
         return updated.size();
     }
 
@@ -172,11 +222,14 @@ public final class SyncMediaCatalogUseCase {
         return fresh;
     }
 
-    private static MediaItem mergeAuthoritative(MediaItem existing, MediaItem fetched) {
+    private static MediaItem mergeAuthoritative(MediaItem existing, MediaItem fetched, boolean includeTmdbId) {
+        Long resolvedTmdbId = includeTmdbId && fetched.tmdbId() != null
+                ? fetched.tmdbId()
+                : existing.tmdbId();
         return new MediaItem(
                 existing.id(),
                 existing.imdbId() != null ? existing.imdbId() : fetched.imdbId(),
-                fetched.tmdbId() != null ? fetched.tmdbId() : existing.tmdbId(),
+                resolvedTmdbId,
                 fetched.title(),
                 fetched.originalTitle() != null ? fetched.originalTitle() : existing.originalTitle(),
                 fetched.director() != null && !fetched.director().isBlank() ? fetched.director() : existing.director(),
@@ -199,6 +252,15 @@ public final class SyncMediaCatalogUseCase {
                 MetadataSource.COMPOSITE,
                 fetched.omdbEnrichedAt() != null ? fetched.omdbEnrichedAt() : existing.omdbEnrichedAt()
         );
+    }
+
+    private record BackfillMatch(MediaItem existing, MediaItem fetched) {
+    }
+
+    public record TmdbSyncReport(
+            int backfilledCount,
+            int discoveredCount
+    ) {
     }
 
     public record SyncReport(
