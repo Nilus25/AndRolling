@@ -180,43 +180,52 @@ export function QueryConstructor({
                 Syntax
               </span>
             ))}
-          <span className="ml-auto text-cyan-300/80">
+        </button>
+
+        <div className="flex items-center gap-1.5">
+          {open && (
+            <>
+              <button
+                type="button"
+                aria-pressed={textMode}
+                onClick={() => setTextMode((v) => !v)}
+                className={`inline-flex items-center gap-1 rounded border px-2 py-0.5 text-[11px] font-bold transition ${
+                  textMode
+                    ? 'border-[#00E5FF] bg-[#00E5FF] text-[#061326]'
+                    : 'border-[#00E5FF]/40 bg-[#091B33] text-cyan-200 hover:border-[#00E5FF] hover:text-[#00E5FF]'
+                }`}
+              >
+                <Code2 className="h-3 w-3" aria-hidden="true" />
+                <span>{textMode ? 'Chips' : 'Edit text'}</span>
+              </button>
+
+              {query.trim() && (
+                <button
+                  type="button"
+                  onClick={() => onChange('')}
+                  className="inline-flex items-center gap-1 rounded border border-[#FF2E54]/50 bg-[#091B33] px-2 py-0.5 text-[11px] font-bold text-[#FF6B8A] hover:border-[#FF2E54] hover:bg-[#FF2E54]/15"
+                >
+                  <Trash2 className="h-3 w-3" aria-hidden="true" />
+                  <span>Clear</span>
+                </button>
+              )}
+            </>
+          )}
+
+          <button
+            type="button"
+            aria-expanded={open}
+            aria-label={open ? 'Collapse' : 'Expand'}
+            onClick={() => setOpen((v) => !v)}
+            className="text-cyan-300/80 hover:text-[#00E5FF]"
+          >
             {open ? (
               <ChevronUp className="h-4 w-4" aria-hidden="true" />
             ) : (
               <ChevronDown className="h-4 w-4" aria-hidden="true" />
             )}
-          </span>
-        </button>
-
-        {open && (
-          <div className="flex items-center gap-1.5">
-            <button
-              type="button"
-              aria-pressed={textMode}
-              onClick={() => setTextMode((v) => !v)}
-              className={`inline-flex items-center gap-1 rounded border px-2 py-0.5 text-[11px] font-bold transition ${
-                textMode
-                  ? 'border-[#00E5FF] bg-[#00E5FF] text-[#061326]'
-                  : 'border-[#00E5FF]/40 bg-[#091B33] text-cyan-200 hover:border-[#00E5FF] hover:text-[#00E5FF]'
-              }`}
-            >
-              <Code2 className="h-3 w-3" aria-hidden="true" />
-              <span>{textMode ? 'Chips' : 'Edit text'}</span>
-            </button>
-
-            {query.trim() && (
-              <button
-                type="button"
-                onClick={() => onChange('')}
-                className="inline-flex items-center gap-1 rounded border border-[#FF2E54]/50 bg-[#091B33] px-2 py-0.5 text-[11px] font-bold text-[#FF6B8A] hover:border-[#FF2E54] hover:bg-[#FF2E54]/15"
-              >
-                <Trash2 className="h-3 w-3" aria-hidden="true" />
-                <span>Clear</span>
-              </button>
-            )}
-          </div>
-        )}
+          </button>
+        </div>
       </div>
 
       {!open && englishPreview && (

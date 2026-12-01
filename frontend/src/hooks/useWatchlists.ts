@@ -81,7 +81,8 @@ export function useWatchlists({
       if (rawSelectedWatchlistId && publicWatchlists.some((w) => w.id === rawSelectedWatchlistId)) {
         return rawSelectedWatchlistId;
       }
-      return publicWatchlists[0].id;
+      const allTimer = publicWatchlists.find((w) => w.name === 'All-Timer Movies');
+      return allTimer ? allTimer.id : publicWatchlists[0].id;
     }
 
     if (!userId) return null;

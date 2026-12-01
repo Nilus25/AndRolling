@@ -100,7 +100,7 @@ export function AuthPanel({
                 id="auth-username"
                 type="text"
                 required
-                autoComplete="username"
+                autoComplete="off"
                 value={username}
                 onChange={(e) => setUsername(e.target.value)}
                 placeholder="your_handle"
