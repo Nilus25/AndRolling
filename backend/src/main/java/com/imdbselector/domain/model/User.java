@@ -10,9 +10,6 @@ import java.util.LinkedHashSet;
 import java.util.Objects;
 import java.util.Set;
 
-/**
- * Aggregate root representing a viewer account and their seen-media history.
- */
 public final class User {
     private final UserId id;
     private final String name;

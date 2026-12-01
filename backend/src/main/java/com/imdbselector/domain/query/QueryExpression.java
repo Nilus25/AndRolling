@@ -7,9 +7,6 @@ import com.imdbselector.domain.valueobject.MediaType;
 import java.util.Locale;
 import java.util.Objects;
 
-/**
- * Immutable compiled boolean filter AST evaluated directly against MediaItem instances.
- */
 public sealed interface QueryExpression
         permits QueryExpression.And,
                 QueryExpression.Or,

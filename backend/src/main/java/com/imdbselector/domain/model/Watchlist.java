@@ -17,9 +17,6 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 
-/**
- * Aggregate root representing a named collection of MediaItem references owned by a User.
- */
 public final class Watchlist {
     private final WatchlistId id;
     private final UserId ownerUserId;
@@ -148,9 +145,7 @@ public final class Watchlist {
         return new WatchlistDiff(added, removed);
     }
 
-    /**
-     * Filters the given catalog items belonging to this watchlist according to FilterCriteria.
-     */
+    
     public static List<MediaItem> filterItems(List<MediaItem> items, FilterCriteria criteria) {
         return filterItems(items, criteria, Set.of());
     }

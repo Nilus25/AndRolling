@@ -61,12 +61,38 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 
-/**
- * Manual dependency injection root wiring Domain, Application UseCases, and Infrastructure adapters.
- */
 public final class AppAssembler implements AutoCloseable {
     private final HikariDataSource dataSource;
     private final Javalin javalin;
+
+    public AppAssembler(AppConfig config) {
+        Objects.requireNonNull(config, "config must not be null");
+        AppConfig.DatabaseConfigProps db = config.database();
+        AppConfig.PoolConfig pool = db.pool();
+        SecuritySettings settings = SecuritySettings.fromConfig(config.security());
+        this.dataSource = DatabaseConfig.createDataSource(
+                db.url(),
+                db.user(),
+                db.password(),
+                pool.name(),
+                pool.maximumPoolSize(),
+                pool.connectionTimeoutMs(),
+                pool.idleTimeoutMs(),
+                pool.maxLifetimeMs(),
+                pool.leakDetectionThresholdMs()
+        );
+        DatabaseConfig.migrate(this.dataSource);
+
+        JooqTransactionManager txManager = new JooqTransactionManager(this.dataSource);
+        DSLContext dsl = DatabaseConfig.createDsl(txManager);
+        Clock clock = Clock.systemUTC();
+
+        UseCases useCases = createUseCases(dsl, txManager, settings, clock);
+        if (settings.seedOfficialWatchlists()) {
+            useCases.seedOfficialWatchlists.seed();
+        }
+        this.javalin = createJavalin(useCases, settings, clock);
+    }
 
     public AppAssembler(String jdbcUrl, String dbUser, String dbPassword, String allowedOrigin) {
         this(jdbcUrl, dbUser, dbPassword, SecuritySettings.fromEnv(System.getenv(), allowedOrigin));

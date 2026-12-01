@@ -10,9 +10,6 @@ import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
 
-/**
- * Loads official curated watchlist CSV files listed in classpath /official/catalog.txt.
- */
 public final class ClasspathOfficialCatalogSource implements OfficialCatalogSourcePort {
     private static final String CATALOG_INDEX_RESOURCE = "/official/catalog.txt";
     private static final String OFFICIAL_DIR_PREFIX = "/official/";

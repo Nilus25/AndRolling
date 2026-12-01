@@ -2,9 +2,6 @@ package com.imdbselector.domain.valueobject;
 
 import java.util.Arrays;
 
-/**
- * Standard IMDB genres.
- */
 public enum Genre {
     ACTION("Action"),
     ADVENTURE("Adventure"),

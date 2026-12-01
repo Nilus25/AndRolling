@@ -19,9 +19,6 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.stream.Collectors;
 
-/**
- * Bounded in-memory sliding-window IP rate limiter for sensitive public endpoints.
- */
 public final class RateLimitFilter {
     public static final int DEFAULT_MAX_TRACKED_KEYS = 10_000;
 

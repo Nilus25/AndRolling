@@ -47,7 +47,7 @@ export function saveStoredFilter(userId: string, filter: FilterState): void {
   try {
     localStorage.setItem(`${STORAGE_FILTER_PREFIX}${userId}`, JSON.stringify(filter));
   } catch {
-    // Ignore storage quota or private-mode restrictions
+    
   }
 }
 
@@ -63,6 +63,6 @@ export function saveStoredWatchlistId(userId: string, watchlistId: string): void
   try {
     localStorage.setItem(`${STORAGE_WATCHLIST_PREFIX}${userId}`, watchlistId);
   } catch {
-    // Ignore storage quota or private-mode restrictions
+    
   }
 }

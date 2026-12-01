@@ -38,7 +38,7 @@ async function parseError(res: Response): Promise<ApiError> {
       message = res.status >= 500 && traceId ? `${detail} (Ref: ${traceId})` : detail;
     }
   } catch {
-    // Ignore non-JSON error body
+    
   }
   return new ApiError(message, res.status, code, traceId);
 }

@@ -7,9 +7,6 @@ import com.imdbselector.domain.model.Watchlist;
 import java.time.Instant;
 import java.util.List;
 
-/**
- * Complete personal data backup snapshot for a single authenticated user.
- */
 public record UserExportData(
         Instant exportedAt,
         User user,

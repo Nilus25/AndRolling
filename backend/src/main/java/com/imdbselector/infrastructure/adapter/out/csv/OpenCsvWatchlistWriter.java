@@ -16,9 +16,6 @@ import java.util.List;
 import java.util.Objects;
 import java.util.stream.Collectors;
 
-/**
- * Serializes media items into UTF-8 IMDb-compatible CSV format with spreadsheet formula neutralization.
- */
 public final class OpenCsvWatchlistWriter implements CsvWatchlistWriterPort {
     private static final String[] HEADERS = {
             "Position",

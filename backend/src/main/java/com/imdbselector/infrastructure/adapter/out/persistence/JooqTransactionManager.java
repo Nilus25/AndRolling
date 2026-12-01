@@ -15,10 +15,6 @@ import java.sql.Savepoint;
 import java.util.Objects;
 import java.util.function.Supplier;
 
-/**
- * ThreadLocal-bound JDBC/jOOQ transaction manager and TransactionProvider so nested
- * transactions use JDBC Savepoints instead of prematurely committing the outer connection.
- */
 public final class JooqTransactionManager implements TransactionPort, TransactionProvider {
     private final DataSource dataSource;
     private final ConnectionProvider connectionProvider;

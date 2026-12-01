@@ -11,9 +11,6 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.random.RandomGenerator;
 
-/**
- * Domain model representing the Cinema Roulette wheel that spins and picks a MediaItem.
- */
 public final class CinemaRoulette {
     private final RandomGenerator random;
 

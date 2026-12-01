@@ -3,9 +3,6 @@ package com.imdbselector.domain.valueobject;
 import java.util.Objects;
 import java.util.UUID;
 
-/**
- * Strongly typed identifier for a Watchlist aggregate.
- */
 public record WatchlistId(UUID value) {
     public WatchlistId {
         Objects.requireNonNull(value, "WatchlistId must not be null");

@@ -2,9 +2,6 @@ package com.imdbselector.infrastructure.config;
 
 import java.util.Map;
 
-/**
- * Fail-closed security configuration resolved from environment variables.
- */
 public record SecuritySettings(
         boolean prod,
         String jwtSecret,
@@ -27,6 +24,45 @@ public record SecuritySettings(
             long maxUploadBytes
     ) {
         this(prod, jwtSecret, corsOrigin, cookieSecure, trustProxy, maxUploadBytes, false);
+    }
+
+    public static SecuritySettings fromConfig(AppConfig.SecurityConfigProps props) {
+        String appEnv = props.appEnv() != null ? props.appEnv().trim() : "dev";
+        boolean isProd = "prod".equalsIgnoreCase(appEnv);
+        int minSecretLength = props.minProdSecretLength() > 0 ? props.minProdSecretLength() : MIN_PROD_SECRET_LENGTH;
+
+        String rawSecret = props.jwtSecret();
+        String resolvedSecret;
+        if (isProd) {
+            if (rawSecret == null || rawSecret.isBlank()
+                    || DEV_FALLBACK_SECRET.equals(rawSecret)
+                    || rawSecret.length() < minSecretLength) {
+                throw new IllegalStateException(
+                        "JWT_SECRET must be set to a strong secret (>= " + minSecretLength + " chars) when APP_ENV=prod");
+            }
+            resolvedSecret = rawSecret;
+        } else {
+            resolvedSecret = (rawSecret == null || rawSecret.isBlank()) ? DEV_FALLBACK_SECRET : rawSecret;
+        }
+
+        String resolvedOrigin = props.corsOrigin() != null ? props.corsOrigin().trim() : "http://localhost:5173";
+        if (isProd && ("*".equals(resolvedOrigin) || resolvedOrigin.isBlank())) {
+            throw new IllegalStateException("CORS_ORIGIN must be an explicit origin (not '*') when APP_ENV=prod");
+        }
+
+        boolean cookieSecure = parseBooleanOrDefault(props.cookieSecure(), isProd);
+        boolean trustProxy = parseBooleanOrDefault(props.trustProxy(), isProd);
+        long maxUploadBytes = props.maxUploadBytes() > 0 ? props.maxUploadBytes() : DEFAULT_MAX_UPLOAD_BYTES;
+
+        return new SecuritySettings(
+                isProd,
+                resolvedSecret,
+                resolvedOrigin,
+                cookieSecure,
+                trustProxy,
+                maxUploadBytes,
+                props.seedOfficialWatchlists()
+        );
     }
 
     public static SecuritySettings fromEnv(Map<String, String> env, String corsOriginOverride) {

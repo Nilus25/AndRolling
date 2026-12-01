@@ -7,9 +7,6 @@ import com.tngtech.archunit.lang.ArchRule;
 
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
 
-/**
- * Enforces Hexagonal Architecture boundaries across domain, application, and infrastructure.
- */
 @AnalyzeClasses(packages = "com.imdbselector", importOptions = ImportOption.DoNotIncludeTests.class)
 public class HexagonalArchitectureTest {
 

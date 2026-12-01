@@ -3,9 +3,6 @@ package com.imdbselector.domain.valueobject;
 import java.util.Objects;
 import java.util.UUID;
 
-/**
- * Strongly typed identifier for a User aggregate.
- */
 public record UserId(UUID value) {
     public UserId {
         Objects.requireNonNull(value, "UserId must not be null");

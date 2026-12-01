@@ -24,9 +24,6 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 
-/**
- * Idempotently seeds official public watchlists under the non-loginable AndRolling curator account.
- */
 public final class SeedOfficialWatchlistsUseCase {
     public static final String OFFICIAL_CURATOR_USERNAME = "AndRolling";
 

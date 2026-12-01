@@ -47,9 +47,6 @@ import java.util.Set;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
-/**
- * Idempotent CLI migrator for importing legacy data/user/*_user.json and data/watchlist/*_watchlist.json into PostgreSQL.
- */
 public final class LegacyJsonMigrator {
     private static final Logger log = LoggerFactory.getLogger(LegacyJsonMigrator.class);
     private static final ObjectMapper MAPPER = new ObjectMapper();

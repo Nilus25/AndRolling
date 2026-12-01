@@ -233,7 +233,7 @@ export function useDragScroll(containerRef: RefObject<HTMLDivElement | null>) {
           try {
             el.setPointerCapture(e.pointerId);
           } catch {
-            // Pointer capture may fail in synthetic test environments
+            
           }
         }
         window.getSelection()?.removeAllRanges();
@@ -284,7 +284,7 @@ export function useDragScroll(containerRef: RefObject<HTMLDivElement | null>) {
             el.releasePointerCapture(e.pointerId);
           }
         } catch {
-          // Ignore if capture was already released
+          
         }
       }
 

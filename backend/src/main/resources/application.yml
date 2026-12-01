@@ -1,0 +1,29 @@
+server:
+  port: ${PORT:8080}
+
+database:
+  url: ${DB_URL:jdbc:postgresql://localhost:5432/imdbselector}
+  user: ${DB_USER:imdb}
+  password: ${DB_PASSWORD:imdb}
+  pool:
+    name: ${DB_POOL_NAME:imdbselector-pool}
+    maximumPoolSize: ${DB_POOL_MAX_SIZE:10}
+    connectionTimeoutMs: ${DB_CONNECTION_TIMEOUT_MS:10000}
+    idleTimeoutMs: ${DB_IDLE_TIMEOUT_MS:300000}
+    maxLifetimeMs: ${DB_MAX_LIFETIME_MS:1800000}
+    leakDetectionThresholdMs: ${DB_LEAK_DETECTION_MS:30000}
+
+security:
+  appEnv: ${APP_ENV:dev}
+  jwtSecret: ${JWT_SECRET:}
+  minProdSecretLength: ${MIN_PROD_SECRET_LENGTH:32}
+  corsOrigin: ${CORS_ORIGIN:http://localhost:5173}
+  cookieSecure: ${COOKIE_SECURE:}
+  trustProxy: ${TRUST_PROXY:}
+  maxUploadBytes: ${MAX_UPLOAD_BYTES:5242880}
+  seedOfficialWatchlists: ${SEED_OFFICIAL_WATCHLISTS:true}
+
+rateLimit:
+  maxTrackedKeys: ${RATE_LIMIT_MAX_TRACKED_KEYS:10000}
+  authMaxRequests: ${RATE_LIMIT_AUTH_MAX_REQUESTS:10}
+  authWindowSeconds: ${RATE_LIMIT_AUTH_WINDOW_SECONDS:60}

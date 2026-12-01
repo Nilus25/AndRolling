@@ -2,9 +2,6 @@ package com.imdbselector.infrastructure.adapter.in.http;
 
 import io.javalin.Javalin;
 
-/**
- * Applies defensive OWASP HTTP security headers to API responses.
- */
 public final class SecurityHeaders {
     private SecurityHeaders() {
     }

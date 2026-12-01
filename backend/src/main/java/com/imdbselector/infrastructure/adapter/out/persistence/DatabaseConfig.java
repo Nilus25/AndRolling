@@ -8,25 +8,46 @@ import org.jooq.SQLDialect;
 import org.jooq.impl.DSL;
 import org.jooq.impl.DefaultConfiguration;
 
-/**
- * Configures HikariCP, runs Flyway migrations, and provides a transaction-aware jOOQ DSLContext.
- */
 public final class DatabaseConfig {
 
     private DatabaseConfig() {
     }
 
     public static HikariDataSource createDataSource(String jdbcUrl, String username, String password) {
+        return createDataSource(
+                jdbcUrl,
+                username,
+                password,
+                "imdbselector-pool",
+                10,
+                10_000L,
+                300_000L,
+                1_800_000L,
+                30_000L
+        );
+    }
+
+    public static HikariDataSource createDataSource(
+            String jdbcUrl,
+            String username,
+            String password,
+            String poolName,
+            int maximumPoolSize,
+            long connectionTimeoutMs,
+            long idleTimeoutMs,
+            long maxLifetimeMs,
+            long leakDetectionThresholdMs
+    ) {
         HikariConfig config = new HikariConfig();
-        config.setPoolName("imdbselector-pool");
+        config.setPoolName(poolName);
         config.setJdbcUrl(jdbcUrl);
         config.setUsername(username);
         config.setPassword(password);
-        config.setMaximumPoolSize(10);
-        config.setConnectionTimeout(10_000L);
-        config.setIdleTimeout(300_000L);
-        config.setMaxLifetime(1_800_000L);
-        config.setLeakDetectionThreshold(30_000L);
+        config.setMaximumPoolSize(maximumPoolSize);
+        config.setConnectionTimeout(connectionTimeoutMs);
+        config.setIdleTimeout(idleTimeoutMs);
+        config.setMaxLifetime(maxLifetimeMs);
+        config.setLeakDetectionThreshold(leakDetectionThresholdMs);
         return new HikariDataSource(config);
     }
 

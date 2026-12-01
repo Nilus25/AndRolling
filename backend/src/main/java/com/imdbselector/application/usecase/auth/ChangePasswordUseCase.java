@@ -11,9 +11,6 @@ import com.imdbselector.domain.valueobject.UserId;
 
 import java.util.Objects;
 
-/**
- * Verifies the caller's current password, updates their BCrypt hash, revokes prior tokens, and issues a fresh session token.
- */
 public final class ChangePasswordUseCase {
     private final UserRepository userRepository;
     private final PasswordHasherPort passwordHasher;

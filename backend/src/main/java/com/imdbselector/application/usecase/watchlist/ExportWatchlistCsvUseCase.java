@@ -12,9 +12,6 @@ import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
 
-/**
- * Exports a filtered and sorted viewable watchlist as an IMDb-compatible CSV file.
- */
 public final class ExportWatchlistCsvUseCase {
     private final GetWatchlistItemsUseCase getWatchlistItems;
     private final CsvWatchlistWriterPort csvWriter;

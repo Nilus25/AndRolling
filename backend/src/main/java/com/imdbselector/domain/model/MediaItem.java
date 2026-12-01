@@ -15,9 +15,6 @@ import java.util.Locale;
 import java.util.Objects;
 import java.util.Set;
 
-/**
- * Canonical media catalog entry keyed by its IMDB identifier.
- */
 public record MediaItem(
         ImdbId imdbId,
         String title,

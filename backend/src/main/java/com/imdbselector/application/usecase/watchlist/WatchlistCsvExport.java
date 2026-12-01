@@ -3,9 +3,6 @@ package com.imdbselector.application.usecase.watchlist;
 import java.util.Arrays;
 import java.util.Objects;
 
-/**
- * Generated CSV export payload with its download filename.
- */
 public record WatchlistCsvExport(String filename, byte[] csvBytes) {
     public WatchlistCsvExport {
         if (filename == null || filename.isBlank()) {

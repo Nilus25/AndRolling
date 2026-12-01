@@ -2,9 +2,6 @@ package com.imdbselector.domain.valueobject;
 
 import java.time.Year;
 
-/**
- * Release year bounded from the dawn of cinema (1888) through near-future announced titles.
- */
 public record ReleaseYear(int value) implements Comparable<ReleaseYear> {
     public static final int MIN_YEAR = 1888;
 

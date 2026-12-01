@@ -3,9 +3,6 @@ package com.imdbselector.domain.valueobject;
 import java.math.BigDecimal;
 import java.util.Objects;
 
-/**
- * IMDB rating bounded between 0.0 and 10.0.
- */
 public record Rating(BigDecimal value) implements Comparable<Rating> {
     private static final BigDecimal MIN = BigDecimal.ZERO;
     private static final BigDecimal MAX = BigDecimal.TEN;

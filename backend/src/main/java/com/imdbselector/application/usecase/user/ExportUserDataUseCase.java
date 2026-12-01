@@ -21,9 +21,6 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.stream.Collectors;
 
-/**
- * Exports an authenticated user's profile, seen history, owned watchlists, and viewable subscription summaries.
- */
 public final class ExportUserDataUseCase {
     private final UserRepository userRepository;
     private final WatchlistRepository watchlistRepository;

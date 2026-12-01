@@ -23,9 +23,6 @@ import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
 
-/**
- * Header-mapped IMDB CSV export parser resilient to column reordering, UTF-8 BOM, and missing optional fields.
- */
 public final class OpenCsvWatchlistParser implements CsvWatchlistParserPort {
     public static final int MAX_CSV_ROWS = 20_000;
     private static final String UTF8_BOM = "\uFEFF";

@@ -10,9 +10,6 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 
-/**
- * Recursive-descent LL(1) parser compiling filter query strings into an optimized QueryExpression AST.
- */
 public final class QueryParser {
     static final int MAX_DEPTH = 10;
 

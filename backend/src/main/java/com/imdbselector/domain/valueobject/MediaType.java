@@ -2,9 +2,6 @@ package com.imdbselector.domain.valueobject;
 
 import java.util.Arrays;
 
-/**
- * Standard IMDB title/media types.
- */
 public enum MediaType {
     MOVIE("Movie"),
     TV_SERIES("TV Series"),

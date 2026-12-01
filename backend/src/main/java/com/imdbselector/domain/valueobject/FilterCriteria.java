@@ -8,9 +8,6 @@ import java.util.EnumSet;
 import java.util.List;
 import java.util.Set;
 
-/**
- * Immutable filtering criteria for selecting or browsing MediaItems in a Watchlist.
- */
 public record FilterCriteria(
         Rating minRating,
         Rating maxRating,

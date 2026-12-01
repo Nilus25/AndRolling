@@ -21,10 +21,6 @@ import org.slf4j.MDC;
 import java.util.UUID;
 import java.util.regex.Pattern;
 
-/**
- * Registers request correlation (sanitized X-Trace-Id + MDC), request timing logs,
- * and exhaustive RFC 9457 ProblemDetail exception mapping.
- */
 public final class HttpObservability {
     private static final Logger log = LoggerFactory.getLogger(HttpObservability.class);
     private static final String TRACE_ID_HEADER = "X-Trace-Id";
