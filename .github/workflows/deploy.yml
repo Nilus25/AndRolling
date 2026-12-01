@@ -47,8 +47,10 @@ jobs:
           JWT_SECRET: ${{ secrets.JWT_SECRET }}
           TMDB_ACCESS_TOKEN: ${{ secrets.TMDB_ACCESS_TOKEN }}
           OMDB_API_KEY: ${{ secrets.OMDB_API_KEY }}
-          CATALOG_ENABLE_OMDB: ${{ vars.CATALOG_ENABLE_OMDB || 'false' }}
+          CATALOG_ENABLE_OMDB: ${{ vars.CATALOG_ENABLE_OMDB || 'true' }}
           CATALOG_SYNC_ENABLED: ${{ vars.CATALOG_SYNC_ENABLED || 'true' }}
+          CATALOG_SYNC_MAX_ITEMS: ${{ vars.CATALOG_SYNC_MAX_ITEMS || '250000' }}
+          CATALOG_DISCOVERY_MIN_VOTES: ${{ vars.CATALOG_DISCOVERY_MIN_VOTES || '5' }}
         run: |
           set -euo pipefail
           REMOTE_DIR="${APP_DIR:-~/cinema-roulette}"
@@ -67,6 +69,8 @@ jobs:
           OMDB_API_KEY=${OMDB_API_KEY}
           CATALOG_ENABLE_OMDB=${CATALOG_ENABLE_OMDB}
           CATALOG_SYNC_ENABLED=${CATALOG_SYNC_ENABLED}
+          CATALOG_SYNC_MAX_ITEMS=${CATALOG_SYNC_MAX_ITEMS}
+          CATALOG_DISCOVERY_MIN_VOTES=${CATALOG_DISCOVERY_MIN_VOTES}
           EOF
 
           ssh -i ~/.ssh/deploy_key "${VPS_USER}@${VPS_HOST}" bash -s <<EOF
