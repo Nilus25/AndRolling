@@ -45,6 +45,10 @@ jobs:
           POSTGRES_USER: ${{ secrets.POSTGRES_USER }}
           POSTGRES_PASSWORD: ${{ secrets.POSTGRES_PASSWORD }}
           JWT_SECRET: ${{ secrets.JWT_SECRET }}
+          TMDB_ACCESS_TOKEN: ${{ secrets.TMDB_ACCESS_TOKEN }}
+          OMDB_API_KEY: ${{ secrets.OMDB_API_KEY }}
+          CATALOG_ENABLE_OMDB: ${{ vars.CATALOG_ENABLE_OMDB || 'false' }}
+          CATALOG_SYNC_ENABLED: ${{ vars.CATALOG_SYNC_ENABLED || 'true' }}
         run: |
           set -euo pipefail
           REMOTE_DIR="${APP_DIR:-~/cinema-roulette}"
@@ -59,6 +63,10 @@ jobs:
           POSTGRES_USER=${PG_USER}
           POSTGRES_PASSWORD=${POSTGRES_PASSWORD}
           JWT_SECRET=${JWT_SECRET}
+          TMDB_ACCESS_TOKEN=${TMDB_ACCESS_TOKEN}
+          OMDB_API_KEY=${OMDB_API_KEY}
+          CATALOG_ENABLE_OMDB=${CATALOG_ENABLE_OMDB}
+          CATALOG_SYNC_ENABLED=${CATALOG_SYNC_ENABLED}
           EOF
 
           ssh -i ~/.ssh/deploy_key "${VPS_USER}@${VPS_HOST}" bash -s <<EOF
