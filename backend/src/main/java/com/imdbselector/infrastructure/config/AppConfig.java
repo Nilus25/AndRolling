@@ -70,6 +70,7 @@ public record AppConfig(
             boolean enableOmdb,
             int omdbDailyBudget,
             boolean syncEnabled,
+            boolean tmdbSyncEnabled,
             int syncIntervalMinutes,
             int omdbSyncIntervalMinutes,
             int syncMaxItems,

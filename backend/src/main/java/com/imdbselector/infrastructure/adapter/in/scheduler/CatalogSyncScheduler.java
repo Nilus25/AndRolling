@@ -22,12 +22,13 @@ public final class CatalogSyncScheduler implements AutoCloseable {
             boolean enabled,
             int tmdbIntervalMinutes
     ) {
-        this(syncUseCase, enabled, tmdbIntervalMinutes, false, tmdbIntervalMinutes);
+        this(syncUseCase, enabled, enabled, tmdbIntervalMinutes, false, tmdbIntervalMinutes);
     }
 
     public CatalogSyncScheduler(
             SyncMediaCatalogUseCase syncUseCase,
             boolean enabled,
+            boolean tmdbEnabled,
             int tmdbIntervalMinutes,
             boolean omdbEnabled,
             int omdbIntervalMinutes
@@ -38,19 +39,23 @@ public final class CatalogSyncScheduler implements AutoCloseable {
             this.omdbExecutor = null;
             return;
         }
-        int safeTmdbMinutes = Math.max(1, tmdbIntervalMinutes);
-        this.tmdbExecutor = Executors.newSingleThreadScheduledExecutor(runnable -> {
-            Thread thread = new Thread(runnable, "catalog-tmdb-sync-scheduler");
-            thread.setDaemon(true);
-            return thread;
-        });
-        this.tmdbExecutor.scheduleWithFixedDelay(
-                this::runTmdbSafely,
-                safeTmdbMinutes,
-                safeTmdbMinutes,
-                TimeUnit.MINUTES
-        );
-        log.info("CatalogSyncScheduler TMDB pass started with interval={} minutes", safeTmdbMinutes);
+        if (tmdbEnabled) {
+            int safeTmdbMinutes = Math.max(1, tmdbIntervalMinutes);
+            this.tmdbExecutor = Executors.newSingleThreadScheduledExecutor(runnable -> {
+                Thread thread = new Thread(runnable, "catalog-tmdb-sync-scheduler");
+                thread.setDaemon(true);
+                return thread;
+            });
+            this.tmdbExecutor.scheduleWithFixedDelay(
+                    this::runTmdbSafely,
+                    safeTmdbMinutes,
+                    safeTmdbMinutes,
+                    TimeUnit.MINUTES
+            );
+            log.info("CatalogSyncScheduler TMDB pass started with interval={} minutes", safeTmdbMinutes);
+        } else {
+            this.tmdbExecutor = null;
+        }
 
         if (omdbEnabled) {
             int safeOmdbMinutes = Math.max(1, omdbIntervalMinutes);

@@ -118,6 +118,7 @@ public final class AppAssembler implements AutoCloseable {
         this.catalogSyncScheduler = new CatalogSyncScheduler(
                 useCases.syncMediaCatalog(),
                 catalogSettings.syncEnabled(),
+                catalogSettings.tmdbSyncEnabled() && !catalogSettings.tmdbAccessToken().isBlank(),
                 catalogSettings.syncIntervalMinutes(),
                 catalogSettings.enableOmdb() && !catalogSettings.omdbApiKey().isBlank(),
                 catalogSettings.omdbSyncIntervalMinutes()
@@ -146,6 +147,7 @@ public final class AppAssembler implements AutoCloseable {
         this.catalogSyncScheduler = new CatalogSyncScheduler(
                 useCases.syncMediaCatalog(),
                 catalogSettings.syncEnabled(),
+                catalogSettings.tmdbSyncEnabled() && !catalogSettings.tmdbAccessToken().isBlank(),
                 catalogSettings.syncIntervalMinutes(),
                 catalogSettings.enableOmdb() && !catalogSettings.omdbApiKey().isBlank(),
                 catalogSettings.omdbSyncIntervalMinutes()
