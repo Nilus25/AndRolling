@@ -28,4 +28,8 @@ public interface WatchlistRepository {
     void updateVisibility(WatchlistId id, WatchlistVisibility visibility, String shareCode, Instant updatedAt);
 
     void deleteById(WatchlistId id);
+
+    long countAll();
+
+    long countOfficial();
 }

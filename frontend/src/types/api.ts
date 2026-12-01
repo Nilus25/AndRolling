@@ -1,8 +1,10 @@
 export type QueryFlavor = 'NETFLIX_AND_CHILL' | 'MOVIE_GEEK' | 'CINEPHILE' | 'VO_ENTHUSIAST';
+export type UserRole = 'USER' | 'ADMIN';
 
 export interface UserResponse {
   id: string;
   name: string;
+  role?: UserRole;
   lastGeneratedImdbId: string | null;
   lastGeneratedAt: string | null;
   seenCount: number;
@@ -26,9 +28,27 @@ export interface MediaItemResponse {
 export interface UserDetailsResponse {
   id: string;
   name: string;
+  role?: UserRole;
   queryFlavor: QueryFlavor;
   unseenLastGeneratedPrompt: MediaItemResponse | null;
   seenItems: MediaItemResponse[];
+}
+
+export interface AdminOverviewResponse {
+  totalUsers: number;
+  totalAdmins: number;
+  totalWatchlists: number;
+  officialWatchlists: number;
+  totalMediaItems: number;
+}
+
+export interface AdminUserResponse {
+  id: string;
+  name: string;
+  role: UserRole;
+  createdAt: string;
+  seenCount: number;
+  ownedWatchlistCount: number;
 }
 
 export type WatchlistVisibility = 'PRIVATE' | 'SHARED' | 'PUBLIC';

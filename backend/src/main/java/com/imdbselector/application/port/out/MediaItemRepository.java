@@ -13,4 +13,6 @@ public interface MediaItemRepository {
     Optional<MediaItem> findById(ImdbId imdbId);
 
     List<MediaItem> findByIds(Collection<ImdbId> imdbIds);
+
+    long countAll();
 }

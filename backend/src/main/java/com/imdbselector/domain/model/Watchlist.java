@@ -20,7 +20,7 @@ import java.util.Set;
 public final class Watchlist {
     private final WatchlistId id;
     private final UserId ownerUserId;
-    private final String name;
+    private String name;
     private WatchlistVisibility visibility;
     private String shareCode;
     private final boolean official;
@@ -122,6 +122,14 @@ public final class Watchlist {
     public void changeVisibility(WatchlistVisibility newVisibility, String newShareCode, Instant updatedAt) {
         this.visibility = Objects.requireNonNull(newVisibility, "visibility must not be null");
         this.shareCode = newShareCode;
+        this.updatedAt = Objects.requireNonNull(updatedAt, "updatedAt must not be null");
+    }
+
+    public void rename(String newName, Instant updatedAt) {
+        if (newName == null || newName.isBlank()) {
+            throw new IllegalArgumentException("Watchlist name must not be blank");
+        }
+        this.name = newName.trim();
         this.updatedAt = Objects.requireNonNull(updatedAt, "updatedAt must not be null");
     }
 

@@ -3,6 +3,18 @@ package com.imdbselector.infrastructure.config;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.SerializationFeature;
 import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
+import com.imdbselector.application.usecase.admin.CreateOfficialWatchlistUseCase;
+import com.imdbselector.application.usecase.admin.DeleteOfficialWatchlistUseCase;
+import com.imdbselector.application.usecase.admin.DeleteUserAdminUseCase;
+import com.imdbselector.application.usecase.admin.GetAdminOverviewUseCase;
+import com.imdbselector.application.usecase.admin.ListOfficialWatchlistsAdminUseCase;
+import com.imdbselector.application.usecase.admin.ListUsersAdminUseCase;
+import com.imdbselector.application.usecase.admin.PreviewOfficialWatchlistUpdateUseCase;
+import com.imdbselector.application.usecase.admin.RenameOfficialWatchlistUseCase;
+import com.imdbselector.application.usecase.admin.ReseedOfficialWatchlistsUseCase;
+import com.imdbselector.application.usecase.admin.ResetUserPasswordAdminUseCase;
+import com.imdbselector.application.usecase.admin.UpdateOfficialWatchlistUseCase;
+import com.imdbselector.application.usecase.admin.UpdateUserRoleAdminUseCase;
 import com.imdbselector.application.usecase.auth.AuthenticateTokenUseCase;
 import com.imdbselector.application.usecase.auth.ChangePasswordUseCase;
 import com.imdbselector.application.usecase.auth.LoginUserUseCase;
@@ -28,6 +40,7 @@ import com.imdbselector.application.usecase.watchlist.SubscribeWatchlistUseCase;
 import com.imdbselector.application.usecase.watchlist.UnsubscribeWatchlistUseCase;
 import com.imdbselector.application.usecase.watchlist.UpdateWatchlistUseCase;
 import com.imdbselector.domain.model.CinemaRoulette;
+import com.imdbselector.infrastructure.adapter.in.http.AdminController;
 import com.imdbselector.infrastructure.adapter.in.http.AuthController;
 import com.imdbselector.infrastructure.adapter.in.http.AuthRequestContext;
 import com.imdbselector.infrastructure.adapter.in.http.HttpObservability;
@@ -89,9 +102,9 @@ public final class AppAssembler implements AutoCloseable {
 
         UseCases useCases = createUseCases(dsl, txManager, settings, clock);
         if (settings.seedOfficialWatchlists()) {
-            useCases.seedOfficialWatchlists.seed();
+            useCases.seedOfficialWatchlists().execute();
         }
-        this.javalin = createJavalin(useCases, settings, clock);
+        this.javalin = configureHttpServer(dsl, settings, clock, useCases);
     }
 
     public AppAssembler(String jdbcUrl, String dbUser, String dbPassword, String allowedOrigin) {
@@ -133,6 +146,10 @@ public final class AppAssembler implements AutoCloseable {
         CinemaRoulette roulette = new CinemaRoulette();
         GetWatchlistItemsUseCase getWatchlistItems = new GetWatchlistItemsUseCase(
                 watchlistRepo, subscriptionRepo, mediaRepo, userRepo);
+        DeleteUserUseCase deleteUserUseCase = new DeleteUserUseCase(
+                userRepo, watchlistRepo, subscriptionRepo, txManager);
+        SeedOfficialWatchlistsUseCase seedOfficialWatchlistsUseCase = new SeedOfficialWatchlistsUseCase(
+                userRepo, watchlistRepo, mediaRepo, csvParser, officialCatalogSource, txManager, clock);
 
         return new UseCases(
                 new RegisterUserUseCase(userRepo, passwordHasher, tokenPort, txManager, clock),
@@ -143,7 +160,7 @@ public final class AppAssembler implements AutoCloseable {
                 new GetUserDetailsUseCase(userRepo, mediaRepo),
                 new ExportUserDataUseCase(userRepo, watchlistRepo, subscriptionRepo, mediaRepo, clock),
                 new UpdateQueryFlavorUseCase(userRepo, txManager),
-                new DeleteUserUseCase(userRepo, watchlistRepo, subscriptionRepo, txManager),
+                deleteUserUseCase,
                 new MarkMediaSeenUseCase(userRepo, mediaRepo, txManager, clock),
                 new UnmarkMediaSeenUseCase(userRepo, txManager),
                 new ImportWatchlistUseCase(watchlistRepo, mediaRepo, csvParser, txManager, clock),
@@ -158,8 +175,19 @@ public final class AppAssembler implements AutoCloseable {
                 new SubscribeWatchlistUseCase(watchlistRepo, subscriptionRepo),
                 new UnsubscribeWatchlistUseCase(subscriptionRepo),
                 new SelectRandomMediaUseCase(watchlistRepo, subscriptionRepo, mediaRepo, userRepo, txManager, roulette, clock),
-                new SeedOfficialWatchlistsUseCase(
-                        userRepo, watchlistRepo, mediaRepo, csvParser, officialCatalogSource, txManager, clock)
+                seedOfficialWatchlistsUseCase,
+                new GetAdminOverviewUseCase(userRepo, watchlistRepo, mediaRepo),
+                new ListUsersAdminUseCase(userRepo),
+                new UpdateUserRoleAdminUseCase(userRepo, txManager),
+                new ResetUserPasswordAdminUseCase(userRepo, passwordHasher, txManager),
+                new DeleteUserAdminUseCase(userRepo, deleteUserUseCase, txManager),
+                new ListOfficialWatchlistsAdminUseCase(userRepo, watchlistRepo),
+                new CreateOfficialWatchlistUseCase(userRepo, watchlistRepo, mediaRepo, csvParser, txManager, clock),
+                new PreviewOfficialWatchlistUpdateUseCase(userRepo, watchlistRepo, mediaRepo, csvParser),
+                new UpdateOfficialWatchlistUseCase(userRepo, watchlistRepo, mediaRepo, csvParser, txManager, clock),
+                new RenameOfficialWatchlistUseCase(userRepo, watchlistRepo, txManager, clock),
+                new DeleteOfficialWatchlistUseCase(userRepo, watchlistRepo, subscriptionRepo, txManager),
+                new ReseedOfficialWatchlistsUseCase(userRepo, seedOfficialWatchlistsUseCase)
         );
     }
 
@@ -215,6 +243,11 @@ public final class AppAssembler implements AutoCloseable {
                 Set.of("GET"));
         exportRateLimiter.register(app, "/api/watchlists/{watchlistId}/export");
 
+        RateLimitFilter adminRateLimiter = new RateLimitFilter(
+                60, Duration.ofMinutes(1), clock, settings.trustProxy(), RateLimitFilter.DEFAULT_MAX_TRACKED_KEYS,
+                Set.of("GET", "POST", "PUT", "PATCH", "DELETE"));
+        adminRateLimiter.register(app, "/api/admin/*");
+
         app.get("/api/health", ctx -> {
             try {
                 dsl.selectOne().queryTimeout(2).execute();
@@ -265,6 +298,22 @@ public final class AppAssembler implements AutoCloseable {
                 authContext
         ).registerRoutes(app);
         new SelectionController(useCases.selectRandomMedia(), authContext).registerRoutes(app);
+        new AdminController(
+                useCases.getAdminOverview(),
+                useCases.listUsersAdmin(),
+                useCases.updateUserRoleAdmin(),
+                useCases.resetUserPasswordAdmin(),
+                useCases.deleteUserAdmin(),
+                useCases.listOfficialWatchlistsAdmin(),
+                useCases.createOfficialWatchlist(),
+                useCases.previewOfficialWatchlistUpdate(),
+                useCases.updateOfficialWatchlist(),
+                useCases.renameOfficialWatchlist(),
+                useCases.deleteOfficialWatchlist(),
+                useCases.reseedOfficialWatchlists(),
+                authContext,
+                settings.maxUploadBytes()
+        ).registerRoutes(app);
 
         return app;
     }
@@ -303,7 +352,19 @@ public final class AppAssembler implements AutoCloseable {
             SubscribeWatchlistUseCase subscribeWatchlist,
             UnsubscribeWatchlistUseCase unsubscribeWatchlist,
             SelectRandomMediaUseCase selectRandomMedia,
-            SeedOfficialWatchlistsUseCase seedOfficialWatchlists
+            SeedOfficialWatchlistsUseCase seedOfficialWatchlists,
+            GetAdminOverviewUseCase getAdminOverview,
+            ListUsersAdminUseCase listUsersAdmin,
+            UpdateUserRoleAdminUseCase updateUserRoleAdmin,
+            ResetUserPasswordAdminUseCase resetUserPasswordAdmin,
+            DeleteUserAdminUseCase deleteUserAdmin,
+            ListOfficialWatchlistsAdminUseCase listOfficialWatchlistsAdmin,
+            CreateOfficialWatchlistUseCase createOfficialWatchlist,
+            PreviewOfficialWatchlistUpdateUseCase previewOfficialWatchlistUpdate,
+            UpdateOfficialWatchlistUseCase updateOfficialWatchlist,
+            RenameOfficialWatchlistUseCase renameOfficialWatchlist,
+            DeleteOfficialWatchlistUseCase deleteOfficialWatchlist,
+            ReseedOfficialWatchlistsUseCase reseedOfficialWatchlists
     ) {
     }
 }

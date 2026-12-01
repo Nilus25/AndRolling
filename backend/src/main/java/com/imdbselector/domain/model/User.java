@@ -3,6 +3,7 @@ package com.imdbselector.domain.model;
 import com.imdbselector.domain.valueobject.ImdbId;
 import com.imdbselector.domain.valueobject.QueryFlavor;
 import com.imdbselector.domain.valueobject.UserId;
+import com.imdbselector.domain.valueobject.UserRole;
 
 import java.time.Instant;
 import java.util.Collections;
@@ -20,6 +21,7 @@ public final class User {
     private final Instant createdAt;
     private QueryFlavor queryFlavor;
     private int tokenVersion;
+    private UserRole role;
 
     public User(
             UserId id,
@@ -57,6 +59,21 @@ public final class User {
             QueryFlavor queryFlavor,
             int tokenVersion
     ) {
+        this(id, name, passwordHash, seenMediaIds, lastGeneratedImdbId, lastGeneratedAt, createdAt, queryFlavor, tokenVersion, UserRole.USER);
+    }
+
+    public User(
+            UserId id,
+            String name,
+            String passwordHash,
+            Set<ImdbId> seenMediaIds,
+            ImdbId lastGeneratedImdbId,
+            Instant lastGeneratedAt,
+            Instant createdAt,
+            QueryFlavor queryFlavor,
+            int tokenVersion,
+            UserRole role
+    ) {
         this.id = Objects.requireNonNull(id, "id must not be null");
         if (name == null || name.isBlank()) {
             throw new IllegalArgumentException("Username must not be blank");
@@ -72,6 +89,7 @@ public final class User {
         this.createdAt = createdAt == null ? Instant.now() : createdAt;
         this.queryFlavor = queryFlavor == null ? QueryFlavor.NETFLIX_AND_CHILL : queryFlavor;
         this.tokenVersion = tokenVersion;
+        this.role = role == null ? UserRole.USER : role;
     }
 
     public static User create(String name) {
@@ -119,6 +137,14 @@ public final class User {
         this.tokenVersion++;
     }
 
+    public void changeRole(UserRole role) {
+        this.role = Objects.requireNonNull(role, "role must not be null");
+    }
+
+    public boolean isAdmin() {
+        return role == UserRole.ADMIN;
+    }
+
     public boolean hasSeen(ImdbId imdbId) {
         return seenMediaIds.contains(imdbId);
     }
@@ -161,5 +187,9 @@ public final class User {
 
     public int tokenVersion() {
         return tokenVersion;
+    }
+
+    public UserRole role() {
+        return role;
     }
 }

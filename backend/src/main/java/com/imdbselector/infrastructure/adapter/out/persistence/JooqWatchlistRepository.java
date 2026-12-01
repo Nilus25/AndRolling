@@ -261,4 +261,19 @@ public final class JooqWatchlistRepository implements WatchlistRepository, Watch
                 .where(WATCHLISTS.ID.eq(id.value()))
                 .execute();
     }
+
+    @Override
+    public long countAll() {
+        Integer count = dsl.selectCount().from(WATCHLISTS).fetchOne(0, Integer.class);
+        return count == null ? 0L : count.longValue();
+    }
+
+    @Override
+    public long countOfficial() {
+        Integer count = dsl.selectCount()
+                .from(WATCHLISTS)
+                .where(WATCHLISTS.IS_OFFICIAL.isTrue())
+                .fetchOne(0, Integer.class);
+        return count == null ? 0L : count.longValue();
+    }
 }

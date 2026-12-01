@@ -43,4 +43,9 @@ public final class InMemoryMediaItemRepository implements MediaItemRepository {
         }
         return imdbIds.stream().map(store::get).filter(Objects::nonNull).toList();
     }
+
+    @Override
+    public long countAll() {
+        return store.size();
+    }
 }

@@ -1,7 +1,15 @@
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
 services:
   postgres:
     restart: unless-stopped
-    ports: !reset []
+    logging: *default-logging
+    ports: !override
+      - "127.0.0.1:5432:5432"
     environment:
       POSTGRES_DB: imdbselector
       POSTGRES_USER: ${POSTGRES_USER:-imdb}
@@ -9,6 +17,7 @@ services:
 
   backend:
     restart: unless-stopped
+    logging: *default-logging
     ports: !reset []
     environment:
       APP_ENV: prod
@@ -22,12 +31,14 @@ services:
 
   frontend:
     restart: unless-stopped
+    logging: *default-logging
     ports: !reset []
 
   caddy:
     image: caddy:2-alpine
     container_name: imdbselector-caddy
     restart: unless-stopped
+    logging: *default-logging
     depends_on:
       - backend
       - frontend

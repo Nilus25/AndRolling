@@ -88,7 +88,7 @@ public final class UpdateWatchlistUseCase {
         });
     }
 
-    private static List<ImdbId> mergeIds(
+    public static List<ImdbId> mergeIds(
             List<ImdbId> currentOrder,
             Set<ImdbId> currentIds,
             Set<ImdbId> incomingIds,

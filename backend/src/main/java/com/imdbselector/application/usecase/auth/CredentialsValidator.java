@@ -3,7 +3,7 @@ package com.imdbselector.application.usecase.auth;
 import java.nio.charset.StandardCharsets;
 import java.util.regex.Pattern;
 
-final class CredentialsValidator {
+public final class CredentialsValidator {
     static final int MIN_PASSWORD_LENGTH = 8;
     private static final int MAX_BCRYPT_BYTES = 72;
     private static final Pattern USERNAME_PATTERN = Pattern.compile("^[A-Za-z0-9._ -]{2,64}$");
@@ -26,7 +26,7 @@ final class CredentialsValidator {
         return trimmed;
     }
 
-    static void validatePassword(String password) {
+    public static void validatePassword(String password) {
         if (password == null || password.length() < MIN_PASSWORD_LENGTH) {
             throw new IllegalArgumentException(
                     "Password must be at least " + MIN_PASSWORD_LENGTH + " characters");
