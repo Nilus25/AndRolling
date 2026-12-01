@@ -231,6 +231,9 @@ public final class TmdbCatalogClient {
         ImdbId imdbId = resolveImdbId(node, fallbackImdbId);
         String director = extractTvCreators(node.path("created_by"));
         Integer runtimeMinutes = extractFirstEpisodeRuntime(node.path("episode_run_time"));
+        if (runtimeMinutes == null) {
+            runtimeMinutes = parsePositiveIntOrNull(node.path("last_episode_to_air"), "runtime");
+        }
         GenreParseResult genreParse = parseGenres(node.path("genres"));
         String tmdbType = textOrNull(node, "type");
         MediaType mediaType = "Miniseries".equalsIgnoreCase(tmdbType)
@@ -424,6 +427,10 @@ public final class TmdbCatalogClient {
                 target.add(Genre.FANTASY);
             }
             case "war & politics" -> target.add(Genre.WAR);
+            case "reality" -> target.add(Genre.REALITY_TV);
+            case "talk" -> target.add(Genre.TALK_SHOW);
+            case "kids" -> target.add(Genre.FAMILY);
+            case "soap" -> target.add(Genre.DRAMA);
             case "tv movie" -> {
             }
             default -> Genre.tryFromLabel(rawName).ifPresent(target::add);

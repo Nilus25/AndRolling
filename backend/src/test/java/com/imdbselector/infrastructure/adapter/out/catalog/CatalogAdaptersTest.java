@@ -121,11 +121,12 @@ class CatalogAdaptersTest {
                   "name": "Chernobyl",
                   "original_name": "Chernobyl",
                   "first_air_date": "2019-05-06",
-                  "episode_run_time": [60],
+                  "episode_run_time": [],
+                  "last_episode_to_air": {"runtime": 65},
                   "type": "Miniseries",
                   "vote_average": 8.7,
                   "vote_count": 500,
-                  "genres": [{"id": 18, "name": "Drama"}],
+                  "genres": [{"id": 18, "name": "Drama"}, {"id": 10764, "name": "Reality"}, {"id": 10767, "name": "Talk"}, {"id": 10762, "name": "Kids"}],
                   "external_ids": {"imdb_id": "tt7366338"},
                   "created_by": [{"name": "Craig Mazin"}]
                 }
@@ -136,6 +137,10 @@ class CatalogAdaptersTest {
         assertEquals(1, discovered.size());
         assertEquals(MediaType.TV_MINI_SERIES, discovered.get(0).mediaType());
         assertEquals("Chernobyl", discovered.get(0).title());
+        assertEquals(65, discovered.get(0).runtimeMinutes());
+        assertTrue(discovered.get(0).genres().contains(Genre.REALITY_TV));
+        assertTrue(discovered.get(0).genres().contains(Genre.TALK_SHOW));
+        assertTrue(discovered.get(0).genres().contains(Genre.FAMILY));
     }
 
     @Test
