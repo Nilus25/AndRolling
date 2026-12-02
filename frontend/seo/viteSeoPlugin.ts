@@ -155,7 +155,7 @@ export function getRouteSeoConfig(filename: string, siteUrl: string): SeoRouteCo
               name: 'Can I try And... Rolling! without exporting my IMDb watchlist first?',
               acceptedAnswer: {
                 '@type': 'Answer',
-                text: 'Yes! Click Enter as Guest on the home page to browse and spin our official and public watchlists with no signup required.',
+                text: 'Yes! Click Enter as Guest on the home page to browse and spin our official watchlists and public lists from other users with no signup required.',
               },
             },
             {
@@ -187,7 +187,7 @@ export function getRouteSeoConfig(filename: string, siteUrl: string): SeoRouteCo
       ogType: 'website',
       title: "And... Rolling! (AndRolling) | Selector de pel·lícules i sèries d'IMDb",
       description:
-        "Deixa de fer scroll a la teva llista. Prova les nostres llistes oficials i públiques en mode convidat o importa el teu CSV d'IMDb, filtra per gènere, puntuació o durada i fes girar el rodet de 35mm amb And... Rolling!.",
+        "Deixa de fer scroll a la teva llista. Prova les nostres llistes oficials i llistes públiques d'altres usuaris en mode convidat o importa el teu CSV d'IMDb, filtra per gènere, puntuació o durada i fes girar el rodet de 35mm amb And... Rolling!.",
       alternates: homeAlternates,
       jsonLd: [],
     };
@@ -200,7 +200,7 @@ export function getRouteSeoConfig(filename: string, siteUrl: string): SeoRouteCo
     ogType: 'website',
     title: 'And... Rolling! (AndRolling) | Movie and TV Watchlist Picker',
     description:
-      'Stop scrolling your watchlist. Try our official and public watchlists in Guest Mode or import your IMDb CSV, filter by mood, rating, or runtime, and spin the 35mm reel with And... Rolling!.',
+      'Stop scrolling your watchlist. Try our official watchlists and public lists from other users in Guest Mode, or import your IMDb CSV, filter by mood, rating, or runtime, and spin the 35mm reel with And... Rolling!.',
     alternates: homeAlternates,
     jsonLd: [
       {
