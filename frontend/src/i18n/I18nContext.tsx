@@ -2,7 +2,12 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState } 
 import type { ReactNode } from 'react';
 import { CA_GENRES, CA_MEDIA_TYPES, CA_TRANSLATIONS } from './ca';
 import { EN_GENRES, EN_MEDIA_TYPES, EN_TRANSLATIONS } from './en';
-import type { InterpolationParams, Locale, TranslationKey } from './types';
+import type { InterpolationParams, Locale, LocaleMeta, TranslationKey } from './types';
+
+export const SUPPORTED_LOCALES: readonly LocaleMeta[] = [
+  { code: 'en', shortLabel: 'EN', nativeName: 'English', intlLocale: 'en-US' },
+  { code: 'ca', shortLabel: 'CA', nativeName: 'Català', intlLocale: 'ca-ES' },
+];
 
 const LOCALE_STORAGE_KEY = 'cr_locale';
 

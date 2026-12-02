@@ -11,6 +11,7 @@ import {
   X,
 } from 'lucide-react';
 import { useI18n } from '../i18n';
+import type { TranslationKey } from '../i18n';
 import type { SortBy, SortDirection, WatchlistItemResponse } from '../types/api';
 import {
   PREFETCH_THRESHOLD,
@@ -39,14 +40,14 @@ interface WatchlistBrowserProps {
   onToggleSeen: (imdbId: string, currentlySeen: boolean) => Promise<void>;
 }
 
-const SORT_OPTIONS: { value: SortBy; label: string; defaultDir: SortDirection }[] = [
-  { value: 'DEFAULT', label: 'Default', defaultDir: 'DESC' },
-  { value: 'RATING', label: 'IMDb Rating', defaultDir: 'DESC' },
-  { value: 'YEAR', label: 'Release Year', defaultDir: 'DESC' },
-  { value: 'RUNTIME', label: 'Runtime', defaultDir: 'ASC' },
-  { value: 'VOTES', label: 'Popularity (Votes)', defaultDir: 'DESC' },
-  { value: 'TITLE', label: 'Title (A–Z)', defaultDir: 'ASC' },
-  { value: 'UNSEEN', label: 'Unseen First', defaultDir: 'DESC' },
+const SORT_OPTIONS: { value: SortBy; labelKey: TranslationKey; defaultDir: SortDirection }[] = [
+  { value: 'DEFAULT', labelKey: 'browser.sortDefault', defaultDir: 'DESC' },
+  { value: 'RATING', labelKey: 'browser.sortRatingDesc', defaultDir: 'DESC' },
+  { value: 'YEAR', labelKey: 'browser.sortYearDesc', defaultDir: 'DESC' },
+  { value: 'RUNTIME', labelKey: 'browser.sortRuntimeAsc', defaultDir: 'ASC' },
+  { value: 'VOTES', labelKey: 'browser.sortVotesDesc', defaultDir: 'DESC' },
+  { value: 'TITLE', labelKey: 'browser.sortTitleAsc', defaultDir: 'ASC' },
+  { value: 'UNSEEN', labelKey: 'browser.sortUnseenFirst', defaultDir: 'DESC' },
 ];
 
 export function WatchlistBrowser({
@@ -134,7 +135,8 @@ export function WatchlistBrowser({
   }, [sortMenuOpen]);
 
   const sortOptions = isGuest ? SORT_OPTIONS.filter((opt) => opt.value !== 'UNSEEN') : SORT_OPTIONS;
-  const activeSortLabel = sortOptions.find((o) => o.value === sortBy)?.label ?? 'Default';
+  const activeSortOption = sortOptions.find((o) => o.value === sortBy);
+  const activeSortLabel = activeSortOption ? t(activeSortOption.labelKey) : t('browser.sortDefault');
 
   return (
     <section className="neo-panel-orange p-4 space-y-3">
@@ -220,7 +222,7 @@ export function WatchlistBrowser({
                           : 'text-orange-100 hover:bg-[#1E0B3B] hover:text-[#39FF14]'
                       }`}
                     >
-                      <span>{opt.label}</span>
+                      <span>{t(opt.labelKey)}</span>
                       {selected && <Check className="h-3.5 w-3.5" aria-hidden="true" />}
                     </button>
                   );
@@ -313,14 +315,14 @@ export function WatchlistBrowser({
 
           {loadingMore ? (
             <p className="py-1 text-center font-mono text-[11px] font-bold text-[#FFE600]">
-              Loading next reel...
+              {t('browser.loadingMore')}
             </p>
           ) : (
             (hasMore || !atBottom) && (
               <div className="flex items-center justify-center gap-1 pt-0.5 font-mono text-[10px] font-bold text-orange-200/65">
                 <ChevronDown className="h-3 w-3 animate-bounce text-[#FF9E44]" aria-hidden="true" />
                 <span>
-                  Scroll for more ({items.length} / {totalItems})
+                  {t('browser.scrollForMore', { shown: items.length, total: totalItems })}
                 </span>
               </div>
             )

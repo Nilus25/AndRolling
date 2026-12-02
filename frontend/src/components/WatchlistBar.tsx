@@ -57,7 +57,7 @@ export function WatchlistBar({
   onDeleteWatchlist,
   stats,
 }: WatchlistBarProps) {
-  const { t } = useI18n();
+  const { t, translateGenre, formatNumber } = useI18n();
   const [panelMode, setPanelMode] = useState<'none' | 'import' | 'subscribe'>('none');
   const [newName, setNewName] = useState('');
   const [newFile, setNewFile] = useState<File | null>(null);
@@ -268,9 +268,9 @@ export function WatchlistBar({
             onChange={(e) => onSelectWatchlist(e.target.value || null)}
             className="w-full appearance-none rounded border-2 border-[#FF1E8A]/50 bg-[#090118] pl-2.5 pr-8 py-2 text-xs font-semibold text-white focus:border-[#FF1E8A] focus:outline-none"
           >
-            <option value="">Select watchlist...</option>
+            <option value="">{t('watchlist.selectPlaceholder')}</option>
             {ownedLists.length > 0 && (
-              <optgroup label="My Watchlists">
+              <optgroup label={t('watchlist.myWatchlistsGroup')}>
                 {ownedLists.map((w) => (
                   <option key={w.id} value={w.id}>
                     {w.name} ({w.itemCount})
@@ -279,7 +279,7 @@ export function WatchlistBar({
               </optgroup>
             )}
             {subscribedLists.length > 0 && (
-              <optgroup label="Subscribed">
+              <optgroup label={t('watchlist.sharedGroup')}>
                 {subscribedLists.map((w) => (
                   <option key={w.id} value={w.id}>
                     {w.name} by {w.ownerName} ({w.itemCount})
@@ -288,7 +288,7 @@ export function WatchlistBar({
               </optgroup>
             )}
             {officialPublic.length > 0 && (
-              <optgroup label="Public">
+              <optgroup label={t('watchlist.publicGroup')}>
                 {officialPublic.map((w) => (
                   <option key={w.id} value={w.id}>
                     {w.name} ({w.itemCount})
@@ -341,7 +341,7 @@ export function WatchlistBar({
                 title="Unfollow watchlist"
                 className="rounded border-2 border-purple-500/60 bg-[#090118] px-2.5 py-2 text-[11px] font-bold text-purple-200 hover:border-[#FF2E54] hover:text-[#FF2E54]"
               >
-                Unfollow
+                {t('watchlist.unfollow')}
               </button>
             ) : (
               <button
@@ -350,7 +350,7 @@ export function WatchlistBar({
                 title="Follow public watchlist"
                 className="rounded border-2 border-[#FF1E8A] bg-[#FF1E8A]/15 px-2.5 py-2 text-[11px] font-bold text-[#FF5CA8] transition hover:bg-[#FF1E8A] hover:text-white"
               >
-                Follow
+                {t('watchlist.follow')}
               </button>
             )}
           </div>
@@ -398,11 +398,11 @@ export function WatchlistBar({
       {stats && (
         <div className="grid grid-cols-3 gap-2 border-t border-[#FF1E8A]/25 pt-3 text-xs">
           <div className="rounded border border-[#FF1E8A]/35 bg-[#090118]/80 p-2">
-            <p className="text-[10px] uppercase tracking-wider text-pink-300/70">Matching</p>
-            <p className="font-display text-base font-extrabold text-[#FF5CA8]">{stats.total}</p>
+            <p className="text-[10px] uppercase tracking-wider text-pink-300/70">{t('watchlist.matching')}</p>
+            <p className="font-display text-base font-extrabold text-[#FF5CA8]">{formatNumber(stats.total)}</p>
           </div>
           <div className="rounded border border-[#FF1E8A]/35 bg-[#090118]/80 p-2">
-            <p className="text-[10px] uppercase tracking-wider text-pink-300/70">Avg Rating</p>
+            <p className="text-[10px] uppercase tracking-wider text-pink-300/70">{t('watchlist.avgRating')}</p>
             <p className="inline-flex items-center gap-1 font-display text-base font-extrabold text-[#FFE600]">
               {stats.avgRating !== null && (
                 <Star className="h-3.5 w-3.5 fill-[#FFE600]" aria-hidden="true" />
@@ -411,9 +411,9 @@ export function WatchlistBar({
             </p>
           </div>
           <div className="rounded border border-[#FF1E8A]/35 bg-[#090118]/80 p-2">
-            <p className="text-[10px] uppercase tracking-wider text-pink-300/70">Top</p>
+            <p className="text-[10px] uppercase tracking-wider text-pink-300/70">{t('watchlist.top')}</p>
             <p className="truncate font-display text-xs font-bold text-white pt-1">
-              {stats.topGenre ?? '—'}
+              {stats.topGenre ? translateGenre(stats.topGenre) : '—'}
             </p>
           </div>
         </div>

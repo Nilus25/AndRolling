@@ -1,5 +1,6 @@
 import { memo, type MouseEvent } from 'react';
 import { Check, Clock, ExternalLink, Eye, Star, Users } from 'lucide-react';
+import { useI18n } from '../i18n';
 import type { MediaItemResponse } from '../types/api';
 import { formatRuntime, formatVotes, sanitizeExternalUrl } from '../utils/formatters';
 
@@ -16,6 +17,7 @@ export const WatchlistRow = memo(function WatchlistRow({
   isGuest = false,
   onToggleSeen,
 }: WatchlistRowProps) {
+  const { t, translateMediaType } = useI18n();
   const showOriginal = Boolean(
     item.originalTitle && item.originalTitle.toLowerCase() !== item.title.toLowerCase(),
   );
@@ -82,7 +84,7 @@ export const WatchlistRow = memo(function WatchlistRow({
                 {formatVotes(item.numVotes)}
               </span>
             )}
-            <span className="text-[#FF5CA8]">{item.mediaType}</span>
+            <span className="text-[#FF5CA8]">{translateMediaType(item.mediaType)}</span>
             {item.director && <span className="truncate">{item.director}</span>}
           </div>
 
@@ -103,7 +105,7 @@ export const WatchlistRow = memo(function WatchlistRow({
               ) : (
                 <Eye className="h-3.5 w-3.5" aria-hidden="true" />
               )}
-              <span>{seen ? 'Seen' : 'Mark'}</span>
+              <span>{seen ? t('browser.seen') : t('browser.mark')}</span>
             </button>
           )}
         </div>

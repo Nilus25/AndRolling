@@ -5,13 +5,6 @@ interface GuestInfoPanelProps {
   onOpenAuth: (mode: 'login' | 'register') => void;
 }
 
-const GUEST_UNLOCKS = [
-  'Track seen movies & watchlist progress',
-  'Last-session pick reminder',
-  'Import & update your own IMDb CSVs',
-  'Follow & share community watchlists',
-] as const;
-
 export function GuestInfoPanel({ onOpenAuth }: GuestInfoPanelProps) {
   const { t } = useI18n();
   return (
@@ -27,13 +20,13 @@ export function GuestInfoPanel({ onOpenAuth }: GuestInfoPanelProps) {
 
       <div className="space-y-1.5 border-t border-[#39FF14]/25 pt-2.5">
         <p className="font-mono text-[10px] font-bold uppercase tracking-wider text-green-300/80">
-          Create a free account to unlock
+          {t('guest.unlockHeading')}
         </p>
         <ul className="space-y-1.5 text-xs text-green-100/90">
-          {GUEST_UNLOCKS.map((benefit) => (
-            <li key={benefit} className="flex items-start gap-1.5">
+          {(['guest.unlock1', 'guest.unlock2', 'guest.unlock3', 'guest.unlock4'] as const).map((key) => (
+            <li key={key} className="flex items-start gap-1.5">
               <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#39FF14]" aria-hidden="true" />
-              <span>{benefit}</span>
+              <span>{t(key)}</span>
             </li>
           ))}
         </ul>

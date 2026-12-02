@@ -98,11 +98,11 @@ export function ProfileBar({
         <div className="space-y-2.5 text-xs">
           <div className="grid grid-cols-2 gap-2">
             <div className="rounded border border-[#39FF14]/35 bg-[#090118]/80 p-2">
-              <p className="text-[10px] uppercase tracking-wider text-green-300/70">Total Seen</p>
+              <p className="text-[10px] uppercase tracking-wider text-green-300/70">{t('profile.totalSeen')}</p>
               <p className="font-display text-lg font-extrabold text-[#39FF14]">{formatNumber(stats.totalSeen)}</p>
             </div>
             <div className="rounded border border-[#39FF14]/35 bg-[#090118]/80 p-2">
-              <p className="text-[10px] uppercase tracking-wider text-green-300/70">Top Genre</p>
+              <p className="text-[10px] uppercase tracking-wider text-green-300/70">{t('profile.topGenre')}</p>
               <p className="truncate font-display text-sm font-bold text-white pt-0.5">
                 {stats.topGenre ? translateGenre(stats.topGenre) : '—'}
               </p>
@@ -112,7 +112,7 @@ export function ProfileBar({
           {stats.watchlistTotal > 0 && (
             <div className="space-y-1">
               <div className="flex justify-between text-[11px] font-semibold text-green-200/80">
-                <span>List Progress</span>
+                <span>{t('profile.listProgress')}</span>
                 <span className="text-[#39FF14]">
                   {stats.seenInWatchlist}/{stats.watchlistTotal} ({progressPct}%)
                 </span>
@@ -137,7 +137,7 @@ export function ProfileBar({
             <div className="border-t border-[#39FF14]/25 pt-2 space-y-1.5">
               <div className="flex items-center gap-1.5 font-mono text-[10px] font-bold uppercase tracking-wider text-green-300/75">
                 <Clapperboard className="h-3 w-3 text-[#39FF14]" aria-hidden="true" />
-                <span>Recently Screened</span>
+                <span>{t('profile.recentlyScreened')}</span>
               </div>
               <div className="space-y-1">
                 {recentSeen.map((item) => {
@@ -182,7 +182,7 @@ export function ProfileBar({
           <div className="flex items-start gap-2">
             <Sparkles className="h-4 w-4 shrink-0 text-[#FFE600] mt-0.5" aria-hidden="true" />
             <span>
-              From your last session:{' '}
+              {t('profile.lastSessionLead')}{' '}
               {promptHref ? (
                 <a
                   href={promptHref}
@@ -199,7 +199,7 @@ export function ProfileBar({
                   {lastGeneratedPrompt.releaseYear ? ` (${lastGeneratedPrompt.releaseYear})` : ''}
                 </strong>
               )}
-              . Watched it?
+              . {t('profile.lastSessionQuestion')}
             </span>
           </div>
           <div className="flex gap-2">
@@ -218,7 +218,7 @@ export function ProfileBar({
               ) : (
                 <Eye className="h-3.5 w-3.5" aria-hidden="true" />
               )}
-              <span>{isPromptMarked ? 'Seen' : 'Mark as Seen'}</span>
+              <span>{isPromptMarked ? t('profile.seen') : t('profile.markSeen')}</span>
             </button>
             <button
               type="button"
@@ -226,7 +226,7 @@ export function ProfileBar({
               onClick={onDismissPrompt}
               className="rounded border-2 border-[#FF7A00]/60 bg-[#1A0801] px-2.5 py-1 font-bold text-orange-200 transition hover:border-[#FF9E44] hover:text-white disabled:opacity-50"
             >
-              Skip
+              {t('profile.skip')}
             </button>
           </div>
         </div>

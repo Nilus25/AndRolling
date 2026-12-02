@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { ChevronUp } from 'lucide-react';
-import { useI18n } from '../../i18n';
+import { SUPPORTED_LOCALES, useI18n } from '../../i18n';
 import type { Locale } from '../../i18n';
 
 function UkFlagIcon() {
@@ -73,10 +73,16 @@ export function LocaleSwitcher() {
     };
   }, [open]);
 
-  const options: { code: Locale; label: string; fullName: string; icon: ReactNode }[] = [
-    { code: 'en', label: t('lang.en'), fullName: 'English', icon: <UkFlagIcon /> },
-    { code: 'ca', label: t('lang.ca'), fullName: 'Català', icon: <EsteladaFlagIcon /> },
-  ];
+  const FLAG_ICONS: Record<Locale, ReactNode> = {
+    en: <UkFlagIcon />,
+    ca: <EsteladaFlagIcon />,
+  };
+
+  const options = SUPPORTED_LOCALES.map((meta) => ({
+    ...meta,
+    fullName: meta.nativeName,
+    icon: FLAG_ICONS[meta.code],
+  }));
 
   const current = options.find((o) => o.code === locale) ?? options[0];
 
