@@ -132,6 +132,23 @@ export function parseQueryChips(query: string, metadata: FilterMetadata | null):
         i++;
         continue;
       }
+      if (lower === 'started') {
+        const flagToken = tokens[i + 2];
+        const flagLower = flagToken?.text.toLowerCase();
+        if (
+          next?.type === 'COMP' &&
+          (next.text === '=' || next.text === '==' || next.text === '!=') &&
+          flagToken?.type === 'WORD' &&
+          (flagLower === 'true' || flagLower === 'false')
+        ) {
+          chips.push({ id: `c-${i}`, kind: 'started', raw: `started ${next.raw} ${flagLower}` });
+          i += 3;
+        } else {
+          chips.push({ id: `c-${i}`, kind: 'started', raw: 'started' });
+          i++;
+        }
+        continue;
+      }
 
       const startIdx = i;
       const words: string[] = [tok.text];

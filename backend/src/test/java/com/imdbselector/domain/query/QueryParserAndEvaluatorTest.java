@@ -212,4 +212,38 @@ class QueryParserAndEvaluatorTest {
         )).isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("minVotes");
     }
+
+    @Test
+    void evaluatesStartedKeywordAndStartedOnlyCriteria() {
+        List<MediaItem> all = List.of(horrorDramaMovie, tvSeries);
+        Set<MediaId> seenIds = Set.of(horrorDramaMovie.id());
+        Set<MediaId> inProgressIds = Set.of(tvSeries.id());
+
+        FilterCriteria startedQuery = new FilterCriteria(
+                null, null, null, null, null, null, null, null,
+                Set.of(), Set.of(), List.of(), false, false, "TV Series AND started", null
+        );
+        assertThat(Watchlist.filterItems(
+                all, startedQuery, seenIds, inProgressIds, com.imdbselector.domain.valueobject.ScoreSourcePreference.OMDB))
+                .containsExactly(tvSeries);
+
+        FilterCriteria notStartedQuery = new FilterCriteria(
+                null, null, null, null, null, null, null, null,
+                Set.of(), Set.of(), List.of(), false, false, "NOT started", null
+        );
+        assertThat(Watchlist.filterItems(
+                all, notStartedQuery, seenIds, inProgressIds, com.imdbselector.domain.valueobject.ScoreSourcePreference.OMDB))
+                .containsExactly(horrorDramaMovie);
+
+        FilterCriteria startedOnly = new FilterCriteria(
+                null, null, null, null, null, null, null, null,
+                Set.of(), Set.of(), List.of(), true, true, null, null
+        );
+        assertThat(Watchlist.filterItems(
+                all, startedOnly, seenIds, inProgressIds, com.imdbselector.domain.valueobject.ScoreSourcePreference.OMDB))
+                .containsExactly(tvSeries);
+        assertThat(Watchlist.filterItems(
+                all, startedOnly.forGuest(), Set.of(), Set.of(), com.imdbselector.domain.valueobject.ScoreSourcePreference.OMDB))
+                .containsExactlyInAnyOrder(horrorDramaMovie, tvSeries);
+    }
 }

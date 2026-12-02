@@ -29,5 +29,6 @@ export const EMPTY_FILTER: FilterState = {
   mediaTypes: [],
   keywords: '',
   excludeSeen: false,
+  startedOnly: false,
   query: '',
 };

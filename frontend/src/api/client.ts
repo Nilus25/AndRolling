@@ -84,6 +84,7 @@ function buildFilterParams(
   if (filter.mediaTypes.length > 0) params.set('mediaTypes', filter.mediaTypes.join(','));
   if (filter.keywords.trim()) params.set('keywords', filter.keywords.trim());
   if (filter.excludeSeen) params.set('excludeSeen', 'true');
+  if (filter.startedOnly) params.set('startedOnly', 'true');
   if (filter.query.trim()) params.set('query', filter.query.trim());
   if (quickSearch && quickSearch.trim()) params.set('quickSearch', quickSearch.trim());
   if (sortBy && sortBy !== 'DEFAULT') {
@@ -363,6 +364,7 @@ export const api: ApiClient = {
           .map((k) => k.trim())
           .filter(Boolean),
         excludeSeen: filter.excludeSeen,
+        startedOnly: filter.startedOnly,
         query: filter.query.trim() || null,
       }),
     }),

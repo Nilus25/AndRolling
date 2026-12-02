@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { ChevronDown, ChevronUp, EyeOff, RotateCcw, Search, SlidersHorizontal } from 'lucide-react';
+import { ChevronDown, ChevronUp, EyeOff, Play, RotateCcw, Search, SlidersHorizontal } from 'lucide-react';
 import { useI18n } from '../i18n';
 import type { FilterMetadata, FilterState, QueryFlavor } from '../types/api';
 import { MIN_RELEASE_YEAR } from '../utils/constants';
@@ -51,7 +51,7 @@ export function FilterPanel({
     filter.genres.length +
     filter.mediaTypes.length;
 
-  const hasAnyFilter = activeCount > 0 || (!isGuest && filter.excludeSeen);
+  const hasAnyFilter = activeCount > 0 || (!isGuest && (filter.excludeSeen || filter.startedOnly));
 
   const handleToggleChip = (label: string, kind: 'genre' | 'mediaType') => {
     const nextQuery = toggleTermInQuery(filter.query, label, kind, metadata);
@@ -92,19 +92,34 @@ export function FilterPanel({
           </button>
 
           {!isGuest && (
-            <button
-              type="button"
-              aria-pressed={filter.excludeSeen}
-              onClick={() => onChange({ ...filter, excludeSeen: !filter.excludeSeen })}
-              className={`inline-flex items-center gap-1.5 rounded border-2 px-3.5 py-1.5 text-xs font-bold transition ${
-                filter.excludeSeen
-                  ? 'border-[#39FF14] bg-[#39FF14]/15 text-[#39FF14] shadow-[0_0_12px_rgba(57,255,20,0.35)]'
-                  : 'border-purple-500/60 bg-[#090118] text-purple-200 hover:border-[#39FF14] hover:text-[#39FF14]'
-              }`}
-            >
-              <EyeOff className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>{t('filter.unseenOnly')}</span>
-            </button>
+            <>
+              <button
+                type="button"
+                aria-pressed={filter.excludeSeen}
+                onClick={() => onChange({ ...filter, excludeSeen: !filter.excludeSeen })}
+                className={`inline-flex items-center gap-1.5 rounded border-2 px-3.5 py-1.5 text-xs font-bold transition ${
+                  filter.excludeSeen
+                    ? 'border-[#39FF14] bg-[#39FF14]/15 text-[#39FF14] shadow-[0_0_12px_rgba(57,255,20,0.35)]'
+                    : 'border-purple-500/60 bg-[#090118] text-purple-200 hover:border-[#39FF14] hover:text-[#39FF14]'
+                }`}
+              >
+                <EyeOff className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>{t('filter.unseenOnly')}</span>
+              </button>
+              <button
+                type="button"
+                aria-pressed={filter.startedOnly}
+                onClick={() => onChange({ ...filter, startedOnly: !filter.startedOnly })}
+                className={`inline-flex items-center gap-1.5 rounded border-2 px-3.5 py-1.5 text-xs font-bold transition ${
+                  filter.startedOnly
+                    ? 'border-[#9B6BFF] bg-[#9B6BFF]/20 text-[#C8B2FF] shadow-[0_0_12px_rgba(155,107,255,0.35)]'
+                    : 'border-purple-500/60 bg-[#090118] text-purple-200 hover:border-[#9B6BFF] hover:text-[#9B6BFF]'
+                }`}
+              >
+                <Play className={`h-3.5 w-3.5 ${filter.startedOnly ? 'fill-[#9B6BFF]' : ''}`} aria-hidden="true" />
+                <span>{t('filter.startedOnly')}</span>
+              </button>
+            </>
           )}
         </div>
 

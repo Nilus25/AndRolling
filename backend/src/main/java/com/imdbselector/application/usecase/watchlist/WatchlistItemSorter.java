@@ -40,7 +40,7 @@ final class WatchlistItemSorter {
     private static SortDirection defaultDirection(SortBy sortBy) {
         return switch (sortBy) {
             case TITLE -> SortDirection.ASC;
-            case DEFAULT, RATING, YEAR, RUNTIME, VOTES, UNSEEN -> SortDirection.DESC;
+            case DEFAULT, RATING, YEAR, RUNTIME, VOTES, UNSEEN, STARTED -> SortDirection.DESC;
         };
     }
 
@@ -76,6 +76,9 @@ final class WatchlistItemSorter {
             case UNSEEN -> direction == SortDirection.DESC
                     ? Comparator.comparing(WatchlistItemView::seen)
                     : Comparator.comparing(WatchlistItemView::seen).reversed();
+            case STARTED -> direction == SortDirection.DESC
+                    ? Comparator.comparing(WatchlistItemView::inProgress).reversed()
+                    : Comparator.comparing(WatchlistItemView::inProgress);
         };
         return primary.thenComparing(tieBreaker);
     }

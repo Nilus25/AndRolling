@@ -9,6 +9,7 @@ export type ChipKind =
   | 'comparison'
   | 'text'
   | 'seen'
+  | 'started'
   | 'unknown';
 
 export interface QueryChip {

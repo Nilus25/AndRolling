@@ -51,6 +51,8 @@ function chipClassName(chip: QueryChip): string {
       return 'border-[#FF2E54]/70 bg-[#FF2E54]/20 text-[#FF6B8A]';
     case 'seen':
       return 'border-[#39FF14]/60 bg-[#39FF14]/15 text-[#39FF14]';
+    case 'started':
+      return 'border-[#9B6BFF]/70 bg-[#9B6BFF]/20 text-[#C8B2FF]';
     case 'comparison': {
       const lower = chip.raw.toLowerCase();
       if (lower.startsWith('rating')) {
@@ -282,6 +284,13 @@ export function QueryConstructor({
                   className="rounded border border-[#39FF14]/35 bg-[#39FF14]/10 px-2 py-0.5 font-mono text-[11px] font-bold text-[#39FF14]/85 transition hover:bg-[#39FF14] hover:text-[#061326]"
                 >
                   seen
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onChange(appendClauseToQuery(query, 'started', 'AND', metadata))}
+                  className="rounded border border-[#9B6BFF]/60 bg-[#9B6BFF]/15 px-2 py-0.5 font-mono text-[11px] font-bold text-[#C8B2FF] transition hover:bg-[#9B6BFF] hover:text-[#061326]"
+                >
+                  started
                 </button>
               </>
             )}

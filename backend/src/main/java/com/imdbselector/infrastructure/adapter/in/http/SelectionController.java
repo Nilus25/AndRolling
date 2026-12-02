@@ -54,6 +54,7 @@ public final class SelectionController {
                     req.mediaTypes(),
                     req.keywords(),
                     req.excludeSeen(),
+                    req.startedOnly(),
                     req.query()
             );
             SelectionResult result = selectRandomMedia.executeWithReel(watchlistId, userId, criteria);

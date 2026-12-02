@@ -9,7 +9,8 @@ public enum SortBy {
     RUNTIME,
     VOTES,
     TITLE,
-    UNSEEN;
+    UNSEEN,
+    STARTED;
 
     public static SortBy fromString(String raw) {
         if (raw == null || raw.isBlank()) {

@@ -49,6 +49,7 @@ const SORT_OPTIONS: { value: SortBy; labelKey: TranslationKey; defaultDir: SortD
   { value: 'VOTES', labelKey: 'browser.sortVotesDesc', defaultDir: 'DESC' },
   { value: 'TITLE', labelKey: 'browser.sortTitleAsc', defaultDir: 'ASC' },
   { value: 'UNSEEN', labelKey: 'browser.sortUnseenFirst', defaultDir: 'DESC' },
+  { value: 'STARTED', labelKey: 'browser.sortStartedFirst', defaultDir: 'DESC' },
 ];
 
 export function WatchlistBrowser({
@@ -147,7 +148,9 @@ export function WatchlistBrowser({
     };
   }, [sortMenuOpen]);
 
-  const sortOptions = isGuest ? SORT_OPTIONS.filter((opt) => opt.value !== 'UNSEEN') : SORT_OPTIONS;
+  const sortOptions = isGuest
+    ? SORT_OPTIONS.filter((opt) => opt.value !== 'UNSEEN' && opt.value !== 'STARTED')
+    : SORT_OPTIONS;
   const activeSortOption = sortOptions.find((o) => o.value === sortBy);
   const activeSortLabel = activeSortOption ? t(activeSortOption.labelKey) : t('browser.sortDefault');
   const showScrollCue = hasMore || !atBottom;

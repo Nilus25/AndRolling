@@ -99,17 +99,21 @@ export function useWatchlistItems({
   }, [items, totalItems, unseenCount, filter.excludeSeen]);
 
   const effectiveFilter = useMemo(
-    () => (isGuest && filter.excludeSeen ? { ...filter, excludeSeen: false } : filter),
+    () =>
+      isGuest && (filter.excludeSeen || filter.startedOnly)
+        ? { ...filter, excludeSeen: false, startedOnly: false }
+        : filter,
     [filter, isGuest],
   );
   const effectiveDebouncedFilter = useMemo(
     () =>
-      isGuest && debouncedFilter.excludeSeen
-        ? { ...debouncedFilter, excludeSeen: false }
+      isGuest && (debouncedFilter.excludeSeen || debouncedFilter.startedOnly)
+        ? { ...debouncedFilter, excludeSeen: false, startedOnly: false }
         : debouncedFilter,
     [debouncedFilter, isGuest],
   );
-  const effectiveSortBy: SortBy = isGuest && sortBy === 'UNSEEN' ? 'DEFAULT' : sortBy;
+  const effectiveSortBy: SortBy =
+    isGuest && (sortBy === 'UNSEEN' || sortBy === 'STARTED') ? 'DEFAULT' : sortBy;
 
   const immediateQueryValidation = useMemo(
     () => validateQuerySyntax(effectiveFilter.query, metadata),
@@ -499,7 +503,7 @@ export function useWatchlistItems({
     sortBy: effectiveSortBy,
     sortDir,
     changeSort: useCallback((nextSortBy: SortBy, nextSortDir: SortDirection) => {
-      setSortBy(isGuest && nextSortBy === 'UNSEEN' ? 'DEFAULT' : nextSortBy);
+      setSortBy(isGuest && (nextSortBy === 'UNSEEN' || nextSortBy === 'STARTED') ? 'DEFAULT' : nextSortBy);
       setSortDir(nextSortDir);
     }, [isGuest]),
     quickSearch,

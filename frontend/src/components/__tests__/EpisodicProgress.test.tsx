@@ -1,6 +1,8 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import type { MediaItemResponse } from '../../types/api';
+import { EMPTY_FILTER } from '../../utils/constants';
+import { FilterPanel } from '../FilterPanel';
 import { PickCard } from '../PickCard';
 import { WatchlistRow } from '../WatchlistRow';
 
@@ -111,7 +113,7 @@ describe('F-13 Episodic Progress UI', () => {
       />,
     );
 
-    const startBtn = screen.getByRole('button', { name: 'Start' });
+    const startBtn = screen.getByRole('button', { name: 'Started' });
     fireEvent.click(startBtn);
     expect(onToggleProgress).toHaveBeenCalledWith('media-1', false);
 
@@ -137,6 +139,35 @@ describe('F-13 Episodic Progress UI', () => {
         onToggleProgress={onToggleProgress}
       />,
     );
-    expect(screen.queryByRole('button', { name: 'Start' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Started' })).toBeNull();
+  });
+
+  it('shows Started Only filter toggle only when signed in', () => {
+    const onChange = vi.fn();
+    const { rerender } = render(
+      <FilterPanel
+        filter={EMPTY_FILTER}
+        metadata={{ genres: ['Drama'], mediaTypes: ['TV Series'], minYear: 1980 }}
+        flavor="NETFLIX_AND_CHILL"
+        onChange={onChange}
+        onReset={vi.fn()}
+      />,
+    );
+
+    const startedOnlyBtn = screen.getByRole('button', { name: 'Started only' });
+    fireEvent.click(startedOnlyBtn);
+    expect(onChange).toHaveBeenCalledWith({ ...EMPTY_FILTER, startedOnly: true });
+
+    rerender(
+      <FilterPanel
+        filter={EMPTY_FILTER}
+        metadata={{ genres: ['Drama'], mediaTypes: ['TV Series'], minYear: 1980 }}
+        flavor="NETFLIX_AND_CHILL"
+        isGuest
+        onChange={onChange}
+        onReset={vi.fn()}
+      />,
+    );
+    expect(screen.queryByRole('button', { name: 'Started only' })).toBeNull();
   });
 });
