@@ -144,6 +144,33 @@ class CatalogAdaptersTest {
     }
 
     @Test
+    void tmdb_skips_adult_items_in_lookup_and_discovery() {
+        respond(server, "/3/find/tt9990001", 200, """
+                {"movie_results":[{"id":9001}],"tv_results":[]}
+                """);
+        respond(server, "/3/movie/9001", 200, """
+                {
+                  "id": 9001,
+                  "title": "Adult Title",
+                  "adult": true,
+                  "release_date": "2020-01-01"
+                }
+                """);
+        respond(server, "/3/movie/popular", 200, """
+                {
+                  "results": [
+                    {"id": 9001, "vote_count": 50, "adult": true}
+                  ]
+                }
+                """);
+
+        TmdbCatalogClient client = new TmdbCatalogClient(httpClient, objectMapper, baseUrl + "/3", "test-token");
+        LookupOutcome outcome = client.lookupByImdbId(new ImdbId("tt9990001"));
+        assertInstanceOf(LookupOutcome.UnsupportedMediaType.class, outcome);
+        assertEquals(0, client.discoverPage("movie/popular", 1, 0).size());
+    }
+
+    @Test
     void omdb_enrichment_parses_scores_and_enforces_daily_budget() {
         AtomicInteger calls = new AtomicInteger(0);
         server.createContext("/omdb", exchange -> {

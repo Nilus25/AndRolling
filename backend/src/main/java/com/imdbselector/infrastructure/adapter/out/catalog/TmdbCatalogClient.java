@@ -123,7 +123,7 @@ public final class TmdbCatalogClient {
         }
         boolean isMovieFeed = feedName.startsWith("movie/");
         try {
-            HttpResponse<String> response = getJson("/" + feedName + "?page=" + page);
+            HttpResponse<String> response = getJson("/" + feedName + "?page=" + page + "&include_adult=false");
             if (response.statusCode() < 200 || response.statusCode() >= 300) {
                 log.warn("TMDB discover feed {} page {} returned HTTP {}", feedName, page, response.statusCode());
                 return List.of();
@@ -136,7 +136,8 @@ public final class TmdbCatalogClient {
             for (JsonNode summary : results) {
                 long tmdbId = summary.path("id").asLong(0);
                 int voteCount = summary.path("vote_count").asInt(0);
-                if (tmdbId <= 0 || voteCount < minVotes) {
+                boolean adult = summary.path("adult").asBoolean(false);
+                if (tmdbId <= 0 || voteCount < minVotes || adult) {
                     continue;
                 }
                 LookupOutcome outcome = isMovieFeed
@@ -169,6 +170,9 @@ public final class TmdbCatalogClient {
             return new LookupOutcome.Unavailable("TMDB movie details returned HTTP " + response.statusCode());
         }
         JsonNode node = objectMapper.readTree(response.body());
+        if (node.path("adult").asBoolean(false)) {
+            return new LookupOutcome.UnsupportedMediaType("Adult");
+        }
         return mapMovieNode(node, fallbackImdbId)
                 .<LookupOutcome>map(LookupOutcome.Found::new)
                 .orElseGet(() -> new LookupOutcome.NotFound());
@@ -187,6 +191,9 @@ public final class TmdbCatalogClient {
             return new LookupOutcome.Unavailable("TMDB TV details returned HTTP " + response.statusCode());
         }
         JsonNode node = objectMapper.readTree(response.body());
+        if (node.path("adult").asBoolean(false)) {
+            return new LookupOutcome.UnsupportedMediaType("Adult");
+        }
         return mapTvNode(node, fallbackImdbId)
                 .<LookupOutcome>map(LookupOutcome.Found::new)
                 .orElseGet(() -> new LookupOutcome.NotFound());
