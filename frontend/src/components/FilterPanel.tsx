@@ -126,7 +126,7 @@ export function FilterPanel({
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
             <input
               type="number"
-              aria-label="Minimum IMDb rating"
+              aria-label="Minimum rating"
               step="0.1"
               min="0"
               max="10"
@@ -137,7 +137,7 @@ export function FilterPanel({
             />
             <input
               type="number"
-              aria-label="Maximum IMDb rating"
+              aria-label="Maximum rating"
               step="0.1"
               min="0"
               max="10"

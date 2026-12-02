@@ -173,7 +173,7 @@ describe('Guest Mode & Public Watchlists UI', () => {
 
     fireEvent.click(screen.getByRole('button', { name: /Sort/i }));
     expect(screen.queryByRole('option', { name: 'Unseen First' })).not.toBeInTheDocument();
-    expect(screen.getByRole('option', { name: 'IMDb Rating' })).toBeInTheDocument();
+    expect(screen.getByRole('option', { name: 'Rating' })).toBeInTheDocument();
   });
 
   it('WatchlistRow hides Mark/Seen button in guest mode', () => {
