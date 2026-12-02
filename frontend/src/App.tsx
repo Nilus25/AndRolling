@@ -15,6 +15,8 @@ import { useAuth } from './hooks/useAuth';
 import { useRoulette } from './hooks/useRoulette';
 import { useWatchlistItems } from './hooks/useWatchlistItems';
 import { useWatchlists } from './hooks/useWatchlists';
+import { telemetry } from './telemetry';
+import { initWebVitals } from './telemetry/webVitals';
 import { triggerBlobDownload } from './utils/download';
 import { ApiError, getErrorMessage, isAbortError } from './utils/errors';
 
@@ -33,34 +35,39 @@ export function App() {
   const [accountModalOpen, setAccountModalOpen] = useState(false);
   const [mobileTab, setMobileTab] = useState<'roulette' | 'watchlist' | 'profile'>('roulette');
   const [guestMode, setGuestMode] = useState(
-    () => window.location.pathname !== '/admin' && new URLSearchParams(window.location.search).get('guest') === '1',
+    () => !window.location.pathname.startsWith('/admin') && new URLSearchParams(window.location.search).get('guest') === '1',
   );
   const [authInitialMode, setAuthInitialMode] = useState<'login' | 'register'>(() =>
-    window.location.pathname !== '/admin' && new URLSearchParams(window.location.search).get('mode') === 'register'
+    !window.location.pathname.startsWith('/admin') && new URLSearchParams(window.location.search).get('mode') === 'register'
       ? 'register'
       : 'login',
   );
   const [exportingCsv, setExportingCsv] = useState(false);
-  const [isAdminRoute, setIsAdminRoute] = useState(() => window.location.pathname === '/admin');
+  const [adminPath, setAdminPath] = useState(() => window.location.pathname);
+  const isAdminRoute = adminPath.startsWith('/admin');
 
   useEffect(() => {
-    const onPopState = () => setIsAdminRoute(window.location.pathname === '/admin');
+    initWebVitals(telemetry);
+  }, []);
+
+  useEffect(() => {
+    const onPopState = () => setAdminPath(window.location.pathname);
     window.addEventListener('popstate', onPopState);
     return () => window.removeEventListener('popstate', onPopState);
   }, []);
 
-  const navigateToAdmin = useCallback(() => {
-    if (window.location.pathname !== '/admin') {
-      window.history.pushState(null, '', '/admin');
+  const navigateToAdmin = useCallback((subPath: '/admin' | '/admin/telemetry' = '/admin') => {
+    if (window.location.pathname !== subPath) {
+      window.history.pushState(null, '', subPath);
     }
-    setIsAdminRoute(true);
+    setAdminPath(subPath);
   }, []);
 
   const navigateToHome = useCallback(() => {
     if (window.location.pathname !== '/') {
       window.history.pushState(null, '', '/');
     }
-    setIsAdminRoute(false);
+    setAdminPath('/');
   }, []);
 
   const sessionLoadedRef = useRef<(loadedUserId: string) => Promise<void>>(async () => {});
@@ -106,6 +113,7 @@ export function App() {
   const roulette = useRoulette({
     selectedWatchlistId: watchlistsState.selectedWatchlistId,
     filter: itemsState.filter,
+    isGuest,
     onError: setError,
     onUnauthorized: handleUnauthorized,
     onAfterSpinComplete: handleAfterSpinComplete,
@@ -151,6 +159,7 @@ export function App() {
     resetRoulette();
     setMobileTab('roulette');
     setGuestMode(true);
+    telemetry.trackEvent('guest_pass_activated');
     void refreshPublicOnly();
   }, [clearAuthError, refreshPublicOnly, resetItemsAndFilters, resetRoulette, resetWatchlists]);
 
@@ -179,6 +188,7 @@ export function App() {
   const handleMarkLastSeen = useCallback(
     async (imdbId: string) => {
       auth.setLastGeneratedPrompt(null);
+      telemetry.trackEvent('title_action', { action: 'mark_seen', surface: 'last_session' });
       await itemsState.toggleSeen(imdbId, false);
     },
     [auth, itemsState],
@@ -227,12 +237,37 @@ export function App() {
     const params = new URLSearchParams(window.location.search);
     const wantsGuest = params.get('guest') === '1';
     const wantsRegister = params.get('mode') === 'register';
+    const locale = window.location.pathname.startsWith('/ca/') ? 'ca' : 'en';
+    const entry = wantsGuest ? 'guest_param' : wantsRegister ? 'register_param' : 'direct';
+    telemetry.trackEvent('landing_entry', { entry, locale });
+    if (wantsGuest) {
+      telemetry.trackEvent('guest_pass_activated');
+    }
     if (!wantsGuest && !wantsRegister) return;
     window.history.replaceState(null, '', '/');
     if (wantsGuest && !auth.userDetails) {
       void refreshPublicOnly();
     }
   }, [auth.authChecked, auth.userDetails, isAdminRoute, refreshPublicOnly]);
+
+  const lastTrackedWatchlistRef = useRef<string | null>(null);
+  useEffect(() => {
+    const selectedId = watchlistsState.selectedWatchlistId;
+    if (!selectedId || lastTrackedWatchlistRef.current === selectedId) {
+      return;
+    }
+    const selected =
+      watchlistsState.watchlists.find((w) => w.id === selectedId) ??
+      watchlistsState.publicWatchlists.find((w) => w.id === selectedId);
+    if (!selected) {
+      return;
+    }
+    lastTrackedWatchlistRef.current = selected.id;
+    telemetry.trackEvent('watchlist_loaded', {
+      mode: isGuest ? 'guest' : 'auth',
+      official: String(selected.official),
+    });
+  }, [isGuest, watchlistsState.publicWatchlists, watchlistsState.selectedWatchlistId, watchlistsState.watchlists]);
 
   if (!auth.authChecked) {
     return (
@@ -255,6 +290,8 @@ export function App() {
           userDetails={auth.userDetails}
           authLoading={!auth.authChecked}
           onBackToApp={navigateToHome}
+          initialTab={adminPath.startsWith('/admin/telemetry') ? 'telemetry' : 'operations'}
+          onTabChange={(tab) => navigateToAdmin(tab === 'telemetry' ? '/admin/telemetry' : '/admin')}
         />
       </Suspense>
     );

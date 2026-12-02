@@ -1,6 +1,7 @@
 import { memo, type MouseEvent } from 'react';
 import { Check, Clock, ExternalLink, Eye, Star, Users } from 'lucide-react';
 import { useI18n } from '../i18n';
+import { telemetry } from '../telemetry';
 import type { MediaItemResponse } from '../types/api';
 import { formatRuntime, formatVotes, sanitizeExternalUrl } from '../utils/formatters';
 
@@ -26,6 +27,7 @@ export const WatchlistRow = memo(function WatchlistRow({
   const handleRowClick = (event: MouseEvent<HTMLDivElement>) => {
     if (!safeHref) return;
     if ((event.target as HTMLElement | null)?.closest('a, button')) return;
+    telemetry.trackEvent('title_action', { action: 'imdb_click', surface: 'cinematheque' });
     window.open(safeHref, '_blank', 'noopener,noreferrer');
   };
 
@@ -93,7 +95,12 @@ export const WatchlistRow = memo(function WatchlistRow({
               type="button"
               aria-pressed={seen}
               aria-label={seen ? `Mark ${item.title} unseen` : `Mark ${item.title} seen`}
-              onClick={() => void onToggleSeen(item.id, seen)}
+              onClick={() => {
+                if (!seen) {
+                  telemetry.trackEvent('title_action', { action: 'mark_seen', surface: 'cinematheque' });
+                }
+                void onToggleSeen(item.id, seen);
+              }}
               className={`relative z-10 inline-flex shrink-0 items-center gap-1.5 rounded border-2 px-2.5 py-0.5 text-xs font-bold transition ${
                 seen
                   ? 'border-[#39FF14] bg-[#39FF14] text-[#090118]'

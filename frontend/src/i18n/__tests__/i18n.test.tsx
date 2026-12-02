@@ -6,12 +6,14 @@ import { EN_TRANSLATIONS } from '../en';
 import { LocaleSwitcher } from '../../components/ui/LocaleSwitcher';
 
 function Probe() {
-  const { locale, t, translateGenre, formatNumber } = useI18n();
+  const { locale, t, translateGenre, translateWatchlistName, formatNumber } = useI18n();
   return (
     <div>
       <span data-testid="locale">{locale}</span>
       <span data-testid="tagline">{t('app.tagline')}</span>
       <span data-testid="genre">{translateGenre('Sci-Fi')}</span>
+      <span data-testid="official-wl">{translateWatchlistName('All-Timer Movies', true)}</span>
+      <span data-testid="custom-wl">{translateWatchlistName('All-Timer Movies', false)}</span>
       <span data-testid="num">{formatNumber(1234)}</span>
     </div>
   );
@@ -55,6 +57,10 @@ describe('i18n core', () => {
     expect(screen.getByTestId('locale')).toHaveTextContent('ca');
     expect(document.documentElement.lang).toBe('ca');
     expect(screen.getByTestId('genre')).toHaveTextContent('Ciència-ficció');
+    expect(screen.getByTestId('official-wl')).toHaveTextContent(
+      'Millors pel·lícules de tots els temps',
+    );
+    expect(screen.getByTestId('custom-wl')).toHaveTextContent('All-Timer Movies');
     expect(window.localStorage.getItem('cr_locale')).toBe('ca');
   });
 });

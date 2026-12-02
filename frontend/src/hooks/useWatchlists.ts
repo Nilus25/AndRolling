@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { api, type ApiClient } from '../api/client';
+import { rowCountBucket, telemetry } from '../telemetry';
 import type {
   WatchlistImportReportResponse,
   WatchlistResponse,
@@ -126,6 +127,9 @@ export function useWatchlists({
       runAction(async () => {
         const created = await apiClient.importWatchlist(name, file);
         setLastImportReport(created.importReport ?? null);
+        telemetry.trackEvent('watchlist_csv_imported', {
+          rowBucket: rowCountBucket(created.itemCount),
+        });
         await refreshWatchlists();
         setSelectedWatchlistId(created.id);
       }),

@@ -24,6 +24,10 @@ import com.imdbselector.application.usecase.auth.RegisterUserUseCase;
 import com.imdbselector.application.usecase.catalog.GetFilterMetadataUseCase;
 import com.imdbselector.application.usecase.catalog.SyncMediaCatalogUseCase;
 import com.imdbselector.application.usecase.selection.SelectRandomMediaUseCase;
+import com.imdbselector.application.usecase.telemetry.GetTelemetrySummaryUseCase;
+import com.imdbselector.application.usecase.telemetry.PruneTelemetryUseCase;
+import com.imdbselector.application.usecase.telemetry.RecordTelemetryEventUseCase;
+import com.imdbselector.application.usecase.telemetry.RecordWebVitalUseCase;
 import com.imdbselector.application.usecase.user.DeleteUserUseCase;
 import com.imdbselector.application.usecase.user.ExportUserDataUseCase;
 import com.imdbselector.application.usecase.user.GetUserDetailsUseCase;
@@ -50,11 +54,13 @@ import com.imdbselector.infrastructure.adapter.in.http.HttpObservability;
 import com.imdbselector.infrastructure.adapter.in.http.RateLimitFilter;
 import com.imdbselector.infrastructure.adapter.in.http.SecurityHeaders;
 import com.imdbselector.infrastructure.adapter.in.http.SelectionController;
+import com.imdbselector.infrastructure.adapter.in.http.TelemetryController;
 import com.imdbselector.infrastructure.adapter.in.http.UserController;
 import com.imdbselector.infrastructure.adapter.in.http.WatchlistBrowseController;
 import com.imdbselector.infrastructure.adapter.in.http.WatchlistCrudController;
 import com.imdbselector.infrastructure.adapter.in.http.WatchlistSharingController;
 import com.imdbselector.infrastructure.adapter.in.scheduler.CatalogSyncScheduler;
+import com.imdbselector.infrastructure.adapter.in.scheduler.TelemetryRetentionScheduler;
 import com.imdbselector.infrastructure.adapter.out.catalog.CompositeMediaCatalogAdapter;
 import com.imdbselector.infrastructure.adapter.out.catalog.OmdbCatalogClient;
 import com.imdbselector.infrastructure.adapter.out.catalog.TmdbCatalogClient;
@@ -64,6 +70,7 @@ import com.imdbselector.infrastructure.adapter.out.csv.OpenCsvWatchlistWriter;
 import com.imdbselector.infrastructure.adapter.out.persistence.DatabaseConfig;
 import com.imdbselector.infrastructure.adapter.out.persistence.JooqCatalogSyncStateRepository;
 import com.imdbselector.infrastructure.adapter.out.persistence.JooqMediaItemRepository;
+import com.imdbselector.infrastructure.adapter.out.persistence.JooqTelemetryRepository;
 import com.imdbselector.infrastructure.adapter.out.persistence.JooqTransactionManager;
 import com.imdbselector.infrastructure.adapter.out.persistence.JooqUserRepository;
 import com.imdbselector.infrastructure.adapter.out.persistence.JooqWatchlistRepository;
@@ -86,6 +93,7 @@ import java.util.Set;
 public final class AppAssembler implements AutoCloseable {
     private final HikariDataSource dataSource;
     private final CatalogSyncScheduler catalogSyncScheduler;
+    private final TelemetryRetentionScheduler telemetryRetentionScheduler;
     private final Javalin javalin;
 
     public AppAssembler(AppConfig config) {
@@ -123,6 +131,7 @@ public final class AppAssembler implements AutoCloseable {
                 catalogSettings.enableOmdb() && !catalogSettings.omdbApiKey().isBlank(),
                 catalogSettings.omdbSyncIntervalMinutes()
         );
+        this.telemetryRetentionScheduler = new TelemetryRetentionScheduler(useCases.pruneTelemetry(), true);
         this.javalin = configureHttpServer(dsl, settings, clock, useCases);
     }
 
@@ -152,6 +161,7 @@ public final class AppAssembler implements AutoCloseable {
                 catalogSettings.enableOmdb() && !catalogSettings.omdbApiKey().isBlank(),
                 catalogSettings.omdbSyncIntervalMinutes()
         );
+        this.telemetryRetentionScheduler = new TelemetryRetentionScheduler(useCases.pruneTelemetry(), true);
         this.javalin = configureHttpServer(dsl, settings, clock, useCases);
     }
 
@@ -167,6 +177,7 @@ public final class AppAssembler implements AutoCloseable {
         JooqUserRepository userRepo = new JooqUserRepository(dsl, clock);
         JooqWatchlistRepository watchlistRepo = new JooqWatchlistRepository(dsl);
         JooqWatchlistSubscriptionRepository subscriptionRepo = new JooqWatchlistSubscriptionRepository(dsl, clock);
+        JooqTelemetryRepository telemetryRepo = new JooqTelemetryRepository(dsl);
         OpenCsvWatchlistParser csvParser = new OpenCsvWatchlistParser();
         OpenCsvWatchlistWriter csvWriter = new OpenCsvWatchlistWriter(clock);
         ClasspathOfficialCatalogSource officialCatalogSource = new ClasspathOfficialCatalogSource();
@@ -260,7 +271,11 @@ public final class AppAssembler implements AutoCloseable {
                 new RenameOfficialWatchlistUseCase(userRepo, watchlistRepo, txManager, clock),
                 new DeleteOfficialWatchlistUseCase(userRepo, watchlistRepo, subscriptionRepo, txManager),
                 new ReseedOfficialWatchlistsUseCase(userRepo, seedOfficialWatchlistsUseCase),
-                new TriggerCatalogSyncAdminUseCase(userRepo, syncMediaCatalogUseCase)
+                new TriggerCatalogSyncAdminUseCase(userRepo, syncMediaCatalogUseCase),
+                new RecordTelemetryEventUseCase(telemetryRepo, clock),
+                new RecordWebVitalUseCase(telemetryRepo, clock),
+                new GetTelemetrySummaryUseCase(userRepo, telemetryRepo, clock),
+                new PruneTelemetryUseCase(telemetryRepo, clock)
         );
     }
 
@@ -321,6 +336,11 @@ public final class AppAssembler implements AutoCloseable {
                 Set.of("GET", "POST", "PUT", "PATCH", "DELETE"));
         adminRateLimiter.register(app, "/api/admin/*");
 
+        RateLimitFilter telemetryRateLimiter = new RateLimitFilter(
+                60, Duration.ofMinutes(1), clock, settings.trustProxy(), RateLimitFilter.DEFAULT_MAX_TRACKED_KEYS,
+                Set.of("POST"));
+        telemetryRateLimiter.register(app, "/api/telemetry/events", "/api/telemetry/vitals");
+
         app.get("/api/health", ctx -> {
             try {
                 dsl.selectOne().queryTimeout(2).execute();
@@ -372,6 +392,7 @@ public final class AppAssembler implements AutoCloseable {
                 authContext
         ).registerRoutes(app);
         new SelectionController(useCases.selectRandomMedia(), authContext).registerRoutes(app);
+        new TelemetryController(useCases.recordTelemetryEvent(), useCases.recordWebVital()).registerRoutes(app);
         new AdminController(
                 useCases.getAdminOverview(),
                 useCases.listUsersAdmin(),
@@ -386,6 +407,7 @@ public final class AppAssembler implements AutoCloseable {
                 useCases.deleteOfficialWatchlist(),
                 useCases.reseedOfficialWatchlists(),
                 useCases.triggerCatalogSync(),
+                useCases.getTelemetrySummary(),
                 authContext,
                 settings.maxUploadBytes()
         ).registerRoutes(app);
@@ -400,6 +422,7 @@ public final class AppAssembler implements AutoCloseable {
     @Override
     public void close() {
         catalogSyncScheduler.close();
+        telemetryRetentionScheduler.close();
         javalin.stop();
         dataSource.close();
     }
@@ -443,7 +466,11 @@ public final class AppAssembler implements AutoCloseable {
             RenameOfficialWatchlistUseCase renameOfficialWatchlist,
             DeleteOfficialWatchlistUseCase deleteOfficialWatchlist,
             ReseedOfficialWatchlistsUseCase reseedOfficialWatchlists,
-            TriggerCatalogSyncAdminUseCase triggerCatalogSync
+            TriggerCatalogSyncAdminUseCase triggerCatalogSync,
+            RecordTelemetryEventUseCase recordTelemetryEvent,
+            RecordWebVitalUseCase recordWebVital,
+            GetTelemetrySummaryUseCase getTelemetrySummary,
+            PruneTelemetryUseCase pruneTelemetry
     ) {
     }
 }

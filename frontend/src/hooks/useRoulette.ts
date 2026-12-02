@@ -1,5 +1,6 @@
 import { useCallback, useRef, useState } from 'react';
 import { api, type ApiClient } from '../api/client';
+import { telemetry } from '../telemetry';
 import type { FilterState, MediaItemResponse } from '../types/api';
 import { SPIN_HISTORY_LIMIT } from '../utils/constants';
 import { ApiError, getErrorMessage } from '../utils/errors';
@@ -29,6 +30,7 @@ async function fireRainbowConfetti(): Promise<void> {
 interface UseRouletteOptions {
   selectedWatchlistId: string | null;
   filter: FilterState;
+  isGuest?: boolean;
   onError: (msg: string | null) => void;
   onUnauthorized: () => void;
   onAfterSpinComplete: () => void;
@@ -38,6 +40,7 @@ interface UseRouletteOptions {
 export function useRoulette({
   selectedWatchlistId,
   filter,
+  isGuest = false,
   onError,
   onUnauthorized,
   onAfterSpinComplete,
@@ -56,6 +59,10 @@ export function useRoulette({
     if (!selectedWatchlistId) return;
     onError(null);
     setPicking(true);
+    telemetry.trackEvent('spin_started', {
+      mode: isGuest ? 'guest' : 'auth',
+      unseenOnly: String(filter.excludeSeen),
+    });
     try {
       const result = await apiClient.selectRandom(selectedWatchlistId, filter);
       setReelCandidates(result.reelCandidates);
@@ -71,12 +78,15 @@ export function useRoulette({
     } finally {
       setPicking(false);
     }
-  }, [apiClient, filter, onError, onUnauthorized, selectedWatchlistId]);
+  }, [apiClient, filter, isGuest, onError, onUnauthorized, selectedWatchlistId]);
 
   const handleSpinComplete = useCallback(() => {
     setReelSpinning(false);
     if (reelWinner) {
       setPicked(reelWinner);
+      telemetry.trackEvent('spin_completed', {
+        mode: isGuest ? 'guest' : 'auth',
+      });
       onAfterSpinComplete();
       setSpinHistory((prev) => {
         const existing = prev.find((entry) => entry.item.id === reelWinner.id);
@@ -88,7 +98,7 @@ export function useRoulette({
       });
       void fireRainbowConfetti();
     }
-  }, [onAfterSpinComplete, reelWinner]);
+  }, [isGuest, onAfterSpinComplete, reelWinner]);
 
   const selectFromHistory = useCallback((item: MediaItemResponse) => {
     setReelSpinning(false);

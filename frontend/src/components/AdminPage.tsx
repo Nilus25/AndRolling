@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useState, type FormEvent } from 'react';
 import { api, type ApiClient } from '../api/client';
+import { useI18n } from '../i18n/I18nContext';
 import type {
   AdminOverviewResponse,
   AdminUserResponse,
@@ -9,10 +10,18 @@ import type {
 } from '../types/api';
 import { getErrorMessage } from '../utils/errors';
 
+const AdminTelemetryPanel = lazy(() =>
+  import('./AdminTelemetryPanel').then((m) => ({ default: m.AdminTelemetryPanel })),
+);
+
+export type AdminTab = 'operations' | 'telemetry';
+
 interface AdminPageProps {
   userDetails: UserDetailsResponse | null;
   authLoading: boolean;
   onBackToApp: () => void;
+  initialTab?: AdminTab;
+  onTabChange?: (tab: AdminTab) => void;
   apiClient?: ApiClient;
 }
 
@@ -20,8 +29,12 @@ export function AdminPage({
   userDetails,
   authLoading,
   onBackToApp,
+  initialTab = 'operations',
+  onTabChange,
   apiClient = api,
 }: AdminPageProps) {
+  const { t } = useI18n();
+  const [activeTab, setActiveTab] = useState<AdminTab>(initialTab);
   const [overview, setOverview] = useState<AdminOverviewResponse | null>(null);
   const [users, setUsers] = useState<AdminUserResponse[]>([]);
   const [officials, setOfficials] = useState<WatchlistResponse[]>([]);
@@ -64,6 +77,15 @@ export function AdminPage({
       setLoading(false);
     }
   }, [apiClient, isAdmin]);
+
+  useEffect(() => {
+    setActiveTab(initialTab);
+  }, [initialTab]);
+
+  const handleTabSelect = (tab: AdminTab) => {
+    setActiveTab(tab);
+    onTabChange?.(tab);
+  };
 
   useEffect(() => {
     void loadAll();
@@ -292,6 +314,45 @@ export function AdminPage({
         )}
 
         {isAdmin && (
+          <nav aria-label="Admin sections" className="flex gap-2 border-b border-slate-800 pb-3">
+            <button
+              type="button"
+              onClick={() => handleTabSelect('operations')}
+              className={`rounded px-3 py-1.5 text-xs font-semibold transition ${
+                activeTab === 'operations'
+                  ? 'bg-[#00E5FF] text-[#090118]'
+                  : 'border border-slate-700 bg-slate-900 text-slate-300 hover:text-white'
+              }`}
+            >
+              {t('admin.tab.operations')}
+            </button>
+            <button
+              type="button"
+              onClick={() => handleTabSelect('telemetry')}
+              className={`rounded px-3 py-1.5 text-xs font-semibold transition ${
+                activeTab === 'telemetry'
+                  ? 'bg-[#00E5FF] text-[#090118]'
+                  : 'border border-slate-700 bg-slate-900 text-slate-300 hover:text-white'
+              }`}
+            >
+              {t('admin.tab.telemetry')}
+            </button>
+          </nav>
+        )}
+
+        {isAdmin && activeTab === 'telemetry' && (
+          <Suspense
+            fallback={
+              <div className="rounded border border-slate-700 bg-slate-900/60 p-6 text-xs text-cyan-300">
+                Loading Telemetry...
+              </div>
+            }
+          >
+            <AdminTelemetryPanel apiClient={apiClient} />
+          </Suspense>
+        )}
+
+        {isAdmin && activeTab === 'operations' && (
           <>
             <section className="space-y-2">
               <div className="flex flex-wrap items-center justify-between gap-2">

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { api, type ApiClient } from '../api/client';
+import { telemetry } from '../telemetry';
 import type { FilterMetadata, MediaItemResponse, QueryFlavor, UserDetailsResponse } from '../types/api';
 import { ApiError, getErrorMessage, isAbortError } from '../utils/errors';
 
@@ -76,6 +77,7 @@ export function useAuth({ onError, onSessionLoaded, apiClient = api }: UseAuthOp
           mode === 'login'
             ? await apiClient.login(username, password)
             : await apiClient.register(username, password);
+        telemetry.trackEvent(mode === 'login' ? 'auth_login_completed' : 'auth_signup_completed');
         await hydrateSession(me);
       } catch (err: unknown) {
         setAuthError(getErrorMessage(err));

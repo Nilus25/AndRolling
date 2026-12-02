@@ -1,5 +1,6 @@
 import { Check, Clock, ExternalLink, Eye, Film, History, Star, Ticket, Tv, Users } from 'lucide-react';
 import { useI18n } from '../i18n';
+import { telemetry } from '../telemetry';
 import type { SpinHistoryEntry } from '../hooks/useRoulette';
 import type { MediaItemResponse } from '../types/api';
 import { formatRuntime, formatVotes, sanitizeExternalUrl } from '../utils/formatters';
@@ -221,6 +222,9 @@ export function PickCard({
                       href={pickedHref}
                       target="_blank"
                       rel="noreferrer"
+                      onClick={() =>
+                        telemetry.trackEvent('title_action', { action: 'imdb_click', surface: 'pick_card' })
+                      }
                       className="inline-flex flex-1 items-center justify-center gap-2 rounded border-2 border-purple-400 bg-[#14062B] px-4 py-2.5 text-xs font-extrabold text-purple-100 transition hover:border-[#FFE600] hover:text-[#FFE600]"
                     >
                       <span>{t('pick.openImdb')}</span>
@@ -231,7 +235,12 @@ export function PickCard({
                     <button
                       type="button"
                       aria-pressed={pickedIsSeen}
-                      onClick={() => void onToggleSeen(picked.id, pickedIsSeen)}
+                      onClick={() => {
+                        if (!pickedIsSeen) {
+                          telemetry.trackEvent('title_action', { action: 'mark_seen', surface: 'pick_card' });
+                        }
+                        void onToggleSeen(picked.id, pickedIsSeen);
+                      }}
                       className={`inline-flex flex-1 items-center justify-center gap-2 rounded border-2 px-4 py-2.5 text-xs font-extrabold transition ${
                         pickedIsSeen
                           ? 'border-[#39FF14] bg-[#39FF14] text-[#090118]'
