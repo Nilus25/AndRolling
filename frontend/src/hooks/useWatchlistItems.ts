@@ -18,6 +18,7 @@ import { ApiError, getErrorMessage, isAbortError } from '../utils/errors';
 import { validateQuerySyntax } from '../utils/query';
 import { loadStoredFilter, saveStoredFilter } from '../utils/storage';
 import { useDebouncedValue } from './useDebouncedValue';
+import type { UndoCommand } from './useUndoStack';
 
 interface UseWatchlistItemsOptions {
   userId: string | null;
@@ -28,6 +29,24 @@ interface UseWatchlistItemsOptions {
   onUnauthorized: () => void;
   onMeUpdated: () => Promise<void>;
   apiClient?: ApiClient;
+  registerUndo?: (command: UndoCommand) => void;
+  buildSeenLabel?: (targetSeen: boolean, title: string | null) => string;
+}
+
+interface RemovedRowSnapshot {
+  row: WatchlistItemResponse;
+  index: number;
+}
+
+interface ApplySeenResult {
+  ok: boolean;
+  removed: RemovedRowSnapshot | null;
+}
+
+export interface ToggleSeenOptions {
+  title?: string | null;
+  onUndone?: () => void;
+  onRedone?: () => void;
 }
 
 export function useWatchlistItems({
@@ -39,6 +58,8 @@ export function useWatchlistItems({
   onUnauthorized,
   onMeUpdated,
   apiClient = api,
+  registerUndo,
+  buildSeenLabel,
 }: UseWatchlistItemsOptions) {
   const [filter, setFilter] = useState<FilterState>(EMPTY_FILTER);
   const [sortBy, setSortBy] = useState<SortBy>('DEFAULT');
@@ -60,6 +81,19 @@ export function useWatchlistItems({
 
   const fetchEpochRef = useRef(0);
   const activeAbortRef = useRef<AbortController | null>(null);
+
+  const itemsRef = useRef<WatchlistItemResponse[]>(items);
+  const totalItemsRef = useRef<number>(totalItems);
+  const unseenCountRef = useRef<number>(unseenCount);
+  const excludeSeenRef = useRef<boolean>(filter.excludeSeen);
+  const loadItemsRef = useRef<() => Promise<void>>(async () => undefined);
+
+  useEffect(() => {
+    itemsRef.current = items;
+    totalItemsRef.current = totalItems;
+    unseenCountRef.current = unseenCount;
+    excludeSeenRef.current = filter.excludeSeen;
+  }, [items, totalItems, unseenCount, filter.excludeSeen]);
 
   const effectiveFilter = useMemo(
     () => (isGuest && filter.excludeSeen ? { ...filter, excludeSeen: false } : filter),
@@ -197,6 +231,10 @@ export function useWatchlistItems({
   ]);
 
   useEffect(() => {
+    loadItemsRef.current = loadItems;
+  }, [loadItems]);
+
+  useEffect(() => {
     void loadItems();
     return () => {
       activeAbortRef.current?.abort();
@@ -263,54 +301,105 @@ export function useWatchlistItems({
     userId,
   ]);
 
-  const toggleSeen = useCallback(
-    async (mediaId: string, currentlySeen: boolean) => {
-      if (isGuest) return;
-      const previousItems = items;
-      const previousUnseen = unseenCount;
-      const previousTotal = totalItems;
+  const applySeen = useCallback(
+    async (
+      mediaId: string,
+      targetSeen: boolean,
+      restore: RemovedRowSnapshot | null,
+    ): Promise<ApplySeenResult> => {
+      if (isGuest) return { ok: false, removed: null };
+      const previousItems: WatchlistItemResponse[] = itemsRef.current;
+      const previousUnseen: number = unseenCountRef.current;
+      const previousTotal: number = totalItemsRef.current;
+      const excludeSeen: boolean = excludeSeenRef.current;
+      const existingIndex: number = previousItems.findIndex((row) => row.item.id === mediaId);
+      const existingRow: WatchlistItemResponse | null =
+        existingIndex >= 0 ? previousItems[existingIndex] : null;
+      const removesRow: boolean = excludeSeen && targetSeen;
+      const restoresRow: boolean = excludeSeen && !targetSeen && restore !== null;
 
       setItems((prev) => {
-        if (filter.excludeSeen && !currentlySeen) {
+        if (removesRow) {
           return prev.filter((row) => row.item.id !== mediaId);
         }
+        if (restoresRow && restore && !prev.some((row) => row.item.id === mediaId)) {
+          const insertAt: number = Math.min(restore.index, prev.length);
+          const next: WatchlistItemResponse[] = [...prev];
+          next.splice(insertAt, 0, { ...restore.row, seen: false });
+          return next;
+        }
         return prev.map((row) =>
-          row.item.id === mediaId ? { ...row, seen: !currentlySeen } : row,
+          row.item.id === mediaId ? { ...row, seen: targetSeen } : row,
         );
       });
-      setUnseenCount((prev) => Math.max(0, currentlySeen ? prev + 1 : prev - 1));
-      if (filter.excludeSeen && !currentlySeen) {
+      setUnseenCount((prev) => Math.max(0, targetSeen ? prev - 1 : prev + 1));
+      if (removesRow) {
         setTotalItems((prev) => Math.max(0, prev - 1));
+      } else if (restoresRow) {
+        setTotalItems((prev) => prev + 1);
       }
 
       onError(null);
       try {
-        if (currentlySeen) {
-          await apiClient.unmarkSeen(mediaId);
-        } else {
+        if (targetSeen) {
           await apiClient.markSeen(mediaId);
+        } else {
+          await apiClient.unmarkSeen(mediaId);
         }
         await onMeUpdated();
+        const removed: RemovedRowSnapshot | null =
+          removesRow && existingRow ? { row: existingRow, index: existingIndex } : null;
+        return { ok: true, removed };
       } catch (err: unknown) {
         setItems(previousItems);
         setUnseenCount(previousUnseen);
         setTotalItems(previousTotal);
         handleFetchError(err);
+        return { ok: false, removed: null };
       }
     },
-    [
-      apiClient,
-      filter.excludeSeen,
-      handleFetchError,
-      isGuest,
-      items,
-      onError,
-      onMeUpdated,
-      totalItems,
-      unseenCount,
-    ],
+    [apiClient, handleFetchError, isGuest, onError, onMeUpdated],
   );
 
+  const toggleSeen = useCallback(
+    async (
+      mediaId: string,
+      currentlySeen: boolean,
+      options?: ToggleSeenOptions,
+    ): Promise<void> => {
+      if (isGuest) return;
+      const targetSeen: boolean = !currentlySeen;
+      const knownTitle: string | null =
+        options?.title ??
+        itemsRef.current.find((row) => row.item.id === mediaId)?.item.title ??
+        null;
+
+      const result: ApplySeenResult = await applySeen(mediaId, targetSeen, null);
+      if (!result.ok || !registerUndo) return;
+
+      let snapshot: RemovedRowSnapshot | null = result.removed;
+      const label: string = buildSeenLabel
+        ? buildSeenLabel(targetSeen, knownTitle)
+        : knownTitle ?? mediaId;
+
+      registerUndo({
+        label,
+        undo: async () => {
+          const undone: ApplySeenResult = await applySeen(mediaId, currentlySeen, snapshot);
+          if (!undone.ok) throw new Error('undo failed');
+          if (snapshot) void loadItemsRef.current();
+          options?.onUndone?.();
+        },
+        redo: async () => {
+          const redone: ApplySeenResult = await applySeen(mediaId, targetSeen, null);
+          if (!redone.ok) throw new Error('redo failed');
+          snapshot = redone.removed ?? snapshot;
+          options?.onRedone?.();
+        },
+      });
+    },
+    [applySeen, buildSeenLabel, isGuest, registerUndo],
+  );
   const resetItemsAndFilters = useCallback(() => {
     activeAbortRef.current?.abort();
     setFilter(EMPTY_FILTER);

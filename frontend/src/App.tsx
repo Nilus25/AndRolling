@@ -7,18 +7,22 @@ import { GuestInfoPanel } from './components/GuestInfoPanel';
 import { PickCard } from './components/PickCard';
 import { ProfileBar } from './components/ProfileBar';
 import { WatchlistBar } from './components/WatchlistBar';
+import { UndoToast } from './components/UndoToast';
 import { WatchlistBrowser } from './components/WatchlistBrowser';
 import { BrandHeader } from './components/ui/BrandHeader';
 import { ErrorBanner } from './components/ui/ErrorBanner';
 import { LocaleSwitcher } from './components/ui/LocaleSwitcher';
 import { useAuth } from './hooks/useAuth';
 import { useRoulette } from './hooks/useRoulette';
+import { useUndoShortcuts } from './hooks/useUndoShortcuts';
+import { useUndoStack } from './hooks/useUndoStack';
 import { useSwipeTabs } from './hooks/useSwipeTabs';
 import { useWatchlistItems } from './hooks/useWatchlistItems';
 import { useWatchlists } from './hooks/useWatchlists';
 import { useI18n, withLangParam } from './i18n';
 import { telemetry } from './telemetry';
 import { initWebVitals } from './telemetry/webVitals';
+import type { MediaItemResponse } from './types/api';
 import { triggerBlobDownload } from './utils/download';
 import { ApiError, getErrorMessage, isAbortError } from './utils/errors';
 
@@ -106,6 +110,25 @@ export function App() {
     onUnauthorized: handleUnauthorized,
   });
 
+  const undoStack = useUndoStack({ enabled: !isGuest && auth.userId !== null });
+  useUndoShortcuts(undoStack);
+  const { clear: clearUndoStack } = undoStack;
+  const selectedWatchlistIdForUndo: string | null = watchlistsState.selectedWatchlistId;
+
+  useEffect(() => {
+    clearUndoStack();
+  }, [auth.userId, isGuest, selectedWatchlistIdForUndo, clearUndoStack]);
+
+  const buildSeenLabel = useCallback(
+    (targetSeen: boolean, title: string | null): string => {
+      if (title) {
+        return t(targetSeen ? 'undo.markedSeen' : 'undo.markedUnseen', { title });
+      }
+      return t(targetSeen ? 'undo.markedSeenGeneric' : 'undo.markedUnseenGeneric');
+    },
+    [t],
+  );
+
   const itemsState = useWatchlistItems({
     userId: auth.userId,
     isGuest,
@@ -114,6 +137,8 @@ export function App() {
     onError: setError,
     onUnauthorized: handleUnauthorized,
     onMeUpdated: auth.refreshMe,
+    registerUndo: undoStack.push,
+    buildSeenLabel,
   });
 
   const roulette = useRoulette({
@@ -195,7 +220,12 @@ export function App() {
     async (imdbId: string) => {
       auth.setLastGeneratedPrompt(null);
       telemetry.trackEvent('title_action', { action: 'mark_seen', surface: 'last_session' });
-      await itemsState.toggleSeen(imdbId, false);
+      const previousPrompt: MediaItemResponse | null = auth.lastGeneratedPrompt;
+      await itemsState.toggleSeen(imdbId, false, {
+        title: previousPrompt?.title ?? null,
+        onUndone: () => auth.setLastGeneratedPrompt(previousPrompt),
+        onRedone: () => auth.setLastGeneratedPrompt(null),
+      });
     },
     [auth, itemsState],
   );
@@ -510,6 +540,8 @@ export function App() {
           </div>
         </footer>
       </div>
+
+      <UndoToast stack={undoStack} />
 
       <nav
         aria-label="Mobile navigation"
