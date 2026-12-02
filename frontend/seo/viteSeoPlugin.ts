@@ -81,7 +81,7 @@ export function getRouteSeoConfig(filename: string, siteUrl: string): SeoRouteCo
       ogType: 'article',
       title: 'How to Export Your IMDb Watchlist (CSV) & Pick a Movie | And... Rolling!',
       description:
-        'Step-by-step guide to exporting your IMDb watchlist as a CSV file and spinning it in And... Rolling! (AndRolling) — the free IMDb watchlist random picker.',
+        'Step-by-step guide to exporting your IMDb watchlist as a CSV file and spinning it in And... Rolling! (AndRolling) — the movie & TV watchlist picker.',
       jsonLd: [
         {
           '@context': 'https://schema.org',
@@ -142,9 +142,9 @@ export function getRouteSeoConfig(filename: string, siteUrl: string): SeoRouteCo
     path: '/',
     canonicalUrl,
     ogType: 'website',
-    title: 'And... Rolling! (AndRolling) — IMDb Watchlist Random Picker',
+    title: 'And... Rolling! (AndRolling) — Movie & TV Watchlist Picker',
     description:
-      'Stop scrolling your IMDb watchlist. Try Guest Mode in 5 seconds or import your IMDb CSV, filter by mood, rating, or runtime, and spin the 35mm reel with And... Rolling!.',
+      'Stop scrolling your watchlist. Try curated lists in Guest Mode or import your IMDb CSV, filter by mood, rating, or runtime, and spin the 35mm reel with And... Rolling!.',
     jsonLd: [
       {
         '@context': 'https://schema.org',
@@ -155,7 +155,7 @@ export function getRouteSeoConfig(filename: string, siteUrl: string): SeoRouteCo
         operatingSystem: 'Web',
         url: canonicalUrl,
         description:
-          'Personal IMDb watchlist manager and random movie & TV picker with mood filters, boolean Query Constructor, and 35mm filmstrip reel.',
+          'Personal movie and TV watchlist manager and random picker with IMDb CSV import compatibility, mood filters, boolean Query Constructor, and 35mm filmstrip reel.',
         offers: {
           '@type': 'Offer',
           price: '0',

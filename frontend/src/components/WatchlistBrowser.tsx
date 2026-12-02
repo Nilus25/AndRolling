@@ -332,8 +332,8 @@ export function WatchlistBrowser({
             type="button"
             disabled={totalItems === 0 || loading || exporting}
             onClick={() => void onExportCsv()}
-            title="Export filtered watchlist as IMDb CSV"
-            aria-label="Export filtered watchlist as IMDb CSV"
+            title="Export filtered watchlist as CSV"
+            aria-label="Export filtered watchlist as CSV"
             className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded border border-[#FF7A00]/45 bg-[#090118] px-2.5 py-1 text-[11px] font-bold text-orange-200/85 transition hover:border-[#FF9E44] hover:text-[#FF9E44] disabled:opacity-40 disabled:cursor-not-allowed"
           >
             <Download className="h-3 w-3 shrink-0" aria-hidden="true" />

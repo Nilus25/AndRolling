@@ -49,7 +49,7 @@ describe('WatchlistBrowser CSV Export', () => {
     );
 
     expect(
-      screen.queryByRole('button', { name: 'Export filtered watchlist as IMDb CSV' }),
+      screen.queryByRole('button', { name: 'Export filtered watchlist as CSV' }),
     ).not.toBeInTheDocument();
   });
 
@@ -75,7 +75,7 @@ describe('WatchlistBrowser CSV Export', () => {
     );
 
     const exportBtn = screen.getByRole('button', {
-      name: 'Export filtered watchlist as IMDb CSV',
+      name: 'Export filtered watchlist as CSV',
     });
     expect(exportBtn).toBeDisabled();
     expect(exportBtn).toHaveTextContent('Export');
