@@ -62,13 +62,13 @@ export function UndoToast({ stack, durationMs = UNDO_TOAST_DURATION_MS }: UndoTo
       onBlur={() => setPaused(false)}
       className="pointer-events-none fixed inset-x-0 bottom-[calc(env(safe-area-inset-bottom)+4.75rem)] z-50 flex justify-center px-4 lg:bottom-6"
     >
-      <div className="pointer-events-auto flex w-full max-w-md items-center gap-2 rounded border-2 border-[#00E5FF]/60 bg-[#061326] py-1.5 pl-4 pr-1.5 text-xs font-semibold text-white shadow-[0_6px_24px_rgba(0,0,0,0.55)]">
+      <div className="pointer-events-auto flex w-full max-w-md items-center gap-2 neo-toast py-1.5 pl-5 pr-1.5 text-xs font-semibold text-white">
         <span className="min-w-0 flex-1 truncate">{message}</span>
         <button
           type="button"
           onClick={handleAction}
           disabled={busy || !actionAvailable}
-          className="inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center gap-1.5 rounded border-2 border-[#00E5FF]/60 bg-[#061326] px-3 font-extrabold text-[#00E5FF] transition hover:bg-[#00E5FF] hover:text-[#061326] disabled:opacity-40 disabled:hover:bg-[#061326] disabled:hover:text-[#00E5FF]"
+          className="inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center gap-1.5 rounded-full border-2 border-[#00E5FF]/70 bg-[#061326] px-4 font-extrabold text-[#00E5FF] transition hover:bg-[#00E5FF] hover:text-[#061326] disabled:opacity-40 disabled:hover:bg-[#061326] disabled:hover:text-[#00E5FF]"
         >
           {showRedoAction ? (
             <Redo2 className="h-4 w-4" aria-hidden="true" />
@@ -81,7 +81,7 @@ export function UndoToast({ stack, durationMs = UNDO_TOAST_DURATION_MS }: UndoTo
           type="button"
           onClick={dismissNotice}
           aria-label={t('undo.dismiss')}
-          className="inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded text-purple-200/80 transition hover:bg-white/10 hover:text-white"
+          className="inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-full text-purple-200/80 transition hover:bg-white/10 hover:text-white"
         >
           <X className="h-4 w-4" aria-hidden="true" />
         </button>
