@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { useI18n } from '../i18n';
 import {
   AlertTriangle,
   CheckCircle2,
@@ -76,6 +77,7 @@ export function QueryConstructor({
   isGuest = false,
   onChange,
 }: QueryConstructorProps) {
+  const { t } = useI18n();
   const [open, setOpen] = useState(false);
   const [textMode, setTextMode] = useState(false);
   const [dragIndex, setDragIndex] = useState<number | null>(null);
@@ -163,7 +165,7 @@ export function QueryConstructor({
         >
           <Sparkles className="h-3.5 w-3.5 shrink-0 text-[#00E5FF]" aria-hidden="true" />
           <span className="font-display text-xs font-extrabold tracking-wide text-[#00E5FF]">
-            Query Constructor
+            {t('query.title')}
           </span>
           <span className="rounded border border-[#00E5FF]/35 bg-[#091B33] px-1.5 py-0.5 text-[10px] font-bold text-cyan-200/85">
             {flavorDesc.name}
@@ -172,12 +174,12 @@ export function QueryConstructor({
             (validation.valid ? (
               <span className="inline-flex items-center gap-1 rounded bg-[#39FF14]/15 px-1.5 py-0.5 text-[10px] font-extrabold text-[#39FF14]">
                 <CheckCircle2 className="h-3 w-3" aria-hidden="true" />
-                Active
+                {t('query.active')}
               </span>
             ) : (
               <span className="inline-flex items-center gap-1 rounded bg-[#FF2E54]/20 px-1.5 py-0.5 text-[10px] font-extrabold text-[#FF6B8A]">
                 <AlertTriangle className="h-3 w-3" aria-hidden="true" />
-                Syntax
+                {t('query.syntax')}
               </span>
             ))}
         </button>
@@ -196,7 +198,7 @@ export function QueryConstructor({
                 }`}
               >
                 <Code2 className="h-3 w-3" aria-hidden="true" />
-                <span>{textMode ? 'Chips' : 'Edit text'}</span>
+                <span>{textMode ? t('query.visualMode') : t('query.textMode')}</span>
               </button>
 
               {query.trim() && (
@@ -206,7 +208,7 @@ export function QueryConstructor({
                   className="inline-flex items-center gap-1 rounded border border-[#FF2E54]/50 bg-[#091B33] px-2 py-0.5 text-[11px] font-bold text-[#FF6B8A] hover:border-[#FF2E54] hover:bg-[#FF2E54]/15"
                 >
                   <Trash2 className="h-3 w-3" aria-hidden="true" />
-                  <span>Clear</span>
+                  <span>{t('query.clear')}</span>
                 </button>
               )}
             </>

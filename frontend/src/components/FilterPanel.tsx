@@ -130,7 +130,7 @@ export function FilterPanel({
               step="0.1"
               min="0"
               max="10"
-              placeholder="Min Rating"
+              placeholder={t('filter.minRating')}
               value={filter.minRating}
               onChange={(e) => onChange({ ...filter, minRating: e.target.value })}
               className="rounded border-2 border-[#FFE600]/45 bg-[#14062B] px-3 py-2 text-xs font-semibold text-[#FFE600] placeholder-purple-300/40 focus:border-[#FFE600] focus:outline-none"
@@ -141,7 +141,7 @@ export function FilterPanel({
               step="0.1"
               min="0"
               max="10"
-              placeholder="Max Rating"
+              placeholder={t('filter.maxRating')}
               value={filter.maxRating}
               onChange={(e) => onChange({ ...filter, maxRating: e.target.value })}
               className="rounded border-2 border-[#FFE600]/45 bg-[#14062B] px-3 py-2 text-xs font-semibold text-[#FFE600] placeholder-purple-300/40 focus:border-[#FFE600] focus:outline-none"
@@ -150,7 +150,7 @@ export function FilterPanel({
               type="number"
               aria-label="Minimum release year"
               min={metadata?.minYear ?? MIN_RELEASE_YEAR}
-              placeholder="Min Year"
+              placeholder={t('filter.minYear')}
               value={filter.minYear}
               onChange={(e) => onChange({ ...filter, minYear: e.target.value })}
               className="rounded border-2 border-purple-500/45 bg-[#14062B] px-3 py-2 text-xs font-semibold text-purple-100 placeholder-purple-300/40 focus:border-purple-400 focus:outline-none"
@@ -159,7 +159,7 @@ export function FilterPanel({
               type="number"
               aria-label="Maximum release year"
               min={metadata?.minYear ?? MIN_RELEASE_YEAR}
-              placeholder="Max Year"
+              placeholder={t('filter.maxYear')}
               value={filter.maxYear}
               onChange={(e) => onChange({ ...filter, maxYear: e.target.value })}
               className="rounded border-2 border-purple-500/45 bg-[#14062B] px-3 py-2 text-xs font-semibold text-purple-100 placeholder-purple-300/40 focus:border-purple-400 focus:outline-none"
@@ -169,7 +169,7 @@ export function FilterPanel({
               aria-label="Minimum runtime in minutes"
               min="0"
               step="5"
-              placeholder="Min Runtime (m)"
+              placeholder={t('filter.minRuntime')}
               value={filter.minRuntime}
               onChange={(e) => onChange({ ...filter, minRuntime: e.target.value })}
               className="rounded border-2 border-[#00E5FF]/45 bg-[#14062B] px-3 py-2 text-xs font-semibold text-[#00E5FF] placeholder-purple-300/40 focus:border-[#00E5FF] focus:outline-none"
@@ -179,7 +179,7 @@ export function FilterPanel({
               aria-label="Maximum runtime in minutes"
               min="0"
               step="5"
-              placeholder="Max Runtime (m)"
+              placeholder={t('filter.maxRuntime')}
               value={filter.maxRuntime}
               onChange={(e) => onChange({ ...filter, maxRuntime: e.target.value })}
               className="rounded border-2 border-[#00E5FF]/45 bg-[#14062B] px-3 py-2 text-xs font-semibold text-[#00E5FF] placeholder-purple-300/40 focus:border-[#00E5FF] focus:outline-none"
@@ -189,7 +189,7 @@ export function FilterPanel({
               aria-label="Minimum vote count"
               min="0"
               step="1000"
-              placeholder="Min Votes"
+              placeholder={t('filter.minVotes')}
               value={filter.minVotes}
               onChange={(e) => onChange({ ...filter, minVotes: e.target.value })}
               className="rounded border-2 border-purple-500/45 bg-[#14062B] px-3 py-2 text-xs font-semibold text-purple-100 placeholder-purple-300/40 focus:border-purple-400 focus:outline-none"
@@ -199,7 +199,7 @@ export function FilterPanel({
               aria-label="Maximum vote count"
               min="0"
               step="1000"
-              placeholder="Max Votes"
+              placeholder={t('filter.maxVotes')}
               value={filter.maxVotes}
               onChange={(e) => onChange({ ...filter, maxVotes: e.target.value })}
               className="rounded border-2 border-purple-500/45 bg-[#14062B] px-3 py-2 text-xs font-semibold text-purple-100 placeholder-purple-300/40 focus:border-purple-400 focus:outline-none"
@@ -224,7 +224,7 @@ export function FilterPanel({
                 <div className="flex items-center justify-between">
                   <p className="font-display text-xs font-bold text-[#39FF14]">{t('filter.genresLabel')}</p>
                   <span className="text-[10px] font-semibold text-purple-300/55">
-                    Click to toggle into Query ({formatOperatorLabel('OR', flavor)})
+                    {t('filter.genresHint', { op: formatOperatorLabel('OR', flavor) })}
                   </span>
                 </div>
                 <div className="flex flex-wrap gap-1.5">

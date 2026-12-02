@@ -1,4 +1,5 @@
 import { Check, Clock, ExternalLink, Eye, Film, History, Star, Ticket, Tv, Users } from 'lucide-react';
+import { useI18n } from '../i18n';
 import type { SpinHistoryEntry } from '../hooks/useRoulette';
 import type { MediaItemResponse } from '../types/api';
 import { formatRuntime, formatVotes, sanitizeExternalUrl } from '../utils/formatters';
@@ -106,16 +107,17 @@ export function PickCard({
   onSelectFromHistory,
   onToggleSeen,
 }: PickCardProps) {
+  const { t, translateGenre, translateMediaType } = useI18n();
   const canPick = hasWatchlist && queryValid && candidateCount > 0;
   const isSeries = picked?.mediaType.toLowerCase().includes('tv');
   const pickedHref = sanitizeExternalUrl(picked?.imdbUrl);
 
   const buttonLabel = (() => {
-    if (loading || spinning) return 'Spinning the 35mm Reel...';
-    if (!hasWatchlist) return 'Pick a watchlist first';
-    if (!queryValid) return 'Fix query syntax error';
-    if (candidateCount === 0) return 'No matching titles';
-    return 'Spin the reel!';
+    if (loading || spinning) return t('reel.spinning');
+    if (!hasWatchlist) return t('reel.pickWatchlistFirst');
+    if (!queryValid) return t('reel.fixSyntax');
+    if (candidateCount === 0) return t('reel.noMatches');
+    return t('reel.spinCta');
   })();
 
   return (
@@ -160,7 +162,7 @@ export function PickCard({
                     ) : (
                       <Film className="h-3.5 w-3.5" aria-hidden="true" />
                     )}
-                    <span>{picked.mediaType}</span>
+                    <span>{translateMediaType(picked.mediaType)}</span>
                     {picked.releaseYear && <span>• {picked.releaseYear}</span>}
                   </div>
                   {picked.runtimeMinutes !== null && (
@@ -172,7 +174,7 @@ export function PickCard({
                   {picked.numVotes !== null && (
                     <span className="inline-flex items-center gap-1 rounded border border-purple-400/50 bg-[#1B0938] px-2 py-0.5 text-xs font-semibold text-purple-200">
                       <Users className="h-3 w-3" aria-hidden="true" />
-                      {formatVotes(picked.numVotes)} votes
+                      {t('pick.votes', { count: formatVotes(picked.numVotes) })}
                     </span>
                   )}
                 </div>
@@ -203,7 +205,7 @@ export function PickCard({
                     key={g}
                     className="rounded border border-purple-400/50 bg-[#1B0938] px-2.5 py-0.5 text-xs font-semibold text-purple-100"
                   >
-                    {g}
+                    {translateGenre(g)}
                   </span>
                 ))}
               </div>
@@ -219,7 +221,7 @@ export function PickCard({
                       rel="noreferrer"
                       className="inline-flex flex-1 items-center justify-center gap-2 rounded border-2 border-purple-400 bg-[#14062B] px-4 py-2.5 text-xs font-extrabold text-purple-100 transition hover:border-[#FFE600] hover:text-[#FFE600]"
                     >
-                      <span>Open IMDb</span>
+                      <span>{t('pick.openImdb')}</span>
                       <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
                     </a>
                   )}
@@ -239,7 +241,7 @@ export function PickCard({
                       ) : (
                         <Eye className="h-4 w-4" aria-hidden="true" />
                       )}
-                      <span>{pickedIsSeen ? 'Seen' : 'Mark as Seen'}</span>
+                      <span>{pickedIsSeen ? t('pick.seen') : t('pick.markSeen')}</span>
                     </button>
                   )}
                 </div>
