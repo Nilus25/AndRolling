@@ -175,7 +175,10 @@ export function AuthPanel({
         </a>
       </p>
 
-      <div className="relative z-10 mt-4">
+      <div className="relative z-10 mt-4 flex items-center gap-3">
+        <span className="font-mono text-[11px] text-purple-300/45">
+          v{typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : 'dev'}
+        </span>
         <LocaleSwitcher />
       </div>
     </div>

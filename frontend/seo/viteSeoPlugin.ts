@@ -1,4 +1,16 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import type { HtmlTagDescriptor, Plugin } from 'vite';
+
+function readPackageVersion(): string {
+  try {
+    const raw = readFileSync(resolve(process.cwd(), 'package.json'), 'utf8');
+    const parsed = JSON.parse(raw) as { version?: string };
+    return parsed.version ?? 'dev';
+  } catch {
+    return process.env.npm_package_version ?? 'dev';
+  }
+}
 
 export interface SeoRouteConfig {
   path: string;
@@ -269,9 +281,12 @@ export function viteSeoPlugin(): Plugin {
     name: 'androlling-seo-plugin',
     transformIndexHtml: {
       order: 'post',
-      handler(_html, ctx) {
+      handler(html, ctx) {
         const config = getRouteSeoConfig(ctx.filename, siteUrl);
-        return buildSeoHeadTags(config, siteUrl, noIndex);
+        return {
+          html: html.replace(/<!--APP_VERSION-->/g, readPackageVersion()),
+          tags: buildSeoHeadTags(config, siteUrl, noIndex),
+        };
       },
     },
     generateBundle() {

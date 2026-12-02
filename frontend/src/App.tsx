@@ -504,7 +504,10 @@ export function App() {
           />
         )}
       </Suspense>
-      <div className="mx-auto flex max-w-[1680px] justify-end px-4 pt-2 sm:px-6 lg:px-8">
+      <div className="mx-auto flex max-w-[1680px] items-center justify-end gap-3 px-4 pt-2 sm:px-6 lg:px-8">
+        <span className="font-mono text-[11px] text-purple-300/45">
+          v{typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : 'dev'}
+        </span>
         <LocaleSwitcher />
       </div>
     </div>
