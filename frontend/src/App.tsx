@@ -31,8 +31,14 @@ export function App() {
   const [error, setError] = useState<string | null>(null);
   const [accountModalOpen, setAccountModalOpen] = useState(false);
   const [mobileTab, setMobileTab] = useState<'roulette' | 'watchlist' | 'profile'>('roulette');
-  const [guestMode, setGuestMode] = useState(false);
-  const [authInitialMode, setAuthInitialMode] = useState<'login' | 'register'>('login');
+  const [guestMode, setGuestMode] = useState(
+    () => window.location.pathname !== '/admin' && new URLSearchParams(window.location.search).get('guest') === '1',
+  );
+  const [authInitialMode, setAuthInitialMode] = useState<'login' | 'register'>(() =>
+    window.location.pathname !== '/admin' && new URLSearchParams(window.location.search).get('mode') === 'register'
+      ? 'register'
+      : 'login',
+  );
   const [exportingCsv, setExportingCsv] = useState(false);
   const [isAdminRoute, setIsAdminRoute] = useState(() => window.location.pathname === '/admin');
 
@@ -212,10 +218,25 @@ export function App() {
     watchlistsState.selectedWatchlistId,
   ]);
 
+  const entryIntentHandledRef = useRef(false);
+
+  useEffect(() => {
+    if (entryIntentHandledRef.current || !auth.authChecked || isAdminRoute) return;
+    entryIntentHandledRef.current = true;
+    const params = new URLSearchParams(window.location.search);
+    const wantsGuest = params.get('guest') === '1';
+    const wantsRegister = params.get('mode') === 'register';
+    if (!wantsGuest && !wantsRegister) return;
+    window.history.replaceState(null, '', '/');
+    if (wantsGuest && !auth.userDetails) {
+      void refreshPublicOnly();
+    }
+  }, [auth.authChecked, auth.userDetails, isAdminRoute, refreshPublicOnly]);
+
   if (!auth.authChecked) {
     return (
       <div className="min-h-screen flex items-center justify-center text-sm font-bold text-[#FF8DC7]">
-        Loading AndRolling...
+        Loading And... Rolling!...
       </div>
     );
   }

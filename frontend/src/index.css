@@ -404,6 +404,21 @@
     0 0 40px rgba(57, 255, 20, 0.4);
 }
 
+.font-marquee {
+  font-family: 'Poiret One', 'Tilt Neon', system-ui, sans-serif;
+}
+
+.neon-tube-marquee {
+  color: #EEFFE8;
+  -webkit-text-stroke: 0.9px #EEFFE8;
+  text-shadow:
+    0 0 2px #EEFFE8,
+    0 0 6px #39FF14,
+    0 0 14px #39FF14,
+    0 0 28px rgba(57, 255, 20, 0.75),
+    0 0 44px rgba(57, 255, 20, 0.4);
+}
+
 .neon-tube-box-green {
   border-color: #EEFFE8;
   box-shadow:

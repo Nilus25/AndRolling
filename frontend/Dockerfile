@@ -4,7 +4,11 @@ COPY package.json package-lock.json ./
 RUN npm ci
 COPY . .
 ARG VITE_GIT_COMMIT=dev
+ARG VITE_PUBLIC_SITE_URL=http://localhost:5173
+ARG VITE_NOINDEX=false
 ENV VITE_GIT_COMMIT=${VITE_GIT_COMMIT}
+ENV VITE_PUBLIC_SITE_URL=${VITE_PUBLIC_SITE_URL}
+ENV VITE_NOINDEX=${VITE_NOINDEX}
 RUN npm run build
 
 FROM nginxinc/nginx-unprivileged:alpine

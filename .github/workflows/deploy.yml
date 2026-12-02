@@ -55,6 +55,7 @@ jobs:
           OMDB_SYNC_INTERVAL_MINUTES: ${{ vars.OMDB_SYNC_INTERVAL_MINUTES || '15' }}
           CATALOG_SYNC_MAX_ITEMS: ${{ vars.CATALOG_SYNC_MAX_ITEMS || '500000' }}
           CATALOG_DISCOVERY_MIN_VOTES: ${{ vars.CATALOG_DISCOVERY_MIN_VOTES || '0' }}
+          VITE_NOINDEX: ${{ vars.VITE_NOINDEX || 'false' }}
         run: |
           set -euo pipefail
           REMOTE_DIR="${APP_DIR:-~/cinema-roulette}"
@@ -66,6 +67,8 @@ jobs:
             "umask 077 && cat > ${REMOTE_DIR}/.env.prod" <<EOF
           DOMAIN_NAME=${DOMAIN_NAME}
           CORS_ORIGIN=https://${DOMAIN_NAME}
+          VITE_PUBLIC_SITE_URL=https://${DOMAIN_NAME}
+          VITE_NOINDEX=${VITE_NOINDEX}
           POSTGRES_USER=${PG_USER}
           POSTGRES_PASSWORD=${POSTGRES_PASSWORD}
           JWT_SECRET=${JWT_SECRET}

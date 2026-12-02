@@ -9,45 +9,39 @@ function BrandMark() {
   return (
     <svg viewBox="0 0 64 64" fill="none" className="h-8 w-8" aria-hidden="true">
       <defs>
-        <filter id="brand-glow-play" x="-45%" y="-45%" width="190%" height="190%">
-          <feGaussianBlur stdDeviation="2.5" result="blur" />
-          <feMerge>
-            <feMergeNode in="blur" />
-            <feMergeNode in="SourceGraphic" />
-          </feMerge>
+        <mask id="brand-film-cutouts">
+          <rect x="2" y="7" width="60" height="50" rx="0.8" fill="#FFFFFF" />
+          <rect x="5.75" y="9.5" width="5.5" height="7" rx="1.2" fill="#000000" />
+          <rect x="17.5" y="9.5" width="5.5" height="7" rx="1.2" fill="#000000" />
+          <rect x="29.25" y="9.5" width="5.5" height="7" rx="1.2" fill="#000000" />
+          <rect x="41" y="9.5" width="5.5" height="7" rx="1.2" fill="#000000" />
+          <rect x="52.75" y="9.5" width="5.5" height="7" rx="1.2" fill="#000000" />
+
+          <rect x="5.75" y="47.5" width="5.5" height="7" rx="1.2" fill="#000000" />
+          <rect x="17.5" y="47.5" width="5.5" height="7" rx="1.2" fill="#000000" />
+          <rect x="29.25" y="47.5" width="5.5" height="7" rx="1.2" fill="#000000" />
+          <rect x="41" y="47.5" width="5.5" height="7" rx="1.2" fill="#000000" />
+          <rect x="52.75" y="47.5" width="5.5" height="7" rx="1.2" fill="#000000" />
+
+          <rect x="5" y="19" width="54" height="26" rx="2.2" fill="#000000" />
+        </mask>
+
+        <filter id="brand-glow-play" filterUnits="userSpaceOnUse" x="0" y="0" width="64" height="64">
+          <feDropShadow dx="0" dy="0" stdDeviation="1" floodColor="#39FF14" floodOpacity="1" />
+          <feDropShadow dx="0" dy="0" stdDeviation="2.4" floodColor="#39FF14" floodOpacity="0.9" />
+          <feDropShadow dx="0" dy="0" stdDeviation="5" floodColor="#39FF14" floodOpacity="0.55" />
         </filter>
       </defs>
 
-      <rect x="2" y="8" width="60" height="10" rx="2" fill="#A855F7" />
-      <rect x="7" y="10.5" width="6" height="5" rx="1" fill="#090118" />
-      <rect x="18" y="10.5" width="6" height="5" rx="1" fill="#090118" />
-      <rect x="29" y="10.5" width="6" height="5" rx="1" fill="#090118" />
-      <rect x="40" y="10.5" width="6" height="5" rx="1" fill="#090118" />
-      <rect x="51" y="10.5" width="6" height="5" rx="1" fill="#090118" />
-
-      <rect x="2" y="46" width="60" height="10" rx="2" fill="#A855F7" />
-      <rect x="7" y="48.5" width="6" height="5" rx="1" fill="#090118" />
-      <rect x="18" y="48.5" width="6" height="5" rx="1" fill="#090118" />
-      <rect x="29" y="48.5" width="6" height="5" rx="1" fill="#090118" />
-      <rect x="40" y="48.5" width="6" height="5" rx="1" fill="#090118" />
-      <rect x="51" y="48.5" width="6" height="5" rx="1" fill="#090118" />
-
-      <rect x="6" y="18" width="52" height="28" rx="2" fill="none" stroke="#A855F7" strokeWidth="3.6" />
+      <rect x="2" y="7" width="60" height="50" rx="0.8" fill="#A855F7" mask="url(#brand-film-cutouts)" />
 
       <g filter="url(#brand-glow-play)">
         <polygon
-          points="25,23.5 25,40.5 41,32"
+          points="27,23.5 27,40.5 42,32"
           fill="#39FF14"
-          fillOpacity="0.18"
-          stroke="#39FF14"
-          strokeWidth="4.6"
-          strokeLinejoin="round"
-        />
-        <polygon
-          points="25,23.5 25,40.5 41,32"
-          fill="none"
+          fillOpacity="0.1"
           stroke="#EEFFE8"
-          strokeWidth="2"
+          strokeWidth="2.4"
           strokeLinejoin="round"
         />
       </g>
@@ -89,11 +83,11 @@ export function BrandHeader({ compact = false, clapper = false }: BrandHeaderPro
       </div>
       <div className="relative z-10">
         <h1
-          className={`font-neon font-normal leading-none tracking-wide neon-tube-green ${
-            compact ? 'text-[28px] sm:text-[34px]' : 'text-[28px]'
+          className={`font-marquee uppercase font-normal leading-none tracking-[0.08em] neon-tube-marquee ${
+            compact ? 'text-[26px] sm:text-[32px]' : 'text-[26px]'
           }`}
         >
-          AndRolling
+          And... Rolling!
         </h1>
         <p className="text-xs font-semibold neon-tube-pink">
           Spin your watchlist. Watch something already.

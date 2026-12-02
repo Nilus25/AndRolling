@@ -158,6 +158,16 @@ export function AuthPanel({
           )}
         </div>
       </div>
+
+      <p className="relative z-10 mt-4 max-w-md text-center text-xs leading-relaxed text-purple-200/75">
+        IMDb watchlist random picker &mdash; spin curated lists in Guest Mode or{' '}
+        <a
+          href="/how-to-export-imdb-watchlist"
+          className="font-semibold text-[#00E5FF] underline decoration-[#00E5FF]/50 underline-offset-2 transition hover:text-[#FFE600] hover:decoration-[#FFE600]"
+        >
+          learn how to export your IMDb CSV &rarr;
+        </a>
+      </p>
     </div>
   );
 }
