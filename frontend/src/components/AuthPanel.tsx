@@ -55,16 +55,10 @@ export function AuthPanel({
       <div aria-hidden="true" className="neon-spotlight-right hidden sm:block" />
       <div aria-hidden="true" className="neon-carpet-stage">
         <div className="neon-carpet" />
-        <div className="relative z-10 mt-4">
-        <LocaleSwitcher />
       </div>
-    </div>
       <div className="relative z-10 mb-3 rounded border border-[#FF1E56]/80 bg-[#1F0622]/90 px-3 py-1 font-mono text-[10px] font-black uppercase tracking-[0.25em] text-[#FF7A91] shadow-[0_0_18px_rgba(255,0,60,0.55)]">
         NEON LOBBY &middot; ADMIT ONE
-        <div className="relative z-10 mt-4">
-        <LocaleSwitcher />
       </div>
-    </div>
       <div className="neo-panel-purple relative z-10 w-full max-w-md overflow-hidden">
         <BrandHeader />
 
@@ -96,10 +90,7 @@ export function AuthPanel({
               <UserPlus className="h-3.5 w-3.5" aria-hidden="true" />
               <span>{t('auth.registerTab')}</span>
             </button>
-            <div className="relative z-10 mt-4">
-        <LocaleSwitcher />
-      </div>
-    </div>
+          </div>
 
           {error && <ErrorBanner message={error} onDismiss={onClearError} compact />}
 
@@ -117,10 +108,7 @@ export function AuthPanel({
                 onChange={(e) => setUsername(e.target.value)}
                 className="w-full rounded border-2 border-purple-500/70 bg-[#090118] px-3.5 py-2.5 text-sm text-white placeholder-purple-300/40 focus:border-[#39FF14] focus:outline-none"
               />
-              <div className="relative z-10 mt-4">
-        <LocaleSwitcher />
-      </div>
-    </div>
+            </div>
 
             <div className="space-y-1">
               <label htmlFor="auth-password" className="block text-xs font-bold text-purple-200">
@@ -139,14 +127,8 @@ export function AuthPanel({
                   placeholder={mode === 'register' ? t('auth.passwordHint', { min: MIN_PASSWORD_LENGTH }) : t('auth.passwordPlaceholder')}
                   className="w-full rounded border-2 border-purple-500/70 bg-[#090118] pl-9 pr-3.5 py-2.5 text-sm text-white placeholder-purple-300/40 focus:border-[#39FF14] focus:outline-none"
                 />
-                <div className="relative z-10 mt-4">
-        <LocaleSwitcher />
-      </div>
-    </div>
-              <div className="relative z-10 mt-4">
-        <LocaleSwitcher />
-      </div>
-    </div>
+              </div>
+            </div>
 
             <button
               type="submit"
@@ -163,10 +145,7 @@ export function AuthPanel({
                 <span className="h-px flex-1 bg-purple-500/35" />
                 <span>{t('auth.orDivider')}</span>
                 <span className="h-px flex-1 bg-purple-500/35" />
-                <div className="relative z-10 mt-4">
-        <LocaleSwitcher />
-      </div>
-    </div>
+              </div>
               <button
                 type="button"
                 onClick={onEnterAsGuest}
@@ -178,19 +157,10 @@ export function AuthPanel({
               <p className="text-center text-[11px] text-purple-200/70">
                 {t('auth.guestModeHint')}
               </p>
-              <div className="relative z-10 mt-4">
-        <LocaleSwitcher />
-      </div>
-    </div>
+            </div>
           )}
-          <div className="relative z-10 mt-4">
-        <LocaleSwitcher />
+        </div>
       </div>
-    </div>
-        <div className="relative z-10 mt-4">
-        <LocaleSwitcher />
-      </div>
-    </div>
 
       <p className="relative z-10 mt-4 max-w-md text-center text-xs leading-relaxed text-purple-200/75">
         Spin our official watchlists and public lists from other users in Guest Mode or{' '}
@@ -201,6 +171,7 @@ export function AuthPanel({
           {t('app.footer.guideLink')} &rarr;
         </a>
       </p>
+
       <div className="relative z-10 mt-4">
         <LocaleSwitcher />
       </div>
