@@ -14,6 +14,7 @@ export type TranslationKey =
   | 'app.tagline'
   | 'app.footer.guestLead'
   | 'app.footer.guideLink'
+  | 'app.footer.helpLink'
   | 'lang.switchLabel'
   | 'lang.en'
   | 'lang.ca'

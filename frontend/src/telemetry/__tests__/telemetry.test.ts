@@ -16,6 +16,8 @@ describe('telemetry', () => {
     expect(normalizeTelemetryRoute('/ca/how-to-export-imdb-watchlist')).toBe(
       '/ca/how-to-export-imdb-watchlist',
     );
+    expect(normalizeTelemetryRoute('/help')).toBe('/help');
+    expect(normalizeTelemetryRoute('/ca/help')).toBe('/ca/help');
     expect(normalizeTelemetryRoute('/admin/telemetry')).toBe('/admin');
   });
 

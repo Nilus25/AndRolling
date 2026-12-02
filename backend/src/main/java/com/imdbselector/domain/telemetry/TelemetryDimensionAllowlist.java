@@ -16,7 +16,14 @@ public final class TelemetryDimensionAllowlist {
                     "guide-hero-import",
                     "guide-footer-guest",
                     "guide-footer-import",
-                    "guide-ca-open"
+                    "guide-ca-open",
+                    "help-nav-guest",
+                    "help-nav-register",
+                    "help-hero-guest",
+                    "help-hero-register",
+                    "help-export-guide",
+                    "help-footer-guest",
+                    "help-footer-register"
             ),
             "entry", Set.of("guest_param", "register_param", "direct"),
             "locale", Set.of("en", "ca"),

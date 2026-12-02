@@ -46,6 +46,8 @@ describe('viteSeoPlugin helpers', () => {
     expect(prodSitemap).toContain(
       '<loc>https://androlling.example.com/how-to-export-imdb-watchlist</loc>',
     );
+    expect(prodSitemap).toContain('<loc>https://androlling.example.com/help</loc>');
+    expect(prodSitemap).toContain('<loc>https://androlling.example.com/ca/help</loc>');
 
     const stagingSitemap = buildSitemapXml('https://staging.example.com', true);
     expect(stagingSitemap).not.toContain('<loc>');
@@ -87,5 +89,20 @@ describe('viteSeoPlugin helpers', () => {
         attrs: { name: 'robots', content: 'noindex, nofollow' },
       }),
     );
+
+    const helpEnConfig = getRouteSeoConfig('/app/help/index.html', 'https://androlling.example.com');
+    expect(helpEnConfig.canonicalUrl).toBe('https://androlling.example.com/help');
+    expect(helpEnConfig.jsonLd.map((s) => s['@type'])).toEqual(['FAQPage']);
+    expect(helpEnConfig.alternates).toContainEqual({
+      hreflang: 'ca',
+      href: 'https://androlling.example.com/ca/help',
+    });
+
+    const helpCaConfig = getRouteSeoConfig('/app/ca/help/index.html', 'https://androlling.example.com');
+    expect(helpCaConfig.canonicalUrl).toBe('https://androlling.example.com/ca/help');
+    expect(helpCaConfig.jsonLd[0]).toMatchObject({
+      '@type': 'FAQPage',
+      inLanguage: 'ca',
+    });
   });
 });

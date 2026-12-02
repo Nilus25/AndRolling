@@ -68,6 +68,8 @@ export function buildSitemapXml(siteUrl: string, noIndex: boolean): string {
     { loc: `${siteUrl}/ca/`, changefreq: 'weekly', priority: '0.9' },
     { loc: `${siteUrl}/how-to-export-imdb-watchlist`, changefreq: 'monthly', priority: '0.8' },
     { loc: `${siteUrl}/ca/how-to-export-imdb-watchlist`, changefreq: 'monthly', priority: '0.8' },
+    { loc: `${siteUrl}/help`, changefreq: 'monthly', priority: '0.8' },
+    { loc: `${siteUrl}/ca/help`, changefreq: 'monthly', priority: '0.8' },
   ];
 
   const entries = urls
@@ -176,6 +178,102 @@ export function getRouteSeoConfig(filename: string, siteUrl: string): SeoRouteCo
               acceptedAnswer: {
                 '@type': 'Answer',
                 text: 'Yes. Uploaded watchlists are private to your account by default, and you can also export a filtered slice back to CSV anytime.',
+              },
+            },
+          ],
+        },
+      ],
+    };
+  }
+
+  if (normalizedPath.includes('/help/') || normalizedPath.endsWith('/help/index.html')) {
+    const enUrl = `${siteUrl}/help`;
+    const caUrl = `${siteUrl}/ca/help`;
+    const alternates: SeoRouteConfig['alternates'] = [
+      { hreflang: 'en', href: enUrl },
+      { hreflang: 'ca', href: caUrl },
+      { hreflang: 'x-default', href: enUrl },
+    ];
+    if (isCatalan) {
+      return {
+        path: '/ca/help',
+        canonicalUrl: caUrl,
+        ogType: 'article',
+        title: "Ajuda, guia d'ús i preguntes freqüents | And... Rolling!",
+        description:
+          "Ajuda, guia d'ús, xuleta del constructor de consultes, resolució de problemes amb CSV d'IMDb i preguntes freqüents per a And... Rolling! (AndRolling).",
+        alternates,
+        jsonLd: [
+          {
+            '@context': 'https://schema.org',
+            '@type': 'FAQPage',
+            inLanguage: 'ca',
+            mainEntity: [
+              {
+                '@type': 'Question',
+                name: 'Les meves llistes importades són privades?',
+                acceptedAnswer: {
+                  '@type': 'Answer',
+                  text: 'Sí. Les llistes que puges són privades per al teu compte per defecte. Només les llistes marcades explícitament com a públiques o oficials apareixen al mode convidat.',
+                },
+              },
+              {
+                '@type': 'Question',
+                name: 'Com funcionen Només no vistos i el recordatori d’última sessió?',
+                acceptedAnswer: {
+                  '@type': 'Answer',
+                  text: 'Activa Només no vistos per excloure títols que ja has vist abans de girar el rodet. L’últim títol seleccionat es recorda perquè el puguis marcar com a vist en un clic a la següent visita.',
+                },
+              },
+              {
+                '@type': 'Question',
+                name: 'No trobo el botó d’exportació a IMDb. Què faig?',
+                acceptedAnswer: {
+                  '@type': 'Answer',
+                  text: 'L’aplicació mòbil d’IMDb amaga l’exportació CSV. Obre la teva llista des d’un navegador web i selecciona Export al menú de tres punts.',
+                },
+              },
+            ],
+          },
+        ],
+      };
+    }
+    return {
+      path: '/help',
+      canonicalUrl: enUrl,
+      ogType: 'article',
+      title: 'Help, usage and FAQ | And... Rolling!',
+      description:
+        'Help, usage guide, Query Constructor cheat sheet, IMDb CSV troubleshooting, and FAQs for And... Rolling! (AndRolling).',
+      alternates,
+      jsonLd: [
+        {
+          '@context': 'https://schema.org',
+          '@type': 'FAQPage',
+          inLanguage: 'en',
+          mainEntity: [
+            {
+              '@type': 'Question',
+              name: 'Are my uploaded watchlists private?',
+              acceptedAnswer: {
+                '@type': 'Answer',
+                text: 'Yes. Watchlists you import are private to your account by default. Only lists explicitly marked public or official appear in Guest Mode.',
+              },
+            },
+            {
+              '@type': 'Question',
+              name: 'How do Unseen Only and the last-session prompt work?',
+              acceptedAnswer: {
+                '@type': 'Answer',
+                text: 'Toggle Unseen Only to exclude titles you have already watched before spinning. Your last picked film is remembered so you can mark it as seen in one click on your next visit.',
+              },
+            },
+            {
+              '@type': 'Question',
+              name: 'Cannot find the Export button on IMDb?',
+              acceptedAnswer: {
+                '@type': 'Answer',
+                text: 'The IMDb mobile app hides CSV export. Open your watchlist in a desktop or mobile web browser instead and select Export from the three-dot menu.',
               },
             },
           ],

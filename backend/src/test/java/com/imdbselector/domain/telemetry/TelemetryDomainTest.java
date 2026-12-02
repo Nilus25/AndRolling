@@ -18,6 +18,18 @@ class TelemetryDomainTest {
         ));
 
         assertThat(normalized).isEqualTo("cta=guide-hero-guest&locale=ca");
+        assertThat(TelemetryDimensionAllowlist.normalize(Map.of(
+                "cta", "help-hero-guest",
+                "locale", "en"
+        ))).isEqualTo("cta=help-hero-guest&locale=en");
+    }
+
+    @Test
+    void helpRoutesNormalizeCleanly() {
+        assertThat(TelemetryRoute.fromWire("/help")).isEqualTo(TelemetryRoute.HELP_EN);
+        assertThat(TelemetryRoute.fromWire("/help/index.html")).isEqualTo(TelemetryRoute.HELP_EN);
+        assertThat(TelemetryRoute.fromWire("/ca/help")).isEqualTo(TelemetryRoute.HELP_CA);
+        assertThat(TelemetryRoute.fromWire("/ca/help/")).isEqualTo(TelemetryRoute.HELP_CA);
     }
 
     @Test

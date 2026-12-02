@@ -11,6 +11,12 @@ export function normalizeTelemetryRoute(pathname: string): TelemetryRoute {
   if (pathname.startsWith('/how-to-export-imdb-watchlist')) {
     return '/how-to-export-imdb-watchlist';
   }
+  if (pathname.startsWith('/ca/help')) {
+    return '/ca/help';
+  }
+  if (pathname.startsWith('/help')) {
+    return '/help';
+  }
   if (pathname === '/ca' || pathname.startsWith('/ca/')) {
     return '/ca/';
   }

@@ -15,6 +15,7 @@ import { useAuth } from './hooks/useAuth';
 import { useRoulette } from './hooks/useRoulette';
 import { useWatchlistItems } from './hooks/useWatchlistItems';
 import { useWatchlists } from './hooks/useWatchlists';
+import { useI18n, withLangParam } from './i18n';
 import { telemetry } from './telemetry';
 import { initWebVitals } from './telemetry/webVitals';
 import { triggerBlobDownload } from './utils/download';
@@ -31,6 +32,7 @@ const AdminPage = lazy(() =>
 );
 
 export function App() {
+  const { locale, t } = useI18n();
   const [error, setError] = useState<string | null>(null);
   const [accountModalOpen, setAccountModalOpen] = useState(false);
   const [mobileTab, setMobileTab] = useState<'roulette' | 'watchlist' | 'profile'>('roulette');
@@ -469,7 +471,14 @@ export function App() {
         </div>
 
         <footer className="mt-8 pb-2 text-center font-mono text-[11px] tracking-wider text-[#FF8DC7]/55">
-          v{__APP_VERSION__}:{__GIT_COMMIT__}
+          <span>v{__APP_VERSION__}:{__GIT_COMMIT__}</span>
+          <span className="mx-2 opacity-60">&middot;</span>
+          <a
+            href={withLangParam(locale === 'ca' ? '/ca/help' : '/help', locale)}
+            className="text-[#00E5FF]/80 underline decoration-[#00E5FF]/40 underline-offset-2 transition hover:text-[#FFE600] hover:decoration-[#FFE600]"
+          >
+            {t('app.footer.helpLink')}
+          </a>
         </footer>
       </div>
 

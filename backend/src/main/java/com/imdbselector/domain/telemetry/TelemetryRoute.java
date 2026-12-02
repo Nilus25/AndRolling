@@ -5,6 +5,8 @@ public enum TelemetryRoute {
     HOME_CA("/ca/"),
     GUIDE_EN("/how-to-export-imdb-watchlist"),
     GUIDE_CA("/ca/how-to-export-imdb-watchlist"),
+    HELP_EN("/help"),
+    HELP_CA("/ca/help"),
     ADMIN("/admin");
 
     private final String path;
@@ -33,6 +35,12 @@ public enum TelemetryRoute {
         }
         if ("/ca/how-to-export-imdb-watchlist/".equals(trimmed) || "/ca/how-to-export-imdb-watchlist/index.html".equals(trimmed)) {
             return GUIDE_CA;
+        }
+        if ("/help/".equals(trimmed) || "/help/index.html".equals(trimmed)) {
+            return HELP_EN;
+        }
+        if ("/ca/help/".equals(trimmed) || "/ca/help/index.html".equals(trimmed)) {
+            return HELP_CA;
         }
         if (trimmed.startsWith("/admin")) {
             return ADMIN;

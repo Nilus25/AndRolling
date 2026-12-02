@@ -30,8 +30,10 @@ export default defineConfig({
       input: {
         main: resolve(import.meta.dirname, 'index.html'),
         guide: resolve(import.meta.dirname, 'how-to-export-imdb-watchlist/index.html'),
+        help: resolve(import.meta.dirname, 'help/index.html'),
         caMain: resolve(import.meta.dirname, 'ca/index.html'),
         caGuide: resolve(import.meta.dirname, 'ca/how-to-export-imdb-watchlist/index.html'),
+        caHelp: resolve(import.meta.dirname, 'ca/help/index.html'),
       },
     },
   },

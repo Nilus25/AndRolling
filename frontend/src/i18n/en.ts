@@ -5,6 +5,7 @@ export const EN_TRANSLATIONS: Record<TranslationKey, string> = {
   'app.tagline': 'Spin your watchlist. Watch something already.',
   'app.footer.guestLead': 'Spin our official watchlists and public lists from other users in Guest Mode or',
   'app.footer.guideLink': 'How to export your IMDb watchlist',
+  'app.footer.helpLink': 'Help & FAQ',
   'lang.switchLabel': 'Language',
   'lang.en': 'EN',
   'lang.ca': 'CA',

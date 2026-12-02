@@ -22,6 +22,8 @@ const ROUTES = [
   '/ca/',
   '/how-to-export-imdb-watchlist',
   '/ca/how-to-export-imdb-watchlist',
+  '/help',
+  '/ca/help',
   '/admin',
 ];
 
