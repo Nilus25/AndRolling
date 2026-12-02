@@ -86,6 +86,7 @@ export function WatchlistBrowser({
   });
 
   const virtualRows = rowVirtualizer.getVirtualItems();
+  const totalSize = rowVirtualizer.getTotalSize();
 
   useEffect(() => {
     if (!hasMore || loading || loadingMore || virtualRows.length === 0) {
@@ -112,7 +113,17 @@ export function WatchlistBrowser({
 
   useEffect(() => {
     updateScrollCue();
-  }, [items.length, totalItems, updateScrollCue]);
+  }, [items.length, totalItems, totalSize, listResetKey, updateScrollCue]);
+
+  useEffect(() => {
+    const el = scrollParentRef.current;
+    if (!el || typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(() => {
+      updateScrollCue();
+    });
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [items.length, updateScrollCue]);
 
   useEffect(() => {
     if (!sortMenuOpen) return;
@@ -137,6 +148,7 @@ export function WatchlistBrowser({
   const sortOptions = isGuest ? SORT_OPTIONS.filter((opt) => opt.value !== 'UNSEEN') : SORT_OPTIONS;
   const activeSortOption = sortOptions.find((o) => o.value === sortBy);
   const activeSortLabel = activeSortOption ? t(activeSortOption.labelKey) : t('browser.sortDefault');
+  const showScrollCue = hasMore || !atBottom;
 
   return (
     <section className="neo-panel-orange p-4 space-y-3">
@@ -305,9 +317,10 @@ export function WatchlistBrowser({
               </div>
             </div>
 
-            {(hasMore || !atBottom) && (
+            {showScrollCue && (
               <div
                 aria-hidden="true"
+                data-testid="scroll-fade"
                 className="pointer-events-none absolute inset-x-0 bottom-0 h-10 bg-gradient-to-t from-[#1E0B07] via-[#1E0B07]/70 to-transparent"
               />
             )}
@@ -318,7 +331,7 @@ export function WatchlistBrowser({
               {t('browser.loadingMore')}
             </p>
           ) : (
-            (hasMore || !atBottom) && (
+            showScrollCue && (
               <div className="flex items-center justify-center gap-1 pt-0.5 font-mono text-[10px] font-bold text-orange-200/65">
                 <ChevronDown className="h-3 w-3 animate-bounce text-[#FF9E44]" aria-hidden="true" />
                 <span>
