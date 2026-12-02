@@ -14,9 +14,9 @@ interface TouchPoint {
   time: number;
 }
 
-const DEFAULT_THRESHOLD_PX = 56;
-const MAX_SWIPE_DURATION_MS = 650;
-const HORIZONTAL_DOMINANCE_RATIO = 1.5;
+const DEFAULT_THRESHOLD_PX = 48;
+const MAX_SWIPE_DURATION_MS = 1200;
+const HORIZONTAL_DOMINANCE_RATIO = 1.35;
 
 function isSwipeIgnoredTarget(target: EventTarget | null, boundary: HTMLElement | null): boolean {
   if (!(target instanceof Element)) return false;
@@ -44,19 +44,34 @@ export function useSwipeTabs({
   thresholdPx = DEFAULT_THRESHOLD_PX,
 }: UseSwipeTabsOptions) {
   const startRef = useRef<TouchPoint | null>(null);
+  const lastRef = useRef<{ x: number; y: number } | null>(null);
 
   const onTouchStart = useCallback(
     (event: TouchEvent<HTMLElement>) => {
       if (disabled || event.touches.length !== 1) {
         startRef.current = null;
+        lastRef.current = null;
         return;
       }
       if (isSwipeIgnoredTarget(event.target, event.currentTarget)) {
         startRef.current = null;
+        lastRef.current = null;
         return;
       }
       const touch = event.touches[0];
       startRef.current = { x: touch.clientX, y: touch.clientY, time: Date.now() };
+      lastRef.current = { x: touch.clientX, y: touch.clientY };
+    },
+    [disabled],
+  );
+
+  const onTouchMove = useCallback(
+    (event: TouchEvent<HTMLElement>) => {
+      if (!startRef.current || disabled || event.touches.length !== 1) {
+        return;
+      }
+      const touch = event.touches[0];
+      lastRef.current = { x: touch.clientX, y: touch.clientY };
     },
     [disabled],
   );
@@ -64,14 +79,22 @@ export function useSwipeTabs({
   const onTouchEnd = useCallback(
     (event: TouchEvent<HTMLElement>) => {
       const start = startRef.current;
+      const last = lastRef.current;
       startRef.current = null;
-      if (!start || disabled || event.changedTouches.length !== 1) {
+      lastRef.current = null;
+      if (!start || disabled) {
         return;
       }
 
       const touch = event.changedTouches[0];
-      const dx = touch.clientX - start.x;
-      const dy = touch.clientY - start.y;
+      const endX = touch ? touch.clientX : last?.x;
+      const endY = touch ? touch.clientY : last?.y;
+      if (endX === undefined || endY === undefined) {
+        return;
+      }
+
+      const dx = endX - start.x;
+      const dy = endY - start.y;
       const elapsed = Date.now() - start.time;
 
       if (elapsed > MAX_SWIPE_DURATION_MS) return;
@@ -89,11 +112,13 @@ export function useSwipeTabs({
 
   const onTouchCancel = useCallback(() => {
     startRef.current = null;
+    lastRef.current = null;
   }, []);
 
   return {
     swipeHandlers: {
       onTouchStart,
+      onTouchMove,
       onTouchEnd,
       onTouchCancel,
     },

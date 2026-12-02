@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
-import { ChevronUp } from 'lucide-react';
+import { ChevronDown, ChevronUp } from 'lucide-react';
 import { SUPPORTED_LOCALES, useI18n } from '../../i18n';
 import type { Locale } from '../../i18n';
 
@@ -50,10 +50,16 @@ function EsteladaFlagIcon() {
   );
 }
 
-export function LocaleSwitcher() {
+interface LocaleSwitcherProps {
+  direction?: 'up' | 'down';
+}
+
+export function LocaleSwitcher({ direction = 'up' }: LocaleSwitcherProps) {
   const { locale, setLocale, t } = useI18n();
   const [open, setOpen] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
+  const ChevronIcon = direction === 'down' ? ChevronDown : ChevronUp;
+  const menuPositionClass = direction === 'down' ? 'top-full mt-1.5' : 'bottom-full mb-1.5';
 
   useEffect(() => {
     if (!open) return;
@@ -92,7 +98,7 @@ export function LocaleSwitcher() {
         <div
           role="menu"
           aria-label={t('lang.switchLabel')}
-          className="absolute bottom-full right-0 z-50 mb-1.5 min-w-[132px] overflow-hidden rounded-md border border-[#00E5FF]/35 bg-[#0D0620] py-1 shadow-lg shadow-black/60"
+          className={`absolute right-0 z-50 min-w-[132px] overflow-hidden rounded-md border border-[#00E5FF]/35 bg-[#0D0620] py-1 shadow-lg shadow-black/60 ${menuPositionClass}`}
         >
           {options.map((opt) => {
             const active = opt.code === locale;
@@ -130,7 +136,7 @@ export function LocaleSwitcher() {
       >
         {current.icon}
         <span>{current.fullName}</span>
-        <ChevronUp className={`h-3.5 w-3.5 transition-transform ${open ? 'rotate-180' : ''}`} />
+        <ChevronIcon className={`h-3.5 w-3.5 transition-transform ${open ? 'rotate-180' : ''}`} />
       </button>
     </div>
   );

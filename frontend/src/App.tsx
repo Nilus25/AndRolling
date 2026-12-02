@@ -341,7 +341,7 @@ export function App() {
   const pickedIsSeen = roulette.picked ? seenSet.has(roulette.picked.id) : false;
 
   return (
-    <div className="min-h-screen pb-12">
+    <div className="min-h-screen touch-pan-y lg:touch-auto" {...swipeHandlers}>
       <div className="mx-auto max-w-[1680px] px-4 sm:px-6 lg:px-8 pt-6 pb-24 lg:pb-6 space-y-4">
         {error && <ErrorBanner message={error} onDismiss={() => setError(null)} />}
         {watchlistsState.lastImportReport && watchlistsState.lastImportReport.skippedItems.length > 0 && (
@@ -376,10 +376,7 @@ export function App() {
           </div>
         )}
 
-        <div
-          className="grid grid-cols-1 lg:grid-cols-[270px_1fr_310px] gap-6 items-start"
-          {...swipeHandlers}
-        >
+        <div className="grid grid-cols-1 lg:grid-cols-[270px_1fr_310px] gap-6 items-start">
           <aside className={`${mobileTab === 'profile' ? 'block' : 'hidden'} lg:block order-2 lg:order-1`}>
             {isGuest || !auth.userDetails ? (
               <GuestInfoPanel onOpenAuth={handleExitGuestToAuth} />
@@ -498,14 +495,19 @@ export function App() {
         </div>
 
         <footer className="mt-8 pb-2 text-center font-mono text-[11px] tracking-wider text-[#FF8DC7]/55">
-          <span>v{__APP_VERSION__}:{__GIT_COMMIT__}</span>
-          <span className="mx-2 opacity-60">&middot;</span>
-          <a
-            href={withLangParam(locale === 'ca' ? '/ca/help' : '/help', locale)}
-            className="text-[#00E5FF]/80 underline decoration-[#00E5FF]/40 underline-offset-2 transition hover:text-[#FFE600] hover:decoration-[#FFE600]"
-          >
-            {t('app.footer.helpLink')}
-          </a>
+          <div>
+            <span>v{__APP_VERSION__}:{__GIT_COMMIT__}</span>
+            <span className="mx-2 opacity-60">&middot;</span>
+            <a
+              href={withLangParam(locale === 'ca' ? '/ca/help' : '/help', locale)}
+              className="text-[#00E5FF]/80 underline decoration-[#00E5FF]/40 underline-offset-2 transition hover:text-[#FFE600] hover:decoration-[#FFE600]"
+            >
+              {t('app.footer.helpLink')}
+            </a>
+          </div>
+          <div className="mt-2.5 flex justify-center">
+            <LocaleSwitcher />
+          </div>
         </footer>
       </div>
 
@@ -577,12 +579,6 @@ export function App() {
           />
         )}
       </Suspense>
-      <div className="mx-auto flex max-w-[1680px] items-center justify-end gap-3 px-4 pt-2 sm:px-6 lg:px-8">
-        <span className="font-mono text-[11px] text-purple-300/45">
-          v{typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : 'dev'}
-        </span>
-        <LocaleSwitcher />
-      </div>
     </div>
   );
 }

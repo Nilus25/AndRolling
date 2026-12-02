@@ -1,5 +1,5 @@
-import { useState, type FormEvent } from 'react';
-import { Check, Download, KeyRound, Sparkles, X } from 'lucide-react';
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
+import { Check, ChevronDown, Download, KeyRound, Sparkles, X } from 'lucide-react';
 import { api, type ApiClient } from '../api/client';
 import type { QueryFlavor } from '../types/api';
 import { MIN_PASSWORD_LENGTH } from '../utils/constants';
@@ -46,6 +46,27 @@ export function AccountModal({
   const [exporting, setExporting] = useState(false);
   const [exportError, setExportError] = useState<string | null>(null);
   const [exportSuccess, setExportSuccess] = useState(false);
+  const [showScrollCue, setShowScrollCue] = useState(false);
+  const scrollRef = useRef<HTMLDivElement | null>(null);
+
+  const updateScrollCue = useCallback(() => {
+    const el = scrollRef.current;
+    if (!el) return;
+    const canScroll = el.scrollHeight > el.clientHeight + 2;
+    const atBottom = el.scrollTop + el.clientHeight >= el.scrollHeight - 8;
+    setShowScrollCue(canScroll && !atBottom);
+  }, []);
+
+  useEffect(() => {
+    updateScrollCue();
+    const el = scrollRef.current;
+    if (!el || typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(() => {
+      updateScrollCue();
+    });
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [updateScrollCue]);
 
   const handleSelectFlavor = async (next: QueryFlavor) => {
     const previous = selectedFlavor;
@@ -137,13 +158,18 @@ export function AccountModal({
         </button>
       </div>
 
-      <div className="mt-4 space-y-5 overflow-y-auto pr-1">
-        <section className="flex items-center justify-between gap-3 rounded-lg border border-purple-500/30 bg-[#090118]/75 p-4">
-          <span className="text-xs font-extrabold uppercase tracking-wider text-[#00E5FF]">
-            {t('account.languageSection')}
-          </span>
-          <LocaleSwitcher />
-        </section>
+      <div className="relative mt-4 flex min-h-0 flex-1 flex-col">
+        <div
+          ref={scrollRef}
+          onScroll={updateScrollCue}
+          className="scrollbar-none space-y-5 overflow-y-auto"
+        >
+          <section className="flex items-center justify-between gap-3 rounded-lg border border-purple-500/30 bg-[#090118]/75 p-4">
+            <span className="text-xs font-extrabold uppercase tracking-wider text-[#00E5FF]">
+              {t('account.languageSection')}
+            </span>
+            <LocaleSwitcher direction="down" />
+          </section>
 
         <div className="space-y-2.5">
           <div className="flex items-center justify-between">
@@ -320,6 +346,15 @@ export function AccountModal({
             >
               {t('account.openAdmin')}
             </button>
+          </div>
+        )}
+        </div>
+        {showScrollCue && (
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-x-0 bottom-0 flex h-12 items-end justify-center bg-gradient-to-t from-[#0D0620] via-[#0D0620]/80 to-transparent pb-1"
+          >
+            <ChevronDown className="h-4 w-4 animate-bounce text-[#00E5FF]" />
           </div>
         )}
       </div>
