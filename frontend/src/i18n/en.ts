@@ -77,7 +77,7 @@ export const EN_TRANSLATIONS: Record<TranslationKey, string> = {
   'filter.reset': 'Reset filters',
   'filter.includeSeen': 'Include Seen',
   'filter.searchLabel': 'Search keywords',
-  'filter.searchPlaceholder': 'Keywords: title, director, actor, or mood (e.g. Nolan, noir)...',
+  'filter.searchPlaceholder': 'Keywords: title, original title, or director (e.g. Nolan, Matrix)...',
   'filter.minRating': 'Min Rating',
   'filter.maxRating': 'Max Rating',
   'filter.minYear': 'Min Year',

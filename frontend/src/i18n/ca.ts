@@ -77,7 +77,7 @@ export const CA_TRANSLATIONS: Record<TranslationKey, string> = {
   'filter.reset': 'Reinicia els filtres',
   'filter.includeSeen': 'Inclou vistes',
   'filter.searchLabel': 'Cerca paraules clau',
-  'filter.searchPlaceholder': 'Paraules clau: títol, director, actor o estil (p. ex. Nolan, noir)...',
+  'filter.searchPlaceholder': 'Paraules clau: títol, títol original o director (p. ex. Nolan, Matrix)...',
   'filter.minRating': 'Nota mín.',
   'filter.maxRating': 'Nota màx.',
   'filter.minYear': 'Any mín.',
