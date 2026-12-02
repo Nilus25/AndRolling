@@ -37,6 +37,8 @@ services:
       context: ./frontend
       args:
         VITE_GIT_COMMIT: ${VITE_GIT_COMMIT:-dev}
+        VITE_PUBLIC_SITE_URL: ${VITE_PUBLIC_SITE_URL:-http://localhost:5173}
+        VITE_NOINDEX: ${VITE_NOINDEX:-false}
     container_name: imdbselector-frontend
     depends_on:
       - backend
