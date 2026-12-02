@@ -128,6 +128,7 @@ export const CA_TRANSLATIONS: Record<TranslationKey, string> = {
   'pick.markSeen': 'Marca com a vista',
   'pick.seen': 'Vista',
   'pick.votes': '{count} vots',
+  'pick.directedBy': 'Dirigida per {director}',
   'pick.runtimeMinutes': '{minutes} min',
   'browser.title': 'Filmoteca',
   'browser.searchPlaceholder': 'Cerca (títol, títol original, director)...',

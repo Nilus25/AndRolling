@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Star } from 'lucide-react';
+import { useI18n } from '../i18n';
 import type { MediaItemResponse } from '../types/api';
 import { SPIN_COMPLETE_MS, SPIN_TRANSITION_MS } from '../utils/constants';
 
@@ -54,6 +55,7 @@ function prefersReducedMotion(): boolean {
 }
 
 export function FilmstripReel({ candidates, winner, spinKey, onSpinComplete }: FilmstripReelProps) {
+  const { translateMediaType } = useI18n();
   const containerRef = useRef<HTMLDivElement>(null);
   const [offsetX, setOffsetX] = useState(0);
   const [animating, setAnimating] = useState(false);
@@ -164,7 +166,7 @@ export function FilmstripReel({ candidates, winner, spinKey, onSpinComplete }: F
                     {item.title}
                   </div>
                   <div className="truncate text-[10px] text-purple-200/75">
-                    {item.releaseYear ?? '—'} &middot; {item.mediaType}
+                    {item.releaseYear ?? '—'} &middot; {translateMediaType(item.mediaType)}
                   </div>
                 </div>
               );

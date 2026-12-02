@@ -186,7 +186,9 @@ export function PickCard({
                     <p className="text-xs italic text-purple-200/70">{picked.originalTitle}</p>
                   )}
                 {picked.director && (
-                  <p className="text-xs font-semibold text-purple-200/85">Directed by {picked.director}</p>
+                  <p className="text-xs font-semibold text-purple-200/85">
+                    {t('pick.directedBy', { director: picked.director })}
+                  </p>
                 )}
               </div>
 

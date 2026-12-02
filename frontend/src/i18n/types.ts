@@ -137,6 +137,7 @@ export type TranslationKey =
   | 'pick.markSeen'
   | 'pick.seen'
   | 'pick.votes'
+  | 'pick.directedBy'
   | 'pick.runtimeMinutes'
   | 'browser.title'
   | 'browser.searchPlaceholder'

@@ -128,6 +128,7 @@ export const EN_TRANSLATIONS: Record<TranslationKey, string> = {
   'pick.markSeen': 'Mark as Seen',
   'pick.seen': 'Seen',
   'pick.votes': '{count} votes',
+  'pick.directedBy': 'Directed by {director}',
   'pick.runtimeMinutes': '{minutes} min',
   'browser.title': 'Cinematheque',
   'browser.searchPlaceholder': 'Search (title, original title, director)...',
