@@ -12,9 +12,11 @@ void fetch('/api/auth/me', { credentials: 'include' })
     }
     document.querySelectorAll<HTMLElement>('[data-auth-cta="guest"], [data-auth-cta="auth"]').forEach((el) => {
       el.classList.add('hidden');
+      el.classList.remove('inline-flex');
     });
     document.querySelectorAll<HTMLElement>('[data-auth-cta="signed-in"]').forEach((el) => {
       el.classList.remove('hidden');
+      el.classList.add('inline-flex');
     });
   })
   .catch(() => {});

@@ -4,90 +4,264 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="theme-color" content="#090118" />
-    <link rel="icon" type="image/svg+xml" href="/favicon.svg?v=8" />
-    <title>Com exportar la teva llista d'IMDb (CSV) i triar pel·lícula | And... Rolling!</title>
     <meta
       name="description"
       content="Guia pas a pas per exportar la teva llista d'IMDb com a fitxer CSV i fer-la girar a And... Rolling! (AndRolling), el selector de pel·lícules i sèries."
     />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg?v=8" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <title>Com exportar la teva llista d'IMDb (CSV) i triar pel·lícula | And... Rolling!</title>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
-      href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;700;800&family=Plus+Jakarta+Sans:wght@500;600;700&family=Tilt+Neon&display=swap"
+      href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;700;800&family=Plus+Jakarta+Sans:wght@500;600;700&family=Poiret+One&family=Tilt+Neon&display=swap"
       rel="stylesheet"
     />
-    <style>
-      body {
-        margin: 0;
-        background: #090118;
-        color: #f3e8ff;
-        font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
-        line-height: 1.65;
-      }
-      .container {
-        max-width: 760px;
-        margin: 0 auto;
-        padding: 40px 20px 64px;
-      }
-      h1, h2 {
-        font-family: 'Bricolage Grotesque', system-ui, sans-serif;
-        color: #ffffff;
-      }
-      .brand {
-        color: #39ff14;
-        font-weight: 600;
-      }
-      .card {
-        background: #14062b;
-        border: 1px solid rgba(217, 70, 239, 0.35);
-        border-radius: 12px;
-        padding: 20px 24px;
-        margin: 20px 0;
-      }
-      .cta {
-        display: inline-block;
-        margin-top: 16px;
-        padding: 10px 20px;
-        border-radius: 8px;
-        background: #ff1e8a;
-        color: #ffffff;
-        font-weight: 700;
-        text-decoration: none;
-      }
-      .lang-link {
-        color: #00e5ff;
-        font-size: 0.875rem;
-        text-decoration: none;
-      }
-    </style>
+    <link rel="stylesheet" href="/src/index.css" />
   </head>
-  <body>
-    <main class="container">
-      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px;">
-        <a href="/?lang=ca" class="lang-link">&larr; Torna a And... Rolling!</a>
-        <a href="/how-to-export-imdb-watchlist?lang=en" class="lang-link">Read in English</a>
-      </div>
-      <h1>Com exportar la teva llista d'IMDb en 3 passos</h1>
-      <p>
-        Tens centenars de pel·lícules acumulades a la teva llista d'IMDb? Exporta-la com a fitxer CSV en menys de dos minuts i puja-la a <strong class="brand">And... Rolling!</strong> per triar un títol a l'atzar per veure, o per filtrar i gestionar la teva llista abans.
-      </p>
-      <div class="card">
-        <h2>1. Obre la teva llista d'IMDb</h2>
-        <p>Inicia sessió a IMDb des del navegador i ves a «La teva llista» (Your Watchlist) des del menú del perfil.</p>
-      </div>
-      <div class="card">
-        <h2>2. Exporta com a CSV</h2>
-        <p>Fes clic al menú de tres punts de la llista i selecciona <strong>Export</strong> per descarregar el fitxer CSV.</p>
-      </div>
-      <div class="card">
-        <h2>3. Importa-ho a <span class="brand">And... Rolling!</span></h2>
-        <p>Entra a l'aplicació, obre Taquilla i puja el fitxer CSV per començar a filtrar i fer girar el rodet.</p>
-      </div>
-      <a href="/?lang=ca" data-cta="guide-ca-open" class="cta">Obre And... Rolling!</a>
-      <footer style="margin-top: 40px; border-top: 1px solid rgba(168, 85, 247, 0.25); padding-top: 16px; text-align: center; font-size: 0.75rem; color: rgba(233, 213, 255, 0.6);">
-        <span class="brand">And... Rolling!</span> &middot; v<!--APP_VERSION-->
+  <body class="text-white antialiased selection:bg-[#39FF14] selection:text-[#0A0118]">
+    <div class="min-h-screen flex flex-col">
+      <header class="border-b-2 border-[#D946EF]/50 bg-[#0D031F]/95 px-4 py-4">
+        <div class="mx-auto flex max-w-4xl flex-wrap items-center justify-between gap-4">
+          <a href="/?lang=ca" class="flex items-center gap-3 group">
+            <span class="font-marquee uppercase text-2xl tracking-[0.08em] neon-tube-marquee">And... Rolling!</span>
+            <span class="hidden sm:inline text-xs font-semibold text-[#FF8DC7]">
+              Selector de pel·lícules i sèries
+            </span>
+          </a>
+          <nav aria-label="Navegació principal" class="flex flex-wrap items-center gap-3">
+            <details data-locale-menu class="relative inline-block group">
+              <summary
+                aria-label="Idioma"
+                class="list-none [&::-webkit-details-marker]:hidden cursor-pointer inline-flex items-center gap-1.5 rounded-md border border-purple-500/35 bg-[#0D0620]/90 px-2.5 py-1.5 text-xs font-medium text-purple-200/85 transition-colors hover:border-[#00E5FF]/50 hover:text-white"
+              >
+                <svg width="16" height="12" viewBox="0 0 60 36" aria-hidden="true" class="shrink-0 rounded-[2px] border border-white/15">
+                  <rect width="60" height="36" fill="#FCDD09" />
+                  <rect y="4" width="60" height="4" fill="#DA121A" />
+                  <rect y="12" width="60" height="4" fill="#DA121A" />
+                  <rect y="20" width="60" height="4" fill="#DA121A" />
+                  <rect y="28" width="60" height="4" fill="#DA121A" />
+                  <polygon points="0,0 28,18 0,36" fill="#0F47AF" />
+                  <polygon points="10,11.5 11.6,16.2 16.5,16.2 12.5,19.1 14,23.8 10,20.9 6,23.8 7.5,19.1 3.5,16.2 8.4,16.2" fill="#FFFFFF" />
+                </svg>
+                <span>Català</span>
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="h-3.5 w-3.5 transition-transform group-open:rotate-180">
+                  <path d="m6 9 6 6 6-6" />
+                </svg>
+              </summary>
+              <div
+                role="menu"
+                aria-label="Idioma"
+                class="absolute right-0 top-full z-50 mt-1.5 min-w-[132px] overflow-hidden rounded-md border border-[#00E5FF]/35 bg-[#0D0620] py-1 shadow-lg shadow-black/60"
+              >
+                <a
+                  href="/how-to-export-imdb-watchlist?lang=en"
+                  role="menuitemradio"
+                  aria-checked="false"
+                  class="flex w-full items-center gap-2 px-3 py-1.5 text-left text-xs font-medium text-purple-200/80 transition-colors hover:bg-white/5 hover:text-white"
+                >
+                  <svg width="16" height="12" viewBox="0 0 60 36" aria-hidden="true" class="shrink-0 rounded-[2px] border border-white/15">
+                    <clipPath id="uk-clip-guide-ca-opt"><rect width="60" height="36" rx="2" /></clipPath>
+                    <g clip-path="url(#uk-clip-guide-ca-opt)">
+                      <rect width="60" height="36" fill="#012169" />
+                      <path d="M0,0 L60,36 M60,0 L0,36" stroke="#FFFFFF" stroke-width="7" />
+                      <path d="M0,0 L60,36 M60,0 L0,36" stroke="#C8102E" stroke-width="4" />
+                      <path d="M30,0 V36 M0,18 H60" stroke="#FFFFFF" stroke-width="11" />
+                      <path d="M30,0 V36 M0,18 H60" stroke="#C8102E" stroke-width="6.5" />
+                    </g>
+                  </svg>
+                  <span>English</span>
+                </a>
+                <a
+                  href="/ca/how-to-export-imdb-watchlist?lang=ca"
+                  role="menuitemradio"
+                  aria-checked="true"
+                  class="flex w-full items-center gap-2 px-3 py-1.5 text-left text-xs font-medium bg-[#00E5FF]/15 text-[#00E5FF]"
+                >
+                  <svg width="16" height="12" viewBox="0 0 60 36" aria-hidden="true" class="shrink-0 rounded-[2px] border border-white/15">
+                    <rect width="60" height="36" fill="#FCDD09" />
+                    <rect y="4" width="60" height="4" fill="#DA121A" />
+                    <rect y="12" width="60" height="4" fill="#DA121A" />
+                    <rect y="20" width="60" height="4" fill="#DA121A" />
+                    <rect y="28" width="60" height="4" fill="#DA121A" />
+                    <polygon points="0,0 28,18 0,36" fill="#0F47AF" />
+                    <polygon points="10,11.5 11.6,16.2 16.5,16.2 12.5,19.1 14,23.8 10,20.9 6,23.8 7.5,19.1 3.5,16.2 8.4,16.2" fill="#FFFFFF" />
+                  </svg>
+                  <span>Català</span>
+                </a>
+              </div>
+            </details>
+            <a
+              href="/?guest=1"
+              data-cta="guide-nav-guest"
+              data-auth-cta="guest"
+              class="rounded border-2 border-[#39FF14]/70 bg-[#090118] px-3.5 py-1.5 text-xs font-extrabold text-[#39FF14] transition hover:bg-[#39FF14] hover:text-[#090118]"
+            >
+              Prova el mode convidat
+            </a>
+            <a
+              href="/?lang=ca"
+              data-cta="guide-nav-register"
+              data-auth-cta="auth"
+              class="rounded border-2 border-[#FF1E8A]/70 bg-[#090118] px-3.5 py-1.5 text-xs font-extrabold text-[#FF8DC7] transition hover:border-[#FF1E8A] hover:text-white"
+            >
+              Torna al vestíbul
+            </a>
+            <a
+              href="/?lang=ca"
+              data-auth-cta="signed-in"
+              class="hidden rounded border-2 border-[#39FF14]/70 bg-[#090118] px-3.5 py-1.5 text-xs font-extrabold text-[#39FF14] transition hover:bg-[#39FF14] hover:text-[#090118]"
+            >
+              Torna a l'app
+            </a>
+          </nav>
+        </div>
+      </header>
+
+      <main class="mx-auto w-full max-w-4xl flex-1 px-4 py-10 space-y-10">
+        <article class="neo-panel-purple p-6 sm:p-10 space-y-8">
+          <header class="space-y-4 border-b border-purple-500/35 pb-6">
+            <p class="font-mono text-xs font-bold uppercase tracking-[0.2em] text-[#FFE600]">
+              Guia d'exportació CSV d'IMDb &middot; 2 minuts
+            </p>
+            <h1 class="text-3xl sm:text-4xl font-extrabold tracking-tight text-white">
+              Com exportar la teva llista d'IMDb (CSV) i triar què veure avui
+            </h1>
+            <p class="text-base leading-relaxed text-purple-200/90">
+              Tens centenars de pel·lícules acumulades a la teva llista d'IMDb? Exporta-la com a fitxer CSV en menys de dos minuts i puja-la a
+              <strong class="font-semibold text-[#39FF14]">And... Rolling!</strong> per triar un títol a l'atzar per veure, o per filtrar i gestionar la teva llista abans.
+            </p>
+            <div class="flex flex-wrap gap-3 pt-2">
+              <a
+                href="/?guest=1"
+                data-cta="guide-hero-guest"
+                data-auth-cta="guest"
+                class="neo-btn-primary inline-flex items-center justify-center px-5 py-2.5 font-neon text-sm tracking-wider uppercase"
+              >
+                Prova el mode convidat
+              </a>
+              <a
+                href="/?lang=ca"
+                data-cta="guide-hero-import"
+                data-auth-cta="auth"
+                class="inline-flex items-center justify-center rounded border-2 border-[#00E5FF]/70 bg-[#090118] px-5 py-2.5 text-sm font-extrabold text-[#00E5FF] transition hover:bg-[#00E5FF] hover:text-[#090118]"
+              >
+                Torna al vestíbul
+              </a>
+              <a
+                href="/?lang=ca"
+                data-auth-cta="signed-in"
+                class="hidden neo-btn-primary items-center justify-center px-5 py-2.5 font-neon text-sm tracking-wider uppercase"
+              >
+                Torna a l'app
+              </a>
+            </div>
+          </header>
+
+          <section aria-labelledby="steps-heading" class="space-y-6">
+            <h2 id="steps-heading" class="text-2xl font-bold text-[#FFE600]">
+              3 passos per exportar la teva llista d'IMDb
+            </h2>
+
+            <ol class="space-y-5">
+              <li class="rounded-lg border border-purple-500/40 bg-[#090118]/80 p-5 space-y-2">
+                <h3 class="text-lg font-bold text-[#39FF14]">
+                  1. Obre la teva llista d'IMDb
+                </h3>
+                <p class="text-sm leading-relaxed text-purple-200/90">
+                  Inicia sessió a <a href="https://www.imdb.com" target="_blank" rel="noopener noreferrer" class="text-[#FFE600] underline underline-offset-2">IMDb</a> des d'un navegador web d'ordinador o mòbil i obre <strong class="text-white">Your Watchlist</strong> des del menú del perfil. (Nota: l'aplicació mòbil d'IMDb amaga el botó d'exportació, així que fes servir un navegador web.)
+                </p>
+              </li>
+
+              <li class="rounded-lg border border-purple-500/40 bg-[#090118]/80 p-5 space-y-2">
+                <h3 class="text-lg font-bold text-[#39FF14]">
+                  2. Fes clic a &ldquo;Export&rdquo; per descarregar el CSV
+                </h3>
+                <p class="text-sm leading-relaxed text-purple-200/90">
+                  Fes clic al <strong class="text-white">menú de tres punts (&hellip;)</strong> a la part superior dreta de la llista (o baixa fins al final de la pàgina en dissenys clàssics) i selecciona <strong class="text-[#FFE600]">Export</strong>. El navegador descarregarà un fitxer anomenat <code class="rounded bg-[#13052B] px-1.5 py-0.5 text-[#00E5FF]">watchlist.csv</code>.
+                </p>
+              </li>
+
+              <li class="rounded-lg border border-purple-500/40 bg-[#090118]/80 p-5 space-y-2">
+                <h3 class="text-lg font-bold text-[#39FF14]">
+                  3. Importa'l a And... Rolling! i fes girar el rodet
+                </h3>
+                <p class="text-sm leading-relaxed text-purple-200/90">
+                  Crea un compte gratuït a <a href="/?mode=register" class="font-semibold text-[#39FF14] underline decoration-[#39FF14]/70 underline-offset-2">And... Rolling!</a>, puja el teu fitxer <code class="rounded bg-[#13052B] px-1.5 py-0.5 text-[#00E5FF]">watchlist.csv</code>, filtra per puntuació d'IMDb, any, durada o regles booleanes i prem <strong class="text-white">Fes girar el rodet!</strong> per obtenir una selecció decisiva.
+                </p>
+              </li>
+            </ol>
+          </section>
+
+          <section aria-labelledby="faq-heading" class="space-y-4 border-t border-purple-500/35 pt-6">
+            <h2 id="faq-heading" class="text-2xl font-bold text-[#00E5FF]">
+              Preguntes freqüents
+            </h2>
+            <div class="space-y-4">
+              <div class="space-y-1">
+                <h3 class="text-base font-bold text-white">
+                  Puc provar <span class="font-semibold text-[#39FF14]">And... Rolling!</span> sense exportar abans la meva llista d'IMDb?
+                </h3>
+                <p class="text-sm text-purple-200/85">
+                  Sí! Fes clic a <strong class="text-[#39FF14]">Prova el mode convidat</strong> a la pàgina principal per explorar i fer girar les nostres llistes oficials i llistes públiques d'altres usuaris sense registrar-te.
+                </p>
+              </div>
+              <div class="space-y-1">
+                <h3 class="text-base font-bold text-white">
+                  Puc actualitzar o tornar a exportar la meva llista més endavant?
+                </h3>
+                <p class="text-sm text-purple-200/85">
+                  Sí. Pots pujar un CSV nou d'IMDb en qualsevol moment per previsualitzar altes i baixes, i exportar qualsevol selecció filtrada o ordenada en CSV amb un clic.
+                </p>
+              </div>
+            </div>
+          </section>
+
+          <section class="rounded-lg border-2 border-[#39FF14]/50 bg-[#090118] p-6 text-center space-y-4">
+            <h2 class="text-xl font-extrabold text-white">
+              A punt per vèncer la fatiga de decisió?
+            </h2>
+            <p class="text-sm text-purple-200/85 max-w-lg mx-auto">
+              Comença a fer girar el rodet ara. Prova les nostres llistes oficials i públiques en mode convidat, o porta el teu propi CSV d'IMDb.
+            </p>
+            <div class="flex flex-wrap justify-center gap-3">
+              <a
+                href="/?guest=1"
+                data-cta="guide-footer-guest"
+                data-auth-cta="guest"
+                class="neo-btn-primary inline-flex items-center justify-center px-6 py-3 font-neon text-sm tracking-wider uppercase"
+              >
+                Prova el mode convidat
+              </a>
+              <a
+                href="/?lang=ca"
+                data-cta="guide-footer-import"
+                data-auth-cta="auth"
+                class="inline-flex items-center justify-center rounded border-2 border-[#00E5FF]/70 bg-[#0D031F] px-6 py-3 text-sm font-extrabold text-[#00E5FF] transition hover:bg-[#00E5FF] hover:text-[#090118]"
+              >
+                Torna al vestíbul
+              </a>
+              <a
+                href="/?lang=ca"
+                data-auth-cta="signed-in"
+                class="hidden neo-btn-primary items-center justify-center px-6 py-3 font-neon text-sm tracking-wider uppercase"
+              >
+                Torna a l'app
+              </a>
+            </div>
+          </section>
+        </article>
+      </main>
+
+      <footer class="border-t border-purple-500/25 py-6 text-center text-xs text-purple-200/60">
+        <p>
+          <a href="/?lang=ca" class="font-semibold text-[#39FF14] hover:underline underline-offset-2">And... Rolling!</a>
+          &middot; <a href="/ca/help?lang=ca" class="text-[#00E5FF] hover:underline underline-offset-2">Ajuda i preguntes freqüents</a>
+          &middot; <span class="font-mono opacity-75">v<!--APP_VERSION--></span>
+        </p>
       </footer>
-    </main>
+    </div>
     <script type="module" src="/src/telemetry/guideEntry.ts"></script>
   </body>
 </html>

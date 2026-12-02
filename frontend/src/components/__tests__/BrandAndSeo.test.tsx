@@ -20,5 +20,7 @@ describe('BrandHeader & AuthPanel SEO entry', () => {
     );
     const guideLink = screen.getByRole('link', { name: /how to export your imdb watchlist/i });
     expect(guideLink).toHaveAttribute('href', '/how-to-export-imdb-watchlist?lang=en');
+    const helpLink = screen.getByRole('link', { name: /help & faq/i });
+    expect(helpLink).toHaveAttribute('href', '/help?lang=en');
   });
 });

@@ -179,6 +179,13 @@ export function AuthPanel({
         <span className="font-mono text-[11px] text-purple-300/45">
           v{typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : 'dev'}
         </span>
+        <span className="text-purple-300/35">&middot;</span>
+        <a
+          href={withLangParam(locale === 'ca' ? '/ca/help' : '/help', locale)}
+          className="text-xs font-medium text-[#00E5FF]/85 underline decoration-[#00E5FF]/40 underline-offset-2 transition hover:text-[#FFE600] hover:decoration-[#FFE600]"
+        >
+          {t('app.footer.helpLink')}
+        </a>
         <LocaleSwitcher />
       </div>
     </div>
