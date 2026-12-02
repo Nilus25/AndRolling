@@ -65,6 +65,10 @@ public final class TmdbCatalogClient {
     }
 
     public LookupOutcome lookupByImdbId(ImdbId imdbId) {
+        return lookupByImdbId(imdbId, null);
+    }
+
+    public LookupOutcome lookupByImdbId(ImdbId imdbId, MediaType preferredType) {
         Objects.requireNonNull(imdbId, "imdbId must not be null");
         if (!isConfigured()) {
             return new LookupOutcome.Unavailable("TMDB access token not configured");
@@ -82,20 +86,12 @@ public final class TmdbCatalogClient {
             }
 
             JsonNode root = objectMapper.readTree(findResponse.body());
-            JsonNode movieResults = root.path("movie_results");
-            if (movieResults.isArray() && !movieResults.isEmpty()) {
-                long tmdbId = movieResults.get(0).path("id").asLong(0);
-                if (tmdbId > 0) {
-                    return fetchMovieDetails(tmdbId, imdbId);
-                }
-            }
-
-            JsonNode tvResults = root.path("tv_results");
-            if (tvResults.isArray() && !tvResults.isEmpty()) {
-                long tmdbId = tvResults.get(0).path("id").asLong(0);
-                if (tmdbId > 0) {
-                    return fetchTvDetails(tmdbId, imdbId);
-                }
+            Optional<FindCandidate> selected = selectFindCandidate(root, preferredType);
+            if (selected.isPresent()) {
+                FindCandidate candidate = selected.get();
+                return candidate.isTv()
+                        ? fetchTvDetails(candidate.tmdbId(), imdbId)
+                        : fetchMovieDetails(candidate.tmdbId(), imdbId);
             }
 
             if (hasNonEmptyArray(root, "tv_episode_results")) {
@@ -115,6 +111,59 @@ public final class TmdbCatalogClient {
             log.warn("TMDB lookup failed for {}: {}", imdbId.value(), ex.getMessage());
             return new LookupOutcome.Unavailable("TMDB request failed");
         }
+    }
+
+    private static Optional<FindCandidate> selectFindCandidate(JsonNode root, MediaType preferredType) {
+        Optional<FindCandidate> movieCandidate = extractFirstCandidate(root.path("movie_results"), false);
+        Optional<FindCandidate> tvCandidate = extractFirstCandidate(root.path("tv_results"), true);
+
+        if (movieCandidate.isPresent() && tvCandidate.isPresent()) {
+            if (isTvPreferred(preferredType)) {
+                return tvCandidate;
+            }
+            if (isMoviePreferred(preferredType)) {
+                return movieCandidate;
+            }
+            return compareCandidates(tvCandidate.get(), movieCandidate.get()) >= 0
+                    ? tvCandidate
+                    : movieCandidate;
+        }
+        return movieCandidate.isPresent() ? movieCandidate : tvCandidate;
+    }
+
+    private static Optional<FindCandidate> extractFirstCandidate(JsonNode results, boolean isTv) {
+        if (!results.isArray() || results.isEmpty()) {
+            return Optional.empty();
+        }
+        JsonNode first = results.get(0);
+        long tmdbId = first.path("id").asLong(0);
+        if (tmdbId <= 0) {
+            return Optional.empty();
+        }
+        int voteCount = first.path("vote_count").asInt(0);
+        double popularity = first.path("popularity").asDouble(0.0);
+        return Optional.of(new FindCandidate(tmdbId, isTv, voteCount, popularity));
+    }
+
+    private static boolean isTvPreferred(MediaType preferredType) {
+        return preferredType == MediaType.TV_SERIES || preferredType == MediaType.TV_MINI_SERIES;
+    }
+
+    private static boolean isMoviePreferred(MediaType preferredType) {
+        return preferredType == MediaType.MOVIE
+                || preferredType == MediaType.TV_MOVIE
+                || preferredType == MediaType.SHORT;
+    }
+
+    private static int compareCandidates(FindCandidate left, FindCandidate right) {
+        int voteComparison = Integer.compare(left.voteCount(), right.voteCount());
+        if (voteComparison != 0) {
+            return voteComparison;
+        }
+        return Double.compare(left.popularity(), right.popularity());
+    }
+
+    private record FindCandidate(long tmdbId, boolean isTv, int voteCount, double popularity) {
     }
 
     public List<MediaItem> discoverPage(String feedName, int page, int minVotes) {

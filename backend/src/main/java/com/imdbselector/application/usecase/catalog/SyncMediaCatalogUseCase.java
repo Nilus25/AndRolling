@@ -89,7 +89,10 @@ public final class SyncMediaCatalogUseCase {
             if (existing.imdbId() == null) {
                 continue;
             }
-            LookupOutcome outcome = catalogLookup.lookupByImdbId(existing.imdbId());
+            LookupOutcome outcome = catalogLookup.lookupByImdbId(
+                    existing.imdbId(),
+                    existing.source() == MetadataSource.CSV ? existing.mediaType() : null
+            );
             if (outcome instanceof LookupOutcome.Found found) {
                 matches.add(new BackfillMatch(existing, found.item()));
                 if (found.item().tmdbId() != null) {

@@ -106,6 +106,83 @@ class CatalogAdaptersTest {
     }
 
     @Test
+    void tmdb_find_prefers_higher_vote_count_tv_over_low_vote_movie_when_unhinted() {
+        respond(server, "/3/find/tt0098936", 200, """
+                {
+                  "movie_results": [{"id": 1851103, "vote_count": 1, "popularity": 0.5}],
+                  "tv_results": [{"id": 1920, "vote_count": 2100, "popularity": 45.0}]
+                }
+                """);
+        respond(server, "/3/tv/1920", 200, """
+                {
+                  "id": 1920,
+                  "name": "Twin Peaks",
+                  "original_name": "Twin Peaks",
+                  "first_air_date": "1990-04-08",
+                  "episode_run_time": [47],
+                  "vote_average": 8.3,
+                  "vote_count": 2100,
+                  "genres": [{"id": 18, "name": "Drama"}, {"id": 9648, "name": "Mystery"}],
+                  "external_ids": {"imdb_id": "tt0098936"},
+                  "created_by": [{"name": "David Lynch"}]
+                }
+                """);
+
+        TmdbCatalogClient client = new TmdbCatalogClient(httpClient, objectMapper, baseUrl + "/3", "test-token");
+        LookupOutcome outcome = client.lookupByImdbId(new ImdbId("tt0098936"));
+
+        LookupOutcome.Found found = assertInstanceOf(LookupOutcome.Found.class, outcome);
+        assertEquals(1920L, found.item().tmdbId());
+        assertEquals(MediaType.TV_SERIES, found.item().mediaType());
+    }
+
+    @Test
+    void tmdb_find_respects_preferred_media_type_when_both_movie_and_tv_exist() {
+        respond(server, "/3/find/tt0098936", 200, """
+                {
+                  "movie_results": [{"id": 1851103, "vote_count": 1, "popularity": 0.5}],
+                  "tv_results": [{"id": 1920, "vote_count": 2100, "popularity": 45.0}]
+                }
+                """);
+        respond(server, "/3/movie/1851103", 200, """
+                {
+                  "id": 1851103,
+                  "title": "Twin Peaks Cut",
+                  "release_date": "1990-01-01",
+                  "runtime": 90,
+                  "vote_average": 8.0,
+                  "vote_count": 1,
+                  "genres": [{"id": 18, "name": "Drama"}],
+                  "external_ids": {"imdb_id": "tt0098936"}
+                }
+                """);
+        respond(server, "/3/tv/1920", 200, """
+                {
+                  "id": 1920,
+                  "name": "Twin Peaks",
+                  "first_air_date": "1990-04-08",
+                  "episode_run_time": [47],
+                  "vote_average": 8.3,
+                  "vote_count": 2100,
+                  "genres": [{"id": 18, "name": "Drama"}],
+                  "external_ids": {"imdb_id": "tt0098936"}
+                }
+                """);
+
+        TmdbCatalogClient client = new TmdbCatalogClient(httpClient, objectMapper, baseUrl + "/3", "test-token");
+        LookupOutcome tvOutcome = client.lookupByImdbId(new ImdbId("tt0098936"), MediaType.TV_SERIES);
+        LookupOutcome movieOutcome = client.lookupByImdbId(new ImdbId("tt0098936"), MediaType.MOVIE);
+
+        LookupOutcome.Found tvFound = assertInstanceOf(LookupOutcome.Found.class, tvOutcome);
+        assertEquals(1920L, tvFound.item().tmdbId());
+        assertEquals(MediaType.TV_SERIES, tvFound.item().mediaType());
+
+        LookupOutcome.Found movieFound = assertInstanceOf(LookupOutcome.Found.class, movieOutcome);
+        assertEquals(1851103L, movieFound.item().tmdbId());
+        assertEquals(MediaType.MOVIE, movieFound.item().mediaType());
+    }
+
+    @Test
     void tmdb_discover_respects_min_votes_and_maps_miniseries() {
         respond(server, "/3/tv/popular", 200, """
                 {

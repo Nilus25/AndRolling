@@ -3,6 +3,7 @@ package com.imdbselector.infrastructure.adapter.out.catalog;
 import com.imdbselector.application.port.out.MediaCatalogLookupPort;
 import com.imdbselector.domain.model.MediaItem;
 import com.imdbselector.domain.valueobject.ImdbId;
+import com.imdbselector.domain.valueobject.MediaType;
 
 import java.util.List;
 import java.util.Objects;
@@ -19,8 +20,13 @@ public final class CompositeMediaCatalogAdapter implements MediaCatalogLookupPor
 
     @Override
     public LookupOutcome lookupByImdbId(ImdbId imdbId) {
+        return lookupByImdbId(imdbId, null);
+    }
+
+    @Override
+    public LookupOutcome lookupByImdbId(ImdbId imdbId, MediaType preferredType) {
         Objects.requireNonNull(imdbId, "imdbId must not be null");
-        LookupOutcome tmdbOutcome = tmdbClient.lookupByImdbId(imdbId);
+        LookupOutcome tmdbOutcome = tmdbClient.lookupByImdbId(imdbId, preferredType);
         if (tmdbOutcome instanceof LookupOutcome.Found found) {
             if (omdbClient.isConfigured() && omdbClient.hasRemainingBudget()) {
                 return new LookupOutcome.Found(omdbClient.enrichFromOmdb(found.item()).orElse(found.item()));

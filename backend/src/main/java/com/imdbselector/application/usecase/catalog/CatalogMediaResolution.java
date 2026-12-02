@@ -103,7 +103,7 @@ public final class CatalogMediaResolution {
             }
 
             externalLookupsAttempted++;
-            LookupOutcome outcome = catalogLookup.lookupByImdbId(imdbId);
+            LookupOutcome outcome = catalogLookup.lookupByImdbId(imdbId, entry.mediaType());
             switch (outcome) {
                 case LookupOutcome.Found found -> {
                     MediaItem item = found.item();
