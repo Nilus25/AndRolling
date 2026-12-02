@@ -8,6 +8,7 @@ import com.imdbselector.domain.valueobject.MediaType;
 import com.imdbselector.domain.valueobject.MetadataSource;
 import com.imdbselector.domain.valueobject.Rating;
 import com.imdbselector.domain.valueobject.ReleaseYear;
+import com.imdbselector.domain.valueobject.ScoreSourcePreference;
 
 import java.net.URI;
 import java.time.Instant;
@@ -213,35 +214,54 @@ public record MediaItem(
     }
 
     public Rating rating() {
+        return rating(ScoreSourcePreference.OMDB);
+    }
+
+    public Rating rating(ScoreSourcePreference preference) {
+        if (preference == ScoreSourcePreference.TMDB) {
+            return tmdbRating != null ? tmdbRating : imdbRating;
+        }
         return imdbRating != null ? imdbRating : tmdbRating;
     }
 
     public Integer numVotes() {
+        return numVotes(ScoreSourcePreference.OMDB);
+    }
+
+    public Integer numVotes(ScoreSourcePreference preference) {
+        if (preference == ScoreSourcePreference.TMDB) {
+            return tmdbVotes != null ? tmdbVotes : imdbVotes;
+        }
         return imdbVotes != null ? imdbVotes : tmdbVotes;
     }
 
     public boolean matches(FilterCriteria criteria) {
-        return matches(criteria, false);
+        return matches(criteria, false, ScoreSourcePreference.OMDB);
     }
 
     public boolean matches(FilterCriteria criteria, boolean seen) {
+        return matches(criteria, seen, ScoreSourcePreference.OMDB);
+    }
+
+    public boolean matches(FilterCriteria criteria, boolean seen, ScoreSourcePreference preference) {
         FilterCriteria effective = criteria == null ? FilterCriteria.unfiltered() : criteria;
-        return matchesRating(effective)
+        ScoreSourcePreference effectivePreference = preference == null ? ScoreSourcePreference.OMDB : preference;
+        return matchesRating(effective, effectivePreference)
                 && matchesYear(effective)
                 && matchesRuntime(effective)
-                && matchesVotes(effective)
+                && matchesVotes(effective, effectivePreference)
                 && matchesGenres(effective)
                 && matchesMediaTypes(effective)
                 && matchesKeywords(effective)
                 && matchesQuickSearch(effective)
-                && matchesQuery(effective, seen);
+                && matchesQuery(effective, seen, effectivePreference);
     }
 
-    private boolean matchesRating(FilterCriteria criteria) {
+    private boolean matchesRating(FilterCriteria criteria, ScoreSourcePreference preference) {
         if (criteria.minRating() == null && criteria.maxRating() == null) {
             return true;
         }
-        Rating effectiveRating = rating();
+        Rating effectiveRating = rating(preference);
         if (effectiveRating == null) {
             return false;
         }
@@ -277,11 +297,11 @@ public record MediaItem(
         return criteria.maxRuntime() == null || runtimeMinutes <= criteria.maxRuntime();
     }
 
-    private boolean matchesVotes(FilterCriteria criteria) {
+    private boolean matchesVotes(FilterCriteria criteria, ScoreSourcePreference preference) {
         if (criteria.minVotes() == null && criteria.maxVotes() == null) {
             return true;
         }
-        Integer effectiveVotes = numVotes();
+        Integer effectiveVotes = numVotes(preference);
         if (effectiveVotes == null) {
             return false;
         }
@@ -321,8 +341,8 @@ public record MediaItem(
                 || director.toLowerCase(Locale.ROOT).contains(needleLower);
     }
 
-    private boolean matchesQuery(FilterCriteria criteria, boolean seen) {
-        return criteria.compiledQuery() == null || criteria.compiledQuery().evaluate(this, seen);
+    private boolean matchesQuery(FilterCriteria criteria, boolean seen, ScoreSourcePreference preference) {
+        return criteria.compiledQuery() == null || criteria.compiledQuery().evaluate(this, seen, preference);
     }
 
     private static String trimOrNull(String raw, int maxLength, String fieldName) {

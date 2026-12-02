@@ -2,6 +2,8 @@ package com.imdbselector.application.usecase.watchlist;
 
 import com.imdbselector.domain.model.MediaItem;
 import com.imdbselector.domain.valueobject.Genre;
+import com.imdbselector.domain.valueobject.Rating;
+import com.imdbselector.domain.valueobject.ScoreSourcePreference;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -17,6 +19,11 @@ final class WatchlistStatisticsCalculator {
     }
 
     static WatchlistStatistics calculate(List<WatchlistItemView> views) {
+        return calculate(views, ScoreSourcePreference.OMDB);
+    }
+
+    static WatchlistStatistics calculate(List<WatchlistItemView> views, ScoreSourcePreference preference) {
+        ScoreSourcePreference effectivePreference = preference == null ? ScoreSourcePreference.OMDB : preference;
         int unseenCount = 0;
         BigDecimal ratingSum = BigDecimal.ZERO;
         int ratedCount = 0;
@@ -27,8 +34,9 @@ final class WatchlistStatisticsCalculator {
                 unseenCount++;
             }
             MediaItem item = view.item();
-            if (item.rating() != null) {
-                ratingSum = ratingSum.add(item.rating().value());
+            Rating effectiveRating = item.rating(effectivePreference);
+            if (effectiveRating != null) {
+                ratingSum = ratingSum.add(effectiveRating.value());
                 ratedCount++;
             }
             for (Genre genre : item.genres()) {

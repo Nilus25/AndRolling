@@ -3,6 +3,7 @@ package com.imdbselector.infrastructure.adapter.in.http;
 import com.imdbselector.application.usecase.selection.SelectRandomMediaUseCase;
 import com.imdbselector.application.usecase.selection.SelectionResult;
 import com.imdbselector.domain.valueobject.FilterCriteria;
+import com.imdbselector.domain.valueobject.ScoreSourcePreference;
 import com.imdbselector.domain.valueobject.UserId;
 import com.imdbselector.domain.valueobject.WatchlistId;
 import com.imdbselector.infrastructure.adapter.in.http.dto.SelectionDtos;
@@ -13,10 +14,20 @@ import java.util.Objects;
 public final class SelectionController {
     private final SelectRandomMediaUseCase selectRandomMedia;
     private final AuthRequestContext authContext;
+    private final ScoreSourcePreference scoreSourcePreference;
 
     public SelectionController(SelectRandomMediaUseCase selectRandomMedia, AuthRequestContext authContext) {
+        this(selectRandomMedia, authContext, ScoreSourcePreference.OMDB);
+    }
+
+    public SelectionController(
+            SelectRandomMediaUseCase selectRandomMedia,
+            AuthRequestContext authContext,
+            ScoreSourcePreference scoreSourcePreference
+    ) {
         this.selectRandomMedia = Objects.requireNonNull(selectRandomMedia);
         this.authContext = Objects.requireNonNull(authContext);
+        this.scoreSourcePreference = Objects.requireNonNull(scoreSourcePreference);
     }
 
     public void registerRoutes(Javalin app) {
@@ -46,7 +57,7 @@ public final class SelectionController {
                     req.query()
             );
             SelectionResult result = selectRandomMedia.executeWithReel(watchlistId, userId, criteria);
-            ctx.json(SelectionDtos.SelectionResponse.from(result));
+            ctx.json(SelectionDtos.SelectionResponse.from(result, scoreSourcePreference));
         });
     }
 }

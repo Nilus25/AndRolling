@@ -2,6 +2,7 @@ package com.imdbselector.domain.model;
 
 import com.imdbselector.domain.valueobject.FilterCriteria;
 import com.imdbselector.domain.valueobject.MediaId;
+import com.imdbselector.domain.valueobject.ScoreSourcePreference;
 import com.imdbselector.domain.valueobject.UserId;
 import com.imdbselector.domain.valueobject.WatchlistDiff;
 import com.imdbselector.domain.valueobject.WatchlistId;
@@ -158,13 +159,23 @@ public final class Watchlist {
     }
 
     public static List<MediaItem> filterItems(List<MediaItem> items, FilterCriteria criteria, Set<MediaId> seenIds) {
+        return filterItems(items, criteria, seenIds, ScoreSourcePreference.OMDB);
+    }
+
+    public static List<MediaItem> filterItems(
+            List<MediaItem> items,
+            FilterCriteria criteria,
+            Set<MediaId> seenIds,
+            ScoreSourcePreference preference
+    ) {
         if (items == null || items.isEmpty()) {
             return List.of();
         }
         FilterCriteria effective = criteria == null ? FilterCriteria.unfiltered() : criteria;
         Set<MediaId> effectiveSeen = seenIds == null ? Set.of() : seenIds;
+        ScoreSourcePreference effectivePreference = preference == null ? ScoreSourcePreference.OMDB : preference;
         return items.stream()
-                .filter(item -> item.matches(effective, effectiveSeen.contains(item.id())))
+                .filter(item -> item.matches(effective, effectiveSeen.contains(item.id()), effectivePreference))
                 .toList();
     }
 

@@ -3,6 +3,7 @@ package com.imdbselector.domain.query;
 import com.imdbselector.domain.model.MediaItem;
 import com.imdbselector.domain.valueobject.Genre;
 import com.imdbselector.domain.valueobject.MediaType;
+import com.imdbselector.domain.valueobject.ScoreSourcePreference;
 
 import java.util.Locale;
 import java.util.Objects;
@@ -18,6 +19,10 @@ public sealed interface QueryExpression
                 QueryExpression.SeenMatch {
 
     boolean evaluate(MediaItem item, boolean seen);
+
+    default boolean evaluate(MediaItem item, boolean seen, ScoreSourcePreference preference) {
+        return evaluate(item, seen);
+    }
 
     int cost();
 
@@ -62,6 +67,11 @@ public sealed interface QueryExpression
         }
 
         @Override
+        public boolean evaluate(MediaItem item, boolean seen, ScoreSourcePreference preference) {
+            return left.evaluate(item, seen, preference) && right.evaluate(item, seen, preference);
+        }
+
+        @Override
         public int cost() {
             return left.cost() + right.cost();
         }
@@ -79,6 +89,11 @@ public sealed interface QueryExpression
         }
 
         @Override
+        public boolean evaluate(MediaItem item, boolean seen, ScoreSourcePreference preference) {
+            return left.evaluate(item, seen, preference) || right.evaluate(item, seen, preference);
+        }
+
+        @Override
         public int cost() {
             return left.cost() + right.cost();
         }
@@ -92,6 +107,11 @@ public sealed interface QueryExpression
         @Override
         public boolean evaluate(MediaItem item, boolean seen) {
             return !operand.evaluate(item, seen);
+        }
+
+        @Override
+        public boolean evaluate(MediaItem item, boolean seen, ScoreSourcePreference preference) {
+            return !operand.evaluate(item, seen, preference);
         }
 
         @Override
@@ -140,11 +160,19 @@ public sealed interface QueryExpression
 
         @Override
         public boolean evaluate(MediaItem item, boolean seen) {
+            return evaluate(item, seen, ScoreSourcePreference.OMDB);
+        }
+
+        @Override
+        public boolean evaluate(MediaItem item, boolean seen, ScoreSourcePreference preference) {
+            ScoreSourcePreference effectivePreference = preference == null ? ScoreSourcePreference.OMDB : preference;
             return switch (field) {
-                case RATING -> item.rating() != null && operator.test(item.rating().value().doubleValue(), target);
+                case RATING -> item.rating(effectivePreference) != null
+                        && operator.test(item.rating(effectivePreference).value().doubleValue(), target);
                 case YEAR -> item.releaseYear() != null && operator.test(item.releaseYear().value(), target);
                 case RUNTIME -> item.runtimeMinutes() != null && operator.test(item.runtimeMinutes(), target);
-                case VOTES -> item.numVotes() != null && operator.test(item.numVotes(), target);
+                case VOTES -> item.numVotes(effectivePreference) != null
+                        && operator.test(item.numVotes(effectivePreference), target);
             };
         }
 

@@ -4,6 +4,7 @@ import com.imdbselector.application.usecase.catalog.WatchlistImportReport;
 import com.imdbselector.application.usecase.watchlist.PagedWatchlistItems;
 import com.imdbselector.application.usecase.watchlist.WatchlistItemView;
 import com.imdbselector.application.usecase.watchlist.WatchlistSummary;
+import com.imdbselector.domain.valueobject.ScoreSourcePreference;
 import com.imdbselector.domain.valueobject.WatchlistDiff;
 
 import java.math.BigDecimal;
@@ -88,7 +89,11 @@ public final class WatchlistDtos {
 
     public record WatchlistItemResponse(MediaItemResponse item, boolean seen) {
         public static WatchlistItemResponse from(WatchlistItemView view) {
-            return new WatchlistItemResponse(MediaItemResponse.from(view.item()), view.seen());
+            return from(view, ScoreSourcePreference.OMDB);
+        }
+
+        public static WatchlistItemResponse from(WatchlistItemView view, ScoreSourcePreference preference) {
+            return new WatchlistItemResponse(MediaItemResponse.from(view.item(), preference), view.seen());
         }
     }
 
@@ -104,8 +109,17 @@ public final class WatchlistDtos {
             String topGenre
     ) {
         public static PagedWatchlistItemsResponse from(PagedWatchlistItems result) {
+            return from(result, ScoreSourcePreference.OMDB);
+        }
+
+        public static PagedWatchlistItemsResponse from(
+                PagedWatchlistItems result,
+                ScoreSourcePreference preference
+        ) {
             return new PagedWatchlistItemsResponse(
-                    result.items().stream().map(WatchlistItemResponse::from).toList(),
+                    result.items().stream()
+                            .map(view -> WatchlistItemResponse.from(view, preference))
+                            .toList(),
                     result.page(),
                     result.size(),
                     result.totalItems(),

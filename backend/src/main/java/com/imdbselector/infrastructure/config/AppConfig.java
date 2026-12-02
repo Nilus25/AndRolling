@@ -74,7 +74,8 @@ public record AppConfig(
             int syncIntervalMinutes,
             int omdbSyncIntervalMinutes,
             int syncMaxItems,
-            int discoveryMinVotes
+            int discoveryMinVotes,
+            String scoreSource
     ) {
     }
 

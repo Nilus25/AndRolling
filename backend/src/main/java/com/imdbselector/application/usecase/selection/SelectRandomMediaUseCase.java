@@ -12,6 +12,7 @@ import com.imdbselector.domain.model.MediaItem;
 import com.imdbselector.domain.model.User;
 import com.imdbselector.domain.model.Watchlist;
 import com.imdbselector.domain.valueobject.FilterCriteria;
+import com.imdbselector.domain.valueobject.ScoreSourcePreference;
 import com.imdbselector.domain.valueobject.SelectionMode;
 import com.imdbselector.domain.valueobject.UserId;
 import com.imdbselector.domain.valueobject.WatchlistId;
@@ -32,6 +33,7 @@ public final class SelectRandomMediaUseCase {
     private final TransactionPort transactionPort;
     private final CinemaRoulette roulette;
     private final Clock clock;
+    private final ScoreSourcePreference scoreSourcePreference;
 
     public SelectRandomMediaUseCase(
             WatchlistRepository watchlistRepository,
@@ -42,6 +44,28 @@ public final class SelectRandomMediaUseCase {
             CinemaRoulette roulette,
             Clock clock
     ) {
+        this(
+                watchlistRepository,
+                subscriptionRepository,
+                mediaItemRepository,
+                userRepository,
+                transactionPort,
+                roulette,
+                clock,
+                ScoreSourcePreference.OMDB
+        );
+    }
+
+    public SelectRandomMediaUseCase(
+            WatchlistRepository watchlistRepository,
+            WatchlistSubscriptionRepository subscriptionRepository,
+            MediaItemRepository mediaItemRepository,
+            UserRepository userRepository,
+            TransactionPort transactionPort,
+            CinemaRoulette roulette,
+            Clock clock,
+            ScoreSourcePreference scoreSourcePreference
+    ) {
         this.watchlistRepository = Objects.requireNonNull(watchlistRepository);
         this.subscriptionRepository = Objects.requireNonNull(subscriptionRepository);
         this.mediaItemRepository = Objects.requireNonNull(mediaItemRepository);
@@ -49,6 +73,7 @@ public final class SelectRandomMediaUseCase {
         this.transactionPort = Objects.requireNonNull(transactionPort);
         this.roulette = Objects.requireNonNull(roulette);
         this.clock = Objects.requireNonNull(clock);
+        this.scoreSourcePreference = Objects.requireNonNull(scoreSourcePreference);
     }
 
     public MediaItem execute(WatchlistId watchlistId, UserId actorId, FilterCriteria criteria) {
@@ -67,7 +92,8 @@ public final class SelectRandomMediaUseCase {
                     .orElseThrow(() -> new ResourceNotFoundException("User not found: " + actorId.value()));
 
             List<MediaItem> allItems = mediaItemRepository.findByIds(watchlist.mediaItemIds());
-            List<MediaItem> filtered = Watchlist.filterItems(allItems, criteria, user.seenMediaIds());
+            List<MediaItem> filtered = Watchlist.filterItems(
+                    allItems, criteria, user.seenMediaIds(), scoreSourcePreference);
 
             SelectionMode mode = (criteria != null && criteria.excludeSeen())
                     ? new SelectionMode.NotSeen(user.seenMediaIds())
@@ -88,7 +114,7 @@ public final class SelectRandomMediaUseCase {
                 watchlistRepository, subscriptionRepository, null, watchlistId);
 
         List<MediaItem> allItems = mediaItemRepository.findByIds(watchlist.mediaItemIds());
-        List<MediaItem> filtered = Watchlist.filterItems(allItems, criteria, Set.of());
+        List<MediaItem> filtered = Watchlist.filterItems(allItems, criteria, Set.of(), scoreSourcePreference);
 
         SelectionMode mode = new SelectionMode.Random();
         MediaItem picked = roulette.spin(filtered, mode);

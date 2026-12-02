@@ -2,6 +2,8 @@ package com.imdbselector.infrastructure.adapter.in.http.dto;
 
 import com.imdbselector.domain.model.MediaItem;
 import com.imdbselector.domain.valueobject.Genre;
+import com.imdbselector.domain.valueobject.Rating;
+import com.imdbselector.domain.valueobject.ScoreSourcePreference;
 
 import java.math.BigDecimal;
 import java.util.List;
@@ -34,6 +36,12 @@ public record MediaItemResponse(
         List<String> genres
 ) {
     public static MediaItemResponse from(MediaItem item) {
+        return from(item, ScoreSourcePreference.OMDB);
+    }
+
+    public static MediaItemResponse from(MediaItem item, ScoreSourcePreference preference) {
+        ScoreSourcePreference effectivePreference = preference == null ? ScoreSourcePreference.OMDB : preference;
+        Rating effectiveRating = item.rating(effectivePreference);
         return new MediaItemResponse(
                 item.id().value(),
                 item.imdbId() == null ? null : item.imdbId().value(),
@@ -42,9 +50,9 @@ public record MediaItemResponse(
                 item.originalTitle(),
                 item.director(),
                 item.releaseYear() == null ? null : item.releaseYear().value(),
-                item.rating() == null ? null : item.rating().value(),
+                effectiveRating == null ? null : effectiveRating.value(),
                 item.runtimeMinutes(),
-                item.numVotes(),
+                item.numVotes(effectivePreference),
                 item.imdbRating() == null ? null : item.imdbRating().value(),
                 item.imdbVotes(),
                 item.tmdbRating() == null ? null : item.tmdbRating().value(),
