@@ -89,7 +89,24 @@ export function BrandHeader({ compact = false, clapper = false }: BrandHeaderPro
             compact ? 'text-[26px] sm:text-[32px]' : 'text-[26px]'
           }`}
         >
-          And... Rolling!
+          And... Rolling
+          <span className="sr-only">!</span>
+          <svg
+            aria-hidden="true"
+            viewBox="0 0 8 24"
+            className="ml-[0.06em] inline-block h-[0.76em] w-auto align-baseline overflow-visible [filter:drop-shadow(0_0_2px_#7CFF5C)_drop-shadow(0_0_7px_#39FF14)_drop-shadow(0_0_16px_rgba(57,255,20,0.85))]"
+          >
+            <line
+              x1="4"
+              y1="1"
+              x2="4"
+              y2="17.8"
+              stroke="#DCFFD0"
+              strokeWidth="1.65"
+              strokeLinecap="round"
+            />
+            <circle cx="4" cy="22.4" r="1.15" fill="#DCFFD0" />
+          </svg>
         </h1>
         <p className="text-xs font-semibold neon-tube-pink">
           {t('app.tagline')}
