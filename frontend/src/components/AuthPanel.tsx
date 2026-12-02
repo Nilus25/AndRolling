@@ -152,7 +152,7 @@ export function AuthPanel({
                 <span>Enter as Guest</span>
               </button>
               <p className="text-center text-[11px] text-purple-200/70">
-                Browse official watchlists &amp; spin the reel without an account
+                Browse official watchlists and spin the reel without an account
               </p>
             </div>
           )}
@@ -160,7 +160,7 @@ export function AuthPanel({
       </div>
 
       <p className="relative z-10 mt-4 max-w-md text-center text-xs leading-relaxed text-purple-200/75">
-        Movie &amp; TV watchlist picker &mdash; spin curated lists in Guest Mode or{' '}
+        Spin curated lists in Guest Mode or{' '}
         <a
           href="/how-to-export-imdb-watchlist"
           className="font-semibold text-[#00E5FF] underline decoration-[#00E5FF]/50 underline-offset-2 transition hover:text-[#FFE600] hover:decoration-[#FFE600]"

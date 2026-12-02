@@ -56,7 +56,7 @@ describe('Guest Mode & Public Watchlists UI', () => {
     expect(screen.getByRole('button', { name: 'Create & Enter' })).toBeInTheDocument();
     const guestBtn = screen.getByRole('button', { name: /Enter as Guest/i });
     expect(
-      screen.getByText('Browse official watchlists & spin the reel without an account'),
+      screen.getByText('Browse official watchlists and spin the reel without an account'),
     ).toBeInTheDocument();
 
     fireEvent.click(guestBtn);

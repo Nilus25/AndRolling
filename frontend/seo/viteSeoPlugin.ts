@@ -81,7 +81,7 @@ export function getRouteSeoConfig(filename: string, siteUrl: string): SeoRouteCo
       ogType: 'article',
       title: 'How to Export Your IMDb Watchlist (CSV) & Pick a Movie | And... Rolling!',
       description:
-        'Step-by-step guide to exporting your IMDb watchlist as a CSV file and spinning it in And... Rolling! (AndRolling) — the movie & TV watchlist picker.',
+        'Step-by-step guide to exporting your IMDb watchlist as a CSV file and spinning it in And... Rolling! (AndRolling), the movie and TV watchlist picker.',
       jsonLd: [
         {
           '@context': 'https://schema.org',
@@ -142,7 +142,7 @@ export function getRouteSeoConfig(filename: string, siteUrl: string): SeoRouteCo
     path: '/',
     canonicalUrl,
     ogType: 'website',
-    title: 'And... Rolling! (AndRolling) — Movie & TV Watchlist Picker',
+    title: 'And... Rolling! (AndRolling) | Movie and TV Watchlist Picker',
     description:
       'Stop scrolling your watchlist. Try curated lists in Guest Mode or import your IMDb CSV, filter by mood, rating, or runtime, and spin the 35mm reel with And... Rolling!.',
     jsonLd: [
