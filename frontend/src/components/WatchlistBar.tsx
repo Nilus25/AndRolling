@@ -165,7 +165,7 @@ export function WatchlistBar({
               className="inline-flex items-center gap-1 rounded border border-[#FF5CA8]/50 bg-[#FF1E8A]/10 px-2 py-0.5 text-[11px] font-bold text-[#FF8DC7] transition hover:border-[#FF1E8A] hover:text-white"
             >
               <Users className="h-3 w-3" aria-hidden="true" />
-              <span>{panelMode === 'subscribe' ? 'Close' : 'Follow'}</span>
+              <span>{panelMode === 'subscribe' ? t('common.close') : t('watchlist.follow')}</span>
             </button>
             <button
               type="button"
@@ -178,7 +178,7 @@ export function WatchlistBar({
               ) : (
                 <Plus className="h-3 w-3" aria-hidden="true" />
               )}
-              <span>{panelMode === 'import' ? 'Cancel' : 'Import'}</span>
+              <span>{panelMode === 'import' ? t('common.cancel') : t('watchlist.importShort')}</span>
             </button>
           </div>
         )}
@@ -375,7 +375,13 @@ export function WatchlistBar({
                   {vis === 'PRIVATE' && <Lock className="h-2.5 w-2.5" aria-hidden="true" />}
                   {vis === 'SHARED' && <Link2 className="h-2.5 w-2.5" aria-hidden="true" />}
                   {vis === 'PUBLIC' && <Globe className="h-2.5 w-2.5" aria-hidden="true" />}
-                  <span>{vis.toLowerCase()}</span>
+                    <span className="text-[#FF5CA8]">
+                      {vis === 'PRIVATE'
+                        ? t('watchlist.visPrivate')
+                        : vis === 'SHARED'
+                          ? t('watchlist.visShared')
+                          : t('watchlist.visPublic')}
+                    </span>
                 </button>
               );
             })}
@@ -389,7 +395,7 @@ export function WatchlistBar({
               className="inline-flex items-center gap-1 rounded border border-[#FF5CA8]/45 bg-[#FF1E8A]/15 px-2 py-0.5 font-mono text-[11px] font-bold text-[#FF8DC7] hover:bg-[#FF1E8A]/25"
             >
               <Copy className="h-2.5 w-2.5" aria-hidden="true" />
-              <span>{copied ? 'Copied!' : selected.shareCode}</span>
+              <span>{copied ? t('watchlist.copied') : selected.shareCode}</span>
             </button>
           )}
         </div>

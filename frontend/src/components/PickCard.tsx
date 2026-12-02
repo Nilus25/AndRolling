@@ -148,9 +148,9 @@ export function PickCard({
             <div className="flex items-center justify-between border-b border-[#FFE600]/30 pb-2 font-mono text-[10px] font-bold uppercase tracking-widest text-[#FFE600]/65">
               <span className="inline-flex items-center gap-1.5 text-[#FFE600]">
                 <Ticket className="h-3.5 w-3.5" aria-hidden="true" />
-                ADMIT ONE &middot; NOW SHOWING
+                {t('pick.admitOneNowShowing')}
               </span>
-              <span>SCREEN 01 &middot; {picked.imdbId ?? picked.id.slice(0, 8).toUpperCase()}</span>
+              <span>{t('pick.screenLabel', { id: picked.imdbId ?? picked.id.slice(0, 8).toUpperCase() })}</span>
             </div>
 
             <div className="flex items-start justify-between gap-3">
@@ -257,9 +257,9 @@ export function PickCard({
           <div className="flex items-center justify-between font-mono text-[10px] font-bold uppercase tracking-widest text-purple-300/80">
             <span className="inline-flex items-center gap-1.5">
               <History className="h-3 w-3 text-[#FF5CA8]" aria-hidden="true" />
-              <span>Marquee &middot; Last Spins</span>
+              <span>{t('pick.marqueeLastSpins')}</span>
             </span>
-            <span className="text-[#39FF14]">{spinHistory.length} ON BOARD</span>
+            <span className="text-[#39FF14]">{t('pick.onBoard', { count: spinHistory.length })}</span>
           </div>
           <div className="flex flex-wrap gap-1.5">
             {spinHistory.map((entry, idx) => {
@@ -276,7 +276,7 @@ export function PickCard({
                   }`}
                 >
                   <span className="font-mono text-[10px] opacity-80">
-                    SLOT {String(idx + 1).padStart(2, '0')}
+                    {t('pick.slotLabel', { num: String(idx + 1).padStart(2, '0') })}
                   </span>
                   <span className="truncate">{item.title}</span>
                 </button>
