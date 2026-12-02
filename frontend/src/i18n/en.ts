@@ -2,7 +2,7 @@ import type { TranslationKey } from './types';
 
 export const EN_TRANSLATIONS: Record<TranslationKey, string> = {
   'app.title': 'And... Rolling!',
-  'app.tagline': 'Your IMDb watchlist, spun on 35mm.',
+  'app.tagline': 'Spin your watchlist. Watch something already.',
   'app.footer.guestLead': 'Spin our official watchlists and public lists from other users in Guest Mode or',
   'app.footer.guideLink': 'How to export your IMDb watchlist',
   'lang.switchLabel': 'Language',
