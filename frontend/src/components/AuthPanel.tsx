@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { Lock, LogIn, Ticket, UserPlus } from 'lucide-react';
+import { useI18n, withLangParam } from '../i18n';
 import { MIN_PASSWORD_LENGTH } from '../utils/constants';
 import { BrandHeader } from './ui/BrandHeader';
 import { ErrorBanner } from './ui/ErrorBanner';
@@ -21,6 +22,7 @@ export function AuthPanel({
   initialMode,
   error,
 }: AuthPanelProps) {
+  const { locale, t } = useI18n();
   const [mode, setMode] = useState<'login' | 'register'>(initialMode ?? 'login');
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
@@ -162,10 +164,10 @@ export function AuthPanel({
       <p className="relative z-10 mt-4 max-w-md text-center text-xs leading-relaxed text-purple-200/75">
         Spin curated lists in Guest Mode or{' '}
         <a
-          href="/how-to-export-imdb-watchlist"
+          href={withLangParam('/how-to-export-imdb-watchlist', locale)}
           className="font-semibold text-[#00E5FF] underline decoration-[#00E5FF]/50 underline-offset-2 transition hover:text-[#FFE600] hover:decoration-[#FFE600]"
         >
-          learn how to export your IMDb CSV &rarr;
+          {t('app.footer.guideLink')} &rarr;
         </a>
       </p>
     </div>

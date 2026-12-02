@@ -1,4 +1,6 @@
+import { useI18n } from '../../i18n';
 import { ClapperStripes } from './ClapperStripes';
+import { LocaleSwitcher } from './LocaleSwitcher';
 
 interface BrandHeaderProps {
   compact?: boolean;
@@ -50,6 +52,7 @@ function BrandMark() {
 }
 
 export function BrandHeader({ compact = false, clapper = false }: BrandHeaderProps) {
+  const { t } = useI18n();
   return (
     <header
       className={`relative flex items-center gap-3.5 border-b-2 border-[#D946EF]/50 bg-[#0D031F] ${
@@ -90,8 +93,11 @@ export function BrandHeader({ compact = false, clapper = false }: BrandHeaderPro
           And... Rolling!
         </h1>
         <p className="text-xs font-semibold neon-tube-pink">
-          Spin your watchlist. Watch something already.
+          {t('app.tagline')}
         </p>
+      </div>
+      <div className="relative z-10 ml-auto shrink-0">
+        <LocaleSwitcher compact />
       </div>
     </header>
   );

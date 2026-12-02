@@ -6,6 +6,7 @@ export interface SeoRouteConfig {
   ogType: 'website' | 'article';
   title: string;
   description: string;
+  alternates: { hreflang: 'en' | 'ca' | 'x-default'; href: string }[];
   jsonLd: Record<string, unknown>[];
 }
 
@@ -52,7 +53,9 @@ export function buildSitemapXml(siteUrl: string, noIndex: boolean): string {
 
   const urls = [
     { loc: `${siteUrl}/`, changefreq: 'weekly', priority: '1.0' },
+    { loc: `${siteUrl}/ca/`, changefreq: 'weekly', priority: '0.9' },
     { loc: `${siteUrl}/how-to-export-imdb-watchlist`, changefreq: 'monthly', priority: '0.8' },
+    { loc: `${siteUrl}/ca/how-to-export-imdb-watchlist`, changefreq: 'monthly', priority: '0.8' },
   ];
 
   const entries = urls
@@ -73,8 +76,39 @@ export function buildSitemapXml(siteUrl: string, noIndex: boolean): string {
 
 export function getRouteSeoConfig(filename: string, siteUrl: string): SeoRouteConfig {
   const normalizedPath = filename.replace(/\\/g, '/');
+  const isCatalan = normalizedPath.includes('/ca/');
+
   if (normalizedPath.includes('how-to-export-imdb-watchlist')) {
-    const canonicalUrl = `${siteUrl}/how-to-export-imdb-watchlist`;
+    const enUrl = `${siteUrl}/how-to-export-imdb-watchlist`;
+    const caUrl = `${siteUrl}/ca/how-to-export-imdb-watchlist`;
+    const alternates: SeoRouteConfig['alternates'] = [
+      { hreflang: 'en', href: enUrl },
+      { hreflang: 'ca', href: caUrl },
+      { hreflang: 'x-default', href: enUrl },
+    ];
+    if (isCatalan) {
+      return {
+        path: '/ca/how-to-export-imdb-watchlist',
+        canonicalUrl: caUrl,
+        ogType: 'article',
+        title: "Com exportar la teva llista d'IMDb (CSV) i triar pel·lícula | And... Rolling!",
+        description:
+          "Guia pas a pas per exportar la teva llista d'IMDb com a fitxer CSV i fer-la girar a And... Rolling! (AndRolling), el selector de pel·lícules i sèries.",
+        alternates,
+        jsonLd: [
+          {
+            '@context': 'https://schema.org',
+            '@type': 'HowTo',
+            inLanguage: 'ca',
+            name: "Com exportar la teva llista d'IMDb com a fitxer CSV",
+            description:
+              "Exporta la teva llista d'IMDb a CSV en menys d'un minut i importa-la a And... Rolling! per filtrar i triar una pel·lícula a l'atzar.",
+            totalTime: 'PT2M',
+          },
+        ],
+      };
+    }
+    const canonicalUrl = enUrl;
     return {
       path: '/how-to-export-imdb-watchlist',
       canonicalUrl,
@@ -82,6 +116,7 @@ export function getRouteSeoConfig(filename: string, siteUrl: string): SeoRouteCo
       title: 'How to Export Your IMDb Watchlist (CSV) & Pick a Movie | And... Rolling!',
       description:
         'Step-by-step guide to exporting your IMDb watchlist as a CSV file and spinning it in And... Rolling! (AndRolling), the movie and TV watchlist picker.',
+      alternates,
       jsonLd: [
         {
           '@context': 'https://schema.org',
@@ -137,7 +172,28 @@ export function getRouteSeoConfig(filename: string, siteUrl: string): SeoRouteCo
     };
   }
 
-  const canonicalUrl = `${siteUrl}/`;
+  const enHome = `${siteUrl}/`;
+  const caHome = `${siteUrl}/ca/`;
+  const homeAlternates: SeoRouteConfig['alternates'] = [
+    { hreflang: 'en', href: enHome },
+    { hreflang: 'ca', href: caHome },
+    { hreflang: 'x-default', href: enHome },
+  ];
+
+  if (isCatalan) {
+    return {
+      path: '/ca/',
+      canonicalUrl: caHome,
+      ogType: 'website',
+      title: "And... Rolling! (AndRolling) | Selector de pel·lícules i sèries d'IMDb",
+      description:
+        "Deixa de fer scroll a la teva llista. Prova llistes seleccionades en mode convidat o importa el teu CSV d'IMDb, filtra per gènere, puntuació o durada i fes girar el rodet de 35mm amb And... Rolling!.",
+      alternates: homeAlternates,
+      jsonLd: [],
+    };
+  }
+
+  const canonicalUrl = enHome;
   return {
     path: '/',
     canonicalUrl,
@@ -145,6 +201,7 @@ export function getRouteSeoConfig(filename: string, siteUrl: string): SeoRouteCo
     title: 'And... Rolling! (AndRolling) | Movie and TV Watchlist Picker',
     description:
       'Stop scrolling your watchlist. Try curated lists in Guest Mode or import your IMDb CSV, filter by mood, rating, or runtime, and spin the 35mm reel with And... Rolling!.',
+    alternates: homeAlternates,
     jsonLd: [
       {
         '@context': 'https://schema.org',
@@ -173,6 +230,11 @@ export function buildSeoHeadTags(config: SeoRouteConfig, siteUrl: string, noInde
   const tags: HtmlTagDescriptor[] = [
     { tag: 'meta', attrs: { name: 'robots', content: robotsContent }, injectTo: 'head' },
     { tag: 'link', attrs: { rel: 'canonical', href: config.canonicalUrl }, injectTo: 'head' },
+    ...config.alternates.map((alt) => ({
+      tag: 'link' as const,
+      attrs: { rel: 'alternate', hreflang: alt.hreflang, href: alt.href },
+      injectTo: 'head' as const,
+    })),
     { tag: 'meta', attrs: { property: 'og:type', content: config.ogType }, injectTo: 'head' },
     { tag: 'meta', attrs: { property: 'og:site_name', content: 'And... Rolling!' }, injectTo: 'head' },
     { tag: 'meta', attrs: { property: 'og:title', content: config.title }, injectTo: 'head' },
