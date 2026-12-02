@@ -83,7 +83,7 @@ export function BrandHeader({ compact = false, clapper = false }: BrandHeaderPro
       </div>
       <div className="relative z-10">
         <h1
-          className={`font-marquee uppercase font-normal leading-none tracking-[0.08em] neon-tube-marquee ${
+          className={`font-marquee uppercase font-normal leading-none tracking-[0.08em] neon-tube-marquee underline decoration-[#39FF14]/65 underline-offset-4 ${
             compact ? 'text-[26px] sm:text-[32px]' : 'text-[26px]'
           }`}
         >
