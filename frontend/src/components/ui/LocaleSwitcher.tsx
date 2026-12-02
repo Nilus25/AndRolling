@@ -1,4 +1,6 @@
+import { useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
+import { ChevronUp } from 'lucide-react';
 import { useI18n } from '../../i18n';
 import type { Locale } from '../../i18n';
 
@@ -48,43 +50,82 @@ function EsteladaFlagIcon() {
   );
 }
 
-interface LocaleSwitcherProps {
-  compact?: boolean;
-}
-
-export function LocaleSwitcher({ compact = false }: LocaleSwitcherProps) {
+export function LocaleSwitcher() {
   const { locale, setLocale, t } = useI18n();
+  const [open, setOpen] = useState(false);
+  const containerRef = useRef<HTMLDivElement>(null);
 
-  const options: { code: Locale; label: string; icon: ReactNode }[] = [
-    { code: 'en', label: t('lang.en'), icon: <UkFlagIcon /> },
-    { code: 'ca', label: t('lang.ca'), icon: <EsteladaFlagIcon /> },
+  useEffect(() => {
+    if (!open) return;
+    const handleClickOutside = (e: MouseEvent) => {
+      if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
+        setOpen(false);
+      }
+    };
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setOpen(false);
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+      document.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [open]);
+
+  const options: { code: Locale; label: string; fullName: string; icon: ReactNode }[] = [
+    { code: 'en', label: t('lang.en'), fullName: 'English', icon: <UkFlagIcon /> },
+    { code: 'ca', label: t('lang.ca'), fullName: 'Català', icon: <EsteladaFlagIcon /> },
   ];
 
+  const current = options.find((o) => o.code === locale) ?? options[0];
+
   return (
-    <div
-      role="group"
-      aria-label={t('lang.switchLabel')}
-      className="inline-flex items-center rounded-md border border-[#00E5FF]/35 bg-[#090118]/80 p-0.5"
-    >
-      {options.map((opt) => {
-        const active = locale === opt.code;
-        return (
-          <button
-            key={opt.code}
-            type="button"
-            onClick={() => setLocale(opt.code)}
-            aria-pressed={active}
-            className={`inline-flex items-center gap-1.5 rounded px-2 py-1 text-xs font-medium transition-colors ${
-              active
-                ? 'bg-[#00E5FF]/20 text-[#00E5FF]'
-                : 'text-purple-200/75 hover:text-white'
-            } ${compact ? 'px-1.5 py-0.5' : ''}`}
-          >
-            {opt.icon}
-            <span>{opt.label}</span>
-          </button>
-        );
-      })}
+    <div ref={containerRef} className="relative inline-block">
+      {open && (
+        <div
+          role="menu"
+          aria-label={t('lang.switchLabel')}
+          className="absolute bottom-full right-0 z-50 mb-1.5 min-w-[132px] overflow-hidden rounded-md border border-[#00E5FF]/35 bg-[#0D0620] py-1 shadow-lg shadow-black/60"
+        >
+          {options.map((opt) => {
+            const active = opt.code === locale;
+            return (
+              <button
+                key={opt.code}
+                type="button"
+                role="menuitemradio"
+                aria-checked={active}
+                onClick={() => {
+                  setLocale(opt.code);
+                  setOpen(false);
+                }}
+                className={`flex w-full items-center gap-2 px-3 py-1.5 text-left text-xs font-medium transition-colors ${
+                  active
+                    ? 'bg-[#00E5FF]/15 text-[#00E5FF]'
+                    : 'text-purple-200/80 hover:bg-white/5 hover:text-white'
+                }`}
+              >
+                {opt.icon}
+                <span>{opt.fullName}</span>
+              </button>
+            );
+          })}
+        </div>
+      )}
+
+      <button
+        type="button"
+        onClick={() => setOpen((prev) => !prev)}
+        aria-haspopup="menu"
+        aria-expanded={open}
+        aria-label={t('lang.switchLabel')}
+        className="inline-flex items-center gap-1.5 rounded-md border border-purple-500/35 bg-[#0D0620]/90 px-2.5 py-1.5 text-xs font-medium text-purple-200/85 transition-colors hover:border-[#00E5FF]/50 hover:text-white"
+      >
+        {current.icon}
+        <span>{current.fullName}</span>
+        <ChevronUp className={`h-3.5 w-3.5 transition-transform ${open ? 'rotate-180' : ''}`} />
+      </button>
     </div>
   );
 }

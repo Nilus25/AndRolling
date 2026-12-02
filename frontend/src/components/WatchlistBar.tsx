@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
+import { useI18n } from '../i18n';
 import {
   ChevronDown,
   Copy,
@@ -56,6 +57,7 @@ export function WatchlistBar({
   onDeleteWatchlist,
   stats,
 }: WatchlistBarProps) {
+  const { t } = useI18n();
   const [panelMode, setPanelMode] = useState<'none' | 'import' | 'subscribe'>('none');
   const [newName, setNewName] = useState('');
   const [newFile, setNewFile] = useState<File | null>(null);
@@ -151,7 +153,7 @@ export function WatchlistBar({
       <div className="flex items-center justify-between gap-2 border-b border-[#FF1E8A]/35 pb-2">
         <div className="flex items-center gap-2 font-display text-sm font-bold text-[#FF5CA8]">
           <Ticket className="h-4 w-4" aria-hidden="true" />
-          <span>Box Office</span>
+          <span>{t('watchlist.title')}</span>
         </div>
 
         {!isGuest && (
@@ -419,9 +421,9 @@ export function WatchlistBar({
 
       {!isGuest && confirmingDelete && selected && (
         <ConfirmDialog
-          title={`Delete "${selected.name}"?`}
-          description="This permanently deletes the watchlist and removes follower access. Your seen history is preserved."
-          confirmLabel="Delete Watchlist"
+          title={t('watchlist.deleteConfirmTitle')}
+          description={t('watchlist.deleteConfirmBody', { name: selected.name })}
+          confirmLabel={t('watchlist.deleteConfirmAction')}
           busy={deleting}
           onConfirm={handleConfirmDelete}
           onCancel={() => setConfirmingDelete(false)}

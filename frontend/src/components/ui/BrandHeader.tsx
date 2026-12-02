@@ -1,6 +1,5 @@
 import { useI18n } from '../../i18n';
 import { ClapperStripes } from './ClapperStripes';
-import { LocaleSwitcher } from './LocaleSwitcher';
 
 interface BrandHeaderProps {
   compact?: boolean;
@@ -95,9 +94,6 @@ export function BrandHeader({ compact = false, clapper = false }: BrandHeaderPro
         <p className="text-xs font-semibold neon-tube-pink">
           {t('app.tagline')}
         </p>
-      </div>
-      <div className="relative z-10 ml-auto shrink-0">
-        <LocaleSwitcher compact />
       </div>
     </header>
   );

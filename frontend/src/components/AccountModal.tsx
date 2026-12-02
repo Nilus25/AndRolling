@@ -6,7 +6,9 @@ import { MIN_PASSWORD_LENGTH } from '../utils/constants';
 import { triggerBlobDownload } from '../utils/download';
 import { getErrorMessage } from '../utils/errors';
 import { QUERY_FLAVORS } from '../utils/query';
+import { useI18n } from '../i18n';
 import { ErrorBanner } from './ui/ErrorBanner';
+import { LocaleSwitcher } from './ui/LocaleSwitcher';
 import { Modal } from './ui/Modal';
 
 interface AccountModalProps {
@@ -28,6 +30,7 @@ export function AccountModal({
   onClose,
   apiClient = api,
 }: AccountModalProps) {
+  const { t } = useI18n();
   const [selectedFlavor, setSelectedFlavor] = useState<QueryFlavor>(queryFlavor);
   const [savingFlavor, setSavingFlavor] = useState(false);
   const [flavorError, setFlavorError] = useState<string | null>(null);
@@ -135,6 +138,13 @@ export function AccountModal({
       </div>
 
       <div className="mt-4 space-y-5 overflow-y-auto pr-1">
+        <section className="flex items-center justify-between gap-3 rounded-lg border border-purple-500/30 bg-[#090118]/75 p-4">
+          <span className="text-xs font-extrabold uppercase tracking-wider text-[#00E5FF]">
+            {t('account.languageSection')}
+          </span>
+          <LocaleSwitcher />
+        </section>
+
         <div className="space-y-2.5">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider text-[#00E5FF]">

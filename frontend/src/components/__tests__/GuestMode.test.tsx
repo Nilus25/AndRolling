@@ -53,10 +53,10 @@ describe('Guest Mode & Public Watchlists UI', () => {
       />,
     );
 
-    expect(screen.getByRole('button', { name: 'Create & Enter' })).toBeInTheDocument();
-    const guestBtn = screen.getByRole('button', { name: /Enter as Guest/i });
+    expect(screen.getByRole('button', { name: 'Create Account' })).toBeInTheDocument();
+    const guestBtn = screen.getByRole('button', { name: /Try Guest Mode/i });
     expect(
-      screen.getByText('Browse official watchlists and spin the reel without an account'),
+      screen.getByText('Explore a pre-loaded classic watchlist with no account required.'),
     ).toBeInTheDocument();
 
     fireEvent.click(guestBtn);
@@ -67,7 +67,7 @@ describe('Guest Mode & Public Watchlists UI', () => {
     const onOpenAuth = vi.fn();
     render(<GuestInfoPanel onOpenAuth={onOpenAuth} />);
 
-    expect(screen.getByText('Guest Pass')).toBeInTheDocument();
+    expect(screen.getByText('Guest Mode')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: /Create Account/i }));
     fireEvent.click(screen.getByRole('button', { name: /Sign In/i }));
 
