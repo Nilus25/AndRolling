@@ -2,6 +2,7 @@ package com.imdbselector.application.port.out;
 
 import com.imdbselector.domain.model.MediaItem;
 import com.imdbselector.domain.valueobject.ImdbId;
+import com.imdbselector.domain.valueobject.MediaType;
 
 import java.util.List;
 import java.util.Optional;
@@ -32,6 +33,10 @@ public interface MediaCatalogLookupPort {
     }
 
     LookupOutcome lookupByImdbId(ImdbId imdbId);
+
+    default LookupOutcome lookupByImdbId(ImdbId imdbId, MediaType preferredType) {
+        return lookupByImdbId(imdbId);
+    }
 
     List<MediaItem> discoverPage(String feedName, int page, int minVotes);
 
