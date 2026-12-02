@@ -41,3 +41,4 @@ catalog:
   omdbSyncIntervalMinutes: ${OMDB_SYNC_INTERVAL_MINUTES:60}
   syncMaxItems: ${CATALOG_SYNC_MAX_ITEMS:50000}
   discoveryMinVotes: ${CATALOG_DISCOVERY_MIN_VOTES:5}
+  scoreSource: ${CATALOG_SCORE_SOURCE:tmdb}

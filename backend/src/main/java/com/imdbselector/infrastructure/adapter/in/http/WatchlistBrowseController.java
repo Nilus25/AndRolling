@@ -8,6 +8,7 @@ import com.imdbselector.application.usecase.watchlist.ListPublicWatchlistsUseCas
 import com.imdbselector.application.usecase.watchlist.PagedWatchlistItems;
 import com.imdbselector.application.usecase.watchlist.WatchlistCsvExport;
 import com.imdbselector.domain.valueobject.FilterCriteria;
+import com.imdbselector.domain.valueobject.ScoreSourcePreference;
 import com.imdbselector.domain.valueobject.SortBy;
 import com.imdbselector.domain.valueobject.SortDirection;
 import com.imdbselector.domain.valueobject.UserId;
@@ -25,6 +26,7 @@ public final class WatchlistBrowseController {
     private final ExportWatchlistCsvUseCase exportWatchlistCsv;
     private final GetFilterMetadataUseCase getFilterMetadata;
     private final AuthRequestContext authContext;
+    private final ScoreSourcePreference scoreSourcePreference;
 
     public WatchlistBrowseController(
             ListAccessibleWatchlistsUseCase listAccessible,
@@ -34,12 +36,33 @@ public final class WatchlistBrowseController {
             GetFilterMetadataUseCase getFilterMetadata,
             AuthRequestContext authContext
     ) {
+        this(
+                listAccessible,
+                listPublic,
+                getWatchlistItems,
+                exportWatchlistCsv,
+                getFilterMetadata,
+                authContext,
+                ScoreSourcePreference.OMDB
+        );
+    }
+
+    public WatchlistBrowseController(
+            ListAccessibleWatchlistsUseCase listAccessible,
+            ListPublicWatchlistsUseCase listPublic,
+            GetWatchlistItemsUseCase getWatchlistItems,
+            ExportWatchlistCsvUseCase exportWatchlistCsv,
+            GetFilterMetadataUseCase getFilterMetadata,
+            AuthRequestContext authContext,
+            ScoreSourcePreference scoreSourcePreference
+    ) {
         this.listAccessible = Objects.requireNonNull(listAccessible);
         this.listPublic = Objects.requireNonNull(listPublic);
         this.getWatchlistItems = Objects.requireNonNull(getWatchlistItems);
         this.exportWatchlistCsv = Objects.requireNonNull(exportWatchlistCsv);
         this.getFilterMetadata = Objects.requireNonNull(getFilterMetadata);
         this.authContext = Objects.requireNonNull(authContext);
+        this.scoreSourcePreference = Objects.requireNonNull(scoreSourcePreference);
     }
 
     public void registerRoutes(Javalin app) {
@@ -76,7 +99,7 @@ public final class WatchlistBrowseController {
 
             PagedWatchlistItems result = getWatchlistItems.executePaged(
                     userId, watchlistId, criteria, sortBy, sortDir, page, size);
-            ctx.json(WatchlistDtos.PagedWatchlistItemsResponse.from(result));
+            ctx.json(WatchlistDtos.PagedWatchlistItemsResponse.from(result, scoreSourcePreference));
         });
 
         app.get("/api/watchlists/{watchlistId}/export", ctx -> {

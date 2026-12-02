@@ -3,6 +3,8 @@ package com.imdbselector.infrastructure.adapter.out.csv;
 import com.imdbselector.application.port.out.CsvWatchlistWriterPort;
 import com.imdbselector.domain.model.MediaItem;
 import com.imdbselector.domain.valueobject.Genre;
+import com.imdbselector.domain.valueobject.Rating;
+import com.imdbselector.domain.valueobject.ScoreSourcePreference;
 import com.opencsv.CSVWriter;
 
 import java.io.ByteArrayOutputStream;
@@ -39,13 +41,20 @@ public final class OpenCsvWatchlistWriter implements CsvWatchlistWriterPort {
     };
 
     private final Clock clock;
+    private final ScoreSourcePreference scoreSourcePreference;
 
     public OpenCsvWatchlistWriter(Clock clock) {
+        this(clock, ScoreSourcePreference.OMDB);
+    }
+
+    public OpenCsvWatchlistWriter(Clock clock, ScoreSourcePreference scoreSourcePreference) {
         this.clock = Objects.requireNonNull(clock, "clock must not be null");
+        this.scoreSourcePreference = Objects.requireNonNull(
+                scoreSourcePreference, "scoreSourcePreference must not be null");
     }
 
     public OpenCsvWatchlistWriter() {
-        this(Clock.systemUTC());
+        this(Clock.systemUTC(), ScoreSourcePreference.OMDB);
     }
 
     @Override
@@ -57,7 +66,7 @@ public final class OpenCsvWatchlistWriter implements CsvWatchlistWriterPort {
             writer.writeNext(HEADERS, false);
             for (int i = 0; i < items.size(); i++) {
                 MediaItem item = Objects.requireNonNull(items.get(i), "media item must not be null");
-                writer.writeNext(toRow(i, item, exportDate), false);
+                writer.writeNext(toRow(i, item, exportDate, scoreSourcePreference), false);
             }
             writer.flush();
         } catch (IOException e) {
@@ -66,18 +75,25 @@ public final class OpenCsvWatchlistWriter implements CsvWatchlistWriterPort {
         return output.toByteArray();
     }
 
-    private static String[] toRow(int index, MediaItem item, String exportDate) {
+    private static String[] toRow(
+            int index,
+            MediaItem item,
+            String exportDate,
+            ScoreSourcePreference scoreSourcePreference
+    ) {
         String imdbId = item.imdbId() != null ? item.imdbId().value() : "";
         String imdbUrl = item.imdbUrl() != null ? item.imdbUrl() : "";
         String originalTitle = item.originalTitle() != null ? item.originalTitle() : item.title();
-        String rating = item.rating() != null ? item.rating().value().toPlainString() : "";
+        Rating effectiveRating = item.rating(scoreSourcePreference);
+        String rating = effectiveRating != null ? effectiveRating.value().toPlainString() : "";
         String runtime = item.runtimeMinutes() != null ? String.valueOf(item.runtimeMinutes()) : "";
         String year = item.releaseYear() != null ? String.valueOf(item.releaseYear().value()) : "";
         String genres = item.genres().stream()
                 .map(Genre::label)
                 .sorted()
                 .collect(Collectors.joining(", "));
-        String numVotes = item.numVotes() != null ? String.valueOf(item.numVotes()) : "";
+        Integer effectiveVotes = item.numVotes(scoreSourcePreference);
+        String numVotes = effectiveVotes != null ? String.valueOf(effectiveVotes) : "";
 
         return new String[] {
                 String.valueOf(index + 1),

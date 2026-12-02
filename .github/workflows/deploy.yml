@@ -55,6 +55,7 @@ jobs:
           OMDB_SYNC_INTERVAL_MINUTES: ${{ vars.OMDB_SYNC_INTERVAL_MINUTES || '15' }}
           CATALOG_SYNC_MAX_ITEMS: ${{ vars.CATALOG_SYNC_MAX_ITEMS || '500000' }}
           CATALOG_DISCOVERY_MIN_VOTES: ${{ vars.CATALOG_DISCOVERY_MIN_VOTES || '0' }}
+          CATALOG_SCORE_SOURCE: ${{ vars.CATALOG_SCORE_SOURCE || 'tmdb' }}
           VITE_NOINDEX: ${{ vars.VITE_NOINDEX || 'false' }}
         run: |
           set -euo pipefail
@@ -82,6 +83,7 @@ jobs:
           OMDB_SYNC_INTERVAL_MINUTES=${OMDB_SYNC_INTERVAL_MINUTES}
           CATALOG_SYNC_MAX_ITEMS=${CATALOG_SYNC_MAX_ITEMS}
           CATALOG_DISCOVERY_MIN_VOTES=${CATALOG_DISCOVERY_MIN_VOTES}
+          CATALOG_SCORE_SOURCE=${CATALOG_SCORE_SOURCE}
           EOF
 
           ssh -i ~/.ssh/deploy_key "${VPS_USER}@${VPS_HOST}" bash -s <<EOF

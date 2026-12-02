@@ -1,5 +1,7 @@
 package com.imdbselector.infrastructure.config;
 
+import com.imdbselector.domain.valueobject.ScoreSourcePreference;
+
 import java.util.Map;
 
 public record CatalogSettings(
@@ -14,7 +16,8 @@ public record CatalogSettings(
         int syncIntervalMinutes,
         int omdbSyncIntervalMinutes,
         int syncMaxItems,
-        int discoveryMinVotes
+        int discoveryMinVotes,
+        ScoreSourcePreference scoreSource
 ) {
     public static CatalogSettings disabled() {
         return new CatalogSettings(
@@ -29,7 +32,8 @@ public record CatalogSettings(
                 60,
                 60,
                 50_000,
-                5
+                5,
+                ScoreSourcePreference.TMDB
         );
     }
 
@@ -49,7 +53,8 @@ public record CatalogSettings(
                 props.syncIntervalMinutes() > 0 ? props.syncIntervalMinutes() : 60,
                 props.omdbSyncIntervalMinutes() > 0 ? props.omdbSyncIntervalMinutes() : 60,
                 props.syncMaxItems() > 0 ? props.syncMaxItems() : 50_000,
-                props.discoveryMinVotes() >= 0 ? props.discoveryMinVotes() : 5
+                props.discoveryMinVotes() >= 0 ? props.discoveryMinVotes() : 5,
+                parseScoreSource(props.scoreSource(), ScoreSourcePreference.TMDB)
         );
     }
 
@@ -69,8 +74,16 @@ public record CatalogSettings(
                 parsePositiveInt(env.get("CATALOG_SYNC_INTERVAL_MINUTES"), 60),
                 parsePositiveInt(env.get("OMDB_SYNC_INTERVAL_MINUTES"), 60),
                 parsePositiveInt(env.get("CATALOG_SYNC_MAX_ITEMS"), 50_000),
-                parseNonNegativeInt(env.get("CATALOG_DISCOVERY_MIN_VOTES"), 5)
+                parseNonNegativeInt(env.get("CATALOG_DISCOVERY_MIN_VOTES"), 5),
+                parseScoreSource(env.get("CATALOG_SCORE_SOURCE"), ScoreSourcePreference.TMDB)
         );
+    }
+
+    private static ScoreSourcePreference parseScoreSource(String raw, ScoreSourcePreference fallback) {
+        if (raw == null || raw.isBlank()) {
+            return fallback;
+        }
+        return ScoreSourcePreference.fromString(raw);
     }
 
     private static String defaultIfBlank(String value, String fallback) {

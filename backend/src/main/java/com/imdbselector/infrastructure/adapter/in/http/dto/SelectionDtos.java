@@ -1,6 +1,7 @@
 package com.imdbselector.infrastructure.adapter.in.http.dto;
 
 import com.imdbselector.application.usecase.selection.SelectionResult;
+import com.imdbselector.domain.valueobject.ScoreSourcePreference;
 
 import java.math.BigDecimal;
 import java.util.List;
@@ -34,9 +35,15 @@ public final class SelectionDtos {
             List<MediaItemResponse> reelCandidates
     ) {
         public static SelectionResponse from(SelectionResult result) {
+            return from(result, ScoreSourcePreference.OMDB);
+        }
+
+        public static SelectionResponse from(SelectionResult result, ScoreSourcePreference preference) {
             return new SelectionResponse(
-                    MediaItemResponse.from(result.picked()),
-                    result.reelCandidates().stream().map(MediaItemResponse::from).toList()
+                    MediaItemResponse.from(result.picked(), preference),
+                    result.reelCandidates().stream()
+                            .map(item -> MediaItemResponse.from(item, preference))
+                            .toList()
             );
         }
     }

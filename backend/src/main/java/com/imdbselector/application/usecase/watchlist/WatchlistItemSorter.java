@@ -1,5 +1,6 @@
 package com.imdbselector.application.usecase.watchlist;
 
+import com.imdbselector.domain.valueobject.ScoreSourcePreference;
 import com.imdbselector.domain.valueobject.SortBy;
 import com.imdbselector.domain.valueobject.SortDirection;
 
@@ -16,12 +17,23 @@ final class WatchlistItemSorter {
             SortBy sortBy,
             SortDirection sortDirection
     ) {
+        return sort(views, sortBy, sortDirection, ScoreSourcePreference.OMDB);
+    }
+
+    static List<WatchlistItemView> sort(
+            List<WatchlistItemView> views,
+            SortBy sortBy,
+            SortDirection sortDirection,
+            ScoreSourcePreference scoreSourcePreference
+    ) {
         SortBy effectiveSort = sortBy == null ? SortBy.DEFAULT : sortBy;
         if (effectiveSort == SortBy.DEFAULT) {
             return views;
         }
         SortDirection effectiveDir = sortDirection == null ? defaultDirection(effectiveSort) : sortDirection;
-        Comparator<WatchlistItemView> comparator = buildComparator(effectiveSort, effectiveDir);
+        ScoreSourcePreference effectivePreference =
+                scoreSourcePreference == null ? ScoreSourcePreference.OMDB : scoreSourcePreference;
+        Comparator<WatchlistItemView> comparator = buildComparator(effectiveSort, effectiveDir, effectivePreference);
         return views.stream().sorted(comparator).toList();
     }
 
@@ -32,14 +44,18 @@ final class WatchlistItemSorter {
         };
     }
 
-    private static Comparator<WatchlistItemView> buildComparator(SortBy sortBy, SortDirection direction) {
+    private static Comparator<WatchlistItemView> buildComparator(
+            SortBy sortBy,
+            SortDirection direction,
+            ScoreSourcePreference preference
+    ) {
         Comparator<WatchlistItemView> tieBreaker = Comparator.comparing(
                 v -> v.item().title(), String.CASE_INSENSITIVE_ORDER);
 
         Comparator<WatchlistItemView> primary = switch (sortBy) {
             case DEFAULT -> (a, b) -> 0;
             case RATING -> Comparator.comparing(
-                    v -> v.item().rating() == null ? null : v.item().rating().value(),
+                    v -> v.item().rating(preference) == null ? null : v.item().rating(preference).value(),
                     nullsLastComparator(BigDecimal::compareTo, direction)
             );
             case YEAR -> Comparator.comparing(
@@ -51,7 +67,7 @@ final class WatchlistItemSorter {
                     nullsLastComparator(Integer::compareTo, direction)
             );
             case VOTES -> Comparator.comparing(
-                    v -> v.item().numVotes(),
+                    v -> v.item().numVotes(preference),
                     nullsLastComparator(Integer::compareTo, direction)
             );
             case TITLE -> direction == SortDirection.ASC

@@ -47,6 +47,7 @@ import com.imdbselector.application.usecase.watchlist.SubscribeWatchlistUseCase;
 import com.imdbselector.application.usecase.watchlist.UnsubscribeWatchlistUseCase;
 import com.imdbselector.application.usecase.watchlist.UpdateWatchlistUseCase;
 import com.imdbselector.domain.model.CinemaRoulette;
+import com.imdbselector.domain.valueobject.ScoreSourcePreference;
 import com.imdbselector.infrastructure.adapter.in.http.AdminController;
 import com.imdbselector.infrastructure.adapter.in.http.AuthController;
 import com.imdbselector.infrastructure.adapter.in.http.AuthRequestContext;
@@ -179,7 +180,7 @@ public final class AppAssembler implements AutoCloseable {
         JooqWatchlistSubscriptionRepository subscriptionRepo = new JooqWatchlistSubscriptionRepository(dsl, clock);
         JooqTelemetryRepository telemetryRepo = new JooqTelemetryRepository(dsl);
         OpenCsvWatchlistParser csvParser = new OpenCsvWatchlistParser();
-        OpenCsvWatchlistWriter csvWriter = new OpenCsvWatchlistWriter(clock);
+        OpenCsvWatchlistWriter csvWriter = new OpenCsvWatchlistWriter(clock, catalogSettings.scoreSource());
         ClasspathOfficialCatalogSource officialCatalogSource = new ClasspathOfficialCatalogSource();
 
         ObjectMapper httpJsonMapper = new ObjectMapper();
@@ -217,7 +218,7 @@ public final class AppAssembler implements AutoCloseable {
         JwtTokenAdapter tokenPort = new JwtTokenAdapter(settings.jwtSecret(), clock, Duration.ofDays(14));
         CinemaRoulette roulette = new CinemaRoulette();
         GetWatchlistItemsUseCase getWatchlistItems = new GetWatchlistItemsUseCase(
-                watchlistRepo, subscriptionRepo, mediaRepo, userRepo);
+                watchlistRepo, subscriptionRepo, mediaRepo, userRepo, catalogSettings.scoreSource());
         DeleteUserUseCase deleteUserUseCase = new DeleteUserUseCase(
                 userRepo, watchlistRepo, subscriptionRepo, txManager);
         SeedOfficialWatchlistsUseCase seedOfficialWatchlistsUseCase = new SeedOfficialWatchlistsUseCase(
@@ -256,7 +257,16 @@ public final class AppAssembler implements AutoCloseable {
                 new GetFilterMetadataUseCase(mediaRepo),
                 new SubscribeWatchlistUseCase(watchlistRepo, subscriptionRepo),
                 new UnsubscribeWatchlistUseCase(subscriptionRepo),
-                new SelectRandomMediaUseCase(watchlistRepo, subscriptionRepo, mediaRepo, userRepo, txManager, roulette, clock),
+                new SelectRandomMediaUseCase(
+                        watchlistRepo,
+                        subscriptionRepo,
+                        mediaRepo,
+                        userRepo,
+                        txManager,
+                        roulette,
+                        clock,
+                        catalogSettings.scoreSource()
+                ),
                 seedOfficialWatchlistsUseCase,
                 syncMediaCatalogUseCase,
                 new GetAdminOverviewUseCase(userRepo, watchlistRepo, mediaRepo),
@@ -275,7 +285,8 @@ public final class AppAssembler implements AutoCloseable {
                 new RecordTelemetryEventUseCase(telemetryRepo, clock),
                 new RecordWebVitalUseCase(telemetryRepo, clock),
                 new GetTelemetrySummaryUseCase(userRepo, telemetryRepo, clock),
-                new PruneTelemetryUseCase(telemetryRepo, clock)
+                new PruneTelemetryUseCase(telemetryRepo, clock),
+                catalogSettings.scoreSource()
         );
     }
 
@@ -389,9 +400,14 @@ public final class AppAssembler implements AutoCloseable {
                 useCases.getWatchlistItems(),
                 useCases.exportWatchlistCsv(),
                 useCases.getFilterMetadata(),
-                authContext
+                authContext,
+                useCases.scoreSource()
         ).registerRoutes(app);
-        new SelectionController(useCases.selectRandomMedia(), authContext).registerRoutes(app);
+        new SelectionController(
+                useCases.selectRandomMedia(),
+                authContext,
+                useCases.scoreSource()
+        ).registerRoutes(app);
         new TelemetryController(useCases.recordTelemetryEvent(), useCases.recordWebVital()).registerRoutes(app);
         new AdminController(
                 useCases.getAdminOverview(),
@@ -470,7 +486,8 @@ public final class AppAssembler implements AutoCloseable {
             RecordTelemetryEventUseCase recordTelemetryEvent,
             RecordWebVitalUseCase recordWebVital,
             GetTelemetrySummaryUseCase getTelemetrySummary,
-            PruneTelemetryUseCase pruneTelemetry
+            PruneTelemetryUseCase pruneTelemetry,
+            ScoreSourcePreference scoreSource
     ) {
     }
 }
