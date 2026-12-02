@@ -211,7 +211,7 @@ export function FilterPanel({
             <input
               type="text"
               aria-label="Filter keywords"
-              placeholder="Keywords (title, original title, or director, comma-separated)..."
+              placeholder={t('filter.searchPlaceholder')}
               value={filter.keywords}
               onChange={(e) => onChange({ ...filter, keywords: e.target.value })}
               className="w-full rounded border-2 border-purple-500/50 bg-[#14062B] pl-9 pr-3 py-2 text-xs font-semibold text-[#39FF14] placeholder-purple-300/40 focus:border-[#39FF14] focus:outline-none"

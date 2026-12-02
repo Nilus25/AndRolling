@@ -240,7 +240,7 @@ export function WatchlistBrowser({
           aria-label="Quick search watchlist titles and directors"
           value={quickSearch}
           onChange={(e) => onQuickSearchChange(e.target.value)}
-          placeholder="Search all pages (title, original title, director)..."
+          placeholder={t('browser.searchPlaceholder')}
           className="w-full rounded border border-[#FF7A00]/60 bg-[#090118] pl-8 pr-7 py-1.5 text-xs font-semibold text-white placeholder-orange-200/40 focus:border-[#FF9E44] focus:outline-none"
         />
         {quickSearch && (

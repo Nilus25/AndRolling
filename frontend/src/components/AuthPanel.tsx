@@ -57,7 +57,7 @@ export function AuthPanel({
         <div className="neon-carpet" />
       </div>
       <div className="relative z-10 mb-3 rounded border border-[#FF1E56]/80 bg-[#1F0622]/90 px-3 py-1 font-mono text-[10px] font-black uppercase tracking-[0.25em] text-[#FF7A91] shadow-[0_0_18px_rgba(255,0,60,0.55)]">
-        NEON LOBBY &middot; ADMIT ONE
+        {t('auth.lobbyBadge')}
       </div>
       <div className="neo-panel-purple relative z-10 w-full max-w-md overflow-hidden">
         <BrandHeader />
