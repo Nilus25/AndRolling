@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Check, Clapperboard, Eye, LogOut, Popcorn, Settings, Sparkles } from 'lucide-react';
+import { useI18n } from '../i18n';
 import type { MediaItemResponse } from '../types/api';
 import { sanitizeExternalUrl } from '../utils/formatters';
 
@@ -31,6 +32,7 @@ export function ProfileBar({
   onDismissPrompt,
   stats,
 }: ProfileBarProps) {
+  const { t, translateGenre, formatNumber } = useI18n();
   const progressPct =
     stats.watchlistTotal > 0 ? Math.round((stats.seenInWatchlist / stats.watchlistTotal) * 100) : 0;
   const promptHref = sanitizeExternalUrl(lastGeneratedPrompt?.imdbUrl);
@@ -75,8 +77,8 @@ export function ProfileBar({
             <button
               type="button"
               onClick={onOpenAccount}
-              title="Settings"
-              aria-label="Settings"
+              title={t('profile.settings')}
+              aria-label={t('profile.settings')}
               className="inline-flex items-center justify-center rounded border border-[#39FF14]/50 bg-[#090118] p-1 text-green-200 transition hover:border-[#00E5FF] hover:text-[#00E5FF]"
             >
               <Settings className="h-3.5 w-3.5" aria-hidden="true" />
@@ -84,11 +86,11 @@ export function ProfileBar({
             <button
               type="button"
               onClick={onLogout}
-              title="Sign out"
+              title={t('profile.signOut')}
               className="inline-flex items-center gap-1 rounded border border-[#39FF14]/50 bg-[#090118] px-2 py-0.5 text-[11px] font-bold text-green-200 transition hover:border-[#FF2E54] hover:text-[#FF2E54]"
             >
               <LogOut className="h-3 w-3" aria-hidden="true" />
-              <span>Logout</span>
+              <span>{t('profile.signOut')}</span>
             </button>
           </div>
         </div>
@@ -97,12 +99,12 @@ export function ProfileBar({
           <div className="grid grid-cols-2 gap-2">
             <div className="rounded border border-[#39FF14]/35 bg-[#090118]/80 p-2">
               <p className="text-[10px] uppercase tracking-wider text-green-300/70">Total Seen</p>
-              <p className="font-display text-lg font-extrabold text-[#39FF14]">{stats.totalSeen}</p>
+              <p className="font-display text-lg font-extrabold text-[#39FF14]">{formatNumber(stats.totalSeen)}</p>
             </div>
             <div className="rounded border border-[#39FF14]/35 bg-[#090118]/80 p-2">
               <p className="text-[10px] uppercase tracking-wider text-green-300/70">Top Genre</p>
               <p className="truncate font-display text-sm font-bold text-white pt-0.5">
-                {stats.topGenre ?? '—'}
+                {stats.topGenre ? translateGenre(stats.topGenre) : '—'}
               </p>
             </div>
           </div>

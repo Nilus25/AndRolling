@@ -78,7 +78,7 @@ export function FilterPanel({
             className="inline-flex items-center gap-2 rounded border-2 border-purple-400 bg-[#090118] px-3.5 py-1.5 text-xs font-bold text-purple-200 transition hover:border-[#39FF14] hover:text-[#39FF14]"
           >
             <SlidersHorizontal className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>Filters</span>
+            <span>{t('filter.title')}</span>
             {activeCount > 0 && (
               <span className="rounded bg-[#39FF14] px-1.5 text-[11px] font-extrabold text-[#090118]">
                 {activeCount}
@@ -103,7 +103,7 @@ export function FilterPanel({
               }`}
             >
               <EyeOff className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>{filter.excludeSeen ? 'Unseen Only' : 'Include Seen'}</span>
+              <span>{t('filter.unseenOnly')}</span>
             </button>
           )}
         </div>
@@ -115,7 +115,7 @@ export function FilterPanel({
             className="relative z-10 inline-flex items-center gap-1 rounded border-2 border-[#FF2E54]/60 bg-[#FF2E54]/10 px-2.5 py-1.5 text-xs font-bold text-[#FF6B8A] hover:bg-[#FF2E54] hover:text-white"
           >
             <RotateCcw className="h-3 w-3" aria-hidden="true" />
-            <span>Reset Filters</span>
+            <span>{t('filter.reset')}</span>
           </button>
         )}
       </div>

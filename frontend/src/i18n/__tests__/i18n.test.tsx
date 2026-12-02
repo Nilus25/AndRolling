@@ -49,7 +49,8 @@ describe('i18n core', () => {
     expect(screen.getByTestId('locale')).toHaveTextContent('en');
     expect(screen.getByTestId('genre')).toHaveTextContent('Sci-Fi');
 
-    fireEvent.click(screen.getByRole('button', { name: 'CA' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Language' }));
+    fireEvent.click(screen.getByRole('menuitemradio', { name: 'Català' }));
 
     expect(screen.getByTestId('locale')).toHaveTextContent('ca');
     expect(document.documentElement.lang).toBe('ca');

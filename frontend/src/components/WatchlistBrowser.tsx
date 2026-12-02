@@ -10,6 +10,7 @@ import {
   Search,
   X,
 } from 'lucide-react';
+import { useI18n } from '../i18n';
 import type { SortBy, SortDirection, WatchlistItemResponse } from '../types/api';
 import {
   PREFETCH_THRESHOLD,
@@ -66,6 +67,7 @@ export function WatchlistBrowser({
   onLoadMore,
   onToggleSeen,
 }: WatchlistBrowserProps) {
+  const { t } = useI18n();
   const [sortMenuOpen, setSortMenuOpen] = useState(false);
   const [atBottom, setAtBottom] = useState(false);
   const menuRef = useRef<HTMLDivElement | null>(null);
@@ -139,7 +141,7 @@ export function WatchlistBrowser({
       <div className="flex items-center justify-between gap-2 border-b-2 border-[#FF7A00]/40 pb-2.5">
         <div className="flex items-center gap-2 font-display text-sm font-bold text-[#FF9E44]">
           <ListVideo className="h-4 w-4 shrink-0" aria-hidden="true" />
-          <span>Cinematheque</span>
+          <span>{t('browser.title')}</span>
           <span
             title={`Loaded ${items.length} of ${totalItems}`}
             className="rounded bg-[#FF7A00] px-2 py-0.5 text-xs font-extrabold text-[#090118]"
@@ -178,7 +180,7 @@ export function WatchlistBrowser({
                   : 'border-[#FF7A00]/45 bg-[#090118] text-orange-200/85 hover:border-[#FF9E44] hover:text-[#FF9E44]'
               }`}
             >
-              <span>Sort</span>
+              <span>{t('browser.sortLabel')}</span>
               <ChevronDown className="h-3 w-3 shrink-0" aria-hidden="true" />
             </button>
 
@@ -337,7 +339,7 @@ export function WatchlistBrowser({
             className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded border border-[#FF7A00]/45 bg-[#090118] px-2.5 py-1 text-[11px] font-bold text-orange-200/85 transition hover:border-[#FF9E44] hover:text-[#FF9E44] disabled:opacity-40 disabled:cursor-not-allowed"
           >
             <Download className="h-3 w-3 shrink-0" aria-hidden="true" />
-            <span>Export CSV</span>
+            <span>{t('browser.exportCsv')}</span>
           </button>
         </div>
       )}

@@ -10,6 +10,7 @@ import { WatchlistBar } from './components/WatchlistBar';
 import { WatchlistBrowser } from './components/WatchlistBrowser';
 import { BrandHeader } from './components/ui/BrandHeader';
 import { ErrorBanner } from './components/ui/ErrorBanner';
+import { LocaleSwitcher } from './components/ui/LocaleSwitcher';
 import { useAuth } from './hooks/useAuth';
 import { useRoulette } from './hooks/useRoulette';
 import { useWatchlistItems } from './hooks/useWatchlistItems';
@@ -503,6 +504,9 @@ export function App() {
           />
         )}
       </Suspense>
+      <div className="mx-auto flex max-w-[1680px] justify-end px-4 pt-2 sm:px-6 lg:px-8">
+        <LocaleSwitcher />
+      </div>
     </div>
   );
 }
