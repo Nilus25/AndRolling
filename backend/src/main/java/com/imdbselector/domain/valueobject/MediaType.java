@@ -20,6 +20,10 @@ public enum MediaType {
         return label;
     }
 
+    public boolean isEpisodic() {
+        return this == TV_SERIES || this == TV_MINI_SERIES;
+    }
+
     public static Optional<MediaType> tryFromLabel(String raw) {
         if (raw == null || raw.isBlank()) {
             return Optional.empty();

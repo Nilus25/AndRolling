@@ -23,6 +23,7 @@ public final class UserDtos {
             UUID lastGeneratedMediaId,
             Instant lastGeneratedAt,
             int seenCount,
+            int inProgressCount,
             String queryFlavor
     ) {
         public static UserResponse from(User user) {
@@ -33,6 +34,7 @@ public final class UserDtos {
                     user.lastGeneratedMediaId() == null ? null : user.lastGeneratedMediaId().value(),
                     user.lastGeneratedAt(),
                     user.seenMediaIds().size(),
+                    user.inProgressMediaIds().size(),
                     user.queryFlavor().name()
             );
         }
@@ -44,7 +46,8 @@ public final class UserDtos {
             String role,
             String queryFlavor,
             MediaItemResponse unseenLastGeneratedPrompt,
-            List<MediaItemResponse> seenItems
+            List<MediaItemResponse> seenItems,
+            List<MediaItemResponse> inProgressItems
     ) {
         public static UserDetailsResponse from(UserDetails details) {
             return new UserDetailsResponse(
@@ -53,7 +56,8 @@ public final class UserDtos {
                     details.user().role().name(),
                     details.user().queryFlavor().name(),
                     details.unseenLastGeneratedPrompt().map(MediaItemResponse::from).orElse(null),
-                    details.seenItems().stream().map(MediaItemResponse::from).toList()
+                    details.seenItems().stream().map(MediaItemResponse::from).toList(),
+                    details.inProgressItems().stream().map(MediaItemResponse::from).toList()
             );
         }
     }
@@ -65,6 +69,7 @@ public final class UserDtos {
             UUID lastGeneratedMediaId,
             Instant lastGeneratedAt,
             List<MediaItemResponse> seenMovies,
+            List<MediaItemResponse> inProgressItems,
             List<OwnedWatchlistExportResponse> ownedWatchlists,
             List<SubscribedWatchlistSummaryResponse> subscriptions
     ) {
@@ -77,6 +82,7 @@ public final class UserDtos {
                     user.lastGeneratedMediaId() == null ? null : user.lastGeneratedMediaId().value(),
                     user.lastGeneratedAt(),
                     data.seenMovies().stream().map(MediaItemResponse::from).toList(),
+                    data.inProgressItems().stream().map(MediaItemResponse::from).toList(),
                     data.ownedWatchlists().stream().map(OwnedWatchlistExportResponse::from).toList(),
                     data.subscriptions().stream().map(SubscribedWatchlistSummaryResponse::from).toList()
             );

@@ -55,6 +55,7 @@ public final class ExportUserDataUseCase {
         Map<UserId, String> ownerNames = WatchlistAccess.ownerNamesMap(userRepository, subscribed);
 
         Set<MediaId> allMediaIds = new LinkedHashSet<>(user.seenMediaIds());
+        allMediaIds.addAll(user.inProgressMediaIds());
         for (Watchlist watchlist : owned) {
             allMediaIds.addAll(watchlist.mediaItemIds());
         }
@@ -63,6 +64,11 @@ public final class ExportUserDataUseCase {
                 .collect(Collectors.toMap(MediaItem::id, item -> item, (a, b) -> a));
 
         List<MediaItem> seenMovies = user.seenMediaIds().stream()
+                .map(mediaById::get)
+                .filter(Objects::nonNull)
+                .toList();
+
+        List<MediaItem> inProgressItems = user.inProgressMediaIds().stream()
                 .map(mediaById::get)
                 .filter(Objects::nonNull)
                 .toList();
@@ -88,6 +94,7 @@ public final class ExportUserDataUseCase {
                 clock.instant(),
                 user,
                 seenMovies,
+                inProgressItems,
                 ownedExports,
                 subscriptionSummaries
         );

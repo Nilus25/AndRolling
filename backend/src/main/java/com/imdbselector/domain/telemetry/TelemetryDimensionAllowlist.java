@@ -32,7 +32,7 @@ public final class TelemetryDimensionAllowlist {
             "rowBucket", Set.of("1-50", "51-250", "251-1000", "1000+"),
             "source", Set.of("basic", "query_constructor"),
             "unseenOnly", Set.of("true", "false"),
-            "action", Set.of("imdb_click", "mark_seen"),
+            "action", Set.of("imdb_click", "mark_seen", "start_progress", "clear_progress"),
             "surface", Set.of("pick_card", "cinematheque", "last_session")
     );
 

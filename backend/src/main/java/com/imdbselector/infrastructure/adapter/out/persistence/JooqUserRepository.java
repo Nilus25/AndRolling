@@ -4,6 +4,7 @@ import com.imdbselector.application.port.out.LegacyMigrationUserReader;
 import com.imdbselector.application.port.out.UserRepository;
 import com.imdbselector.domain.model.User;
 import com.imdbselector.domain.valueobject.MediaId;
+import com.imdbselector.domain.valueobject.ProgressStatus;
 import com.imdbselector.domain.valueobject.QueryFlavor;
 import com.imdbselector.domain.valueobject.UserId;
 import com.imdbselector.domain.valueobject.UserRole;
@@ -50,15 +51,27 @@ public final class JooqUserRepository implements UserRepository, LegacyMigration
     @Override
     public List<User> findAll() {
         Result<UsersRecord> rows = dsl.selectFrom(USERS).orderBy(USERS.NAME.asc()).fetch();
-        Map<UUID, Set<MediaId>> seenByUser = dsl.selectFrom(USER_SEEN_MEDIA)
+        Map<UUID, Set<MediaId>> seenByUser = new java.util.HashMap<>();
+        Map<UUID, Set<MediaId>> inProgressByUser = new java.util.HashMap<>();
+        dsl.select(USER_SEEN_MEDIA.USER_ID, USER_SEEN_MEDIA.MEDIA_ID, USER_SEEN_MEDIA.STATUS)
+                .from(USER_SEEN_MEDIA)
                 .fetch()
-                .stream()
-                .collect(Collectors.groupingBy(
-                        r -> r.get(USER_SEEN_MEDIA.USER_ID),
-                        Collectors.mapping(r -> new MediaId(r.get(USER_SEEN_MEDIA.MEDIA_ID)), Collectors.toSet())
-                ));
+                .forEach(r -> {
+                    UUID uid = r.get(USER_SEEN_MEDIA.USER_ID);
+                    MediaId mid = new MediaId(r.get(USER_SEEN_MEDIA.MEDIA_ID));
+                    String status = r.get(USER_SEEN_MEDIA.STATUS);
+                    if (ProgressStatus.IN_PROGRESS.name().equals(status)) {
+                        inProgressByUser.computeIfAbsent(uid, k -> new LinkedHashSet<>()).add(mid);
+                    } else {
+                        seenByUser.computeIfAbsent(uid, k -> new LinkedHashSet<>()).add(mid);
+                    }
+                });
 
-        return rows.map(r -> mapUser(r, seenByUser.getOrDefault(r.getId(), Set.of())));
+        return rows.map(r -> mapUser(
+                r,
+                seenByUser.getOrDefault(r.getId(), Set.of()),
+                inProgressByUser.getOrDefault(r.getId(), Set.of())
+        ));
     }
 
     @Override
@@ -75,7 +88,9 @@ public final class JooqUserRepository implements UserRepository, LegacyMigration
 
     @Override
     public List<AdminUserSummary> findAllAdminSummaries() {
-        Field<Integer> seenCountField = DSL.countDistinct(USER_SEEN_MEDIA.MEDIA_ID).as("seen_count");
+        Field<Integer> seenCountField = DSL.countDistinct(
+                DSL.when(USER_SEEN_MEDIA.STATUS.eq(ProgressStatus.SEEN.name()), USER_SEEN_MEDIA.MEDIA_ID)
+        ).as("seen_count");
         Field<Integer> watchlistCountField = DSL.countDistinct(WATCHLISTS.ID).as("watchlist_count");
         return dsl.select(
                         USERS.ID,
@@ -140,18 +155,26 @@ public final class JooqUserRepository implements UserRepository, LegacyMigration
         if (record == null) {
             return Optional.empty();
         }
-        Set<MediaId> seen = dsl.select(USER_SEEN_MEDIA.MEDIA_ID)
+        Set<MediaId> seen = new LinkedHashSet<>();
+        Set<MediaId> inProgress = new LinkedHashSet<>();
+        dsl.select(USER_SEEN_MEDIA.MEDIA_ID, USER_SEEN_MEDIA.STATUS)
                 .from(USER_SEEN_MEDIA)
                 .where(USER_SEEN_MEDIA.USER_ID.eq(record.getId()))
                 .orderBy(USER_SEEN_MEDIA.SEEN_AT.desc(), USER_SEEN_MEDIA.MEDIA_ID.asc())
-                .fetch(r -> new MediaId(r.value1()))
-                .stream()
-                .collect(Collectors.toCollection(LinkedHashSet::new));
+                .fetch()
+                .forEach(r -> {
+                    MediaId mediaId = new MediaId(r.value1());
+                    if (ProgressStatus.IN_PROGRESS.name().equals(r.value2())) {
+                        inProgress.add(mediaId);
+                    } else {
+                        seen.add(mediaId);
+                    }
+                });
 
-        return Optional.of(mapUser(record, seen));
+        return Optional.of(mapUser(record, seen, inProgress));
     }
 
-    private User mapUser(UsersRecord record, Set<MediaId> seen) {
+    private User mapUser(UsersRecord record, Set<MediaId> seen, Set<MediaId> inProgress) {
         UUID lastId = record.getLastGeneratedMediaId();
         OffsetDateTime lastAt = record.getLastGeneratedAt();
         Integer rawVersion = record.getTokenVersion();
@@ -160,6 +183,7 @@ public final class JooqUserRepository implements UserRepository, LegacyMigration
                 record.getName(),
                 record.getPasswordHash(),
                 seen,
+                inProgress,
                 lastId == null ? null : new MediaId(lastId),
                 lastAt == null ? null : lastAt.toInstant(),
                 record.getCreatedAt().toInstant(),
@@ -199,29 +223,44 @@ public final class JooqUserRepository implements UserRepository, LegacyMigration
                     .set(USERS.ROLE, user.role().name())
                     .execute();
 
-            Set<UUID> seenRawIds = user.seenMediaIds().stream()
-                    .map(MediaId::value)
-                    .collect(Collectors.toSet());
+            Set<UUID> allTrackedRawIds = new java.util.HashSet<>();
+            user.seenMediaIds().stream().map(MediaId::value).forEach(allTrackedRawIds::add);
+            user.inProgressMediaIds().stream().map(MediaId::value).forEach(allTrackedRawIds::add);
 
-            if (seenRawIds.isEmpty()) {
+            if (allTrackedRawIds.isEmpty()) {
                 tx.deleteFrom(USER_SEEN_MEDIA)
                         .where(USER_SEEN_MEDIA.USER_ID.eq(user.id().value()))
                         .execute();
             } else {
                 tx.deleteFrom(USER_SEEN_MEDIA)
                         .where(USER_SEEN_MEDIA.USER_ID.eq(user.id().value())
-                                .and(USER_SEEN_MEDIA.MEDIA_ID.notIn(seenRawIds)))
+                                .and(USER_SEEN_MEDIA.MEDIA_ID.notIn(allTrackedRawIds)))
                         .execute();
             }
 
-            List<Query> insertQueries = new ArrayList<>(user.seenMediaIds().size());
+            List<Query> insertQueries = new ArrayList<>(allTrackedRawIds.size());
             for (MediaId mediaId : user.seenMediaIds()) {
                 insertQueries.add(
                         tx.insertInto(USER_SEEN_MEDIA)
                                 .set(USER_SEEN_MEDIA.USER_ID, user.id().value())
                                 .set(USER_SEEN_MEDIA.MEDIA_ID, mediaId.value())
                                 .set(USER_SEEN_MEDIA.SEEN_AT, now)
-                                .onConflictDoNothing()
+                                .set(USER_SEEN_MEDIA.STATUS, ProgressStatus.SEEN.name())
+                                .onConflict(USER_SEEN_MEDIA.USER_ID, USER_SEEN_MEDIA.MEDIA_ID)
+                                .doUpdate()
+                                .set(USER_SEEN_MEDIA.STATUS, ProgressStatus.SEEN.name())
+                );
+            }
+            for (MediaId mediaId : user.inProgressMediaIds()) {
+                insertQueries.add(
+                        tx.insertInto(USER_SEEN_MEDIA)
+                                .set(USER_SEEN_MEDIA.USER_ID, user.id().value())
+                                .set(USER_SEEN_MEDIA.MEDIA_ID, mediaId.value())
+                                .set(USER_SEEN_MEDIA.SEEN_AT, now)
+                                .set(USER_SEEN_MEDIA.STATUS, ProgressStatus.IN_PROGRESS.name())
+                                .onConflict(USER_SEEN_MEDIA.USER_ID, USER_SEEN_MEDIA.MEDIA_ID)
+                                .doUpdate()
+                                .set(USER_SEEN_MEDIA.STATUS, ProgressStatus.IN_PROGRESS.name())
                 );
             }
             for (int start = 0; start < insertQueries.size(); start += BATCH_SIZE) {
@@ -234,11 +273,16 @@ public final class JooqUserRepository implements UserRepository, LegacyMigration
 
     @Override
     public void addSeenMedia(UserId userId, MediaId mediaId, Instant seenAt) {
+        OffsetDateTime seenAtOffset = seenAt.atOffset(ZoneOffset.UTC);
         dsl.insertInto(USER_SEEN_MEDIA)
                 .set(USER_SEEN_MEDIA.USER_ID, userId.value())
                 .set(USER_SEEN_MEDIA.MEDIA_ID, mediaId.value())
-                .set(USER_SEEN_MEDIA.SEEN_AT, seenAt.atOffset(ZoneOffset.UTC))
-                .onConflictDoNothing()
+                .set(USER_SEEN_MEDIA.SEEN_AT, seenAtOffset)
+                .set(USER_SEEN_MEDIA.STATUS, ProgressStatus.SEEN.name())
+                .onConflict(USER_SEEN_MEDIA.USER_ID, USER_SEEN_MEDIA.MEDIA_ID)
+                .doUpdate()
+                .set(USER_SEEN_MEDIA.STATUS, ProgressStatus.SEEN.name())
+                .set(USER_SEEN_MEDIA.SEEN_AT, seenAtOffset)
                 .execute();
     }
 
@@ -246,7 +290,29 @@ public final class JooqUserRepository implements UserRepository, LegacyMigration
     public void removeSeenMedia(UserId userId, MediaId mediaId) {
         dsl.deleteFrom(USER_SEEN_MEDIA)
                 .where(USER_SEEN_MEDIA.USER_ID.eq(userId.value())
-                        .and(USER_SEEN_MEDIA.MEDIA_ID.eq(mediaId.value())))
+                        .and(USER_SEEN_MEDIA.MEDIA_ID.eq(mediaId.value()))
+                        .and(USER_SEEN_MEDIA.STATUS.eq(ProgressStatus.SEEN.name())))
+                .execute();
+    }
+
+    @Override
+    public void addInProgressMedia(UserId userId, MediaId mediaId, Instant updatedAt) {
+        dsl.insertInto(USER_SEEN_MEDIA)
+                .set(USER_SEEN_MEDIA.USER_ID, userId.value())
+                .set(USER_SEEN_MEDIA.MEDIA_ID, mediaId.value())
+                .set(USER_SEEN_MEDIA.SEEN_AT, updatedAt.atOffset(ZoneOffset.UTC))
+                .set(USER_SEEN_MEDIA.STATUS, ProgressStatus.IN_PROGRESS.name())
+                .onConflict(USER_SEEN_MEDIA.USER_ID, USER_SEEN_MEDIA.MEDIA_ID)
+                .doNothing()
+                .execute();
+    }
+
+    @Override
+    public void removeInProgressMedia(UserId userId, MediaId mediaId) {
+        dsl.deleteFrom(USER_SEEN_MEDIA)
+                .where(USER_SEEN_MEDIA.USER_ID.eq(userId.value())
+                        .and(USER_SEEN_MEDIA.MEDIA_ID.eq(mediaId.value()))
+                        .and(USER_SEEN_MEDIA.STATUS.eq(ProgressStatus.IN_PROGRESS.name())))
                 .execute();
     }
 

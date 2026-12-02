@@ -66,17 +66,17 @@ public final class GetWatchlistItemsUseCase {
         Watchlist watchlist = WatchlistAccess.findViewableOrThrow(
                 watchlistRepository, subscriptionRepository, actorId, watchlistId);
         List<MediaItem> items = mediaItemRepository.findByIds(watchlist.mediaItemIds());
-        Set<MediaId> seenIds = actorId == null
-                ? Set.of()
-                : userRepository.findById(actorId)
-                        .map(User::seenMediaIds)
-                        .orElse(Set.of());
+        java.util.Optional<User> actor = actorId == null
+                ? java.util.Optional.empty()
+                : userRepository.findById(actorId);
+        Set<MediaId> seenIds = actor.map(User::seenMediaIds).orElse(Set.of());
+        Set<MediaId> inProgressIds = actor.map(User::inProgressMediaIds).orElse(Set.of());
 
         List<MediaItem> filtered = Watchlist.filterItems(items, criteria, seenIds, scoreSourcePreference);
 
         List<WatchlistItemView> views = filtered.stream()
                 .filter(item -> criteria == null || !criteria.excludeSeen() || !seenIds.contains(item.id()))
-                .map(item -> new WatchlistItemView(item, seenIds.contains(item.id())))
+                .map(item -> new WatchlistItemView(item, seenIds.contains(item.id()), inProgressIds.contains(item.id())))
                 .toList();
 
         return WatchlistItemSorter.sort(views, sortBy, sortDirection, scoreSourcePreference);

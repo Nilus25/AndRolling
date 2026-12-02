@@ -67,10 +67,14 @@ function createHarness(failMark: { value: boolean } = { value: false }): Harness
     if (failMark.value) throw new Error('boom');
     seenOnServer.delete(mediaId);
   });
+  const startProgress = vi.fn(async () => undefined);
+  const clearProgress = vi.fn(async () => undefined);
   const apiClient: ApiClient = {
     getWatchlistItems,
     markSeen,
     unmarkSeen,
+    startProgress,
+    clearProgress,
   } as unknown as ApiClient;
   return {
     seenOnServer,
@@ -230,5 +234,42 @@ describe('F-14 undo with Unseen Only', () => {
       await result.current.stack.redo('toast');
     });
     expect(onRedone).toHaveBeenCalledTimes(1);
+  });
+
+  it('supports undo/redo for Started progress and restores Started when undoing Seen', async () => {
+    const harness: Harness = createHarness();
+    const { result } = renderItemsWithUndo(harness);
+    await waitFor(() => expect(result.current.items.items).toHaveLength(3));
+
+    await act(async () => {
+      await result.current.items.toggleProgress('media-a', false);
+    });
+    expect(harness.apiClient.startProgress).toHaveBeenCalledWith('media-a');
+    expect(result.current.items.items.find((r) => r.item.id === 'media-a')?.inProgress).toBe(true);
+
+    await act(async () => {
+      await result.current.stack.undo('toast');
+    });
+    expect(harness.apiClient.clearProgress).toHaveBeenCalledWith('media-a');
+    expect(result.current.items.items.find((r) => r.item.id === 'media-a')?.inProgress).toBe(false);
+
+    await act(async () => {
+      await result.current.stack.redo('toast');
+    });
+    expect(harness.apiClient.startProgress).toHaveBeenCalledTimes(2);
+    expect(result.current.items.items.find((r) => r.item.id === 'media-a')?.inProgress).toBe(true);
+
+    await act(async () => {
+      await result.current.items.toggleSeen('media-a', false);
+    });
+    expect(harness.apiClient.markSeen).toHaveBeenCalledWith('media-a');
+    expect(result.current.items.items.find((r) => r.item.id === 'media-a')?.inProgress).toBe(false);
+
+    await act(async () => {
+      await result.current.stack.undo('toast');
+    });
+    expect(harness.apiClient.unmarkSeen).toHaveBeenCalledWith('media-a');
+    expect(harness.apiClient.startProgress).toHaveBeenCalledTimes(3);
+    expect(result.current.items.items.find((r) => r.item.id === 'media-a')?.inProgress).toBe(true);
   });
 });

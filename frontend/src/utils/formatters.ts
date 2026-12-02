@@ -31,3 +31,14 @@ export function sanitizeExternalUrl(rawUrl: string | null | undefined): string |
     return null;
   }
 }
+
+export function isEpisodicMediaType(mediaType: string | null | undefined): boolean {
+  if (!mediaType) return false;
+  const normalized = mediaType.trim().toLowerCase();
+  return (
+    normalized === 'tv series' ||
+    normalized === 'tv mini series' ||
+    normalized === 'tv_series' ||
+    normalized === 'tv_mini_series'
+  );
+}

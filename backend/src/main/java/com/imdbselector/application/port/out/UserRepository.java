@@ -43,6 +43,10 @@ public interface UserRepository {
 
     void removeSeenMedia(UserId userId, MediaId mediaId);
 
+    void addInProgressMedia(UserId userId, MediaId mediaId, Instant updatedAt);
+
+    void removeInProgressMedia(UserId userId, MediaId mediaId);
+
     void updateLastGenerated(UserId userId, MediaId mediaId, Instant generatedAt);
 
     void updateQueryFlavor(UserId userId, QueryFlavor flavor);

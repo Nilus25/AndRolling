@@ -261,6 +261,10 @@
   border-color: rgba(57, 255, 20, 0.4);
 }
 
+.film-cell-started {
+  border-color: rgba(155, 107, 255, 0.65);
+}
+
 .ticket-stub {
   position: relative;
   background: #090118;

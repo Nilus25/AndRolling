@@ -87,13 +87,13 @@ public final class WatchlistDtos {
         }
     }
 
-    public record WatchlistItemResponse(MediaItemResponse item, boolean seen) {
+    public record WatchlistItemResponse(MediaItemResponse item, boolean seen, boolean inProgress) {
         public static WatchlistItemResponse from(WatchlistItemView view) {
             return from(view, ScoreSourcePreference.OMDB);
         }
 
         public static WatchlistItemResponse from(WatchlistItemView view, ScoreSourcePreference preference) {
-            return new WatchlistItemResponse(MediaItemResponse.from(view.item(), preference), view.seen());
+            return new WatchlistItemResponse(MediaItemResponse.from(view.item(), preference), view.seen(), view.inProgress());
         }
     }
 

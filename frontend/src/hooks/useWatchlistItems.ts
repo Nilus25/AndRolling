@@ -31,6 +31,7 @@ interface UseWatchlistItemsOptions {
   apiClient?: ApiClient;
   registerUndo?: (command: UndoCommand) => void;
   buildSeenLabel?: (targetSeen: boolean, title: string | null) => string;
+  buildProgressLabel?: (targetStarted: boolean, title: string | null) => string;
 }
 
 interface RemovedRowSnapshot {
@@ -45,6 +46,7 @@ interface ApplySeenResult {
 
 export interface ToggleSeenOptions {
   title?: string | null;
+  wasInProgress?: boolean;
   onUndone?: () => void;
   onRedone?: () => void;
 }
@@ -60,6 +62,7 @@ export function useWatchlistItems({
   apiClient = api,
   registerUndo,
   buildSeenLabel,
+  buildProgressLabel,
 }: UseWatchlistItemsOptions) {
   const [filter, setFilter] = useState<FilterState>(EMPTY_FILTER);
   const [sortBy, setSortBy] = useState<SortBy>('DEFAULT');
@@ -329,7 +332,9 @@ export function useWatchlistItems({
           return next;
         }
         return prev.map((row) =>
-          row.item.id === mediaId ? { ...row, seen: targetSeen } : row,
+          row.item.id === mediaId
+            ? { ...row, seen: targetSeen, inProgress: targetSeen ? false : row.inProgress }
+            : row,
         );
       });
       setUnseenCount((prev) => Math.max(0, targetSeen ? prev - 1 : prev + 1));
@@ -361,6 +366,71 @@ export function useWatchlistItems({
     [apiClient, handleFetchError, isGuest, onError, onMeUpdated],
   );
 
+  const applyProgress = useCallback(
+    async (mediaId: string, targetInProgress: boolean): Promise<boolean> => {
+      if (isGuest) return false;
+      const previousItems: WatchlistItemResponse[] = itemsRef.current;
+
+      setItems((prev) =>
+        prev.map((row) =>
+          row.item.id === mediaId ? { ...row, inProgress: targetInProgress } : row,
+        ),
+      );
+      onError(null);
+      try {
+        if (targetInProgress) {
+          await apiClient.startProgress(mediaId);
+        } else {
+          await apiClient.clearProgress(mediaId);
+        }
+        await onMeUpdated();
+        return true;
+      } catch (err: unknown) {
+        setItems(previousItems);
+        handleFetchError(err);
+        return false;
+      }
+    },
+    [apiClient, handleFetchError, isGuest, onError, onMeUpdated],
+  );
+
+  const toggleProgress = useCallback(
+    async (
+      mediaId: string,
+      currentlyInProgress: boolean,
+      options?: ToggleSeenOptions,
+    ): Promise<void> => {
+      if (isGuest) return;
+      const targetInProgress: boolean = !currentlyInProgress;
+      const knownTitle: string | null =
+        options?.title ??
+        itemsRef.current.find((row) => row.item.id === mediaId)?.item.title ??
+        null;
+
+      const ok: boolean = await applyProgress(mediaId, targetInProgress);
+      if (!ok || !registerUndo) return;
+
+      const label: string = buildProgressLabel
+        ? buildProgressLabel(targetInProgress, knownTitle)
+        : knownTitle ?? mediaId;
+
+      registerUndo({
+        label,
+        undo: async () => {
+          const undone: boolean = await applyProgress(mediaId, currentlyInProgress);
+          if (!undone) throw new Error('undo failed');
+          options?.onUndone?.();
+        },
+        redo: async () => {
+          const redone: boolean = await applyProgress(mediaId, targetInProgress);
+          if (!redone) throw new Error('redo failed');
+          options?.onRedone?.();
+        },
+      });
+    },
+    [applyProgress, buildProgressLabel, isGuest, registerUndo],
+  );
+
   const toggleSeen = useCallback(
     async (
       mediaId: string,
@@ -369,10 +439,10 @@ export function useWatchlistItems({
     ): Promise<void> => {
       if (isGuest) return;
       const targetSeen: boolean = !currentlySeen;
-      const knownTitle: string | null =
-        options?.title ??
-        itemsRef.current.find((row) => row.item.id === mediaId)?.item.title ??
-        null;
+      const existingRow = itemsRef.current.find((row) => row.item.id === mediaId);
+      const knownTitle: string | null = options?.title ?? existingRow?.item.title ?? null;
+      const wasInProgress: boolean =
+        options?.wasInProgress ?? Boolean(existingRow?.inProgress);
 
       const result: ApplySeenResult = await applySeen(mediaId, targetSeen, null);
       if (!result.ok || !registerUndo) return;
@@ -387,6 +457,10 @@ export function useWatchlistItems({
         undo: async () => {
           const undone: ApplySeenResult = await applySeen(mediaId, currentlySeen, snapshot);
           if (!undone.ok) throw new Error('undo failed');
+          if (targetSeen && wasInProgress) {
+            const restored: boolean = await applyProgress(mediaId, true);
+            if (!restored) throw new Error('undo progress restore failed');
+          }
           if (snapshot) void loadItemsRef.current();
           options?.onUndone?.();
         },
@@ -398,7 +472,7 @@ export function useWatchlistItems({
         },
       });
     },
-    [applySeen, buildSeenLabel, isGuest, registerUndo],
+    [applyProgress, applySeen, buildSeenLabel, isGuest, registerUndo],
   );
   const resetItemsAndFilters = useCallback(() => {
     activeAbortRef.current?.abort();
@@ -443,6 +517,7 @@ export function useWatchlistItems({
     loadItems,
     loadMoreItems,
     toggleSeen,
+    toggleProgress,
     resetItemsAndFilters,
   };
 }

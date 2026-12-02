@@ -8,9 +8,11 @@ import com.imdbselector.domain.model.User;
 import com.imdbselector.domain.valueobject.MediaId;
 import com.imdbselector.domain.valueobject.UserId;
 
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 public final class GetUserDetailsUseCase {
@@ -29,13 +31,19 @@ public final class GetUserDetailsUseCase {
                 ? null
                 : mediaItemRepository.findById(user.lastGeneratedMediaId()).orElse(null);
 
-        Map<MediaId, MediaItem> byId = mediaItemRepository.findByIds(user.seenMediaIds()).stream()
+        Set<MediaId> allIds = new LinkedHashSet<>(user.seenMediaIds());
+        allIds.addAll(user.inProgressMediaIds());
+        Map<MediaId, MediaItem> byId = mediaItemRepository.findByIds(allIds).stream()
                 .collect(Collectors.toMap(MediaItem::id, item -> item, (a, b) -> a));
         List<MediaItem> seenItems = user.seenMediaIds().stream()
                 .map(byId::get)
                 .filter(Objects::nonNull)
                 .toList();
+        List<MediaItem> inProgressItems = user.inProgressMediaIds().stream()
+                .map(byId::get)
+                .filter(Objects::nonNull)
+                .toList();
 
-        return new UserDetails(user, lastGenerated, seenItems);
+        return new UserDetails(user, lastGenerated, seenItems, inProgressItems);
     }
 }
