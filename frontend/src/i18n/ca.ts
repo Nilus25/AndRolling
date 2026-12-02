@@ -2,7 +2,7 @@ import type { TranslationKey } from './types';
 
 export const CA_TRANSLATIONS: Record<TranslationKey, string> = {
   'app.title': 'And... Rolling!',
-  'app.tagline': 'La teva llista d’IMDb, projectada en 35mm.',
+  'app.tagline': 'Fes girar la teva llista. Mira alguna cosa ja.',
   'app.footer.guideLink': 'Com exportar la teva llista d’IMDb',
   'lang.switchLabel': 'Idioma',
   'lang.en': 'EN',
