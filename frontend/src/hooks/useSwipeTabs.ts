@@ -1,0 +1,101 @@
+import { useCallback, useRef } from 'react';
+import type { TouchEvent } from 'react';
+
+interface UseSwipeTabsOptions {
+  onSwipeLeft: () => void;
+  onSwipeRight: () => void;
+  disabled?: boolean;
+  thresholdPx?: number;
+}
+
+interface TouchPoint {
+  x: number;
+  y: number;
+  time: number;
+}
+
+const DEFAULT_THRESHOLD_PX = 56;
+const MAX_SWIPE_DURATION_MS = 650;
+const HORIZONTAL_DOMINANCE_RATIO = 1.5;
+
+function isSwipeIgnoredTarget(target: EventTarget | null, boundary: HTMLElement | null): boolean {
+  if (!(target instanceof Element)) return false;
+  if (target.closest('input, textarea, select, [role="slider"], [data-no-swipe]') !== null) {
+    return true;
+  }
+
+  let current: Element | null = target;
+  while (current && current !== boundary) {
+    if (current instanceof HTMLElement && current.scrollWidth > current.clientWidth + 1) {
+      const overflowX = window.getComputedStyle(current).overflowX;
+      if (overflowX === 'auto' || overflowX === 'scroll') {
+        return true;
+      }
+    }
+    current = current.parentElement;
+  }
+  return false;
+}
+
+export function useSwipeTabs({
+  onSwipeLeft,
+  onSwipeRight,
+  disabled = false,
+  thresholdPx = DEFAULT_THRESHOLD_PX,
+}: UseSwipeTabsOptions) {
+  const startRef = useRef<TouchPoint | null>(null);
+
+  const onTouchStart = useCallback(
+    (event: TouchEvent<HTMLElement>) => {
+      if (disabled || event.touches.length !== 1) {
+        startRef.current = null;
+        return;
+      }
+      if (isSwipeIgnoredTarget(event.target, event.currentTarget)) {
+        startRef.current = null;
+        return;
+      }
+      const touch = event.touches[0];
+      startRef.current = { x: touch.clientX, y: touch.clientY, time: Date.now() };
+    },
+    [disabled],
+  );
+
+  const onTouchEnd = useCallback(
+    (event: TouchEvent<HTMLElement>) => {
+      const start = startRef.current;
+      startRef.current = null;
+      if (!start || disabled || event.changedTouches.length !== 1) {
+        return;
+      }
+
+      const touch = event.changedTouches[0];
+      const dx = touch.clientX - start.x;
+      const dy = touch.clientY - start.y;
+      const elapsed = Date.now() - start.time;
+
+      if (elapsed > MAX_SWIPE_DURATION_MS) return;
+      if (Math.abs(dx) < thresholdPx) return;
+      if (Math.abs(dx) <= Math.abs(dy) * HORIZONTAL_DOMINANCE_RATIO) return;
+
+      if (dx < 0) {
+        onSwipeLeft();
+      } else {
+        onSwipeRight();
+      }
+    },
+    [disabled, onSwipeLeft, onSwipeRight, thresholdPx],
+  );
+
+  const onTouchCancel = useCallback(() => {
+    startRef.current = null;
+  }, []);
+
+  return {
+    swipeHandlers: {
+      onTouchStart,
+      onTouchEnd,
+      onTouchCancel,
+    },
+  };
+}
