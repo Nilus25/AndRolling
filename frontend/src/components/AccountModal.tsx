@@ -30,7 +30,7 @@ export function AccountModal({
   onClose,
   apiClient = api,
 }: AccountModalProps) {
-  const { t } = useI18n();
+  const { t, translateGenre, translateMediaType } = useI18n();
   const [selectedFlavor, setSelectedFlavor] = useState<QueryFlavor>(queryFlavor);
   const [savingFlavor, setSavingFlavor] = useState(false);
   const [flavorError, setFlavorError] = useState<string | null>(null);
@@ -186,9 +186,19 @@ export function AccountModal({
                     </span>
                     {active && <Check className="h-3.5 w-3.5 shrink-0 text-[#00E5FF]" aria-hidden="true" />}
                   </div>
-                  <p className="mt-0.5 text-[10px] text-purple-200/65">{f.tagline}</p>
+                  <p className="mt-0.5 text-[10px] text-purple-200/65">
+                    {t(
+                      f.id === 'NETFLIX_AND_CHILL'
+                        ? 'account.flavorTagline.netflix'
+                        : f.id === 'MOVIE_GEEK'
+                          ? 'account.flavorTagline.geek'
+                          : f.id === 'CINEPHILE'
+                            ? 'account.flavorTagline.cinephile'
+                            : 'account.flavorTagline.vo',
+                    )}
+                  </p>
                   <p className="mt-1.5 font-mono text-[10px] font-bold text-cyan-100/80">
-                    Movie {f.andLabel} {f.notLabel} Romance {f.orLabel} TV
+                    {translateMediaType('Movie')} {f.andLabel} {f.notLabel} {translateGenre('Romance')} {f.orLabel} TV
                   </p>
                 </button>
               );

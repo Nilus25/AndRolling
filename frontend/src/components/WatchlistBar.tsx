@@ -375,7 +375,7 @@ export function WatchlistBar({
                   {vis === 'PRIVATE' && <Lock className="h-2.5 w-2.5" aria-hidden="true" />}
                   {vis === 'SHARED' && <Link2 className="h-2.5 w-2.5" aria-hidden="true" />}
                   {vis === 'PUBLIC' && <Globe className="h-2.5 w-2.5" aria-hidden="true" />}
-                    <span className="text-[#FF5CA8]">
+                    <span>
                       {vis === 'PRIVATE'
                         ? t('watchlist.visPrivate')
                         : vis === 'SHARED'
