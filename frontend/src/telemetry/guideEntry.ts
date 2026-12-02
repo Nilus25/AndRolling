@@ -5,6 +5,20 @@ initWebVitals(telemetry);
 
 const locale = window.location.pathname.startsWith('/ca/') ? 'ca' : 'en';
 
+void fetch('/api/auth/me', { credentials: 'include' })
+  .then((res) => {
+    if (!res.ok) {
+      return;
+    }
+    document.querySelectorAll<HTMLElement>('[data-auth-cta="guest"], [data-auth-cta="auth"]').forEach((el) => {
+      el.classList.add('hidden');
+    });
+    document.querySelectorAll<HTMLElement>('[data-auth-cta="signed-in"]').forEach((el) => {
+      el.classList.remove('hidden');
+    });
+  })
+  .catch(() => {});
+
 document.addEventListener('click', (event) => {
   const target = event.target;
   if (!(target instanceof Element)) {
@@ -14,5 +28,19 @@ document.addEventListener('click', (event) => {
   const cta = ctaEl?.dataset.cta;
   if (cta) {
     telemetry.trackEvent('guide_cta_click', { cta, locale });
+  }
+
+  document.querySelectorAll<HTMLDetailsElement>('details[data-locale-menu][open]').forEach((menu) => {
+    if (!menu.contains(target)) {
+      menu.open = false;
+    }
+  });
+});
+
+document.addEventListener('keydown', (event) => {
+  if (event.key === 'Escape') {
+    document.querySelectorAll<HTMLDetailsElement>('details[data-locale-menu][open]').forEach((menu) => {
+      menu.open = false;
+    });
   }
 });

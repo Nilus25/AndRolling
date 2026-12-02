@@ -34,16 +34,25 @@
             <a
               href="/?guest=1"
               data-cta="guide-nav-guest"
+              data-auth-cta="guest"
               class="rounded border-2 border-[#39FF14]/70 bg-[#090118] px-3.5 py-1.5 text-xs font-extrabold text-[#39FF14] transition hover:bg-[#39FF14] hover:text-[#090118]"
             >
               Try Guest Mode
             </a>
             <a
-              href="/?mode=register"
+              href="/?lang=en"
               data-cta="guide-nav-register"
+              data-auth-cta="auth"
               class="rounded border-2 border-[#FF1E8A]/70 bg-[#090118] px-3.5 py-1.5 text-xs font-extrabold text-[#FF8DC7] transition hover:border-[#FF1E8A] hover:text-white"
             >
-              Sign Up
+              Return to Lobby
+            </a>
+            <a
+              href="/?lang=en"
+              data-auth-cta="signed-in"
+              class="hidden rounded border-2 border-[#39FF14]/70 bg-[#090118] px-3.5 py-1.5 text-xs font-extrabold text-[#39FF14] transition hover:bg-[#39FF14] hover:text-[#090118]"
+            >
+              Back to app
             </a>
           </nav>
         </div>
@@ -66,16 +75,25 @@
               <a
                 href="/?guest=1"
                 data-cta="guide-hero-guest"
+                data-auth-cta="guest"
                 class="neo-btn-primary inline-flex items-center justify-center px-5 py-2.5 font-neon text-sm tracking-wider uppercase"
               >
                 Try Guest Mode
               </a>
               <a
-                href="/?mode=register"
+                href="/?lang=en"
                 data-cta="guide-hero-import"
+                data-auth-cta="auth"
                 class="inline-flex items-center justify-center rounded border-2 border-[#00E5FF]/70 bg-[#090118] px-5 py-2.5 text-sm font-extrabold text-[#00E5FF] transition hover:bg-[#00E5FF] hover:text-[#090118]"
               >
-                Create account and import CSV
+                Return to Lobby
+              </a>
+              <a
+                href="/?lang=en"
+                data-auth-cta="signed-in"
+                class="hidden neo-btn-primary inline-flex items-center justify-center px-5 py-2.5 font-neon text-sm tracking-wider uppercase"
+              >
+                Back to app
               </a>
             </div>
           </header>
@@ -150,16 +168,25 @@
               <a
                 href="/?guest=1"
                 data-cta="guide-footer-guest"
+                data-auth-cta="guest"
                 class="neo-btn-primary inline-flex items-center justify-center px-6 py-3 font-neon text-sm tracking-wider uppercase"
               >
                 Try Guest Mode
               </a>
               <a
-                href="/?mode=register"
+                href="/?lang=en"
                 data-cta="guide-footer-import"
+                data-auth-cta="auth"
                 class="inline-flex items-center justify-center rounded border-2 border-[#00E5FF]/70 bg-[#0D031F] px-6 py-3 text-sm font-extrabold text-[#00E5FF] transition hover:bg-[#00E5FF] hover:text-[#090118]"
               >
-                Import your CSV
+                Return to Lobby
+              </a>
+              <a
+                href="/?lang=en"
+                data-auth-cta="signed-in"
+                class="hidden neo-btn-primary inline-flex items-center justify-center px-6 py-3 font-neon text-sm tracking-wider uppercase"
+              >
+                Back to app
               </a>
             </div>
           </section>
