@@ -15,11 +15,11 @@ import com.imdbselector.domain.valueobject.WatchlistId;
 import java.time.Instant;
 import java.util.Set;
 
-final class AdminAuthorization {
+public final class AdminAuthorization {
     private AdminAuthorization() {
     }
 
-    static User requireAdmin(UserRepository userRepository, UserId actorId) {
+    public static User requireAdmin(UserRepository userRepository, UserId actorId) {
         User actor = userRepository.findById(actorId)
                 .orElseThrow(() -> new ResourceNotFoundException("User not found: " + actorId.value()));
         if (!actor.isAdmin()) {

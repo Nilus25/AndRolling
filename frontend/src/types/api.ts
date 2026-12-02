@@ -55,6 +55,48 @@ export interface AdminOverviewResponse {
   totalMediaItems: number;
 }
 
+export type TelemetryRange = '24h' | '7d' | '30d' | '1y' | '5y';
+
+export interface TelemetryEventBreakdown {
+  eventName: string;
+  dimensionKey: string;
+  count: number;
+}
+
+export interface TelemetryTimeSeriesPoint {
+  bucketStart: string;
+  guideCtaClicks: number;
+  guestActivations: number;
+  signups: number;
+  spinsCompleted: number;
+  titleActions: number;
+}
+
+export interface VitalTrendPoint {
+  bucketStart: string;
+  p75Value: number;
+  sampleCount: number;
+}
+
+export interface TelemetryVitalSummary {
+  route: string;
+  metricName: 'LCP' | 'INP' | 'CLS' | 'FCP' | 'TTFB';
+  deviceClass: 'mobile' | 'desktop';
+  sampleCount: number;
+  p75Value: number;
+  rating: 'good' | 'needs_improvement' | 'poor';
+  trend: VitalTrendPoint[];
+}
+
+export interface TelemetrySummaryResponse {
+  range: TelemetryRange;
+  bucketResolution: string;
+  eventTotals: Record<string, number>;
+  eventBreakdowns: TelemetryEventBreakdown[];
+  timeSeries: TelemetryTimeSeriesPoint[];
+  vitals: TelemetryVitalSummary[];
+}
+
 export interface AdminUserResponse {
   id: string;
   name: string;

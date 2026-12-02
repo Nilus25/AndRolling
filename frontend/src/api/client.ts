@@ -9,6 +9,8 @@ import type {
   SelectionResponse,
   SortBy,
   SortDirection,
+  TelemetryRange,
+  TelemetrySummaryResponse,
   UserDetailsResponse,
   UserResponse,
   UserRole,
@@ -154,6 +156,12 @@ export interface ApiClient {
   deleteOfficialWatchlist(watchlistId: string): Promise<void>;
   reseedOfficialWatchlists(): Promise<WatchlistResponse[]>;
   triggerCatalogSync(): Promise<CatalogSyncReportResponse>;
+  getAdminTelemetrySummary(
+    range: TelemetryRange,
+    route?: string,
+    device?: string,
+    signal?: AbortSignal,
+  ): Promise<TelemetrySummaryResponse>;
 }
 
 export const api: ApiClient = {
@@ -352,6 +360,13 @@ export const api: ApiClient = {
     }),
 
   getAdminOverview: (signal) => request<AdminOverviewResponse>('/api/admin/overview', { signal }),
+
+  getAdminTelemetrySummary: (range, route, device, signal) => {
+    const params = new URLSearchParams({ range });
+    if (route && route !== 'all') params.set('route', route);
+    if (device && device !== 'all') params.set('device', device);
+    return request<TelemetrySummaryResponse>(`/api/admin/telemetry/summary?${params.toString()}`, { signal });
+  },
 
   listAdminUsers: (signal) => request<AdminUserResponse[]>('/api/admin/users', { signal }),
 

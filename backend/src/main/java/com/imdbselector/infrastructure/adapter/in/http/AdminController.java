@@ -14,16 +14,19 @@ import com.imdbselector.application.usecase.admin.TriggerCatalogSyncAdminUseCase
 import com.imdbselector.application.usecase.admin.UpdateOfficialWatchlistUseCase;
 import com.imdbselector.application.usecase.admin.UpdateUserRoleAdminUseCase;
 import com.imdbselector.application.usecase.catalog.SyncMediaCatalogUseCase.SyncReport;
+import com.imdbselector.application.usecase.telemetry.GetTelemetrySummaryUseCase;
 import com.imdbselector.application.usecase.watchlist.ImportWatchlistUseCase.ImportResult;
 import com.imdbselector.application.usecase.watchlist.SeedOfficialWatchlistsUseCase;
 import com.imdbselector.application.usecase.watchlist.WatchlistSummary;
 import com.imdbselector.domain.model.Watchlist;
+import com.imdbselector.domain.telemetry.TelemetrySummary;
 import com.imdbselector.domain.valueobject.MediaId;
 import com.imdbselector.domain.valueobject.UserId;
 import com.imdbselector.domain.valueobject.UserRole;
 import com.imdbselector.domain.valueobject.WatchlistDiff;
 import com.imdbselector.domain.valueobject.WatchlistId;
 import com.imdbselector.infrastructure.adapter.in.http.dto.AdminDtos;
+import com.imdbselector.infrastructure.adapter.in.http.dto.TelemetryDtos;
 import com.imdbselector.infrastructure.adapter.in.http.dto.WatchlistDtos;
 import io.javalin.Javalin;
 import io.javalin.http.Context;
@@ -52,6 +55,7 @@ public final class AdminController {
     private final DeleteOfficialWatchlistUseCase deleteOfficialWatchlist;
     private final ReseedOfficialWatchlistsUseCase reseedOfficialWatchlists;
     private final TriggerCatalogSyncAdminUseCase triggerCatalogSync;
+    private final GetTelemetrySummaryUseCase getTelemetrySummary;
     private final AuthRequestContext authContext;
     private final long maxUploadBytes;
 
@@ -69,6 +73,7 @@ public final class AdminController {
             DeleteOfficialWatchlistUseCase deleteOfficialWatchlist,
             ReseedOfficialWatchlistsUseCase reseedOfficialWatchlists,
             TriggerCatalogSyncAdminUseCase triggerCatalogSync,
+            GetTelemetrySummaryUseCase getTelemetrySummary,
             AuthRequestContext authContext,
             long maxUploadBytes
     ) {
@@ -85,6 +90,7 @@ public final class AdminController {
         this.deleteOfficialWatchlist = Objects.requireNonNull(deleteOfficialWatchlist);
         this.reseedOfficialWatchlists = Objects.requireNonNull(reseedOfficialWatchlists);
         this.triggerCatalogSync = Objects.requireNonNull(triggerCatalogSync);
+        this.getTelemetrySummary = Objects.requireNonNull(getTelemetrySummary);
         this.authContext = Objects.requireNonNull(authContext);
         if (maxUploadBytes <= 0) {
             throw new IllegalArgumentException("maxUploadBytes must be positive");
@@ -236,6 +242,16 @@ public final class AdminController {
             log.info("Admin action: actor={} action=SYNC_MEDIA_CATALOG backfilled={} discovered={} omdbEnriched={}",
                     actorId.value(), report.backfilledCount(), report.discoveredCount(), report.omdbEnrichedCount());
             ctx.json(AdminDtos.CatalogSyncReportResponse.from(report));
+        });
+
+        app.get("/api/admin/telemetry/summary", ctx -> {
+            UserId actorId = authContext.requireAuthenticatedUser(ctx);
+            String range = ctx.queryParam("range");
+            String route = ctx.queryParam("route");
+            String device = ctx.queryParam("device");
+            TelemetrySummary summary = getTelemetrySummary.execute(actorId, range, route, device);
+            ctx.header("Cache-Control", "no-store");
+            ctx.json(TelemetryDtos.TelemetrySummaryResponse.from(summary));
         });
     }
 

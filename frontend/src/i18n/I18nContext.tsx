@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
-import { CA_GENRES, CA_MEDIA_TYPES, CA_TRANSLATIONS } from './ca';
-import { EN_GENRES, EN_MEDIA_TYPES, EN_TRANSLATIONS } from './en';
+import { CA_GENRES, CA_MEDIA_TYPES, CA_OFFICIAL_WATCHLISTS, CA_TRANSLATIONS } from './ca';
+import { EN_GENRES, EN_MEDIA_TYPES, EN_OFFICIAL_WATCHLISTS, EN_TRANSLATIONS } from './en';
 import type { InterpolationParams, Locale, LocaleMeta, TranslationKey } from './types';
 
 export const SUPPORTED_LOCALES: readonly LocaleMeta[] = [
@@ -24,6 +24,11 @@ const GENRE_LABELS: Record<Locale, Record<string, string>> = {
 const MEDIA_TYPE_LABELS: Record<Locale, Record<string, string>> = {
   en: EN_MEDIA_TYPES,
   ca: CA_MEDIA_TYPES,
+};
+
+const OFFICIAL_WATCHLIST_LABELS: Record<Locale, Record<string, string>> = {
+  en: EN_OFFICIAL_WATCHLISTS,
+  ca: CA_OFFICIAL_WATCHLISTS,
 };
 
 export function parseLocale(raw: string | null | undefined): Locale | null {
@@ -90,6 +95,7 @@ export interface I18nContextValue {
   formatDate: (value: Date | number | string, options?: Intl.DateTimeFormatOptions) => string;
   translateGenre: (genre: string) => string;
   translateMediaType: (mediaType: string) => string;
+  translateWatchlistName: (name: string, official?: boolean) => string;
 }
 
 const DEFAULT_I18N_VALUE: I18nContextValue = {
@@ -103,6 +109,7 @@ const DEFAULT_I18N_VALUE: I18nContextValue = {
   },
   translateGenre: (genre) => genre,
   translateMediaType: (mediaType) => mediaType,
+  translateWatchlistName: (name) => name,
 };
 
 const I18nContext = createContext<I18nContextValue>(DEFAULT_I18N_VALUE);
@@ -166,6 +173,12 @@ export function I18nProvider({ children }: { children: ReactNode }) {
     [locale],
   );
 
+  const translateWatchlistName = useCallback(
+    (name: string, official = false) =>
+      official ? (OFFICIAL_WATCHLIST_LABELS[locale][name] ?? name) : name,
+    [locale],
+  );
+
   const value = useMemo<I18nContextValue>(
     () => ({
       locale,
@@ -175,8 +188,18 @@ export function I18nProvider({ children }: { children: ReactNode }) {
       formatDate,
       translateGenre,
       translateMediaType,
+      translateWatchlistName,
     }),
-    [locale, setLocale, t, formatNumber, formatDate, translateGenre, translateMediaType],
+    [
+      locale,
+      setLocale,
+      t,
+      formatNumber,
+      formatDate,
+      translateGenre,
+      translateMediaType,
+      translateWatchlistName,
+    ],
   );
 
   return <I18nContext.Provider value={value}>{children}</I18nContext.Provider>;

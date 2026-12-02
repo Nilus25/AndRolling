@@ -57,7 +57,7 @@ export function WatchlistBar({
   onDeleteWatchlist,
   stats,
 }: WatchlistBarProps) {
-  const { t, translateGenre, formatNumber } = useI18n();
+  const { t, translateGenre, translateWatchlistName, formatNumber } = useI18n();
   const [panelMode, setPanelMode] = useState<'none' | 'import' | 'subscribe'>('none');
   const [newName, setNewName] = useState('');
   const [newFile, setNewFile] = useState<File | null>(null);
@@ -282,7 +282,11 @@ export function WatchlistBar({
               <optgroup label={t('watchlist.sharedGroup')}>
                 {subscribedLists.map((w) => (
                   <option key={w.id} value={w.id}>
-                    {w.name} by {w.ownerName} ({w.itemCount})
+                    {t('watchlist.sharedItemLabel', {
+                      name: translateWatchlistName(w.name, w.official),
+                      owner: w.ownerName,
+                      count: w.itemCount,
+                    })}
                   </option>
                 ))}
               </optgroup>
@@ -291,7 +295,7 @@ export function WatchlistBar({
               <optgroup label={t('watchlist.publicGroup')}>
                 {officialPublic.map((w) => (
                   <option key={w.id} value={w.id}>
-                    {w.name} ({w.itemCount})
+                    {translateWatchlistName(w.name, w.official)} ({w.itemCount})
                   </option>
                 ))}
               </optgroup>
@@ -428,7 +432,9 @@ export function WatchlistBar({
       {!isGuest && confirmingDelete && selected && (
         <ConfirmDialog
           title={t('watchlist.deleteConfirmTitle')}
-          description={t('watchlist.deleteConfirmBody', { name: selected.name })}
+          description={t('watchlist.deleteConfirmBody', {
+            name: translateWatchlistName(selected.name, selected.official),
+          })}
           confirmLabel={t('watchlist.deleteConfirmAction')}
           busy={deleting}
           onConfirm={handleConfirmDelete}

@@ -43,6 +43,7 @@ function createMockApiClient(overrides: Partial<ApiClient> = {}): ApiClient {
     unmarkSeen: vi.fn(),
     selectRandom: vi.fn(),
     getAdminOverview: vi.fn(),
+    getAdminTelemetrySummary: vi.fn(),
     listAdminUsers: vi.fn(),
     updateAdminUserRole: vi.fn(),
     resetAdminUserPassword: vi.fn(),

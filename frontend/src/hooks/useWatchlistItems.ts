@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { api, type ApiClient } from '../api/client';
+import { telemetry } from '../telemetry';
 import type {
   FilterMetadata,
   FilterState,
@@ -91,6 +92,31 @@ export function useWatchlistItems({
     if (!userId || isGuest) return;
     saveStoredFilter(userId, debouncedFilter);
   }, [userId, isGuest, debouncedFilter]);
+
+  const filterMountedRef = useRef(false);
+  useEffect(() => {
+    if (!filterMountedRef.current) {
+      filterMountedRef.current = true;
+      return;
+    }
+    const hasQuery = effectiveDebouncedFilter.query.trim().length > 0;
+    const isEmpty =
+      !hasQuery &&
+      effectiveDebouncedFilter.minRating === EMPTY_FILTER.minRating &&
+      effectiveDebouncedFilter.maxRating === EMPTY_FILTER.maxRating &&
+      effectiveDebouncedFilter.minYear === EMPTY_FILTER.minYear &&
+      effectiveDebouncedFilter.maxYear === EMPTY_FILTER.maxYear &&
+      effectiveDebouncedFilter.minRuntime === EMPTY_FILTER.minRuntime &&
+      effectiveDebouncedFilter.maxRuntime === EMPTY_FILTER.maxRuntime &&
+      effectiveDebouncedFilter.genres.length === 0 &&
+      effectiveDebouncedFilter.mediaTypes.length === 0 &&
+      effectiveDebouncedFilter.keywords.length === 0 &&
+      !effectiveDebouncedFilter.excludeSeen;
+    if (isEmpty) return;
+    telemetry.trackEvent('filter_applied', {
+      source: hasQuery ? 'query_constructor' : 'basic',
+    });
+  }, [effectiveDebouncedFilter]);
 
   const handleFetchError = useCallback(
     (err: unknown) => {
