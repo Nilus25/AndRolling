@@ -36,6 +36,7 @@ export function loadStoredFilter(userId: string): FilterState {
       mediaTypes: asStringArray(obj.mediaTypes),
       keywords: asString(obj.keywords),
       excludeSeen: typeof obj.excludeSeen === 'boolean' ? obj.excludeSeen : false,
+      startedOnly: typeof obj.startedOnly === 'boolean' ? obj.startedOnly : false,
       query: asString(obj.query),
     };
   } catch {

@@ -23,10 +23,30 @@ public final class SelectionDtos {
             List<String> mediaTypes,
             List<String> keywords,
             boolean excludeSeen,
+            boolean startedOnly,
             String query
     ) {
+        public SelectRequest(
+                BigDecimal minRating,
+                BigDecimal maxRating,
+                Integer minYear,
+                Integer maxYear,
+                Integer minRuntime,
+                Integer maxRuntime,
+                Integer minVotes,
+                Integer maxVotes,
+                List<String> genres,
+                List<String> mediaTypes,
+                List<String> keywords,
+                boolean excludeSeen,
+                String query
+        ) {
+            this(minRating, maxRating, minYear, maxYear, minRuntime, maxRuntime, minVotes, maxVotes,
+                    genres, mediaTypes, keywords, excludeSeen, false, query);
+        }
+
         public static SelectRequest empty() {
-            return new SelectRequest(null, null, null, null, null, null, null, null, null, null, null, false, null);
+            return new SelectRequest(null, null, null, null, null, null, null, null, null, null, null, false, false, null);
         }
     }
 

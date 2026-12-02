@@ -146,7 +146,7 @@ export function validateQuerySyntax(query: string, metadata: FilterMetadata | nu
         }
         return null;
       }
-      if (lower === 'seen') {
+      if (lower === 'seen' || lower === 'started') {
         adv();
         if (cur().type === 'COMP' && (cur().text === '=' || cur().text === '==' || cur().text === '!=')) {
           adv();

@@ -21,6 +21,7 @@ public record FilterCriteria(
         Set<MediaType> mediaTypes,
         List<String> keywords,
         boolean excludeSeen,
+        boolean startedOnly,
         String query,
         String quickSearch,
         QueryExpression compiledQuery
@@ -81,6 +82,44 @@ public record FilterCriteria(
             List<String> keywords,
             boolean excludeSeen,
             String query,
+            String quickSearch,
+            QueryExpression compiledQuery
+    ) {
+        this(
+                minRating,
+                maxRating,
+                minYear,
+                maxYear,
+                minRuntime,
+                maxRuntime,
+                minVotes,
+                maxVotes,
+                genres,
+                mediaTypes,
+                keywords,
+                excludeSeen,
+                false,
+                query,
+                quickSearch,
+                compiledQuery
+        );
+    }
+
+    public FilterCriteria(
+            Rating minRating,
+            Rating maxRating,
+            ReleaseYear minYear,
+            ReleaseYear maxYear,
+            Integer minRuntime,
+            Integer maxRuntime,
+            Integer minVotes,
+            Integer maxVotes,
+            Set<Genre> genres,
+            Set<MediaType> mediaTypes,
+            List<String> keywords,
+            boolean excludeSeen,
+            boolean startedOnly,
+            String query,
             String quickSearch
     ) {
         this(
@@ -96,6 +135,43 @@ public record FilterCriteria(
                 mediaTypes,
                 keywords,
                 excludeSeen,
+                startedOnly,
+                query,
+                quickSearch,
+                null
+        );
+    }
+
+    public FilterCriteria(
+            Rating minRating,
+            Rating maxRating,
+            ReleaseYear minYear,
+            ReleaseYear maxYear,
+            Integer minRuntime,
+            Integer maxRuntime,
+            Integer minVotes,
+            Integer maxVotes,
+            Set<Genre> genres,
+            Set<MediaType> mediaTypes,
+            List<String> keywords,
+            boolean excludeSeen,
+            String query,
+            String quickSearch
+    ) {
+        this(
+                minRating,
+                maxRating,
+                minYear,
+                maxYear,
+                minRuntime,
+                maxRuntime,
+                minVotes,
+                maxVotes,
+                genres,
+                mediaTypes,
+                keywords,
+                excludeSeen,
+                false,
                 query,
                 quickSearch,
                 null
@@ -130,6 +206,7 @@ public record FilterCriteria(
                 mediaTypes,
                 keywords,
                 excludeSeen,
+                false,
                 query,
                 null,
                 null
@@ -159,9 +236,34 @@ public record FilterCriteria(
                 mediaTypes,
                 keywords,
                 excludeSeen,
+                false,
                 null,
                 null,
                 null
+        );
+    }
+
+    public FilterCriteria forGuest() {
+        if (!excludeSeen && !startedOnly) {
+            return this;
+        }
+        return new FilterCriteria(
+                minRating,
+                maxRating,
+                minYear,
+                maxYear,
+                minRuntime,
+                maxRuntime,
+                minVotes,
+                maxVotes,
+                genres,
+                mediaTypes,
+                keywords,
+                false,
+                false,
+                query,
+                quickSearch,
+                compiledQuery
         );
     }
 

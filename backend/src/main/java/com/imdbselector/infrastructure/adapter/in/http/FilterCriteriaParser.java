@@ -32,6 +32,7 @@ final class FilterCriteriaParser {
                 ctx.queryParam("mediaTypes"),
                 ctx.queryParam("keywords"),
                 Boolean.parseBoolean(ctx.queryParam("excludeSeen")),
+                Boolean.parseBoolean(ctx.queryParam("startedOnly")),
                 ctx.queryParam("query"),
                 ctx.queryParam("quickSearch")
         );
@@ -50,6 +51,40 @@ final class FilterCriteriaParser {
             List<String> mediaTypes,
             List<String> keywords,
             boolean excludeSeen,
+            String query
+    ) {
+        return fromTypedValues(
+                minRating,
+                maxRating,
+                minYear,
+                maxYear,
+                minRuntime,
+                maxRuntime,
+                minVotes,
+                maxVotes,
+                genres,
+                mediaTypes,
+                keywords,
+                excludeSeen,
+                false,
+                query
+        );
+    }
+
+    static FilterCriteria fromTypedValues(
+            BigDecimal minRating,
+            BigDecimal maxRating,
+            Integer minYear,
+            Integer maxYear,
+            Integer minRuntime,
+            Integer maxRuntime,
+            Integer minVotes,
+            Integer maxVotes,
+            List<String> genres,
+            List<String> mediaTypes,
+            List<String> keywords,
+            boolean excludeSeen,
+            boolean startedOnly,
             String query
     ) {
         Set<Genre> genreSet = genres == null
@@ -71,7 +106,9 @@ final class FilterCriteriaParser {
                 typeSet,
                 keywords,
                 excludeSeen,
-                query
+                startedOnly,
+                query,
+                null
         );
     }
 
@@ -91,6 +128,42 @@ final class FilterCriteriaParser {
             String query,
             String quickSearch
     ) {
+        return fromStrings(
+                minRating,
+                maxRating,
+                minYear,
+                maxYear,
+                minRuntime,
+                maxRuntime,
+                minVotes,
+                maxVotes,
+                genres,
+                mediaTypes,
+                keywords,
+                excludeSeen,
+                false,
+                query,
+                quickSearch
+        );
+    }
+
+    static FilterCriteria fromStrings(
+            String minRating,
+            String maxRating,
+            String minYear,
+            String maxYear,
+            String minRuntime,
+            String maxRuntime,
+            String minVotes,
+            String maxVotes,
+            String genres,
+            String mediaTypes,
+            String keywords,
+            boolean excludeSeen,
+            boolean startedOnly,
+            String query,
+            String quickSearch
+    ) {
         Rating minR = isBlank(minRating) ? null : Rating.of(minRating);
         Rating maxR = isBlank(maxRating) ? null : Rating.of(maxRating);
         ReleaseYear minY = isBlank(minYear) ? null : new ReleaseYear(parseIntParam("minYear", minYear));
@@ -106,7 +179,7 @@ final class FilterCriteriaParser {
 
         return new FilterCriteria(
                 minR, maxR, minY, maxY, minRt, maxRt, minV, maxV,
-                genreSet, typeSet, keywordList, excludeSeen, query, quickSearch);
+                genreSet, typeSet, keywordList, excludeSeen, startedOnly, query, quickSearch);
     }
 
     static Integer parseOptionalInt(String paramName, String raw) {

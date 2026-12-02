@@ -93,7 +93,11 @@ public final class SelectRandomMediaUseCase {
 
             List<MediaItem> allItems = mediaItemRepository.findByIds(watchlist.mediaItemIds());
             List<MediaItem> filtered = Watchlist.filterItems(
-                    allItems, criteria, user.seenMediaIds(), scoreSourcePreference);
+                    allItems,
+                    criteria,
+                    user.seenMediaIds(),
+                    user.inProgressMediaIds(),
+                    scoreSourcePreference);
 
             SelectionMode mode = (criteria != null && criteria.excludeSeen())
                     ? new SelectionMode.NotSeen(user.seenMediaIds())
@@ -114,7 +118,8 @@ public final class SelectRandomMediaUseCase {
                 watchlistRepository, subscriptionRepository, null, watchlistId);
 
         List<MediaItem> allItems = mediaItemRepository.findByIds(watchlist.mediaItemIds());
-        List<MediaItem> filtered = Watchlist.filterItems(allItems, criteria, Set.of(), scoreSourcePreference);
+        FilterCriteria guestCriteria = criteria == null ? null : criteria.forGuest();
+        List<MediaItem> filtered = Watchlist.filterItems(allItems, guestCriteria, Set.of(), Set.of(), scoreSourcePreference);
 
         SelectionMode mode = new SelectionMode.Random();
         MediaItem picked = roulette.spin(filtered, mode);

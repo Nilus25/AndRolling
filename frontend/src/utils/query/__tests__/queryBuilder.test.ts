@@ -45,6 +45,17 @@ describe('query builder & compiler parity', () => {
     expect(validateQuerySyntax('seen = maybe', METADATA).valid).toBe(false);
   });
 
+  it('supports started and started boolean comparators', () => {
+    const valid = parseQueryChips('started AND started != false', METADATA);
+    expect(valid.map((c) => [c.kind, c.raw])).toEqual([
+      ['started', 'started'],
+      ['operator', 'AND'],
+      ['started', 'started != false'],
+    ]);
+    expect(validateQuerySyntax('started AND started = true', METADATA).valid).toBe(true);
+    expect(validateQuerySyntax('started = maybe', METADATA).valid).toBe(false);
+  });
+
   it('cleans dangling NOT and empty parentheses cleanly after chip removal', () => {
     const chips = parseQueryChips('(Action) AND NOT Comedy', METADATA);
     const withoutActionAndComedy = chips.filter(

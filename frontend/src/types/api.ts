@@ -181,7 +181,7 @@ export interface FilterMetadata {
   minYear: number;
 }
 
-export type SortBy = 'DEFAULT' | 'RATING' | 'YEAR' | 'RUNTIME' | 'VOTES' | 'TITLE' | 'UNSEEN';
+export type SortBy = 'DEFAULT' | 'RATING' | 'YEAR' | 'RUNTIME' | 'VOTES' | 'TITLE' | 'UNSEEN' | 'STARTED';
 export type SortDirection = 'ASC' | 'DESC';
 
 export interface FilterState {
@@ -197,5 +197,6 @@ export interface FilterState {
   mediaTypes: string[];
   keywords: string;
   excludeSeen: boolean;
+  startedOnly: boolean;
   query: string;
 }

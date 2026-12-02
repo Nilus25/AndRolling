@@ -16,12 +16,17 @@ public sealed interface QueryExpression
                 QueryExpression.MediaTypeMatch,
                 QueryExpression.NumericComparison,
                 QueryExpression.TextMatch,
-                QueryExpression.SeenMatch {
+                QueryExpression.SeenMatch,
+                QueryExpression.StartedMatch {
 
     boolean evaluate(MediaItem item, boolean seen);
 
     default boolean evaluate(MediaItem item, boolean seen, ScoreSourcePreference preference) {
         return evaluate(item, seen);
+    }
+
+    default boolean evaluate(MediaItem item, boolean seen, boolean inProgress, ScoreSourcePreference preference) {
+        return evaluate(item, seen, preference);
     }
 
     int cost();
@@ -52,6 +57,9 @@ public sealed interface QueryExpression
         if (operand instanceof SeenMatch seenMatch) {
             return new SeenMatch(!seenMatch.expectedSeen());
         }
+        if (operand instanceof StartedMatch startedMatch) {
+            return new StartedMatch(!startedMatch.expectedStarted());
+        }
         return new Not(operand);
     }
 
@@ -69,6 +77,12 @@ public sealed interface QueryExpression
         @Override
         public boolean evaluate(MediaItem item, boolean seen, ScoreSourcePreference preference) {
             return left.evaluate(item, seen, preference) && right.evaluate(item, seen, preference);
+        }
+
+        @Override
+        public boolean evaluate(MediaItem item, boolean seen, boolean inProgress, ScoreSourcePreference preference) {
+            return left.evaluate(item, seen, inProgress, preference)
+                    && right.evaluate(item, seen, inProgress, preference);
         }
 
         @Override
@@ -94,6 +108,12 @@ public sealed interface QueryExpression
         }
 
         @Override
+        public boolean evaluate(MediaItem item, boolean seen, boolean inProgress, ScoreSourcePreference preference) {
+            return left.evaluate(item, seen, inProgress, preference)
+                    || right.evaluate(item, seen, inProgress, preference);
+        }
+
+        @Override
         public int cost() {
             return left.cost() + right.cost();
         }
@@ -112,6 +132,11 @@ public sealed interface QueryExpression
         @Override
         public boolean evaluate(MediaItem item, boolean seen, ScoreSourcePreference preference) {
             return !operand.evaluate(item, seen, preference);
+        }
+
+        @Override
+        public boolean evaluate(MediaItem item, boolean seen, boolean inProgress, ScoreSourcePreference preference) {
+            return !operand.evaluate(item, seen, inProgress, preference);
         }
 
         @Override
@@ -217,6 +242,23 @@ public sealed interface QueryExpression
         @Override
         public boolean evaluate(MediaItem item, boolean seen) {
             return seen == expectedSeen;
+        }
+
+        @Override
+        public int cost() {
+            return 1;
+        }
+    }
+
+    record StartedMatch(boolean expectedStarted) implements QueryExpression {
+        @Override
+        public boolean evaluate(MediaItem item, boolean seen) {
+            return !expectedStarted;
+        }
+
+        @Override
+        public boolean evaluate(MediaItem item, boolean seen, boolean inProgress, ScoreSourcePreference preference) {
+            return inProgress == expectedStarted;
         }
 
         @Override

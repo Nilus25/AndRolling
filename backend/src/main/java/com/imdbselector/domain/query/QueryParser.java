@@ -124,11 +124,14 @@ public final class QueryParser {
             return parseMediaTypeFieldExpression();
         }
         if (lower.equals("seen")) {
-            return parseSeenExpression();
+            return new QueryExpression.SeenMatch(parseBooleanFlag());
         }
         if (lower.equals("unseen")) {
             advance();
             return new QueryExpression.SeenMatch(false);
+        }
+        if (lower.equals("started")) {
+            return new QueryExpression.StartedMatch(parseBooleanFlag());
         }
         int startPos = token.position();
         return resolveBareTerm(parseUnquotedPhrase(), startPos);
@@ -158,15 +161,15 @@ public final class QueryParser {
         return new QueryExpression.MediaTypeMatch(mediaType);
     }
 
-    private QueryExpression parseSeenExpression() {
+    private boolean parseBooleanFlag() {
         advance();
         if (current().type() == QueryLexer.TokenType.EQ || current().type() == QueryLexer.TokenType.NEQ) {
             boolean negated = current().type() == QueryLexer.TokenType.NEQ;
             advance();
             boolean flag = parseBooleanValue();
-            return new QueryExpression.SeenMatch(negated != flag);
+            return negated != flag;
         }
-        return new QueryExpression.SeenMatch(true);
+        return true;
     }
 
     private static boolean isMediaTypeField(String lower) {

@@ -244,6 +244,10 @@ public record MediaItem(
     }
 
     public boolean matches(FilterCriteria criteria, boolean seen, ScoreSourcePreference preference) {
+        return matches(criteria, seen, false, preference);
+    }
+
+    public boolean matches(FilterCriteria criteria, boolean seen, boolean inProgress, ScoreSourcePreference preference) {
         FilterCriteria effective = criteria == null ? FilterCriteria.unfiltered() : criteria;
         ScoreSourcePreference effectivePreference = preference == null ? ScoreSourcePreference.OMDB : preference;
         return matchesRating(effective, effectivePreference)
@@ -254,7 +258,8 @@ public record MediaItem(
                 && matchesMediaTypes(effective)
                 && matchesKeywords(effective)
                 && matchesQuickSearch(effective)
-                && matchesQuery(effective, seen, effectivePreference);
+                && matchesStarted(effective, inProgress)
+                && matchesQuery(effective, seen, inProgress, effectivePreference);
     }
 
     private boolean matchesRating(FilterCriteria criteria, ScoreSourcePreference preference) {
@@ -341,8 +346,13 @@ public record MediaItem(
                 || director.toLowerCase(Locale.ROOT).contains(needleLower);
     }
 
-    private boolean matchesQuery(FilterCriteria criteria, boolean seen, ScoreSourcePreference preference) {
-        return criteria.compiledQuery() == null || criteria.compiledQuery().evaluate(this, seen, preference);
+    private boolean matchesStarted(FilterCriteria criteria, boolean inProgress) {
+        return !criteria.startedOnly() || inProgress;
+    }
+
+    private boolean matchesQuery(FilterCriteria criteria, boolean seen, boolean inProgress, ScoreSourcePreference preference) {
+        return criteria.compiledQuery() == null
+                || criteria.compiledQuery().evaluate(this, seen, inProgress, preference);
     }
 
     private static String trimOrNull(String raw, int maxLength, String fieldName) {
