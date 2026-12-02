@@ -1,9 +1,11 @@
 package com.imdbselector.infrastructure.adapter.in.http;
 
+import com.imdbselector.application.usecase.user.ClearMediaProgressUseCase;
 import com.imdbselector.application.usecase.user.DeleteUserUseCase;
 import com.imdbselector.application.usecase.user.ExportUserDataUseCase;
 import com.imdbselector.application.usecase.user.GetUserDetailsUseCase;
 import com.imdbselector.application.usecase.user.MarkMediaSeenUseCase;
+import com.imdbselector.application.usecase.user.StartMediaProgressUseCase;
 import com.imdbselector.application.usecase.user.UnmarkMediaSeenUseCase;
 import com.imdbselector.application.usecase.user.UpdateQueryFlavorUseCase;
 import com.imdbselector.application.usecase.user.UserExportData;
@@ -26,6 +28,8 @@ public final class UserController {
     private final DeleteUserUseCase deleteUser;
     private final MarkMediaSeenUseCase markMediaSeen;
     private final UnmarkMediaSeenUseCase unmarkMediaSeen;
+    private final StartMediaProgressUseCase startMediaProgress;
+    private final ClearMediaProgressUseCase clearMediaProgress;
     private final AuthRequestContext authContext;
     private final Clock clock;
 
@@ -39,12 +43,40 @@ public final class UserController {
             AuthRequestContext authContext,
             Clock clock
     ) {
+        this(
+                getUserDetails,
+                exportUserData,
+                updateQueryFlavor,
+                deleteUser,
+                markMediaSeen,
+                unmarkMediaSeen,
+                null,
+                null,
+                authContext,
+                clock
+        );
+    }
+
+    public UserController(
+            GetUserDetailsUseCase getUserDetails,
+            ExportUserDataUseCase exportUserData,
+            UpdateQueryFlavorUseCase updateQueryFlavor,
+            DeleteUserUseCase deleteUser,
+            MarkMediaSeenUseCase markMediaSeen,
+            UnmarkMediaSeenUseCase unmarkMediaSeen,
+            StartMediaProgressUseCase startMediaProgress,
+            ClearMediaProgressUseCase clearMediaProgress,
+            AuthRequestContext authContext,
+            Clock clock
+    ) {
         this.getUserDetails = Objects.requireNonNull(getUserDetails);
         this.exportUserData = Objects.requireNonNull(exportUserData);
         this.updateQueryFlavor = Objects.requireNonNull(updateQueryFlavor);
         this.deleteUser = Objects.requireNonNull(deleteUser);
         this.markMediaSeen = Objects.requireNonNull(markMediaSeen);
         this.unmarkMediaSeen = Objects.requireNonNull(unmarkMediaSeen);
+        this.startMediaProgress = startMediaProgress;
+        this.clearMediaProgress = clearMediaProgress;
         this.authContext = Objects.requireNonNull(authContext);
         this.clock = Objects.requireNonNull(clock);
     }
@@ -94,6 +126,26 @@ public final class UserController {
             MediaId mediaId = MediaId.fromString(ctx.pathParam("mediaId"));
             User updated = unmarkMediaSeen.execute(userId, mediaId);
             ctx.json(UserDtos.UserResponse.from(updated));
+        });
+
+        app.put("/api/users/me/progress/{mediaId}", ctx -> {
+            UserId userId = authContext.requireAuthenticatedUser(ctx);
+            MediaId mediaId = MediaId.fromString(ctx.pathParam("mediaId"));
+            if (startMediaProgress != null) {
+                startMediaProgress.execute(userId, mediaId);
+            }
+            ctx.header("Cache-Control", "no-store");
+            ctx.status(204);
+        });
+
+        app.delete("/api/users/me/progress/{mediaId}", ctx -> {
+            UserId userId = authContext.requireAuthenticatedUser(ctx);
+            MediaId mediaId = MediaId.fromString(ctx.pathParam("mediaId"));
+            if (clearMediaProgress != null) {
+                clearMediaProgress.execute(userId, mediaId);
+            }
+            ctx.header("Cache-Control", "no-store");
+            ctx.status(204);
         });
     }
 }

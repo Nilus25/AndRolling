@@ -9,6 +9,7 @@ import com.imdbselector.domain.exception.InvalidQueryException;
 import com.imdbselector.domain.exception.NoMatchingMediaException;
 import com.imdbselector.domain.exception.ResourceNotFoundException;
 import com.imdbselector.domain.exception.UnauthorizedException;
+import com.imdbselector.domain.exception.UnprocessableEntityException;
 import com.imdbselector.infrastructure.adapter.in.http.dto.ProblemDetail;
 import io.javalin.Javalin;
 import io.javalin.http.Context;
@@ -57,6 +58,7 @@ public final class HttpObservability {
                 case InvalidQueryException ex -> problem(400, "Invalid Query", "INVALID_QUERY", ex.getMessage(), traceId);
                 case UnauthorizedException ex -> problem(401, "Unauthorized", "UNAUTHORIZED", ex.getMessage(), traceId);
                 case ForbiddenException ex -> problem(403, "Forbidden", "FORBIDDEN", ex.getMessage(), traceId);
+                case UnprocessableEntityException ex -> problem(422, "Unprocessable Entity", "UNPROCESSABLE_ENTITY", ex.getMessage(), traceId);
             };
             writeProblem(ctx, problem);
         });

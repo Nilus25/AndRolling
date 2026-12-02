@@ -45,6 +45,7 @@ export interface UserDetailsResponse {
   queryFlavor: QueryFlavor;
   unseenLastGeneratedPrompt: MediaItemResponse | null;
   seenItems: MediaItemResponse[];
+  inProgressItems?: MediaItemResponse[];
 }
 
 export interface AdminOverviewResponse {
@@ -143,6 +144,7 @@ export interface WatchlistResponse {
 export interface WatchlistItemResponse {
   item: MediaItemResponse;
   seen: boolean;
+  inProgress?: boolean;
 }
 
 export interface PagedWatchlistItemsResponse {

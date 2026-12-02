@@ -1,24 +1,34 @@
 import { memo, type MouseEvent } from 'react';
-import { Check, Clock, ExternalLink, Eye, Star, Users } from 'lucide-react';
+import { Check, Clock, ExternalLink, Eye, Play, Star, Users } from 'lucide-react';
 import { useI18n } from '../i18n';
 import { telemetry } from '../telemetry';
 import type { MediaItemResponse } from '../types/api';
-import { formatRuntime, formatVotes, sanitizeExternalUrl } from '../utils/formatters';
+import {
+  formatRuntime,
+  formatVotes,
+  isEpisodicMediaType,
+  sanitizeExternalUrl,
+} from '../utils/formatters';
 
 interface WatchlistRowProps {
   item: MediaItemResponse;
   seen: boolean;
+  inProgress?: boolean;
   isGuest?: boolean;
   onToggleSeen: (imdbId: string, currentlySeen: boolean) => Promise<void>;
+  onToggleProgress?: (mediaId: string, currentlyInProgress: boolean) => Promise<void>;
 }
 
 export const WatchlistRow = memo(function WatchlistRow({
   item,
   seen,
+  inProgress = false,
   isGuest = false,
   onToggleSeen,
+  onToggleProgress,
 }: WatchlistRowProps) {
   const { t, translateMediaType } = useI18n();
+  const isEpisodic = isEpisodicMediaType(item.mediaType);
   const showOriginal = Boolean(
     item.originalTitle && item.originalTitle.toLowerCase() !== item.title.toLowerCase(),
   );
@@ -35,7 +45,7 @@ export const WatchlistRow = memo(function WatchlistRow({
     <div
       onClick={handleRowClick}
       className={`film-cell group flex items-stretch select-none caret-transparent ${
-        seen ? 'film-cell-seen' : ''
+        seen ? 'film-cell-seen' : inProgress ? 'film-cell-started' : ''
       }`}
     >
       <div aria-hidden="true" className="film-cell-rail border-r border-orange-500/35" />
@@ -91,29 +101,53 @@ export const WatchlistRow = memo(function WatchlistRow({
           </div>
 
           {!isGuest && (
-            <button
-              type="button"
-              aria-pressed={seen}
-              aria-label={seen ? `Mark ${item.title} unseen` : `Mark ${item.title} seen`}
-              onClick={() => {
-                if (!seen) {
-                  telemetry.trackEvent('title_action', { action: 'mark_seen', surface: 'cinematheque' });
-                }
-                void onToggleSeen(item.id, seen);
-              }}
-              className={`relative z-10 inline-flex shrink-0 items-center gap-1.5 rounded border-2 px-2.5 py-0.5 text-xs font-bold transition ${
-                seen
-                  ? 'border-[#39FF14] bg-[#39FF14] text-[#090118]'
-                  : 'border-[#FF7A00]/60 bg-[#090118] text-orange-100 hover:border-[#39FF14] hover:text-[#39FF14]'
-              }`}
-            >
-              {seen ? (
-                <Check className="h-3.5 w-3.5" aria-hidden="true" />
-              ) : (
-                <Eye className="h-3.5 w-3.5" aria-hidden="true" />
+            <div className="relative z-10 flex shrink-0 flex-col items-end gap-1">
+              {isEpisodic && !seen && onToggleProgress && (
+                <button
+                  type="button"
+                  aria-pressed={inProgress}
+                  aria-label={inProgress ? `Clear started on ${item.title}` : `Mark ${item.title} started`}
+                  onClick={() => {
+                    telemetry.trackEvent('title_action', {
+                      action: inProgress ? 'clear_progress' : 'start_progress',
+                      surface: 'cinematheque',
+                    });
+                    void onToggleProgress(item.id, inProgress);
+                  }}
+                  className={`inline-flex shrink-0 items-center gap-1 rounded border px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider transition ${
+                    inProgress
+                      ? 'border-[#9B6BFF] bg-[#9B6BFF] text-[#090118]'
+                      : 'border-[#9B6BFF]/55 bg-[#090118] text-[#C8B2FF] hover:border-[#9B6BFF] hover:text-[#9B6BFF]'
+                  }`}
+                >
+                  <Play className={`h-2.5 w-2.5 ${inProgress ? 'fill-[#090118]' : ''}`} aria-hidden="true" />
+                  <span>{inProgress ? t('browser.started') : t('browser.start')}</span>
+                </button>
               )}
-              <span>{seen ? t('browser.seen') : t('browser.mark')}</span>
-            </button>
+              <button
+                type="button"
+                aria-pressed={seen}
+                aria-label={seen ? `Mark ${item.title} unseen` : `Mark ${item.title} seen`}
+                onClick={() => {
+                  if (!seen) {
+                    telemetry.trackEvent('title_action', { action: 'mark_seen', surface: 'cinematheque' });
+                  }
+                  void onToggleSeen(item.id, seen);
+                }}
+                className={`inline-flex shrink-0 items-center gap-1.5 rounded border-2 px-2.5 py-0.5 text-xs font-bold transition ${
+                  seen
+                    ? 'border-[#39FF14] bg-[#39FF14] text-[#090118]'
+                    : 'border-[#FF7A00]/60 bg-[#090118] text-orange-100 hover:border-[#39FF14] hover:text-[#39FF14]'
+                }`}
+              >
+                {seen ? (
+                  <Check className="h-3.5 w-3.5" aria-hidden="true" />
+                ) : (
+                  <Eye className="h-3.5 w-3.5" aria-hidden="true" />
+                )}
+                <span>{seen ? t('browser.seen') : t('browser.mark')}</span>
+              </button>
+            </div>
           )}
         </div>
       </div>

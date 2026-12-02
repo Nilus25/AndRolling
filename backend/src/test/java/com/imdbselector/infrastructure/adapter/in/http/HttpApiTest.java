@@ -5,12 +5,20 @@ import com.imdbselector.application.usecase.auth.ChangePasswordUseCase;
 import com.imdbselector.application.usecase.auth.LoginUserUseCase;
 import com.imdbselector.application.usecase.auth.LogoutUserUseCase;
 import com.imdbselector.application.usecase.auth.RegisterUserUseCase;
+import com.imdbselector.application.usecase.user.ClearMediaProgressUseCase;
 import com.imdbselector.application.usecase.user.DeleteUserUseCase;
 import com.imdbselector.application.usecase.user.ExportUserDataUseCase;
 import com.imdbselector.application.usecase.user.GetUserDetailsUseCase;
 import com.imdbselector.application.usecase.user.MarkMediaSeenUseCase;
+import com.imdbselector.application.usecase.user.StartMediaProgressUseCase;
 import com.imdbselector.application.usecase.user.UnmarkMediaSeenUseCase;
 import com.imdbselector.application.usecase.user.UpdateQueryFlavorUseCase;
+import com.imdbselector.domain.model.MediaItem;
+import com.imdbselector.domain.valueobject.Genre;
+import com.imdbselector.domain.valueobject.ImdbId;
+import com.imdbselector.domain.valueobject.MediaId;
+import com.imdbselector.domain.valueobject.MediaType;
+import com.imdbselector.domain.valueobject.MetadataSource;
 import com.imdbselector.infrastructure.adapter.out.security.BcryptPasswordHasher;
 import com.imdbselector.infrastructure.adapter.out.security.JwtTokenAdapter;
 import com.imdbselector.testdoubles.InMemoryMediaItemRepository;
@@ -68,6 +76,8 @@ class HttpApiTest {
                 new DeleteUserUseCase(userRepo, watchlistRepo, subRepo, noopTx),
                 new MarkMediaSeenUseCase(userRepo, mediaRepo, noopTx, Clock.systemUTC()),
                 new UnmarkMediaSeenUseCase(userRepo, noopTx),
+                new StartMediaProgressUseCase(userRepo, mediaRepo, noopTx, Clock.systemUTC()),
+                new ClearMediaProgressUseCase(userRepo, noopTx),
                 authContext,
                 Clock.systemUTC()
         ).registerRoutes(app);
@@ -85,6 +95,20 @@ class HttpApiTest {
                     HttpRequest.newBuilder(URI.create(base + "/api/users/me")).GET().build(),
                     HttpResponse.BodyHandlers.ofString());
             assertThat(unauth.statusCode()).isEqualTo(401);
+
+            MediaId seriesId = MediaId.random();
+            MediaId movieId = MediaId.random();
+            mediaRepo.upsertAuthoritative(java.util.List.of(
+                    new MediaItem(seriesId, new ImdbId("tt0903747"), "Breaking Bad", "Gilligan", null, null, MediaType.TV_SERIES, null, java.util.Set.of(Genre.DRAMA), MetadataSource.CSV),
+                    new MediaItem(movieId, new ImdbId("tt0111161"), "Shawshank", "Darabont", null, null, MediaType.MOVIE, null, java.util.Set.of(Genre.DRAMA), MetadataSource.CSV)
+            ));
+
+            HttpResponse<String> unauthProgress = client.send(
+                    HttpRequest.newBuilder(URI.create(base + "/api/users/me/progress/" + seriesId.value()))
+                            .PUT(HttpRequest.BodyPublishers.noBody())
+                            .build(),
+                    HttpResponse.BodyHandlers.ofString());
+            assertThat(unauthProgress.statusCode()).isEqualTo(401);
 
             HttpResponse<String> shortPassword = client.send(
                     HttpRequest.newBuilder(URI.create(base + "/api/auth/register"))
@@ -121,6 +145,29 @@ class HttpApiTest {
             assertThat(me.headers().firstValue("X-Frame-Options")).contains("DENY");
             assertThat(me.headers().firstValue("Content-Security-Policy"))
                     .contains("default-src 'none'; frame-ancestors 'none'");
+
+            HttpResponse<String> nonEpisodic = client.send(
+                    HttpRequest.newBuilder(URI.create(base + "/api/users/me/progress/" + movieId.value()))
+                            .PUT(HttpRequest.BodyPublishers.noBody())
+                            .build(),
+                    HttpResponse.BodyHandlers.ofString());
+            assertThat(nonEpisodic.statusCode()).isEqualTo(422);
+
+            HttpResponse<String> started = client.send(
+                    HttpRequest.newBuilder(URI.create(base + "/api/users/me/progress/" + seriesId.value()))
+                            .PUT(HttpRequest.BodyPublishers.noBody())
+                            .build(),
+                    HttpResponse.BodyHandlers.ofString());
+            assertThat(started.statusCode()).isEqualTo(204);
+            assertThat(started.headers().firstValue("Cache-Control")).contains("no-store");
+
+            HttpResponse<String> cleared = client.send(
+                    HttpRequest.newBuilder(URI.create(base + "/api/users/me/progress/" + seriesId.value()))
+                            .DELETE()
+                            .build(),
+                    HttpResponse.BodyHandlers.ofString());
+            assertThat(cleared.statusCode()).isEqualTo(204);
+            assertThat(cleared.headers().firstValue("Cache-Control")).contains("no-store");
 
             HttpResponse<String> malformedJson = client.send(
                     HttpRequest.newBuilder(URI.create(base + "/api/users/me/preferences"))

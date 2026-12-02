@@ -137,6 +137,57 @@ class JooqRepositoriesIntegrationTest extends PostgresTestBase {
     }
 
     @Test
+    void tracksInProgressDistinctFromSeenAndPromotesOnMarkSeen() {
+        Instant t0 = Instant.parse("2026-12-01T10:00:00Z");
+        Clock clock = Clock.fixed(t0, ZoneOffset.UTC);
+        JooqMediaItemRepository mediaRepo = new JooqMediaItemRepository(dsl, clock);
+        JooqUserRepository userRepo = new JooqUserRepository(dsl, clock);
+
+        User user = userRepo.save(User.register("episodic-user", "hash1", t0));
+        MediaId movieId = MediaId.random();
+        MediaId seriesId = MediaId.random();
+        mediaRepo.upsertAuthoritative(List.of(
+                new MediaItem(movieId, new ImdbId("tt0100001"), "Movie One", "D1", null, null, MediaType.MOVIE, null, Set.of(Genre.DRAMA), MetadataSource.CSV),
+                new MediaItem(seriesId, new ImdbId("tt0100002"), "Series Two", "D2", null, null, MediaType.TV_SERIES, null, Set.of(Genre.DRAMA), MetadataSource.CSV)
+        ));
+
+        userRepo.addSeenMedia(user.id(), movieId, t0);
+        userRepo.addInProgressMedia(user.id(), seriesId, t0);
+
+        User loaded = userRepo.findById(user.id()).orElseThrow();
+        assertThat(loaded.seenMediaIds()).containsExactly(movieId);
+        assertThat(loaded.inProgressMediaIds()).containsExactly(seriesId);
+
+        assertThat(userRepo.findAllAdminSummaries())
+                .filteredOn(s -> s.id().equals(user.id()))
+                .singleElement()
+                .satisfies(s -> assertThat(s.seenCount()).isEqualTo(1));
+
+        userRepo.removeSeenMedia(user.id(), seriesId);
+        assertThat(userRepo.findById(user.id()).orElseThrow().inProgressMediaIds()).containsExactly(seriesId);
+
+        userRepo.addSeenMedia(user.id(), seriesId, t0.plusSeconds(60));
+        User promoted = userRepo.findById(user.id()).orElseThrow();
+        assertThat(promoted.seenMediaIds()).containsExactlyInAnyOrder(movieId, seriesId);
+        assertThat(promoted.inProgressMediaIds()).isEmpty();
+
+        assertThat(userRepo.findAllAdminSummaries())
+                .filteredOn(s -> s.id().equals(user.id()))
+                .singleElement()
+                .satisfies(s -> assertThat(s.seenCount()).isEqualTo(2));
+
+        userRepo.addInProgressMedia(user.id(), seriesId, t0.plusSeconds(120));
+        User afterConflict = userRepo.findById(user.id()).orElseThrow();
+        assertThat(afterConflict.seenMediaIds()).containsExactlyInAnyOrder(movieId, seriesId);
+        assertThat(afterConflict.inProgressMediaIds()).isEmpty();
+
+        userRepo.removeSeenMedia(user.id(), seriesId);
+        userRepo.addInProgressMedia(user.id(), seriesId, t0.plusSeconds(180));
+        userRepo.removeInProgressMedia(user.id(), seriesId);
+        assertThat(userRepo.findById(user.id()).orElseThrow().inProgressMediaIds()).isEmpty();
+    }
+
+    @Test
     void enforcesAuthoritativeInsertMissingVsUpsertAuthoritativeNullableImdbAndSyncState() {
         Instant t0 = Instant.parse("2026-12-01T10:00:00Z");
         Clock clock = Clock.fixed(t0, ZoneOffset.UTC);

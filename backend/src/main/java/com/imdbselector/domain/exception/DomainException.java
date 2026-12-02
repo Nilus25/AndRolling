@@ -7,7 +7,8 @@ public abstract sealed class DomainException extends RuntimeException
                 InvalidCsvException,
                 InvalidQueryException,
                 UnauthorizedException,
-                ForbiddenException {
+                ForbiddenException,
+                UnprocessableEntityException {
 
     protected DomainException(String message) {
         super(message);

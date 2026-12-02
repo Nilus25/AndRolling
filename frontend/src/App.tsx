@@ -129,6 +129,16 @@ export function App() {
     [t],
   );
 
+  const buildProgressLabel = useCallback(
+    (targetStarted: boolean, title: string | null): string => {
+      if (title) {
+        return t(targetStarted ? 'undo.startedProgress' : 'undo.clearedProgress', { title });
+      }
+      return t(targetStarted ? 'undo.startedProgressGeneric' : 'undo.clearedProgressGeneric');
+    },
+    [t],
+  );
+
   const itemsState = useWatchlistItems({
     userId: auth.userId,
     isGuest,
@@ -139,6 +149,7 @@ export function App() {
     onMeUpdated: auth.refreshMe,
     registerUndo: undoStack.push,
     buildSeenLabel,
+    buildProgressLabel,
   });
 
   const roulette = useRoulette({
@@ -368,7 +379,9 @@ export function App() {
   }
 
   const seenSet = new Set(auth.userDetails?.seenItems.map((item) => item.id) ?? []);
+  const inProgressSet = new Set(auth.userDetails?.inProgressItems?.map((item) => item.id) ?? []);
   const pickedIsSeen = roulette.picked ? seenSet.has(roulette.picked.id) : false;
+  const pickedIsInProgress = roulette.picked ? inProgressSet.has(roulette.picked.id) : false;
 
   return (
     <div className="min-h-screen touch-pan-y lg:touch-auto" {...swipeHandlers}>
@@ -459,11 +472,22 @@ export function App() {
                   reelWinner={roulette.reelWinner}
                   picked={roulette.picked}
                   pickedIsSeen={pickedIsSeen}
+                  pickedIsInProgress={pickedIsInProgress}
                   spinHistory={roulette.spinHistory}
                   onPick={roulette.spin}
                   onSpinComplete={roulette.handleSpinComplete}
                   onSelectFromHistory={roulette.selectFromHistory}
-                  onToggleSeen={itemsState.toggleSeen}
+                  onToggleSeen={(id, currentlySeen) =>
+                    itemsState.toggleSeen(id, currentlySeen, {
+                      title: roulette.picked?.title,
+                      wasInProgress: pickedIsInProgress,
+                    })
+                  }
+                  onToggleProgress={(id, currentlyInProgress) =>
+                    itemsState.toggleProgress(id, currentlyInProgress, {
+                      title: roulette.picked?.title,
+                    })
+                  }
                 />
               </div>
             </section>
@@ -519,6 +543,7 @@ export function App() {
                 onChangeSort={itemsState.changeSort}
                 onLoadMore={itemsState.loadMoreItems}
                 onToggleSeen={itemsState.toggleSeen}
+                onToggleProgress={itemsState.toggleProgress}
               />
             )}
           </aside>

@@ -1,9 +1,14 @@
-import { Check, Clock, ExternalLink, Eye, Film, History, Star, Ticket, Tv, Users } from 'lucide-react';
+import { Check, Clock, ExternalLink, Eye, Film, History, Play, Star, Ticket, Tv, Users } from 'lucide-react';
 import { useI18n } from '../i18n';
 import { telemetry } from '../telemetry';
 import type { SpinHistoryEntry } from '../hooks/useRoulette';
 import type { MediaItemResponse } from '../types/api';
-import { formatRuntime, formatVotes, sanitizeExternalUrl } from '../utils/formatters';
+import {
+  formatRuntime,
+  formatVotes,
+  isEpisodicMediaType,
+  sanitizeExternalUrl,
+} from '../utils/formatters';
 import { FilmstripReel } from './FilmstripReel';
 
 function FilmReelIcon({ className, spinning = false }: { className?: string; spinning?: boolean }) {
@@ -83,11 +88,13 @@ interface PickCardProps {
   reelWinner: MediaItemResponse | null;
   picked: MediaItemResponse | null;
   pickedIsSeen: boolean;
+  pickedIsInProgress?: boolean;
   spinHistory: SpinHistoryEntry[];
   onPick: () => Promise<void>;
   onSpinComplete: () => void;
   onSelectFromHistory: (item: MediaItemResponse) => void;
   onToggleSeen: (imdbId: string, currentlySeen: boolean) => Promise<void>;
+  onToggleProgress?: (mediaId: string, currentlyInProgress: boolean) => Promise<void>;
 }
 
 export function PickCard({
@@ -102,15 +109,18 @@ export function PickCard({
   reelWinner,
   picked,
   pickedIsSeen,
+  pickedIsInProgress = false,
   spinHistory,
   onPick,
   onSpinComplete,
   onSelectFromHistory,
   onToggleSeen,
+  onToggleProgress,
 }: PickCardProps) {
   const { t, translateGenre, translateMediaType } = useI18n();
   const canPick = hasWatchlist && queryValid && candidateCount > 0;
   const isSeries = picked?.mediaType.toLowerCase().includes('tv');
+  const isEpisodic = isEpisodicMediaType(picked?.mediaType);
   const pickedHref = sanitizeExternalUrl(picked?.imdbUrl);
 
   const buttonLabel = (() => {
@@ -232,28 +242,54 @@ export function PickCard({
                     </a>
                   )}
                   {!isGuest && (
-                    <button
-                      type="button"
-                      aria-pressed={pickedIsSeen}
-                      onClick={() => {
-                        if (!pickedIsSeen) {
-                          telemetry.trackEvent('title_action', { action: 'mark_seen', surface: 'pick_card' });
-                        }
-                        void onToggleSeen(picked.id, pickedIsSeen);
-                      }}
-                      className={`inline-flex flex-1 items-center justify-center gap-2 rounded border-2 px-4 py-2.5 text-xs font-extrabold transition ${
-                        pickedIsSeen
-                          ? 'border-[#39FF14] bg-[#39FF14] text-[#090118]'
-                          : 'border-purple-400 bg-[#14062B] text-purple-100 hover:border-[#39FF14] hover:text-[#39FF14]'
-                      }`}
-                    >
-                      {pickedIsSeen ? (
-                        <Check className="h-4 w-4" aria-hidden="true" />
-                      ) : (
-                        <Eye className="h-4 w-4" aria-hidden="true" />
+                    <div className="flex flex-1 flex-col gap-1.5">
+                      {isEpisodic && !pickedIsSeen && onToggleProgress && (
+                        <button
+                          type="button"
+                          aria-pressed={pickedIsInProgress}
+                          onClick={() => {
+                            telemetry.trackEvent('title_action', {
+                              action: pickedIsInProgress ? 'clear_progress' : 'start_progress',
+                              surface: 'pick_card',
+                            });
+                            void onToggleProgress(picked.id, pickedIsInProgress);
+                          }}
+                          className={`inline-flex items-center justify-center gap-1.5 rounded border px-3 py-1 text-[11px] font-bold uppercase tracking-wider transition ${
+                            pickedIsInProgress
+                              ? 'border-[#9B6BFF] bg-[#9B6BFF] text-[#090118]'
+                              : 'border-[#9B6BFF]/60 bg-[#14062B] text-[#C8B2FF] hover:border-[#9B6BFF] hover:text-[#9B6BFF]'
+                          }`}
+                        >
+                          <Play
+                            className={`h-3 w-3 ${pickedIsInProgress ? 'fill-[#090118]' : ''}`}
+                            aria-hidden="true"
+                          />
+                          <span>{pickedIsInProgress ? t('pick.started') : t('pick.start')}</span>
+                        </button>
                       )}
-                      <span>{pickedIsSeen ? t('pick.seen') : t('pick.markSeen')}</span>
-                    </button>
+                      <button
+                        type="button"
+                        aria-pressed={pickedIsSeen}
+                        onClick={() => {
+                          if (!pickedIsSeen) {
+                            telemetry.trackEvent('title_action', { action: 'mark_seen', surface: 'pick_card' });
+                          }
+                          void onToggleSeen(picked.id, pickedIsSeen);
+                        }}
+                        className={`inline-flex flex-1 items-center justify-center gap-2 rounded border-2 px-4 py-2.5 text-xs font-extrabold transition ${
+                          pickedIsSeen
+                            ? 'border-[#39FF14] bg-[#39FF14] text-[#090118]'
+                            : 'border-purple-400 bg-[#14062B] text-purple-100 hover:border-[#39FF14] hover:text-[#39FF14]'
+                        }`}
+                      >
+                        {pickedIsSeen ? (
+                          <Check className="h-4 w-4" aria-hidden="true" />
+                        ) : (
+                          <Eye className="h-4 w-4" aria-hidden="true" />
+                        )}
+                        <span>{pickedIsSeen ? t('pick.seen') : t('pick.markSeen')}</span>
+                      </button>
+                    </div>
                   )}
                 </div>
               </div>

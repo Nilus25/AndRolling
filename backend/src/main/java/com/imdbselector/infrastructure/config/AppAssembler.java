@@ -28,10 +28,12 @@ import com.imdbselector.application.usecase.telemetry.GetTelemetrySummaryUseCase
 import com.imdbselector.application.usecase.telemetry.PruneTelemetryUseCase;
 import com.imdbselector.application.usecase.telemetry.RecordTelemetryEventUseCase;
 import com.imdbselector.application.usecase.telemetry.RecordWebVitalUseCase;
+import com.imdbselector.application.usecase.user.ClearMediaProgressUseCase;
 import com.imdbselector.application.usecase.user.DeleteUserUseCase;
 import com.imdbselector.application.usecase.user.ExportUserDataUseCase;
 import com.imdbselector.application.usecase.user.GetUserDetailsUseCase;
 import com.imdbselector.application.usecase.user.MarkMediaSeenUseCase;
+import com.imdbselector.application.usecase.user.StartMediaProgressUseCase;
 import com.imdbselector.application.usecase.user.UnmarkMediaSeenUseCase;
 import com.imdbselector.application.usecase.user.UpdateQueryFlavorUseCase;
 import com.imdbselector.application.usecase.watchlist.ChangeWatchlistVisibilityUseCase;
@@ -245,6 +247,8 @@ public final class AppAssembler implements AutoCloseable {
                 deleteUserUseCase,
                 new MarkMediaSeenUseCase(userRepo, mediaRepo, txManager, clock),
                 new UnmarkMediaSeenUseCase(userRepo, txManager),
+                new StartMediaProgressUseCase(userRepo, mediaRepo, txManager, clock),
+                new ClearMediaProgressUseCase(userRepo, txManager),
                 new ImportWatchlistUseCase(watchlistRepo, mediaRepo, csvParser, catalogLookup, txManager, clock),
                 new PreviewWatchlistUpdateUseCase(watchlistRepo, mediaRepo, csvParser, catalogLookup),
                 new UpdateWatchlistUseCase(watchlistRepo, mediaRepo, userRepo, csvParser, catalogLookup, txManager, clock),
@@ -377,6 +381,8 @@ public final class AppAssembler implements AutoCloseable {
                 useCases.deleteUser(),
                 useCases.markMediaSeen(),
                 useCases.unmarkMediaSeen(),
+                useCases.startMediaProgress(),
+                useCases.clearMediaProgress(),
                 authContext,
                 clock
         ).registerRoutes(app);
@@ -455,6 +461,8 @@ public final class AppAssembler implements AutoCloseable {
             DeleteUserUseCase deleteUser,
             MarkMediaSeenUseCase markMediaSeen,
             UnmarkMediaSeenUseCase unmarkMediaSeen,
+            StartMediaProgressUseCase startMediaProgress,
+            ClearMediaProgressUseCase clearMediaProgress,
             ImportWatchlistUseCase importWatchlist,
             PreviewWatchlistUpdateUseCase previewWatchlistUpdate,
             UpdateWatchlistUseCase updateWatchlist,

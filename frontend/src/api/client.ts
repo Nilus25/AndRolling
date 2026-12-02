@@ -106,6 +106,8 @@ export interface ApiClient {
   fetchUserExport(signal?: AbortSignal): Promise<{ blob: Blob; filename: string }>;
   markSeen(mediaId: string): Promise<UserResponse>;
   unmarkSeen(mediaId: string): Promise<UserResponse>;
+  startProgress(mediaId: string): Promise<void>;
+  clearProgress(mediaId: string): Promise<void>;
   listWatchlists(signal?: AbortSignal): Promise<WatchlistResponse[]>;
   listPublicWatchlists(signal?: AbortSignal, officialOnly?: boolean): Promise<WatchlistResponse[]>;
   importWatchlist(name: string, file: File): Promise<WatchlistResponse>;
@@ -219,6 +221,12 @@ export const api: ApiClient = {
 
   unmarkSeen: (mediaId) =>
     request<UserResponse>(`/api/users/me/seen/${encodeURIComponent(mediaId)}`, { method: 'DELETE' }),
+
+  startProgress: (mediaId) =>
+    request<void>(`/api/users/me/progress/${encodeURIComponent(mediaId)}`, { method: 'PUT' }),
+
+  clearProgress: (mediaId) =>
+    request<void>(`/api/users/me/progress/${encodeURIComponent(mediaId)}`, { method: 'DELETE' }),
 
   listWatchlists: (signal) => request<WatchlistResponse[]>('/api/watchlists', { signal }),
 

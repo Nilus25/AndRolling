@@ -1,5 +1,7 @@
 package com.imdbselector.domain.model;
 
+import com.imdbselector.domain.exception.DuplicateResourceException;
+import com.imdbselector.domain.exception.UnprocessableEntityException;
 import com.imdbselector.domain.valueobject.MediaId;
 import com.imdbselector.domain.valueobject.QueryFlavor;
 import com.imdbselector.domain.valueobject.UserId;
@@ -16,6 +18,7 @@ public final class User {
     private final String name;
     private String passwordHash;
     private final Set<MediaId> seenMediaIds;
+    private final Set<MediaId> inProgressMediaIds;
     private MediaId lastGeneratedMediaId;
     private Instant lastGeneratedAt;
     private final Instant createdAt;
@@ -74,6 +77,22 @@ public final class User {
             int tokenVersion,
             UserRole role
     ) {
+        this(id, name, passwordHash, seenMediaIds, Set.of(), lastGeneratedMediaId, lastGeneratedAt, createdAt, queryFlavor, tokenVersion, role);
+    }
+
+    public User(
+            UserId id,
+            String name,
+            String passwordHash,
+            Set<MediaId> seenMediaIds,
+            Set<MediaId> inProgressMediaIds,
+            MediaId lastGeneratedMediaId,
+            Instant lastGeneratedAt,
+            Instant createdAt,
+            QueryFlavor queryFlavor,
+            int tokenVersion,
+            UserRole role
+    ) {
         this.id = Objects.requireNonNull(id, "id must not be null");
         if (name == null || name.isBlank()) {
             throw new IllegalArgumentException("Username must not be blank");
@@ -84,6 +103,8 @@ public final class User {
         this.name = name.trim();
         this.passwordHash = passwordHash;
         this.seenMediaIds = seenMediaIds == null ? new LinkedHashSet<>() : new LinkedHashSet<>(seenMediaIds);
+        this.inProgressMediaIds = inProgressMediaIds == null ? new LinkedHashSet<>() : new LinkedHashSet<>(inProgressMediaIds);
+        this.inProgressMediaIds.removeAll(this.seenMediaIds);
         this.lastGeneratedMediaId = lastGeneratedMediaId;
         this.lastGeneratedAt = lastGeneratedAt;
         this.createdAt = createdAt == null ? Instant.now() : createdAt;
@@ -109,12 +130,29 @@ public final class User {
 
     public void markAsSeen(MediaId mediaId) {
         Objects.requireNonNull(mediaId, "mediaId must not be null");
+        inProgressMediaIds.remove(mediaId);
         seenMediaIds.add(mediaId);
     }
 
     public void unmarkAsSeen(MediaId mediaId) {
         Objects.requireNonNull(mediaId, "mediaId must not be null");
         seenMediaIds.remove(mediaId);
+    }
+
+    public void startProgress(MediaItem mediaItem) {
+        Objects.requireNonNull(mediaItem, "mediaItem must not be null");
+        if (mediaItem.mediaType() == null || !mediaItem.mediaType().isEpisodic()) {
+            throw new UnprocessableEntityException("Only episodic media types can be marked as in progress");
+        }
+        if (seenMediaIds.contains(mediaItem.id())) {
+            throw new DuplicateResourceException("Media item is already marked as seen: " + mediaItem.id().value());
+        }
+        inProgressMediaIds.add(mediaItem.id());
+    }
+
+    public void clearProgress(MediaId mediaId) {
+        Objects.requireNonNull(mediaId, "mediaId must not be null");
+        inProgressMediaIds.remove(mediaId);
     }
 
     public void recordGenerated(MediaId mediaId, Instant generatedAt) {
@@ -149,6 +187,10 @@ public final class User {
         return seenMediaIds.contains(mediaId);
     }
 
+    public boolean isInProgress(MediaId mediaId) {
+        return inProgressMediaIds.contains(mediaId);
+    }
+
     public boolean isLastGeneratedUnseen() {
         return lastGeneratedMediaId != null && !seenMediaIds.contains(lastGeneratedMediaId);
     }
@@ -167,6 +209,10 @@ public final class User {
 
     public Set<MediaId> seenMediaIds() {
         return Collections.unmodifiableSet(seenMediaIds);
+    }
+
+    public Set<MediaId> inProgressMediaIds() {
+        return Collections.unmodifiableSet(inProgressMediaIds);
     }
 
     public MediaId lastGeneratedMediaId() {

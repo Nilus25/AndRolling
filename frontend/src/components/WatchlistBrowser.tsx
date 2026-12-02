@@ -38,6 +38,7 @@ interface WatchlistBrowserProps {
   onChangeSort: (nextSortBy: SortBy, nextSortDir: SortDirection) => void;
   onLoadMore: () => void;
   onToggleSeen: (imdbId: string, currentlySeen: boolean) => Promise<void>;
+  onToggleProgress?: (mediaId: string, currentlyInProgress: boolean) => Promise<void>;
 }
 
 const SORT_OPTIONS: { value: SortBy; labelKey: TranslationKey; defaultDir: SortDirection }[] = [
@@ -67,6 +68,7 @@ export function WatchlistBrowser({
   onChangeSort,
   onLoadMore,
   onToggleSeen,
+  onToggleProgress,
 }: WatchlistBrowserProps) {
   const { t } = useI18n();
   const [sortMenuOpen, setSortMenuOpen] = useState(false);
@@ -308,8 +310,10 @@ export function WatchlistBrowser({
                       <WatchlistRow
                         item={row.item}
                         seen={row.seen}
+                        inProgress={Boolean(row.inProgress)}
                         isGuest={isGuest}
                         onToggleSeen={onToggleSeen}
+                        onToggleProgress={onToggleProgress}
                       />
                     </div>
                   );

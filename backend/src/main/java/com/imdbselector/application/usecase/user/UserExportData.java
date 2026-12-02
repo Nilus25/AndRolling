@@ -11,9 +11,19 @@ public record UserExportData(
         Instant exportedAt,
         User user,
         List<MediaItem> seenMovies,
+        List<MediaItem> inProgressItems,
         List<OwnedWatchlistExport> ownedWatchlists,
         List<SubscribedWatchlistSummary> subscriptions
 ) {
+    public UserExportData(
+            Instant exportedAt,
+            User user,
+            List<MediaItem> seenMovies,
+            List<OwnedWatchlistExport> ownedWatchlists,
+            List<SubscribedWatchlistSummary> subscriptions
+    ) {
+        this(exportedAt, user, seenMovies, List.of(), ownedWatchlists, subscriptions);
+    }
     public record OwnedWatchlistExport(
             Watchlist watchlist,
             List<MediaItem> items

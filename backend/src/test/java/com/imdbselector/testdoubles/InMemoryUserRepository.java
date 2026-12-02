@@ -81,6 +81,36 @@ public final class InMemoryUserRepository implements UserRepository, LegacyMigra
     }
 
     @Override
+    public void addInProgressMedia(UserId userId, MediaId mediaId, Instant updatedAt) {
+        User user = store.get(userId);
+        if (user != null) {
+            Set<MediaId> nextInProgress = new java.util.LinkedHashSet<>(user.inProgressMediaIds());
+            nextInProgress.add(mediaId);
+            store.put(userId, new User(
+                    user.id(),
+                    user.name(),
+                    user.passwordHash(),
+                    user.seenMediaIds(),
+                    nextInProgress,
+                    user.lastGeneratedMediaId(),
+                    user.lastGeneratedAt(),
+                    user.createdAt(),
+                    user.queryFlavor(),
+                    user.tokenVersion(),
+                    user.role()
+            ));
+        }
+    }
+
+    @Override
+    public void removeInProgressMedia(UserId userId, MediaId mediaId) {
+        User user = store.get(userId);
+        if (user != null) {
+            user.clearProgress(mediaId);
+        }
+    }
+
+    @Override
     public void updateLastGenerated(UserId userId, MediaId mediaId, Instant generatedAt) {
         User user = store.get(userId);
         if (user != null) {
@@ -146,6 +176,7 @@ public final class InMemoryUserRepository implements UserRepository, LegacyMigra
                 user.name(),
                 user.passwordHash(),
                 user.seenMediaIds(),
+                user.inProgressMediaIds(),
                 user.lastGeneratedMediaId(),
                 user.lastGeneratedAt(),
                 user.createdAt(),
