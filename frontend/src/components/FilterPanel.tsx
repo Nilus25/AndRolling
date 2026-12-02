@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import { ChevronDown, ChevronUp, EyeOff, RotateCcw, Search, SlidersHorizontal } from 'lucide-react';
+import { useI18n } from '../i18n';
 import type { FilterMetadata, FilterState, QueryFlavor } from '../types/api';
 import { MIN_RELEASE_YEAR } from '../utils/constants';
 import {
@@ -28,6 +29,7 @@ export function FilterPanel({
   onChange,
   onReset,
 }: FilterPanelProps) {
+  const { t, translateGenre, translateMediaType } = useI18n();
   const [open, setOpen] = useState(false);
 
   const activeQueryTerms = useMemo(
@@ -220,7 +222,7 @@ export function FilterPanel({
             <>
               <div className="space-y-1.5">
                 <div className="flex items-center justify-between">
-                  <p className="font-display text-xs font-bold text-[#39FF14]">Genres</p>
+                  <p className="font-display text-xs font-bold text-[#39FF14]">{t('filter.genresLabel')}</p>
                   <span className="text-[10px] font-semibold text-purple-300/55">
                     Click to toggle into Query ({formatOperatorLabel('OR', flavor)})
                   </span>
@@ -240,7 +242,7 @@ export function FilterPanel({
                             : 'border-2 border-purple-500/40 bg-[#14062B] text-purple-100 hover:border-[#39FF14]'
                         }`}
                       >
-                        {g}
+                        {translateGenre(g)}
                       </button>
                     );
                   })}
@@ -248,23 +250,23 @@ export function FilterPanel({
               </div>
 
               <div className="space-y-1.5">
-                <p className="font-display text-xs font-bold text-[#FF5CA8]">Media Types</p>
+                <p className="font-display text-xs font-bold text-[#FF5CA8]">{t('filter.mediaTypesLabel')}</p>
                 <div className="flex flex-wrap gap-1.5">
-                  {metadata.mediaTypes.map((t) => {
-                    const active = filter.mediaTypes.includes(t) || activeQueryTerms.has(normalizeKey(t));
+                  {metadata.mediaTypes.map((mt) => {
+                    const active = filter.mediaTypes.includes(mt) || activeQueryTerms.has(normalizeKey(mt));
                     return (
                       <button
-                        key={t}
+                        key={mt}
                         type="button"
                         aria-pressed={active}
-                        onClick={() => handleToggleChip(t, 'mediaType')}
+                        onClick={() => handleToggleChip(mt, 'mediaType')}
                         className={`rounded-full px-3 py-1 text-xs font-extrabold transition ${
                           active
                             ? 'casino-chip-pink'
                             : 'border-2 border-purple-500/40 bg-[#14062B] text-purple-100 hover:border-[#FF1E8A]'
                         }`}
                       >
-                        {t}
+                        {translateMediaType(mt)}
                       </button>
                     );
                   })}
