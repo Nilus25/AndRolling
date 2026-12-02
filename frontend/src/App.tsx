@@ -13,6 +13,7 @@ import { ErrorBanner } from './components/ui/ErrorBanner';
 import { LocaleSwitcher } from './components/ui/LocaleSwitcher';
 import { useAuth } from './hooks/useAuth';
 import { useRoulette } from './hooks/useRoulette';
+import { useSwipeTabs } from './hooks/useSwipeTabs';
 import { useWatchlistItems } from './hooks/useWatchlistItems';
 import { useWatchlists } from './hooks/useWatchlists';
 import { useI18n, withLangParam } from './i18n';
@@ -31,11 +32,14 @@ const AdminPage = lazy(() =>
   import('./components/AdminPage').then((m) => ({ default: m.AdminPage })),
 );
 
+const MOBILE_TAB_ORDER = ['profile', 'roulette', 'watchlist'] as const;
+type MobileTab = (typeof MOBILE_TAB_ORDER)[number];
+
 export function App() {
   const { locale, t } = useI18n();
   const [error, setError] = useState<string | null>(null);
   const [accountModalOpen, setAccountModalOpen] = useState(false);
-  const [mobileTab, setMobileTab] = useState<'roulette' | 'watchlist' | 'profile'>('roulette');
+  const [mobileTab, setMobileTab] = useState<MobileTab>('roulette');
   const [guestMode, setGuestMode] = useState(
     () => !window.location.pathname.startsWith('/admin') && new URLSearchParams(window.location.search).get('guest') === '1',
   );
@@ -271,6 +275,26 @@ export function App() {
     });
   }, [isGuest, watchlistsState.publicWatchlists, watchlistsState.selectedWatchlistId, watchlistsState.watchlists]);
 
+  const handleSwipeLeft = useCallback(() => {
+    setMobileTab((current) => {
+      const idx = MOBILE_TAB_ORDER.indexOf(current);
+      return MOBILE_TAB_ORDER[Math.min(MOBILE_TAB_ORDER.length - 1, idx + 1)];
+    });
+  }, []);
+
+  const handleSwipeRight = useCallback(() => {
+    setMobileTab((current) => {
+      const idx = MOBILE_TAB_ORDER.indexOf(current);
+      return MOBILE_TAB_ORDER[Math.max(0, idx - 1)];
+    });
+  }, []);
+
+  const { swipeHandlers } = useSwipeTabs({
+    onSwipeLeft: handleSwipeLeft,
+    onSwipeRight: handleSwipeRight,
+    disabled: roulette.reelSpinning,
+  });
+
   if (!auth.authChecked) {
     return (
       <div className="min-h-screen flex items-center justify-center text-sm font-bold text-[#FF8DC7]">
@@ -352,7 +376,10 @@ export function App() {
           </div>
         )}
 
-        <div className="grid grid-cols-1 lg:grid-cols-[270px_1fr_310px] gap-6 items-start">
+        <div
+          className="grid grid-cols-1 lg:grid-cols-[270px_1fr_310px] gap-6 items-start"
+          {...swipeHandlers}
+        >
           <aside className={`${mobileTab === 'profile' ? 'block' : 'hidden'} lg:block order-2 lg:order-1`}>
             {isGuest || !auth.userDetails ? (
               <GuestInfoPanel onOpenAuth={handleExitGuestToAuth} />
@@ -488,14 +515,14 @@ export function App() {
       >
         {(
           [
-            { id: 'roulette', label: 'Roulette', icon: Film, badge: false },
-            { id: 'watchlist', label: 'Watchlist', icon: ListVideo, badge: false },
             {
               id: 'profile',
               label: isGuest ? 'Guest' : 'Profile',
               icon: User,
               badge: isGuest ? false : Boolean(auth.lastGeneratedPrompt),
             },
+            { id: 'roulette', label: 'Roulette', icon: Film, badge: false },
+            { id: 'watchlist', label: 'Watchlist', icon: ListVideo, badge: false },
           ] as const
         ).map(({ id, label, icon: Icon, badge }) => {
           const active = mobileTab === id;
