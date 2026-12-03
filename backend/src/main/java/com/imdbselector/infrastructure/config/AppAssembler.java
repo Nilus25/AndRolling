@@ -131,7 +131,7 @@ public final class AppAssembler implements AutoCloseable {
                 useCases.syncMediaCatalog(),
                 catalogSettings.syncEnabled(),
                 catalogSettings.tmdbSyncEnabled() && !catalogSettings.tmdbAccessToken().isBlank(),
-                catalogSettings.syncIntervalMinutes(),
+                Duration.ofSeconds(catalogSettings.effectiveTmdbIntervalSeconds()),
                 catalogSettings.enableOmdb() && !catalogSettings.omdbApiKey().isBlank(),
                 catalogSettings.omdbSyncIntervalMinutes()
         );
@@ -161,7 +161,7 @@ public final class AppAssembler implements AutoCloseable {
                 useCases.syncMediaCatalog(),
                 catalogSettings.syncEnabled(),
                 catalogSettings.tmdbSyncEnabled() && !catalogSettings.tmdbAccessToken().isBlank(),
-                catalogSettings.syncIntervalMinutes(),
+                Duration.ofSeconds(catalogSettings.effectiveTmdbIntervalSeconds()),
                 catalogSettings.enableOmdb() && !catalogSettings.omdbApiKey().isBlank(),
                 catalogSettings.omdbSyncIntervalMinutes()
         );
@@ -217,7 +217,8 @@ public final class AppAssembler implements AutoCloseable {
                 enrichmentRepo,
                 clock,
                 catalogSettings.syncMaxItems(),
-                catalogSettings.discoveryMinVotes()
+                catalogSettings.discoveryMinVotes(),
+                catalogSettings.tmdbBatchSize()
         );
 
         BcryptPasswordHasher passwordHasher = new BcryptPasswordHasher();

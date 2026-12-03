@@ -1,5 +1,6 @@
 package com.imdbselector.infrastructure.config;
 
+import com.imdbselector.application.usecase.catalog.SyncMediaCatalogUseCase;
 import com.imdbselector.domain.valueobject.ScoreSourcePreference;
 
 import java.util.Map;
@@ -14,11 +15,20 @@ public record CatalogSettings(
         boolean syncEnabled,
         boolean tmdbSyncEnabled,
         int syncIntervalMinutes,
+        int syncIntervalSeconds,
         int omdbSyncIntervalMinutes,
+        int tmdbBatchSize,
         int syncMaxItems,
         int discoveryMinVotes,
         ScoreSourcePreference scoreSource
 ) {
+    public int effectiveTmdbIntervalSeconds() {
+        if (syncIntervalSeconds > 0) {
+            return syncIntervalSeconds;
+        }
+        return Math.max(1, syncIntervalMinutes) * 60;
+    }
+
     public static CatalogSettings disabled() {
         return new CatalogSettings(
                 "",
@@ -30,7 +40,9 @@ public record CatalogSettings(
                 false,
                 true,
                 60,
+                0,
                 60,
+                SyncMediaCatalogUseCase.DEFAULT_BACKFILL_BATCH_SIZE,
                 50_000,
                 5,
                 ScoreSourcePreference.TMDB
@@ -51,7 +63,9 @@ public record CatalogSettings(
                 props.syncEnabled(),
                 props.tmdbSyncEnabled(),
                 props.syncIntervalMinutes() > 0 ? props.syncIntervalMinutes() : 60,
+                Math.max(0, props.syncIntervalSeconds()),
                 props.omdbSyncIntervalMinutes() > 0 ? props.omdbSyncIntervalMinutes() : 60,
+                props.tmdbBatchSize() > 0 ? props.tmdbBatchSize() : SyncMediaCatalogUseCase.DEFAULT_BACKFILL_BATCH_SIZE,
                 props.syncMaxItems() > 0 ? props.syncMaxItems() : 50_000,
                 props.discoveryMinVotes() >= 0 ? props.discoveryMinVotes() : 5,
                 parseScoreSource(props.scoreSource(), ScoreSourcePreference.TMDB)
@@ -72,7 +86,9 @@ public record CatalogSettings(
                 Boolean.parseBoolean(env.getOrDefault("CATALOG_SYNC_ENABLED", "false")),
                 Boolean.parseBoolean(env.getOrDefault("TMDB_SYNC_ENABLED", "true")),
                 parsePositiveInt(env.get("CATALOG_SYNC_INTERVAL_MINUTES"), 60),
+                parseNonNegativeInt(env.get("CATALOG_SYNC_INTERVAL_SECONDS"), 0),
                 parsePositiveInt(env.get("OMDB_SYNC_INTERVAL_MINUTES"), 60),
+                parsePositiveInt(env.get("CATALOG_TMDB_BATCH_SIZE"), SyncMediaCatalogUseCase.DEFAULT_BACKFILL_BATCH_SIZE),
                 parsePositiveInt(env.get("CATALOG_SYNC_MAX_ITEMS"), 50_000),
                 parseNonNegativeInt(env.get("CATALOG_DISCOVERY_MIN_VOTES"), 5),
                 parseScoreSource(env.get("CATALOG_SCORE_SOURCE"), ScoreSourcePreference.TMDB)
