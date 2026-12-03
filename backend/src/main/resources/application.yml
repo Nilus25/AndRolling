@@ -44,3 +44,4 @@ catalog:
   syncMaxItems: ${CATALOG_SYNC_MAX_ITEMS:50000}
   discoveryMinVotes: ${CATALOG_DISCOVERY_MIN_VOTES:5}
   scoreSource: ${CATALOG_SCORE_SOURCE:tmdb}
+  watchRegions: ${CATALOG_WATCH_REGIONS:ES,US,GB,CA,FR,DE,IT,PT,MX,AR}
