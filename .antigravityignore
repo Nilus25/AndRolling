@@ -1,0 +1,19 @@
+# Frontend dependencies, build outputs, and lockfile
+frontend/node_modules/
+frontend/dist/
+frontend/package-lock.json
+
+# Backend Gradle build outputs and cache
+backend/build/
+backend/.gradle/
+backend/bin/
+
+# IDE, local certs, and binary media assets
+.idea/
+frontend/ca/
+*.png
+*.jpg
+*.jpeg
+*.webp
+*.ico
+*.mp4
