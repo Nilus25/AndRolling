@@ -77,7 +77,8 @@ public record AppConfig(
             int tmdbBatchSize,
             int syncMaxItems,
             int discoveryMinVotes,
-            String scoreSource
+            String scoreSource,
+            String watchRegions
     ) {
     }
 

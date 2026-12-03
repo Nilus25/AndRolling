@@ -53,6 +53,7 @@ public final class TmdbCatalogClient {
     private final Clock clock;
     private final String baseUrl;
     private final String accessToken;
+    private final Set<String> watchRegions;
 
     public TmdbCatalogClient(
             HttpClient httpClient,
@@ -60,7 +61,7 @@ public final class TmdbCatalogClient {
             String baseUrl,
             String accessToken
     ) {
-        this(httpClient, objectMapper, Clock.systemUTC(), baseUrl, accessToken);
+        this(httpClient, objectMapper, Clock.systemUTC(), baseUrl, accessToken, Set.of());
     }
 
     public TmdbCatalogClient(
@@ -70,11 +71,23 @@ public final class TmdbCatalogClient {
             String baseUrl,
             String accessToken
     ) {
+        this(httpClient, objectMapper, clock, baseUrl, accessToken, Set.of());
+    }
+
+    public TmdbCatalogClient(
+            HttpClient httpClient,
+            ObjectMapper objectMapper,
+            Clock clock,
+            String baseUrl,
+            String accessToken,
+            Set<String> watchRegions
+    ) {
         this.httpClient = Objects.requireNonNull(httpClient, "httpClient must not be null");
         this.objectMapper = Objects.requireNonNull(objectMapper, "objectMapper must not be null");
         this.clock = Objects.requireNonNull(clock, "clock must not be null");
         this.baseUrl = normalizeBaseUrl(baseUrl);
         this.accessToken = accessToken == null ? "" : accessToken.trim();
+        this.watchRegions = watchRegions == null ? Set.of() : Set.copyOf(watchRegions);
     }
 
     public boolean isConfigured() {
@@ -304,7 +317,7 @@ public final class TmdbCatalogClient {
         if (mapped.isEmpty()) {
             return new LookupOutcome.NotFound();
         }
-        CatalogEnrichment enrichment = TmdbPayloadExtractor.extractMovieEnrichment(node, clock.instant());
+        CatalogEnrichment enrichment = TmdbPayloadExtractor.extractMovieEnrichment(node, clock.instant(), watchRegions);
         return new LookupOutcome.Found(mapped.get(), enrichment);
     }
 
@@ -330,7 +343,7 @@ public final class TmdbCatalogClient {
         if (mapped.isEmpty()) {
             return new LookupOutcome.NotFound();
         }
-        CatalogEnrichment enrichment = TmdbPayloadExtractor.extractTvEnrichment(node, clock.instant());
+        CatalogEnrichment enrichment = TmdbPayloadExtractor.extractTvEnrichment(node, clock.instant(), watchRegions);
         return new LookupOutcome.Found(mapped.get(), enrichment);
     }
 

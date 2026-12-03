@@ -36,6 +36,10 @@ final class TmdbPayloadExtractor {
     }
 
     static CatalogEnrichment extractMovieEnrichment(JsonNode node, Instant now) {
+        return extractMovieEnrichment(node, now, Set.of());
+    }
+
+    static CatalogEnrichment extractMovieEnrichment(JsonNode node, Instant now, Set<String> allowedRegions) {
         Instant expiresAt = now.plus(CACHE_TTL_DAYS, ChronoUnit.DAYS);
         CollectionRef collection = extractCollectionRef(node.path("belongs_to_collection"));
         List<CreditEntry> credits = extractMovieCredits(node.path("credits"));
@@ -43,7 +47,8 @@ final class TmdbPayloadExtractor {
         List<RegionWatchAvailability> watchRegions = extractWatchRegions(
                 node.path("watch/providers").path("results"),
                 now,
-                expiresAt
+                expiresAt,
+                allowedRegions
         );
         List<SystemTagSeed> tags = extractKeywords(node.path("keywords").path("keywords"));
         return buildEnrichment(
@@ -62,6 +67,10 @@ final class TmdbPayloadExtractor {
     }
 
     static CatalogEnrichment extractTvEnrichment(JsonNode node, Instant now) {
+        return extractTvEnrichment(node, now, Set.of());
+    }
+
+    static CatalogEnrichment extractTvEnrichment(JsonNode node, Instant now, Set<String> allowedRegions) {
         Instant expiresAt = now.plus(CACHE_TTL_DAYS, ChronoUnit.DAYS);
         Integer seasons = parseNonNegativeIntOrNull(node, "number_of_seasons");
         Integer episodes = parseNonNegativeIntOrNull(node, "number_of_episodes");
@@ -71,7 +80,8 @@ final class TmdbPayloadExtractor {
         List<RegionWatchAvailability> watchRegions = extractWatchRegions(
                 node.path("watch/providers").path("results"),
                 now,
-                expiresAt
+                expiresAt,
+                allowedRegions
         );
         List<SystemTagSeed> tags = extractKeywords(node.path("keywords").path("results"));
         return buildEnrichment(
@@ -299,17 +309,22 @@ final class TmdbPayloadExtractor {
     private static List<RegionWatchAvailability> extractWatchRegions(
             JsonNode resultsNode,
             Instant fetchedAt,
-            Instant expiresAt
+            Instant expiresAt,
+            Set<String> allowedRegions
     ) {
         if (resultsNode == null || !resultsNode.isObject()) {
             return List.of();
         }
+        boolean filterRegions = allowedRegions != null && !allowedRegions.isEmpty();
         List<RegionWatchAvailability> regions = new ArrayList<>();
         Iterator<Map.Entry<String, JsonNode>> fields = resultsNode.fields();
         while (fields.hasNext()) {
             Map.Entry<String, JsonNode> entry = fields.next();
             String regionCode = entry.getKey() == null ? "" : entry.getKey().trim().toUpperCase(Locale.ROOT);
             if (regionCode.length() != 2) {
+                continue;
+            }
+            if (filterRegions && !allowedRegions.contains(regionCode)) {
                 continue;
             }
             JsonNode regionNode = entry.getValue();

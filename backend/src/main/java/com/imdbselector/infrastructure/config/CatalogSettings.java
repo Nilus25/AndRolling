@@ -3,7 +3,10 @@ package com.imdbselector.infrastructure.config;
 import com.imdbselector.application.usecase.catalog.SyncMediaCatalogUseCase;
 import com.imdbselector.domain.valueobject.ScoreSourcePreference;
 
+import java.util.LinkedHashSet;
+import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 
 public record CatalogSettings(
         String tmdbAccessToken,
@@ -20,7 +23,8 @@ public record CatalogSettings(
         int tmdbBatchSize,
         int syncMaxItems,
         int discoveryMinVotes,
-        ScoreSourcePreference scoreSource
+        ScoreSourcePreference scoreSource,
+        Set<String> watchRegions
 ) {
     public int effectiveTmdbIntervalSeconds() {
         if (syncIntervalSeconds > 0) {
@@ -45,7 +49,8 @@ public record CatalogSettings(
                 SyncMediaCatalogUseCase.DEFAULT_BACKFILL_BATCH_SIZE,
                 50_000,
                 5,
-                ScoreSourcePreference.TMDB
+                ScoreSourcePreference.TMDB,
+                Set.of()
         );
     }
 
@@ -68,7 +73,8 @@ public record CatalogSettings(
                 props.tmdbBatchSize() > 0 ? props.tmdbBatchSize() : SyncMediaCatalogUseCase.DEFAULT_BACKFILL_BATCH_SIZE,
                 props.syncMaxItems() > 0 ? props.syncMaxItems() : 50_000,
                 props.discoveryMinVotes() >= 0 ? props.discoveryMinVotes() : 5,
-                parseScoreSource(props.scoreSource(), ScoreSourcePreference.TMDB)
+                parseScoreSource(props.scoreSource(), ScoreSourcePreference.TMDB),
+                parseWatchRegions(props.watchRegions())
         );
     }
 
@@ -91,8 +97,23 @@ public record CatalogSettings(
                 parsePositiveInt(env.get("CATALOG_TMDB_BATCH_SIZE"), SyncMediaCatalogUseCase.DEFAULT_BACKFILL_BATCH_SIZE),
                 parsePositiveInt(env.get("CATALOG_SYNC_MAX_ITEMS"), 50_000),
                 parseNonNegativeInt(env.get("CATALOG_DISCOVERY_MIN_VOTES"), 5),
-                parseScoreSource(env.get("CATALOG_SCORE_SOURCE"), ScoreSourcePreference.TMDB)
+                parseScoreSource(env.get("CATALOG_SCORE_SOURCE"), ScoreSourcePreference.TMDB),
+                parseWatchRegions(env.get("CATALOG_WATCH_REGIONS"))
         );
+    }
+
+    private static Set<String> parseWatchRegions(String raw) {
+        if (raw == null || raw.isBlank()) {
+            return Set.of();
+        }
+        Set<String> regions = new LinkedHashSet<>();
+        for (String token : raw.split(",")) {
+            String trimmed = token.trim().toUpperCase(Locale.ROOT);
+            if (trimmed.length() == 2) {
+                regions.add(trimmed);
+            }
+        }
+        return Set.copyOf(regions);
     }
 
     private static ScoreSourcePreference parseScoreSource(String raw, ScoreSourcePreference fallback) {

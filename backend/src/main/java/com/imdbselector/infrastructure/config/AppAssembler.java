@@ -196,7 +196,8 @@ public final class AppAssembler implements AutoCloseable {
                 httpJsonMapper,
                 clock,
                 catalogSettings.tmdbBaseUrl(),
-                catalogSettings.tmdbAccessToken()
+                catalogSettings.tmdbAccessToken(),
+                catalogSettings.watchRegions()
         );
         OmdbCatalogClient omdbClient = new OmdbCatalogClient(
                 httpClient,
