@@ -41,6 +41,16 @@ public final class CompositeMediaCatalogAdapter implements MediaCatalogLookupPor
     }
 
     @Override
+    public LookupOutcome lookupByTmdbId(long tmdbId, MediaType mediaType) {
+        return tmdbClient.lookupByTmdbId(tmdbId, mediaType);
+    }
+
+    @Override
+    public Optional<CollectionDetails> fetchCollection(long tmdbCollectionId) {
+        return tmdbClient.fetchCollection(tmdbCollectionId);
+    }
+
+    @Override
     public List<MediaItem> discoverPage(String feedName, int page, int minVotes) {
         return tmdbClient.discoverPage(feedName, page, minVotes);
     }
@@ -48,5 +58,10 @@ public final class CompositeMediaCatalogAdapter implements MediaCatalogLookupPor
     @Override
     public Optional<MediaItem> enrichFromOmdb(MediaItem existing) {
         return omdbClient.enrichFromOmdb(existing);
+    }
+
+    @Override
+    public Optional<OmdbEnrichment> enrichOmdb(MediaItem existing) {
+        return omdbClient.enrichOmdb(existing);
     }
 }

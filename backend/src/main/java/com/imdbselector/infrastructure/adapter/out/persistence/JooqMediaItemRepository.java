@@ -36,6 +36,7 @@ import static com.imdbselector.infrastructure.jooq.Tables.GENRES;
 import static com.imdbselector.infrastructure.jooq.Tables.MEDIA_ITEMS;
 import static com.imdbselector.infrastructure.jooq.Tables.MEDIA_ITEM_GENRES;
 import static com.imdbselector.infrastructure.jooq.Tables.MEDIA_TYPES;
+import static com.imdbselector.infrastructure.jooq.Tables.WATCHLIST_ITEMS;
 
 public final class JooqMediaItemRepository implements MediaItemRepository {
     private static final int ITEM_BATCH_SIZE = 500;
@@ -174,6 +175,39 @@ public final class JooqMediaItemRepository implements MediaItemRepository {
                         .and(MEDIA_ITEMS.SOURCE.in(MetadataSource.CSV.name(), MetadataSource.OMDB.name())),
                 limit
         );
+    }
+
+    @Override
+    public List<MediaItem> findItemsNeedingTmdbEnrichment(int limit) {
+        if (limit <= 0) {
+            return List.of();
+        }
+        OffsetDateTime now = clock.instant().atOffset(ZoneOffset.UTC);
+        Condition needsBackfill = MEDIA_ITEMS.TMDB_ID.isNull()
+                .and(MEDIA_ITEMS.IMDB_ID.isNotNull())
+                .and(MEDIA_ITEMS.SOURCE.in(MetadataSource.CSV.name(), MetadataSource.OMDB.name()));
+        Condition needsV12Enrichment = MEDIA_ITEMS.TMDB_ID.isNotNull()
+                .and(MEDIA_ITEMS.TMDB_ENRICHED_AT.isNull());
+        Condition unenrichedCondition = needsBackfill.or(needsV12Enrichment);
+        Condition inAnyWatchlist = DSL.exists(
+                DSL.selectOne()
+                        .from(WATCHLIST_ITEMS)
+                        .where(WATCHLIST_ITEMS.MEDIA_ID.eq(MEDIA_ITEMS.ID))
+        );
+
+        List<MediaItem> result = new ArrayList<>(fetchWhereLimited(unenrichedCondition.and(inAnyWatchlist), limit));
+        if (result.size() < limit) {
+            int remaining = limit - result.size();
+            result.addAll(fetchWhereLimited(unenrichedCondition.and(DSL.not(inAnyWatchlist)), remaining));
+        }
+        if (result.size() < limit) {
+            int remaining = limit - result.size();
+            Condition expired = MEDIA_ITEMS.TMDB_ID.isNotNull()
+                    .and(MEDIA_ITEMS.TMDB_EXPIRES_AT.isNotNull())
+                    .and(MEDIA_ITEMS.TMDB_EXPIRES_AT.lt(now));
+            result.addAll(fetchWhereLimited(expired, remaining));
+        }
+        return List.copyOf(result);
     }
 
     @Override
