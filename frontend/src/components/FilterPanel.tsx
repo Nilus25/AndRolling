@@ -124,6 +124,26 @@ export function FilterPanel({
       {open && (
         <div className="px-5 pt-5">
           <div className="animate-pop-card space-y-4 rounded border-2 border-purple-500/70 bg-[#090118] p-4">
+          {!isGuest && (
+            <div>
+              <button
+                type="button"
+                aria-pressed={filter.startedOnly}
+                onClick={() => onChange({ ...filter, startedOnly: !filter.startedOnly })}
+                className={`inline-flex items-center gap-1.5 rounded-full border-2 px-3 py-1 text-xs font-extrabold transition ${
+                  filter.startedOnly
+                    ? 'border-[#9B6BFF] bg-[#9B6BFF] text-[#090118] shadow-[0_0_12px_rgba(155,107,255,0.45)]'
+                    : 'border-[#9B6BFF]/55 bg-[#14062B] text-[#C8B2FF] hover:border-[#9B6BFF] hover:text-[#9B6BFF]'
+                }`}
+              >
+                <Play
+                  className={`h-3 w-3 ${filter.startedOnly ? 'fill-[#090118]' : ''}`}
+                  aria-hidden="true"
+                />
+                <span>{t('filter.startedOnly')}</span>
+              </button>
+            </div>
+          )}
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
             <input
               type="number"
@@ -273,27 +293,6 @@ export function FilterPanel({
                   })}
                 </div>
               </div>
-
-              {!isGuest && (
-                <div className="pt-1">
-                  <button
-                    type="button"
-                    aria-pressed={filter.startedOnly}
-                    onClick={() => onChange({ ...filter, startedOnly: !filter.startedOnly })}
-                    className={`inline-flex items-center gap-1.5 rounded-full border-2 px-3 py-1 text-xs font-extrabold transition ${
-                      filter.startedOnly
-                        ? 'border-[#9B6BFF] bg-[#9B6BFF] text-[#090118] shadow-[0_0_12px_rgba(155,107,255,0.45)]'
-                        : 'border-[#9B6BFF]/55 bg-[#14062B] text-[#C8B2FF] hover:border-[#9B6BFF] hover:text-[#9B6BFF]'
-                    }`}
-                  >
-                    <Play
-                      className={`h-3 w-3 ${filter.startedOnly ? 'fill-[#090118]' : ''}`}
-                      aria-hidden="true"
-                    />
-                    <span>{t('filter.startedOnly')}</span>
-                  </button>
-                </div>
-              )}
             </>
           )}
 
