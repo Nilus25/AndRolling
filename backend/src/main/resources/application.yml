@@ -38,7 +38,9 @@ catalog:
   syncEnabled: ${CATALOG_SYNC_ENABLED:false}
   tmdbSyncEnabled: ${TMDB_SYNC_ENABLED:true}
   syncIntervalMinutes: ${CATALOG_SYNC_INTERVAL_MINUTES:60}
+  syncIntervalSeconds: ${CATALOG_SYNC_INTERVAL_SECONDS:0}
   omdbSyncIntervalMinutes: ${OMDB_SYNC_INTERVAL_MINUTES:60}
+  tmdbBatchSize: ${CATALOG_TMDB_BATCH_SIZE:20}
   syncMaxItems: ${CATALOG_SYNC_MAX_ITEMS:50000}
   discoveryMinVotes: ${CATALOG_DISCOVERY_MIN_VOTES:5}
   scoreSource: ${CATALOG_SCORE_SOURCE:tmdb}
