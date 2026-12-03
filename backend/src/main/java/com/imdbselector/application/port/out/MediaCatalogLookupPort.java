@@ -1,5 +1,6 @@
 package com.imdbselector.application.port.out;
 
+import com.imdbselector.domain.model.CatalogEnrichment;
 import com.imdbselector.domain.model.MediaItem;
 import com.imdbselector.domain.valueobject.ImdbId;
 import com.imdbselector.domain.valueobject.MediaType;
@@ -16,7 +17,10 @@ public interface MediaCatalogLookupPort {
             LookupOutcome.RateLimited,
             LookupOutcome.Unavailable {
 
-        record Found(MediaItem item) implements LookupOutcome {
+        record Found(MediaItem item, CatalogEnrichment enrichment) implements LookupOutcome {
+            public Found(MediaItem item) {
+                this(item, null);
+            }
         }
 
         record UnsupportedMediaType(String rawType) implements LookupOutcome {
@@ -32,13 +36,37 @@ public interface MediaCatalogLookupPort {
         }
     }
 
+    record CollectionDetails(
+            long tmdbCollectionId,
+            String name,
+            String posterPath,
+            int totalParts,
+            List<Long> orderedMovieTmdbIds
+    ) {
+    }
+
+    record OmdbEnrichment(MediaItem item, String awardsText) {
+    }
+
     LookupOutcome lookupByImdbId(ImdbId imdbId);
 
     default LookupOutcome lookupByImdbId(ImdbId imdbId, MediaType preferredType) {
         return lookupByImdbId(imdbId);
     }
 
+    default LookupOutcome lookupByTmdbId(long tmdbId, MediaType mediaType) {
+        return new LookupOutcome.NotFound();
+    }
+
+    default Optional<CollectionDetails> fetchCollection(long tmdbCollectionId) {
+        return Optional.empty();
+    }
+
     List<MediaItem> discoverPage(String feedName, int page, int minVotes);
 
     Optional<MediaItem> enrichFromOmdb(MediaItem existing);
+
+    default Optional<OmdbEnrichment> enrichOmdb(MediaItem existing) {
+        return enrichFromOmdb(existing).map(item -> new OmdbEnrichment(item, null));
+    }
 }

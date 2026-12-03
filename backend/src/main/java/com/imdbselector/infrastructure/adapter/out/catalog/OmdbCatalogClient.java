@@ -3,6 +3,8 @@ package com.imdbselector.infrastructure.adapter.out.catalog;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.imdbselector.application.port.out.MediaCatalogLookupPort.LookupOutcome;
+import com.imdbselector.application.port.out.MediaCatalogLookupPort.OmdbEnrichment;
+import com.imdbselector.domain.model.CatalogEnrichment;
 import com.imdbselector.domain.model.MediaItem;
 import com.imdbselector.domain.valueobject.Genre;
 import com.imdbselector.domain.valueobject.ImdbId;
@@ -77,6 +79,10 @@ public final class OmdbCatalogClient {
     }
 
     public Optional<MediaItem> enrichFromOmdb(MediaItem existing) {
+        return enrichOmdb(existing).map(OmdbEnrichment::item);
+    }
+
+    public Optional<OmdbEnrichment> enrichOmdb(MediaItem existing) {
         Objects.requireNonNull(existing, "existing must not be null");
         if (existing.imdbId() == null || !tryConsumeBudget()) {
             return Optional.empty();
@@ -96,6 +102,7 @@ public final class OmdbCatalogClient {
             Integer rtScore = parseRottenTomatoesScore(root.path("Ratings"));
             Integer metacriticScore = parseMetacriticScore(root);
             String rated = parseRated(textOrNull(root, "Rated"));
+            String awards = parseAwards(textOrNull(root, "Awards"));
 
             Set<Genre> omdbGenres = parseGenres(textOrNull(root, "Genre"));
             MediaType updatedType = existing.mediaType();
@@ -133,7 +140,7 @@ public final class OmdbCatalogClient {
                     mergedSource,
                     clock.instant()
             );
-            return Optional.of(enriched);
+            return Optional.of(new OmdbEnrichment(enriched, awards));
         } catch (InterruptedException ex) {
             Thread.currentThread().interrupt();
             return Optional.empty();
@@ -389,6 +396,13 @@ public final class OmdbCatalogClient {
         } catch (NumberFormatException ex) {
             return null;
         }
+    }
+
+    private static String parseAwards(String raw) {
+        if (raw == null || "N/A".equalsIgnoreCase(raw.trim())) {
+            return null;
+        }
+        return CatalogEnrichment.trimToNull(raw, CatalogEnrichment.MAX_AWARDS_LENGTH);
     }
 
     private static String textOrNull(JsonNode node, String field) {

@@ -1,15 +1,24 @@
 package com.imdbselector.application.usecase.catalog;
 
+import com.imdbselector.application.port.out.CatalogEnrichmentRepositoryPort;
+import com.imdbselector.application.port.out.CatalogEnrichmentRepositoryPort.CollectionCacheEntry;
 import com.imdbselector.application.port.out.CatalogSyncStateRepository;
 import com.imdbselector.application.port.out.CatalogSyncStateRepository.SyncState;
 import com.imdbselector.application.port.out.MediaCatalogLookupPort;
+import com.imdbselector.application.port.out.MediaCatalogLookupPort.CollectionDetails;
 import com.imdbselector.application.port.out.MediaCatalogLookupPort.LookupOutcome;
+import com.imdbselector.application.port.out.MediaCatalogLookupPort.OmdbEnrichment;
 import com.imdbselector.application.port.out.MediaItemRepository;
+import com.imdbselector.domain.model.CatalogEnrichment;
+import com.imdbselector.domain.model.CatalogEnrichment.CollectionRef;
 import com.imdbselector.domain.model.MediaItem;
 import com.imdbselector.domain.valueobject.ImdbId;
+import com.imdbselector.domain.valueobject.MediaId;
 import com.imdbselector.domain.valueobject.MetadataSource;
 
 import java.time.Clock;
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -34,6 +43,7 @@ public final class SyncMediaCatalogUseCase {
     private final MediaItemRepository mediaItemRepository;
     private final MediaCatalogLookupPort catalogLookup;
     private final CatalogSyncStateRepository syncStateRepository;
+    private final CatalogEnrichmentRepositoryPort enrichmentRepository;
     private final Clock clock;
     private final int maxCatalogItems;
     private final int discoveryMinVotes;
@@ -47,9 +57,22 @@ public final class SyncMediaCatalogUseCase {
             int maxCatalogItems,
             int discoveryMinVotes
     ) {
+        this(mediaItemRepository, catalogLookup, syncStateRepository, null, clock, maxCatalogItems, discoveryMinVotes);
+    }
+
+    public SyncMediaCatalogUseCase(
+            MediaItemRepository mediaItemRepository,
+            MediaCatalogLookupPort catalogLookup,
+            CatalogSyncStateRepository syncStateRepository,
+            CatalogEnrichmentRepositoryPort enrichmentRepository,
+            Clock clock,
+            int maxCatalogItems,
+            int discoveryMinVotes
+    ) {
         this.mediaItemRepository = Objects.requireNonNull(mediaItemRepository, "mediaItemRepository must not be null");
         this.catalogLookup = Objects.requireNonNull(catalogLookup, "catalogLookup must not be null");
         this.syncStateRepository = Objects.requireNonNull(syncStateRepository, "syncStateRepository must not be null");
+        this.enrichmentRepository = enrichmentRepository;
         this.clock = Objects.requireNonNull(clock, "clock must not be null");
         this.maxCatalogItems = Math.max(0, maxCatalogItems);
         this.discoveryMinVotes = Math.max(0, discoveryMinVotes);
@@ -79,22 +102,26 @@ public final class SyncMediaCatalogUseCase {
     }
 
     private int runTmdbBackfill() {
-        List<MediaItem> candidates = mediaItemRepository.findItemsNeedingTmdbBackfill(DEFAULT_BACKFILL_BATCH_SIZE);
+        List<MediaItem> candidates = mediaItemRepository.findItemsNeedingTmdbEnrichment(DEFAULT_BACKFILL_BATCH_SIZE);
         if (candidates.isEmpty()) {
             return 0;
         }
         List<BackfillMatch> matches = new ArrayList<>();
         List<Long> candidateTmdbIds = new ArrayList<>();
         for (MediaItem existing : candidates) {
-            if (existing.imdbId() == null) {
+            LookupOutcome outcome;
+            if (existing.tmdbId() != null) {
+                outcome = catalogLookup.lookupByTmdbId(existing.tmdbId(), existing.mediaType());
+            } else if (existing.imdbId() != null) {
+                outcome = catalogLookup.lookupByImdbId(
+                        existing.imdbId(),
+                        existing.source() == MetadataSource.CSV ? existing.mediaType() : null
+                );
+            } else {
                 continue;
             }
-            LookupOutcome outcome = catalogLookup.lookupByImdbId(
-                    existing.imdbId(),
-                    existing.source() == MetadataSource.CSV ? existing.mediaType() : null
-            );
             if (outcome instanceof LookupOutcome.Found found) {
-                matches.add(new BackfillMatch(existing, found.item()));
+                matches.add(new BackfillMatch(existing, found.item(), found.enrichment()));
                 if (found.item().tmdbId() != null) {
                     candidateTmdbIds.add(found.item().tmdbId());
                 }
@@ -131,7 +158,80 @@ public final class SyncMediaCatalogUseCase {
         }
 
         mediaItemRepository.upsertAuthoritative(updated);
+        persistEnrichments(matches);
         return updated.size();
+    }
+
+    private void persistEnrichments(List<BackfillMatch> matches) {
+        if (enrichmentRepository == null) {
+            return;
+        }
+        Map<Long, CollectionDetails> batchCollections = new HashMap<>();
+        Instant now = clock.instant();
+        for (BackfillMatch match : matches) {
+            CatalogEnrichment enrichment = match.enrichment();
+            if (enrichment == null) {
+                continue;
+            }
+            Long movieTmdbId = match.fetched().tmdbId() != null ? match.fetched().tmdbId() : match.existing().tmdbId();
+            CatalogEnrichment resolved = resolveCollectionPosition(enrichment, movieTmdbId, batchCollections, now);
+            enrichmentRepository.saveEnrichment(match.existing().id(), resolved);
+        }
+    }
+
+    private CatalogEnrichment resolveCollectionPosition(
+            CatalogEnrichment enrichment,
+            Long movieTmdbId,
+            Map<Long, CollectionDetails> batchCollections,
+            Instant now
+    ) {
+        CollectionRef ref = enrichment.collection();
+        if (ref == null || movieTmdbId == null) {
+            return enrichment;
+        }
+        CollectionDetails details = batchCollections.get(ref.tmdbCollectionId());
+        if (details == null) {
+            Optional<CollectionCacheEntry> cached = enrichmentRepository.findCollection(ref.tmdbCollectionId());
+            boolean needsFetch = cached.isEmpty()
+                    || cached.get().totalParts() == null
+                    || cached.get().expiresAt().isBefore(now);
+            if (needsFetch) {
+                Optional<CollectionDetails> fetched = catalogLookup.fetchCollection(ref.tmdbCollectionId());
+                if (fetched.isPresent()) {
+                    details = fetched.get();
+                    batchCollections.put(ref.tmdbCollectionId(), details);
+                    enrichmentRepository.saveCollection(new CollectionCacheEntry(
+                            details.tmdbCollectionId(),
+                            details.name(),
+                            details.posterPath(),
+                            details.totalParts(),
+                            now,
+                            now.plus(180L, ChronoUnit.DAYS)
+                    ));
+                }
+            } else {
+                CollectionCacheEntry entry = cached.get();
+                return enrichment.withCollection(new CollectionRef(
+                        entry.tmdbCollectionId(),
+                        entry.name(),
+                        entry.posterPath(),
+                        entry.totalParts(),
+                        ref.position()
+                ));
+            }
+        }
+        if (details == null) {
+            return enrichment;
+        }
+        int index = details.orderedMovieTmdbIds().indexOf(movieTmdbId);
+        Integer position = index >= 0 ? index + 1 : null;
+        return enrichment.withCollection(new CollectionRef(
+                details.tmdbCollectionId(),
+                details.name(),
+                details.posterPath(),
+                details.totalParts(),
+                position
+        ));
     }
 
     private int runTmdbDiscovery() {
@@ -165,12 +265,24 @@ public final class SyncMediaCatalogUseCase {
             return 0;
         }
         List<MediaItem> enriched = new ArrayList<>();
+        Map<MediaId, String> awardsByMediaId = new HashMap<>();
         for (MediaItem existing : candidates) {
-            Optional<MediaItem> updated = catalogLookup.enrichFromOmdb(existing);
-            updated.ifPresent(enriched::add);
+            Optional<OmdbEnrichment> updated = catalogLookup.enrichOmdb(existing);
+            if (updated.isPresent()) {
+                OmdbEnrichment omdb = updated.get();
+                enriched.add(omdb.item());
+                if (omdb.awardsText() != null) {
+                    awardsByMediaId.put(existing.id(), omdb.awardsText());
+                }
+            }
         }
         if (!enriched.isEmpty()) {
             mediaItemRepository.upsertAuthoritative(enriched);
+            if (enrichmentRepository != null) {
+                for (Map.Entry<MediaId, String> entry : awardsByMediaId.entrySet()) {
+                    enrichmentRepository.saveOmdbAwards(entry.getKey(), entry.getValue());
+                }
+            }
         }
         return enriched.size();
     }
@@ -257,7 +369,7 @@ public final class SyncMediaCatalogUseCase {
         );
     }
 
-    private record BackfillMatch(MediaItem existing, MediaItem fetched) {
+    private record BackfillMatch(MediaItem existing, MediaItem fetched, CatalogEnrichment enrichment) {
     }
 
     public record TmdbSyncReport(

@@ -35,6 +35,10 @@ public interface MediaItemRepository {
 
     List<MediaItem> findItemsNeedingTmdbBackfill(int limit);
 
+    default List<MediaItem> findItemsNeedingTmdbEnrichment(int limit) {
+        return findItemsNeedingTmdbBackfill(limit);
+    }
+
     List<MediaItem> findItemsNeedingOmdbEnrichment(int limit);
 
     long countAll();

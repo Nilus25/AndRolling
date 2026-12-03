@@ -2,7 +2,9 @@ package com.imdbselector.infrastructure.adapter.out.catalog;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.imdbselector.application.port.out.MediaCatalogLookupPort.CollectionDetails;
 import com.imdbselector.application.port.out.MediaCatalogLookupPort.LookupOutcome;
+import com.imdbselector.domain.model.CatalogEnrichment;
 import com.imdbselector.domain.model.MediaItem;
 import com.imdbselector.domain.valueobject.Genre;
 import com.imdbselector.domain.valueobject.ImdbId;
@@ -21,8 +23,11 @@ import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.time.Clock;
 import java.time.Duration;
+import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.Locale;
@@ -45,6 +50,7 @@ public final class TmdbCatalogClient {
 
     private final HttpClient httpClient;
     private final ObjectMapper objectMapper;
+    private final Clock clock;
     private final String baseUrl;
     private final String accessToken;
 
@@ -54,14 +60,84 @@ public final class TmdbCatalogClient {
             String baseUrl,
             String accessToken
     ) {
+        this(httpClient, objectMapper, Clock.systemUTC(), baseUrl, accessToken);
+    }
+
+    public TmdbCatalogClient(
+            HttpClient httpClient,
+            ObjectMapper objectMapper,
+            Clock clock,
+            String baseUrl,
+            String accessToken
+    ) {
         this.httpClient = Objects.requireNonNull(httpClient, "httpClient must not be null");
         this.objectMapper = Objects.requireNonNull(objectMapper, "objectMapper must not be null");
+        this.clock = Objects.requireNonNull(clock, "clock must not be null");
         this.baseUrl = normalizeBaseUrl(baseUrl);
         this.accessToken = accessToken == null ? "" : accessToken.trim();
     }
 
     public boolean isConfigured() {
         return !accessToken.isBlank();
+    }
+
+    public LookupOutcome lookupByTmdbId(long tmdbId, MediaType mediaType) {
+        if (tmdbId <= 0) {
+            return new LookupOutcome.NotFound();
+        }
+        if (!isConfigured()) {
+            return new LookupOutcome.Unavailable("TMDB access token not configured");
+        }
+        try {
+            boolean isTv = mediaType != null && (mediaType == MediaType.TV_SERIES || mediaType == MediaType.TV_MINI_SERIES);
+            return isTv ? fetchTvDetails(tmdbId, null) : fetchMovieDetails(tmdbId, null);
+        } catch (InterruptedException ex) {
+            Thread.currentThread().interrupt();
+            return new LookupOutcome.Unavailable("TMDB request interrupted");
+        } catch (IOException ex) {
+            log.warn("TMDB lookup failed for tmdbId={}: {}", tmdbId, ex.getMessage());
+            return new LookupOutcome.Unavailable("TMDB request failed");
+        }
+    }
+
+    public Optional<CollectionDetails> fetchCollection(long tmdbCollectionId) {
+        if (tmdbCollectionId <= 0 || !isConfigured()) {
+            return Optional.empty();
+        }
+        try {
+            HttpResponse<String> response = getJson("/collection/" + tmdbCollectionId);
+            if (response.statusCode() < 200 || response.statusCode() >= 300) {
+                return Optional.empty();
+            }
+            JsonNode root = objectMapper.readTree(response.body());
+            long id = root.path("id").asLong(0);
+            String name = textOrNull(root, "name");
+            if (id <= 0 || name == null) {
+                return Optional.empty();
+            }
+            String posterPath = trimToLength(textOrNull(root, "poster_path"), CatalogEnrichment.MAX_PATH_LENGTH);
+            JsonNode partsNode = root.path("parts");
+            List<JsonNode> parts = new ArrayList<>();
+            if (partsNode.isArray()) {
+                for (JsonNode part : partsNode) {
+                    if (part.path("id").asLong(0) > 0) {
+                        parts.add(part);
+                    }
+                }
+            }
+            parts.sort(Comparator.comparing(p -> p.path("release_date").asText("9999-99-99")));
+            List<Long> orderedIds = new ArrayList<>(parts.size());
+            for (JsonNode part : parts) {
+                orderedIds.add(part.path("id").asLong());
+            }
+            return Optional.of(new CollectionDetails(id, name, posterPath, orderedIds.size(), List.copyOf(orderedIds)));
+        } catch (InterruptedException ex) {
+            Thread.currentThread().interrupt();
+            return Optional.empty();
+        } catch (IOException ex) {
+            log.warn("TMDB collection fetch failed for {}: {}", tmdbCollectionId, ex.getMessage());
+            return Optional.empty();
+        }
     }
 
     public LookupOutcome lookupByImdbId(ImdbId imdbId) {
@@ -208,7 +284,9 @@ public final class TmdbCatalogClient {
 
     private LookupOutcome fetchMovieDetails(long tmdbId, ImdbId fallbackImdbId)
             throws IOException, InterruptedException {
-        HttpResponse<String> response = getJson("/movie/" + tmdbId + "?append_to_response=credits,external_ids");
+        HttpResponse<String> response = getJson(
+                "/movie/" + tmdbId + "?append_to_response=credits,external_ids,keywords,watch/providers,videos,release_dates"
+        );
         if (response.statusCode() == 429) {
             return new LookupOutcome.RateLimited();
         }
@@ -222,14 +300,19 @@ public final class TmdbCatalogClient {
         if (node.path("adult").asBoolean(false)) {
             return new LookupOutcome.UnsupportedMediaType("Adult");
         }
-        return mapMovieNode(node, fallbackImdbId)
-                .<LookupOutcome>map(LookupOutcome.Found::new)
-                .orElseGet(() -> new LookupOutcome.NotFound());
+        Optional<MediaItem> mapped = mapMovieNode(node, fallbackImdbId);
+        if (mapped.isEmpty()) {
+            return new LookupOutcome.NotFound();
+        }
+        CatalogEnrichment enrichment = TmdbPayloadExtractor.extractMovieEnrichment(node, clock.instant());
+        return new LookupOutcome.Found(mapped.get(), enrichment);
     }
 
     private LookupOutcome fetchTvDetails(long tmdbId, ImdbId fallbackImdbId)
             throws IOException, InterruptedException {
-        HttpResponse<String> response = getJson("/tv/" + tmdbId + "?append_to_response=credits,external_ids");
+        HttpResponse<String> response = getJson(
+                "/tv/" + tmdbId + "?append_to_response=aggregate_credits,external_ids,keywords,watch/providers,videos,content_ratings"
+        );
         if (response.statusCode() == 429) {
             return new LookupOutcome.RateLimited();
         }
@@ -243,9 +326,12 @@ public final class TmdbCatalogClient {
         if (node.path("adult").asBoolean(false)) {
             return new LookupOutcome.UnsupportedMediaType("Adult");
         }
-        return mapTvNode(node, fallbackImdbId)
-                .<LookupOutcome>map(LookupOutcome.Found::new)
-                .orElseGet(() -> new LookupOutcome.NotFound());
+        Optional<MediaItem> mapped = mapTvNode(node, fallbackImdbId);
+        if (mapped.isEmpty()) {
+            return new LookupOutcome.NotFound();
+        }
+        CatalogEnrichment enrichment = TmdbPayloadExtractor.extractTvEnrichment(node, clock.instant());
+        return new LookupOutcome.Found(mapped.get(), enrichment);
     }
 
     private Optional<MediaItem> mapMovieNode(JsonNode node, ImdbId fallbackImdbId) {
@@ -262,6 +348,8 @@ public final class TmdbCatalogClient {
         GenreParseResult genreParse = parseGenres(node.path("genres"));
         MediaType mediaType = genreParse.hasTvMovieGenre() ? MediaType.TV_MOVIE : MediaType.MOVIE;
 
+        String rated = trimToLength(TmdbPayloadExtractor.extractMovieUsCertification(node), MediaItem.MAX_RATED_LENGTH);
+
         return Optional.of(buildMediaItem(
                 tmdbId,
                 imdbId,
@@ -272,6 +360,7 @@ public final class TmdbCatalogClient {
                 runtimeMinutes,
                 mediaType,
                 genreParse.genres(),
+                rated,
                 node
         ));
     }
@@ -296,6 +385,8 @@ public final class TmdbCatalogClient {
                 ? MediaType.TV_MINI_SERIES
                 : MediaType.TV_SERIES;
 
+        String rated = trimToLength(TmdbPayloadExtractor.extractTvUsRating(node), MediaItem.MAX_RATED_LENGTH);
+
         return Optional.of(buildMediaItem(
                 tmdbId,
                 imdbId,
@@ -306,6 +397,7 @@ public final class TmdbCatalogClient {
                 runtimeMinutes,
                 mediaType,
                 genreParse.genres(),
+                rated,
                 node
         ));
     }
@@ -320,6 +412,7 @@ public final class TmdbCatalogClient {
             Integer runtimeMinutes,
             MediaType mediaType,
             Set<Genre> genres,
+            String rated,
             JsonNode node
     ) {
         Rating tmdbRating = parseRating(node.path("vote_average"));
@@ -349,7 +442,7 @@ public final class TmdbCatalogClient {
                 posterPath,
                 originalLanguage,
                 originCountry,
-                null,
+                rated,
                 overview,
                 imdbUrl,
                 genres,

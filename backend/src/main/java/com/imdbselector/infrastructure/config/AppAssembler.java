@@ -71,6 +71,7 @@ import com.imdbselector.infrastructure.adapter.out.csv.ClasspathOfficialCatalogS
 import com.imdbselector.infrastructure.adapter.out.csv.OpenCsvWatchlistParser;
 import com.imdbselector.infrastructure.adapter.out.csv.OpenCsvWatchlistWriter;
 import com.imdbselector.infrastructure.adapter.out.persistence.DatabaseConfig;
+import com.imdbselector.infrastructure.adapter.out.persistence.JooqCatalogEnrichmentRepository;
 import com.imdbselector.infrastructure.adapter.out.persistence.JooqCatalogSyncStateRepository;
 import com.imdbselector.infrastructure.adapter.out.persistence.JooqMediaItemRepository;
 import com.imdbselector.infrastructure.adapter.out.persistence.JooqTelemetryRepository;
@@ -176,6 +177,7 @@ public final class AppAssembler implements AutoCloseable {
             Clock clock
     ) {
         JooqMediaItemRepository mediaRepo = new JooqMediaItemRepository(dsl, clock);
+        JooqCatalogEnrichmentRepository enrichmentRepo = new JooqCatalogEnrichmentRepository(dsl, clock);
         JooqCatalogSyncStateRepository syncStateRepo = new JooqCatalogSyncStateRepository(dsl);
         JooqUserRepository userRepo = new JooqUserRepository(dsl, clock);
         JooqWatchlistRepository watchlistRepo = new JooqWatchlistRepository(dsl);
@@ -192,6 +194,7 @@ public final class AppAssembler implements AutoCloseable {
         TmdbCatalogClient tmdbClient = new TmdbCatalogClient(
                 httpClient,
                 httpJsonMapper,
+                clock,
                 catalogSettings.tmdbBaseUrl(),
                 catalogSettings.tmdbAccessToken()
         );
@@ -211,6 +214,7 @@ public final class AppAssembler implements AutoCloseable {
                 mediaRepo,
                 catalogLookup,
                 syncStateRepo,
+                enrichmentRepo,
                 clock,
                 catalogSettings.syncMaxItems(),
                 catalogSettings.discoveryMinVotes()
