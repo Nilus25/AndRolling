@@ -5,6 +5,7 @@ import com.imdbselector.application.usecase.catalog.SyncMediaCatalogUseCase.Tmdb
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import java.time.Duration;
 import java.util.Objects;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
@@ -33,6 +34,24 @@ public final class CatalogSyncScheduler implements AutoCloseable {
             boolean omdbEnabled,
             int omdbIntervalMinutes
     ) {
+        this(
+                syncUseCase,
+                enabled,
+                tmdbEnabled,
+                Duration.ofMinutes(Math.max(1, tmdbIntervalMinutes)),
+                omdbEnabled,
+                omdbIntervalMinutes
+        );
+    }
+
+    public CatalogSyncScheduler(
+            SyncMediaCatalogUseCase syncUseCase,
+            boolean enabled,
+            boolean tmdbEnabled,
+            Duration tmdbInterval,
+            boolean omdbEnabled,
+            int omdbIntervalMinutes
+    ) {
         this.syncUseCase = Objects.requireNonNull(syncUseCase, "syncUseCase must not be null");
         if (!enabled) {
             this.tmdbExecutor = null;
@@ -40,7 +59,7 @@ public final class CatalogSyncScheduler implements AutoCloseable {
             return;
         }
         if (tmdbEnabled) {
-            int safeTmdbMinutes = Math.max(1, tmdbIntervalMinutes);
+            long safeTmdbSeconds = Math.max(1L, tmdbInterval == null ? 60L : tmdbInterval.toSeconds());
             this.tmdbExecutor = Executors.newSingleThreadScheduledExecutor(runnable -> {
                 Thread thread = new Thread(runnable, "catalog-tmdb-sync-scheduler");
                 thread.setDaemon(true);
@@ -48,11 +67,11 @@ public final class CatalogSyncScheduler implements AutoCloseable {
             });
             this.tmdbExecutor.scheduleWithFixedDelay(
                     this::runTmdbSafely,
-                    safeTmdbMinutes,
-                    safeTmdbMinutes,
-                    TimeUnit.MINUTES
+                    safeTmdbSeconds,
+                    safeTmdbSeconds,
+                    TimeUnit.SECONDS
             );
-            log.info("CatalogSyncScheduler TMDB pass started with interval={} minutes", safeTmdbMinutes);
+            log.info("CatalogSyncScheduler TMDB pass started with interval={} seconds", safeTmdbSeconds);
         } else {
             this.tmdbExecutor = null;
         }

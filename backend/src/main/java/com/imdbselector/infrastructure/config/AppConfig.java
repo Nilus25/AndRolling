@@ -72,7 +72,9 @@ public record AppConfig(
             boolean syncEnabled,
             boolean tmdbSyncEnabled,
             int syncIntervalMinutes,
+            int syncIntervalSeconds,
             int omdbSyncIntervalMinutes,
+            int tmdbBatchSize,
             int syncMaxItems,
             int discoveryMinVotes,
             String scoreSource

@@ -47,6 +47,7 @@ public final class SyncMediaCatalogUseCase {
     private final Clock clock;
     private final int maxCatalogItems;
     private final int discoveryMinVotes;
+    private final int tmdbBatchSize;
     private final Object syncLock = new Object();
 
     public SyncMediaCatalogUseCase(
@@ -57,7 +58,16 @@ public final class SyncMediaCatalogUseCase {
             int maxCatalogItems,
             int discoveryMinVotes
     ) {
-        this(mediaItemRepository, catalogLookup, syncStateRepository, null, clock, maxCatalogItems, discoveryMinVotes);
+        this(
+                mediaItemRepository,
+                catalogLookup,
+                syncStateRepository,
+                null,
+                clock,
+                maxCatalogItems,
+                discoveryMinVotes,
+                DEFAULT_BACKFILL_BATCH_SIZE
+        );
     }
 
     public SyncMediaCatalogUseCase(
@@ -69,6 +79,28 @@ public final class SyncMediaCatalogUseCase {
             int maxCatalogItems,
             int discoveryMinVotes
     ) {
+        this(
+                mediaItemRepository,
+                catalogLookup,
+                syncStateRepository,
+                enrichmentRepository,
+                clock,
+                maxCatalogItems,
+                discoveryMinVotes,
+                DEFAULT_BACKFILL_BATCH_SIZE
+        );
+    }
+
+    public SyncMediaCatalogUseCase(
+            MediaItemRepository mediaItemRepository,
+            MediaCatalogLookupPort catalogLookup,
+            CatalogSyncStateRepository syncStateRepository,
+            CatalogEnrichmentRepositoryPort enrichmentRepository,
+            Clock clock,
+            int maxCatalogItems,
+            int discoveryMinVotes,
+            int tmdbBatchSize
+    ) {
         this.mediaItemRepository = Objects.requireNonNull(mediaItemRepository, "mediaItemRepository must not be null");
         this.catalogLookup = Objects.requireNonNull(catalogLookup, "catalogLookup must not be null");
         this.syncStateRepository = Objects.requireNonNull(syncStateRepository, "syncStateRepository must not be null");
@@ -76,6 +108,7 @@ public final class SyncMediaCatalogUseCase {
         this.clock = Objects.requireNonNull(clock, "clock must not be null");
         this.maxCatalogItems = Math.max(0, maxCatalogItems);
         this.discoveryMinVotes = Math.max(0, discoveryMinVotes);
+        this.tmdbBatchSize = tmdbBatchSize > 0 ? tmdbBatchSize : DEFAULT_BACKFILL_BATCH_SIZE;
     }
 
     public SyncReport execute() {
@@ -102,7 +135,7 @@ public final class SyncMediaCatalogUseCase {
     }
 
     private int runTmdbBackfill() {
-        List<MediaItem> candidates = mediaItemRepository.findItemsNeedingTmdbEnrichment(DEFAULT_BACKFILL_BATCH_SIZE);
+        List<MediaItem> candidates = mediaItemRepository.findItemsNeedingTmdbEnrichment(tmdbBatchSize);
         if (candidates.isEmpty()) {
             return 0;
         }
