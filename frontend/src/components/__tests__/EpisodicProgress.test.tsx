@@ -142,7 +142,7 @@ describe('F-13 Episodic Progress UI', () => {
     expect(screen.queryByRole('button', { name: 'Started' })).toBeNull();
   });
 
-  it('shows Started Only filter toggle only when signed in', () => {
+  it('shows Started Only filter toggle inside Filters drawer only when signed in', () => {
     const onChange = vi.fn();
     const { rerender } = render(
       <FilterPanel
@@ -153,6 +153,9 @@ describe('F-13 Episodic Progress UI', () => {
         onReset={vi.fn()}
       />,
     );
+
+    expect(screen.queryByRole('button', { name: 'Started only' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: /Filters/i }));
 
     const startedOnlyBtn = screen.getByRole('button', { name: 'Started only' });
     fireEvent.click(startedOnlyBtn);
