@@ -216,17 +216,17 @@ public final class JooqWatchlistTagRepository implements WatchlistTagRepository 
     }
 
     @Override
-    public Tag upsertCuratedTag(TagSlug slug, String label) {
+    public Tag upsertTag(TagSlug slug, String label, boolean curated) {
         dsl.insertInto(TAGS)
                 .set(TAGS.ID, UUID.randomUUID())
                 .set(TAGS.SLUG, slug.value())
                 .set(TAGS.LABEL, label)
                 .set(TAGS.SOURCE, TagOrigin.SYSTEM.name())
                 .set(TAGS.TMDB_KEYWORD_ID, (Long) null)
-                .set(TAGS.CURATED, true)
+                .set(TAGS.CURATED, curated)
                 .onConflict(TAGS.SLUG)
                 .doUpdate()
-                .set(TAGS.CURATED, true)
+                .set(TAGS.CURATED, curated)
                 .execute();
         return findTagBySlugOrThrow(slug);
     }

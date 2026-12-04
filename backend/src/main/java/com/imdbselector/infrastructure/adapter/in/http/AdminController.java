@@ -262,6 +262,19 @@ public final class AdminController {
             ctx.json(tags);
         });
 
+        app.post("/api/admin/tags", ctx -> {
+            UserId actorId = authContext.requireAuthenticatedUser(ctx);
+            AdminDtos.CreateAdminTagRequest req = ctx.bodyAsClass(AdminDtos.CreateAdminTagRequest.class);
+            if (req == null) {
+                throw new IllegalArgumentException("Request body must not be null");
+            }
+            boolean curated = Boolean.TRUE.equals(req.curated());
+            Tag created = addCuratedTag.execute(actorId, req.label(), curated);
+            log.info("Admin action: actor={} action=CREATE_TAG slug={} curated={}",
+                    actorId.value(), created.slug().value(), created.curated());
+            ctx.status(201).json(WatchlistDtos.WatchlistTagResponse.from(created));
+        });
+
         app.post("/api/admin/tags/curated", ctx -> {
             UserId actorId = authContext.requireAuthenticatedUser(ctx);
             AdminDtos.AddCuratedTagRequest req = ctx.bodyAsClass(AdminDtos.AddCuratedTagRequest.class);

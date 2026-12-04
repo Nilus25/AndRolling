@@ -23,6 +23,9 @@ public final class AdminDtos {
     public record AddCuratedTagRequest(String label) {
     }
 
+    public record CreateAdminTagRequest(String label, Boolean curated) {
+    }
+
     public record SetTagCuratedRequest(boolean curated) {
     }
 

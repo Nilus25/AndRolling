@@ -109,11 +109,11 @@ public final class InMemoryWatchlistTagRepository implements WatchlistTagReposit
     }
 
     @Override
-    public Tag upsertCuratedTag(TagSlug slug, String label) {
+    public Tag upsertTag(TagSlug slug, String label, boolean curated) {
         Tag existing = availableTags.get(slug.value());
         Tag updated = existing != null
-                ? new Tag(existing.id(), existing.slug(), existing.label(), existing.origin(), existing.tmdbKeywordId(), true)
-                : new Tag(new TagId(UUID.randomUUID()), slug, label, TagOrigin.SYSTEM, null, true);
+                ? new Tag(existing.id(), existing.slug(), existing.label(), existing.origin(), existing.tmdbKeywordId(), curated)
+                : new Tag(new TagId(UUID.randomUUID()), slug, label, TagOrigin.SYSTEM, null, curated);
         availableTags.put(slug.value(), updated);
         return updated;
     }

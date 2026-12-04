@@ -194,6 +194,7 @@ export interface ApiClient {
     tagLinks?: WatchlistTagLinkResponse[],
   ): Promise<WatchlistResponse>;
   listAdminCuratedTags(signal?: AbortSignal): Promise<WatchlistTagResponse[]>;
+  createAdminTag(label: string, curated: boolean): Promise<WatchlistTagResponse>;
   addAdminCuratedTag(label: string): Promise<WatchlistTagResponse>;
   setAdminTagCurated(slug: string, curated: boolean): Promise<WatchlistTagResponse>;
   deleteOfficialWatchlist(watchlistId: string): Promise<void>;
@@ -564,6 +565,13 @@ export const api: ApiClient = {
 
   listAdminCuratedTags: (signal) =>
     request<WatchlistTagResponse[]>('/api/admin/tags/curated', { signal }),
+
+  createAdminTag: (label, curated) =>
+    request<WatchlistTagResponse>('/api/admin/tags', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ label, curated }),
+    }),
 
   addAdminCuratedTag: (label) =>
     request<WatchlistTagResponse>('/api/admin/tags/curated', {
