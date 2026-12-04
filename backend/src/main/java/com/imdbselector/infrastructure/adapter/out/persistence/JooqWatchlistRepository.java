@@ -22,6 +22,7 @@ import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
@@ -43,7 +44,8 @@ public final class JooqWatchlistRepository implements WatchlistRepository, Watch
     @Override
     public List<Watchlist> findByOwner(UserId ownerUserId) {
         return mapRows(dsl.selectFrom(WATCHLISTS)
-                .where(WATCHLISTS.OWNER_USER_ID.eq(ownerUserId.value()))
+                .where(WATCHLISTS.OWNER_USER_ID.eq(ownerUserId.value())
+                        .and(WATCHLISTS.DELETED_AT.isNull()))
                 .orderBy(WATCHLISTS.NAME.asc())
                 .fetch());
     }
@@ -55,7 +57,8 @@ public final class JooqWatchlistRepository implements WatchlistRepository, Watch
         }
         List<UUID> raw = ids.stream().map(WatchlistId::value).toList();
         return mapRows(dsl.selectFrom(WATCHLISTS)
-                .where(WATCHLISTS.ID.in(raw))
+                .where(WATCHLISTS.ID.in(raw)
+                        .and(WATCHLISTS.DELETED_AT.isNull()))
                 .orderBy(WATCHLISTS.NAME.asc())
                 .fetch());
     }
@@ -63,14 +66,16 @@ public final class JooqWatchlistRepository implements WatchlistRepository, Watch
     @Override
     public List<Watchlist> findPublicWatchlists() {
         return mapRows(dsl.selectFrom(WATCHLISTS)
-                .where(WATCHLISTS.VISIBILITY.eq(WatchlistVisibility.PUBLIC.name()))
+                .where(WATCHLISTS.VISIBILITY.eq(WatchlistVisibility.PUBLIC.name())
+                        .and(WATCHLISTS.DELETED_AT.isNull()))
                 .orderBy(WATCHLISTS.NAME.asc())
                 .fetch());
     }
 
     @Override
     public List<WatchlistSummaryProjection> findSummariesByOwner(UserId ownerUserId) {
-        return querySummaries(WATCHLISTS.OWNER_USER_ID.eq(ownerUserId.value()));
+        return querySummaries(WATCHLISTS.OWNER_USER_ID.eq(ownerUserId.value())
+                .and(WATCHLISTS.DELETED_AT.isNull()));
     }
 
     @Override
@@ -79,18 +84,21 @@ public final class JooqWatchlistRepository implements WatchlistRepository, Watch
             return List.of();
         }
         List<UUID> raw = ids.stream().map(WatchlistId::value).toList();
-        return querySummaries(WATCHLISTS.ID.in(raw));
+        return querySummaries(WATCHLISTS.ID.in(raw)
+                .and(WATCHLISTS.DELETED_AT.isNull()));
     }
 
     @Override
     public List<WatchlistSummaryProjection> findPublicSummaries() {
-        return querySummaries(WATCHLISTS.VISIBILITY.eq(WatchlistVisibility.PUBLIC.name()));
+        return querySummaries(WATCHLISTS.VISIBILITY.eq(WatchlistVisibility.PUBLIC.name())
+                .and(WATCHLISTS.DELETED_AT.isNull()));
     }
 
     @Override
     public List<WatchlistSummaryProjection> findOfficialPublicSummaries() {
         return querySummaries(WATCHLISTS.VISIBILITY.eq(WatchlistVisibility.PUBLIC.name())
-                .and(WATCHLISTS.IS_OFFICIAL.isTrue()));
+                .and(WATCHLISTS.IS_OFFICIAL.isTrue())
+                .and(WATCHLISTS.DELETED_AT.isNull()));
     }
 
     private List<WatchlistSummaryProjection> querySummaries(Condition condition) {
@@ -132,20 +140,43 @@ public final class JooqWatchlistRepository implements WatchlistRepository, Watch
 
     @Override
     public Optional<Watchlist> findById(WatchlistId id) {
-        return findOne(dsl.selectFrom(WATCHLISTS).where(WATCHLISTS.ID.eq(id.value())).fetchOne());
+        return findOne(dsl.selectFrom(WATCHLISTS)
+                .where(WATCHLISTS.ID.eq(id.value())
+                        .and(WATCHLISTS.DELETED_AT.isNull()))
+                .fetchOne());
+    }
+
+    @Override
+    public Optional<Watchlist> findByIdIncludingDeleted(WatchlistId id) {
+        return findOne(dsl.selectFrom(WATCHLISTS)
+                .where(WATCHLISTS.ID.eq(id.value()))
+                .fetchOne());
+    }
+
+    @Override
+    public List<WatchlistId> findExpiredDeletedIds(Instant cutoff) {
+        OffsetDateTime cutoffTs = cutoff.atOffset(ZoneOffset.UTC);
+        return dsl.select(WATCHLISTS.ID)
+                .from(WATCHLISTS)
+                .where(WATCHLISTS.DELETED_AT.isNotNull()
+                        .and(WATCHLISTS.DELETED_AT.le(cutoffTs)))
+                .fetch(r -> new WatchlistId(r.value1()));
     }
 
     @Override
     public Optional<Watchlist> findByOwnerAndName(UserId ownerUserId, String name) {
         return findOne(dsl.selectFrom(WATCHLISTS)
-                .where(WATCHLISTS.OWNER_USER_ID.eq(ownerUserId.value()).and(WATCHLISTS.NAME.eq(name)))
+                .where(WATCHLISTS.OWNER_USER_ID.eq(ownerUserId.value())
+                        .and(DSL.lower(WATCHLISTS.NAME).eq(name.toLowerCase(Locale.ROOT)))
+                        .and(WATCHLISTS.DELETED_AT.isNull()))
                 .fetchOne());
     }
 
     @Override
     public Optional<Watchlist> findByShareCode(String shareCode) {
         return findOne(dsl.selectFrom(WATCHLISTS)
-                .where(WATCHLISTS.SHARE_CODE.eq(shareCode))
+                .where(WATCHLISTS.SHARE_CODE.eq(shareCode)
+                        .and(WATCHLISTS.DELETED_AT.isNull()))
                 .fetchOne());
     }
 
@@ -181,6 +212,7 @@ public final class JooqWatchlistRepository implements WatchlistRepository, Watch
 
     private Watchlist mapRecord(WatchlistsRecord r, List<MediaId> ids) {
         UUID ownerUuid = r.getOwnerUserId();
+        OffsetDateTime deleted = r.getDeletedAt();
         return new Watchlist(
                 new WatchlistId(r.getId()),
                 ownerUuid == null ? null : new UserId(ownerUuid),
@@ -190,7 +222,8 @@ public final class JooqWatchlistRepository implements WatchlistRepository, Watch
                 ids,
                 r.getCreatedAt().toInstant(),
                 r.getUpdatedAt().toInstant(),
-                Boolean.TRUE.equals(r.getIsOfficial())
+                Boolean.TRUE.equals(r.getIsOfficial()),
+                deleted == null ? null : deleted.toInstant()
         );
     }
 
@@ -200,6 +233,7 @@ public final class JooqWatchlistRepository implements WatchlistRepository, Watch
             DSLContext tx = cfg.dsl();
             OffsetDateTime created = watchlist.createdAt().atOffset(ZoneOffset.UTC);
             OffsetDateTime updated = watchlist.updatedAt().atOffset(ZoneOffset.UTC);
+            OffsetDateTime deleted = watchlist.deletedAt() == null ? null : watchlist.deletedAt().atOffset(ZoneOffset.UTC);
             UUID ownerUuid = watchlist.ownerUserId() == null ? null : watchlist.ownerUserId().value();
 
             tx.insertInto(WATCHLISTS)
@@ -211,6 +245,7 @@ public final class JooqWatchlistRepository implements WatchlistRepository, Watch
                     .set(WATCHLISTS.IS_OFFICIAL, watchlist.official())
                     .set(WATCHLISTS.CREATED_AT, created)
                     .set(WATCHLISTS.UPDATED_AT, updated)
+                    .set(WATCHLISTS.DELETED_AT, deleted)
                     .onConflict(WATCHLISTS.ID)
                     .doUpdate()
                     .set(WATCHLISTS.NAME, watchlist.name())
@@ -218,6 +253,7 @@ public final class JooqWatchlistRepository implements WatchlistRepository, Watch
                     .set(WATCHLISTS.SHARE_CODE, watchlist.shareCode())
                     .set(WATCHLISTS.IS_OFFICIAL, watchlist.official())
                     .set(WATCHLISTS.UPDATED_AT, updated)
+                    .set(WATCHLISTS.DELETED_AT, deleted)
                     .execute();
 
             tx.deleteFrom(WATCHLIST_ITEMS)
@@ -264,7 +300,10 @@ public final class JooqWatchlistRepository implements WatchlistRepository, Watch
 
     @Override
     public long countAll() {
-        Integer count = dsl.selectCount().from(WATCHLISTS).fetchOne(0, Integer.class);
+        Integer count = dsl.selectCount()
+                .from(WATCHLISTS)
+                .where(WATCHLISTS.DELETED_AT.isNull())
+                .fetchOne(0, Integer.class);
         return count == null ? 0L : count.longValue();
     }
 
@@ -272,7 +311,8 @@ public final class JooqWatchlistRepository implements WatchlistRepository, Watch
     public long countOfficial() {
         Integer count = dsl.selectCount()
                 .from(WATCHLISTS)
-                .where(WATCHLISTS.IS_OFFICIAL.isTrue())
+                .where(WATCHLISTS.IS_OFFICIAL.isTrue()
+                        .and(WATCHLISTS.DELETED_AT.isNull()))
                 .fetchOne(0, Integer.class);
         return count == null ? 0L : count.longValue();
     }

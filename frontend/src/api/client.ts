@@ -6,6 +6,7 @@ import type {
   FilterState,
   MediaReviewsResponse,
   PagedWatchlistItemsResponse,
+  PublicWatchlistSearchResponse,
   QueryFlavor,
   ReviewResponse,
   SelectionResponse,
@@ -17,7 +18,9 @@ import type {
   UserDetailsResponse,
   UserResponse,
   UserRole,
+  WatchlistLibraryResponse,
   WatchlistResponse,
+  WatchlistTagResponse,
   WatchlistUpdateApplyOptions,
   WatchlistUpdatePreviewResponse,
   WatchlistVisibility,
@@ -131,6 +134,21 @@ export interface ApiClient {
   subscribePublic(watchlistId: string): Promise<void>;
   unsubscribe(watchlistId: string): Promise<void>;
   deleteWatchlist(watchlistId: string): Promise<void>;
+  getWatchlistLibrary(signal?: AbortSignal): Promise<WatchlistLibraryResponse>;
+  searchPublicWatchlists(
+    q: string,
+    tag?: string,
+    limit?: number,
+    offset?: number,
+    signal?: AbortSignal,
+  ): Promise<PublicWatchlistSearchResponse>;
+  searchWatchlistTags(query: string, limit?: number, signal?: AbortSignal): Promise<WatchlistTagResponse[]>;
+  renameWatchlist(watchlistId: string, name: string): Promise<WatchlistResponse>;
+  restoreWatchlist(watchlistId: string): Promise<WatchlistResponse>;
+  cloneWatchlist(watchlistId: string): Promise<WatchlistResponse>;
+  pinWatchlist(watchlistId: string): Promise<void>;
+  unpinWatchlist(watchlistId: string): Promise<void>;
+  setWatchlistTags(watchlistId: string, tagSlugs: string[]): Promise<WatchlistTagResponse[]>;
   getWatchlistItems(
     watchlistId: string,
     filter: FilterState,
@@ -324,6 +342,57 @@ export const api: ApiClient = {
 
   deleteWatchlist: (watchlistId) =>
     request<void>(`/api/watchlists/${encodeURIComponent(watchlistId)}`, { method: 'DELETE' }),
+
+  getWatchlistLibrary: (signal) =>
+    request<WatchlistLibraryResponse>('/api/watchlists/library', { signal }),
+
+  searchPublicWatchlists: (q, tag, limit = 20, offset = 0, signal) => {
+    const params = new URLSearchParams();
+    if (q.trim()) params.set('q', q.trim());
+    if (tag && tag.trim()) params.set('tag', tag.trim());
+    params.set('limit', String(limit));
+    params.set('offset', String(offset));
+    return request<PublicWatchlistSearchResponse>(`/api/watchlists/public/search?${params.toString()}`, {
+      signal,
+    });
+  },
+
+  searchWatchlistTags: (query, limit = 10, signal) => {
+    const params = new URLSearchParams();
+    if (query.trim()) params.set('query', query.trim());
+    params.set('limit', String(limit));
+    return request<WatchlistTagResponse[]>(`/api/tags/watchlist?${params.toString()}`, { signal });
+  },
+
+  renameWatchlist: (watchlistId, name) =>
+    request<WatchlistResponse>(`/api/watchlists/${encodeURIComponent(watchlistId)}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name }),
+    }),
+
+  restoreWatchlist: (watchlistId) =>
+    request<WatchlistResponse>(`/api/watchlists/${encodeURIComponent(watchlistId)}/restore`, {
+      method: 'POST',
+    }),
+
+  cloneWatchlist: (watchlistId) =>
+    request<WatchlistResponse>(`/api/watchlists/${encodeURIComponent(watchlistId)}/clone`, {
+      method: 'POST',
+    }),
+
+  pinWatchlist: (watchlistId) =>
+    request<void>(`/api/watchlists/${encodeURIComponent(watchlistId)}/pin`, { method: 'PUT' }),
+
+  unpinWatchlist: (watchlistId) =>
+    request<void>(`/api/watchlists/${encodeURIComponent(watchlistId)}/pin`, { method: 'DELETE' }),
+
+  setWatchlistTags: (watchlistId, tagSlugs) =>
+    request<WatchlistTagResponse[]>(`/api/watchlists/${encodeURIComponent(watchlistId)}/tags`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ tagSlugs }),
+    }),
 
   getWatchlistItems: (
     watchlistId,

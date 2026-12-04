@@ -7,6 +7,7 @@ import com.imdbselector.domain.valueobject.SortBy;
 import com.imdbselector.domain.valueobject.SortDirection;
 import com.imdbselector.domain.valueobject.UserId;
 import com.imdbselector.domain.valueobject.WatchlistId;
+import com.imdbselector.domain.valueobject.WatchlistTarget;
 
 import java.util.List;
 import java.util.Objects;
@@ -31,7 +32,17 @@ public final class ExportWatchlistCsvUseCase {
             SortBy sortBy,
             SortDirection sortDirection
     ) {
-        List<WatchlistItemView> views = getWatchlistItems.execute(actorId, watchlistId, criteria, sortBy, sortDirection);
+        return execute(actorId, new WatchlistTarget.Persisted(watchlistId), criteria, sortBy, sortDirection);
+    }
+
+    public WatchlistCsvExport execute(
+            UserId actorId,
+            WatchlistTarget target,
+            FilterCriteria criteria,
+            SortBy sortBy,
+            SortDirection sortDirection
+    ) {
+        List<WatchlistItemView> views = getWatchlistItems.execute(actorId, target, criteria, sortBy, sortDirection);
         List<MediaItem> items = views.stream()
                 .map(WatchlistItemView::item)
                 .toList();

@@ -12,7 +12,7 @@ import com.imdbselector.domain.valueobject.ScoreSourcePreference;
 import com.imdbselector.domain.valueobject.SortBy;
 import com.imdbselector.domain.valueobject.SortDirection;
 import com.imdbselector.domain.valueobject.UserId;
-import com.imdbselector.domain.valueobject.WatchlistId;
+import com.imdbselector.domain.valueobject.WatchlistTarget;
 import com.imdbselector.infrastructure.adapter.in.http.dto.WatchlistDtos;
 import io.javalin.Javalin;
 
@@ -87,7 +87,7 @@ public final class WatchlistBrowseController {
 
         app.get("/api/watchlists/{watchlistId}/items", ctx -> {
             UserId userId = authContext.tryAuthenticatedUser(ctx).orElse(null);
-            WatchlistId watchlistId = WatchlistId.fromString(ctx.pathParam("watchlistId"));
+            WatchlistTarget target = WatchlistTarget.parse(ctx.pathParam("watchlistId"));
 
             FilterCriteria criteria = FilterCriteriaParser.fromQueryParams(ctx);
             SortBy sortBy = SortBy.fromString(ctx.queryParam("sortBy"));
@@ -98,19 +98,19 @@ public final class WatchlistBrowseController {
             int size = sizeParam == null ? GetWatchlistItemsUseCase.DEFAULT_PAGE_SIZE : sizeParam;
 
             PagedWatchlistItems result = getWatchlistItems.executePaged(
-                    userId, watchlistId, criteria, sortBy, sortDir, page, size);
+                    userId, target, criteria, sortBy, sortDir, page, size);
             ctx.json(WatchlistDtos.PagedWatchlistItemsResponse.from(result, scoreSourcePreference));
         });
 
         app.get("/api/watchlists/{watchlistId}/export", ctx -> {
             UserId userId = authContext.requireAuthenticatedUser(ctx);
-            WatchlistId watchlistId = WatchlistId.fromString(ctx.pathParam("watchlistId"));
+            WatchlistTarget target = WatchlistTarget.parse(ctx.pathParam("watchlistId"));
 
             FilterCriteria criteria = FilterCriteriaParser.fromQueryParams(ctx);
             SortBy sortBy = SortBy.fromString(ctx.queryParam("sortBy"));
             SortDirection sortDir = SortDirection.fromString(ctx.queryParam("sortDir"), null);
 
-            WatchlistCsvExport export = exportWatchlistCsv.execute(userId, watchlistId, criteria, sortBy, sortDir);
+            WatchlistCsvExport export = exportWatchlistCsv.execute(userId, target, criteria, sortBy, sortDir);
             ctx.contentType("text/csv; charset=utf-8");
             ctx.header("Content-Disposition", "attachment; filename=\"" + export.filename() + "\"");
             ctx.header("Cache-Control", "no-store");

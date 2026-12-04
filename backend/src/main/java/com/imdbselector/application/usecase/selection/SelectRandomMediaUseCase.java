@@ -4,10 +4,12 @@ import com.imdbselector.application.port.out.MediaItemRepository;
 import com.imdbselector.application.port.out.ReviewRepository;
 import com.imdbselector.application.port.out.TransactionPort;
 import com.imdbselector.application.port.out.UserRepository;
+import com.imdbselector.application.port.out.VirtualWatchlistReadPort;
 import com.imdbselector.application.port.out.WatchlistRepository;
 import com.imdbselector.application.port.out.WatchlistSubscriptionRepository;
 import com.imdbselector.application.usecase.watchlist.WatchlistAccess;
 import com.imdbselector.domain.exception.ResourceNotFoundException;
+import com.imdbselector.domain.exception.UnauthorizedException;
 import com.imdbselector.domain.model.CinemaRoulette;
 import com.imdbselector.domain.model.MediaItem;
 import com.imdbselector.domain.model.User;
@@ -18,6 +20,7 @@ import com.imdbselector.domain.valueobject.ScoreSourcePreference;
 import com.imdbselector.domain.valueobject.SelectionMode;
 import com.imdbselector.domain.valueobject.UserId;
 import com.imdbselector.domain.valueobject.WatchlistId;
+import com.imdbselector.domain.valueobject.WatchlistTarget;
 
 import java.time.Clock;
 import java.time.Instant;
@@ -33,6 +36,7 @@ public final class SelectRandomMediaUseCase {
     private final MediaItemRepository mediaItemRepository;
     private final UserRepository userRepository;
     private final ReviewRepository reviewRepository;
+    private final VirtualWatchlistReadPort virtualWatchlistReadPort;
     private final TransactionPort transactionPort;
     private final CinemaRoulette roulette;
     private final Clock clock;
@@ -52,6 +56,8 @@ public final class SelectRandomMediaUseCase {
                 subscriptionRepository,
                 mediaItemRepository,
                 userRepository,
+                null,
+                null,
                 transactionPort,
                 roulette,
                 clock,
@@ -75,6 +81,7 @@ public final class SelectRandomMediaUseCase {
                 mediaItemRepository,
                 userRepository,
                 null,
+                null,
                 transactionPort,
                 roulette,
                 clock,
@@ -93,11 +100,38 @@ public final class SelectRandomMediaUseCase {
             Clock clock,
             ScoreSourcePreference scoreSourcePreference
     ) {
+        this(
+                watchlistRepository,
+                subscriptionRepository,
+                mediaItemRepository,
+                userRepository,
+                reviewRepository,
+                null,
+                transactionPort,
+                roulette,
+                clock,
+                scoreSourcePreference
+        );
+    }
+
+    public SelectRandomMediaUseCase(
+            WatchlistRepository watchlistRepository,
+            WatchlistSubscriptionRepository subscriptionRepository,
+            MediaItemRepository mediaItemRepository,
+            UserRepository userRepository,
+            ReviewRepository reviewRepository,
+            VirtualWatchlistReadPort virtualWatchlistReadPort,
+            TransactionPort transactionPort,
+            CinemaRoulette roulette,
+            Clock clock,
+            ScoreSourcePreference scoreSourcePreference
+    ) {
         this.watchlistRepository = Objects.requireNonNull(watchlistRepository);
         this.subscriptionRepository = Objects.requireNonNull(subscriptionRepository);
         this.mediaItemRepository = Objects.requireNonNull(mediaItemRepository);
         this.userRepository = Objects.requireNonNull(userRepository);
         this.reviewRepository = reviewRepository;
+        this.virtualWatchlistReadPort = virtualWatchlistReadPort;
         this.transactionPort = Objects.requireNonNull(transactionPort);
         this.roulette = Objects.requireNonNull(roulette);
         this.clock = Objects.requireNonNull(clock);
@@ -109,17 +143,32 @@ public final class SelectRandomMediaUseCase {
     }
 
     public SelectionResult executeWithReel(WatchlistId watchlistId, UserId actorId, FilterCriteria criteria) {
+        return executeWithReel(new WatchlistTarget.Persisted(watchlistId), actorId, criteria);
+    }
+
+    public SelectionResult executeWithReel(WatchlistTarget target, UserId actorId, FilterCriteria criteria) {
         if (actorId == null) {
-            return executeForGuest(watchlistId, criteria);
+            return switch (target) {
+                case WatchlistTarget.Persisted persisted -> executeForGuest(persisted.id(), criteria);
+                case WatchlistTarget.Virtual ignored -> throw new UnauthorizedException("Authentication required for virtual watchlists");
+            };
         }
         return transactionPort.inTransaction(() -> {
-            Watchlist watchlist = WatchlistAccess.findViewableOrThrow(
-                    watchlistRepository, subscriptionRepository, actorId, watchlistId);
+            List<MediaId> targetMediaIds = switch (target) {
+                case WatchlistTarget.Persisted persisted -> WatchlistAccess.findViewableOrThrow(
+                        watchlistRepository, subscriptionRepository, actorId, persisted.id()).mediaItemIds();
+                case WatchlistTarget.Virtual virtual -> {
+                    if (virtualWatchlistReadPort == null) {
+                        throw new IllegalStateException("VirtualWatchlistReadPort is not configured");
+                    }
+                    yield virtualWatchlistReadPort.findMediaIds(actorId, virtual.kind());
+                }
+            };
 
             User user = userRepository.findById(actorId)
                     .orElseThrow(() -> new ResourceNotFoundException("User not found: " + actorId.value()));
 
-            List<MediaItem> allItems = mediaItemRepository.findByIds(watchlist.mediaItemIds());
+            List<MediaItem> allItems = mediaItemRepository.findByIds(targetMediaIds);
             Set<MediaId> ratedIds = reviewRepository == null
                     ? Set.of()
                     : reviewRepository.findUserRatingsByUser(actorId).keySet();

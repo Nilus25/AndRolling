@@ -1,11 +1,14 @@
 package com.imdbselector.infrastructure.adapter.in.http.dto;
 
+import com.imdbselector.application.port.out.PublicWatchlistSearchPort;
 import com.imdbselector.application.usecase.catalog.WatchlistImportReport;
+import com.imdbselector.application.usecase.watchlist.GetWatchlistLibraryUseCase;
 import com.imdbselector.application.usecase.watchlist.PagedWatchlistItems;
 import com.imdbselector.application.usecase.watchlist.WatchlistItemView;
 import com.imdbselector.application.usecase.watchlist.WatchlistSummary;
 import com.imdbselector.domain.valueobject.ScoreSourcePreference;
 import com.imdbselector.domain.valueobject.WatchlistDiff;
+import com.imdbselector.domain.valueobject.WatchlistTag;
 
 import java.math.BigDecimal;
 import java.time.Instant;
@@ -20,6 +23,18 @@ public final class WatchlistDtos {
     }
 
     public record VisibilityRequest(String visibility) {
+    }
+
+    public record RenameWatchlistRequest(String name) {
+    }
+
+    public record SetWatchlistTagsRequest(List<String> tagSlugs) {
+    }
+
+    public record WatchlistTagResponse(String slug, String label) {
+        public static WatchlistTagResponse from(WatchlistTag tag) {
+            return new WatchlistTagResponse(tag.slug().value(), tag.label());
+        }
     }
 
     public record SkippedImportItemResponse(
@@ -65,6 +80,8 @@ public final class WatchlistDtos {
             String visibility,
             String shareCode,
             boolean official,
+            boolean pinned,
+            List<WatchlistTagResponse> tags,
             WatchlistImportReportResponse importReport
     ) {
         public static WatchlistResponse from(WatchlistSummary summary) {
@@ -82,6 +99,8 @@ public final class WatchlistDtos {
                     summary.visibility().name(),
                     summary.owned() ? summary.shareCode() : null,
                     summary.official(),
+                    summary.pinned(),
+                    summary.tags().stream().map(WatchlistTagResponse::from).toList(),
                     WatchlistImportReportResponse.from(report)
             );
         }
@@ -144,6 +163,66 @@ public final class WatchlistDtos {
             return new WatchlistUpdatePreviewResponse(
                     diff.added().stream().map(MediaItemResponse::from).toList(),
                     diff.removed().stream().map(MediaItemResponse::from).toList()
+            );
+        }
+    }
+
+    public record VirtualWatchlistResponse(String id, String kind, int itemCount) {
+        public static VirtualWatchlistResponse from(GetWatchlistLibraryUseCase.VirtualWatchlistSummary summary) {
+            return new VirtualWatchlistResponse(summary.id(), summary.kind().name(), summary.itemCount());
+        }
+    }
+
+    public record WatchlistLibraryResponse(
+            List<WatchlistResponse> mine,
+            List<WatchlistResponse> subscribed,
+            List<WatchlistResponse> official,
+            List<VirtualWatchlistResponse> virtualLists
+    ) {
+        public static WatchlistLibraryResponse from(GetWatchlistLibraryUseCase.WatchlistLibrary library) {
+            return new WatchlistLibraryResponse(
+                    library.mine().stream().map(WatchlistResponse::from).toList(),
+                    library.subscribed().stream().map(WatchlistResponse::from).toList(),
+                    library.official().stream().map(WatchlistResponse::from).toList(),
+                    library.virtualLists().stream().map(VirtualWatchlistResponse::from).toList()
+            );
+        }
+    }
+
+    public record PublicWatchlistHitResponse(
+            UUID id,
+            String name,
+            int itemCount,
+            Instant updatedAt,
+            String ownerName,
+            boolean official,
+            int subscriberCount,
+            List<WatchlistTagResponse> tags
+    ) {
+        public static PublicWatchlistHitResponse from(PublicWatchlistSearchPort.PublicWatchlistHit hit) {
+            return new PublicWatchlistHitResponse(
+                    hit.id().value(),
+                    hit.name(),
+                    hit.itemCount(),
+                    hit.updatedAt(),
+                    hit.ownerName(),
+                    hit.official(),
+                    hit.subscriberCount(),
+                    hit.tags().stream().map(WatchlistTagResponse::from).toList()
+            );
+        }
+    }
+
+    public record PublicWatchlistSearchResponse(
+            List<PublicWatchlistHitResponse> official,
+            List<PublicWatchlistHitResponse> community,
+            boolean hasMore
+    ) {
+        public static PublicWatchlistSearchResponse from(PublicWatchlistSearchPort.PublicWatchlistSearchPage page) {
+            return new PublicWatchlistSearchResponse(
+                    page.official().stream().map(PublicWatchlistHitResponse::from).toList(),
+                    page.community().stream().map(PublicWatchlistHitResponse::from).toList(),
+                    page.hasMore()
             );
         }
     }

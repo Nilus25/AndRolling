@@ -2,7 +2,10 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { api, type ApiClient } from '../api/client';
 import { rowCountBucket, telemetry } from '../telemetry';
 import type {
+  PublicWatchlistHitResponse,
+  VirtualWatchlistResponse,
   WatchlistImportReportResponse,
+  WatchlistLibraryResponse,
   WatchlistResponse,
   WatchlistUpdateApplyOptions,
   WatchlistUpdatePreviewResponse,
@@ -28,6 +31,8 @@ export function useWatchlists({
 }: UseWatchlistsOptions) {
   const [watchlists, setWatchlists] = useState<WatchlistResponse[]>([]);
   const [publicWatchlists, setPublicWatchlists] = useState<WatchlistResponse[]>([]);
+  const [virtualLists, setVirtualLists] = useState<VirtualWatchlistResponse[]>([]);
+  const [library, setLibrary] = useState<WatchlistLibraryResponse | null>(null);
   const [rawSelectedWatchlistId, setSelectedWatchlistId] = useState<string | null>(null);
   const [pendingUpdate, setPendingUpdate] = useState<{
     watchlistId: string;
@@ -52,13 +57,20 @@ export function useWatchlists({
 
   const refreshWatchlists = useCallback(
     async (signal?: AbortSignal) => {
-      const [accessible, pub] = await Promise.all([
+      const [accessible, pub, lib] = await Promise.all([
         apiClient.listWatchlists(signal),
         apiClient.listPublicWatchlists(signal),
+        typeof apiClient.getWatchlistLibrary === 'function'
+          ? apiClient.getWatchlistLibrary(signal).catch(() => null)
+          : Promise.resolve(null),
       ]);
       if (signal?.aborted) return;
       setWatchlists(accessible);
       setPublicWatchlists(pub);
+      if (lib) {
+        setLibrary(lib);
+        setVirtualLists(lib.virtualLists);
+      }
     },
     [apiClient],
   );
@@ -94,13 +106,13 @@ export function useWatchlists({
     );
     const allSelectable = [...watchlists, ...officialPublic];
     if (allSelectable.length === 0) return null;
-    if (rawSelectedWatchlistId && allSelectable.some((w) => w.id === rawSelectedWatchlistId)) {
+      if (rawSelectedWatchlistId && (allSelectable.some((w) => w.id === rawSelectedWatchlistId) || virtualLists.some((v) => v.id === rawSelectedWatchlistId) || rawSelectedWatchlistId.startsWith('virtual:'))) {
       return rawSelectedWatchlistId;
     }
     const saved = loadStoredWatchlistId(userId);
     const match = saved ? allSelectable.find((w) => w.id === saved) : null;
     return match ? match.id : (watchlists[0]?.id ?? officialPublic[0]?.id ?? null);
-  }, [isGuest, publicWatchlists, rawSelectedWatchlistId, userId, watchlists]);
+  }, [isGuest, publicWatchlists, rawSelectedWatchlistId, userId, virtualLists, watchlists]);
 
   useEffect(() => {
     if (userId && !isGuest && selectedWatchlistId) {
@@ -231,6 +243,85 @@ export function useWatchlists({
     [apiClient, refreshWatchlists, runAction, selectedWatchlistId],
   );
 
+  const selectPublicHit = useCallback((hit: PublicWatchlistHitResponse) => {
+    setPublicWatchlists((prev) => {
+      if (prev.some((w) => w.id === hit.id)) {
+        return prev;
+      }
+      const synthetic: WatchlistResponse = {
+        id: hit.id,
+        name: hit.name,
+        itemCount: hit.itemCount,
+        updatedAt: hit.updatedAt,
+        owned: false,
+        ownerName: hit.ownerName,
+        visibility: 'PUBLIC',
+        shareCode: null,
+        official: hit.official,
+        pinned: false,
+        tags: hit.tags,
+      };
+      return [...prev, synthetic];
+    });
+    setSelectedWatchlistId(hit.id);
+  }, []);
+
+  const renameWatchlist = useCallback(
+    (id: string, name: string) =>
+      runAction(async () => {
+        await apiClient.renameWatchlist(id, name);
+        await refreshWatchlists();
+      }),
+    [apiClient, refreshWatchlists, runAction],
+  );
+
+  const restoreWatchlist = useCallback(
+    (id: string) =>
+      runAction(async () => {
+        const restored = await apiClient.restoreWatchlist(id);
+        await refreshWatchlists();
+        setSelectedWatchlistId(restored.id);
+      }),
+    [apiClient, refreshWatchlists, runAction],
+  );
+
+  const cloneWatchlist = useCallback(
+    (id: string) =>
+      runAction(async () => {
+        const cloned = await apiClient.cloneWatchlist(id);
+        await refreshWatchlists();
+        setSelectedWatchlistId(cloned.id);
+      }),
+    [apiClient, refreshWatchlists, runAction],
+  );
+
+  const pinWatchlist = useCallback(
+    (id: string) =>
+      runAction(async () => {
+        await apiClient.pinWatchlist(id);
+        await refreshWatchlists();
+      }),
+    [apiClient, refreshWatchlists, runAction],
+  );
+
+  const unpinWatchlist = useCallback(
+    (id: string) =>
+      runAction(async () => {
+        await apiClient.unpinWatchlist(id);
+        await refreshWatchlists();
+      }),
+    [apiClient, refreshWatchlists, runAction],
+  );
+
+  const setWatchlistTags = useCallback(
+    (id: string, tagSlugs: string[]) =>
+      runAction(async () => {
+        await apiClient.setWatchlistTags(id, tagSlugs);
+        await refreshWatchlists();
+      }),
+    [apiClient, refreshWatchlists, runAction],
+  );
+
   const dismissImportReport = useCallback(() => {
     setLastImportReport(null);
   }, []);
@@ -238,6 +329,8 @@ export function useWatchlists({
   const resetWatchlists = useCallback(() => {
     setWatchlists([]);
     setPublicWatchlists([]);
+    setVirtualLists([]);
+    setLibrary(null);
     setSelectedWatchlistId(null);
     setPendingUpdate(null);
     setLastImportReport(null);
@@ -246,8 +339,11 @@ export function useWatchlists({
   return {
     watchlists,
     publicWatchlists,
+    virtualLists,
+    library,
     selectedWatchlistId,
     setSelectedWatchlistId,
+    selectPublicHit,
     pendingUpdate,
     applyingUpdate,
     lastImportReport,
@@ -263,6 +359,12 @@ export function useWatchlists({
     subscribePublic,
     unsubscribe,
     deleteWatchlist,
+    renameWatchlist,
+    restoreWatchlist,
+    cloneWatchlist,
+    pinWatchlist,
+    unpinWatchlist,
+    setWatchlistTags,
     resetWatchlists,
   };
 }

@@ -5,7 +5,7 @@ import com.imdbselector.application.usecase.selection.SelectionResult;
 import com.imdbselector.domain.valueobject.FilterCriteria;
 import com.imdbselector.domain.valueobject.ScoreSourcePreference;
 import com.imdbselector.domain.valueobject.UserId;
-import com.imdbselector.domain.valueobject.WatchlistId;
+import com.imdbselector.domain.valueobject.WatchlistTarget;
 import com.imdbselector.infrastructure.adapter.in.http.dto.SelectionDtos;
 import io.javalin.Javalin;
 
@@ -33,7 +33,7 @@ public final class SelectionController {
     public void registerRoutes(Javalin app) {
         app.post("/api/watchlists/{watchlistId}/select", ctx -> {
             UserId userId = authContext.tryAuthenticatedUser(ctx).orElse(null);
-            WatchlistId watchlistId = WatchlistId.fromString(ctx.pathParam("watchlistId"));
+            WatchlistTarget target = WatchlistTarget.parse(ctx.pathParam("watchlistId"));
             SelectionDtos.SelectRequest req = ctx.body().isBlank()
                     ? SelectionDtos.SelectRequest.empty()
                     : ctx.bodyAsClass(SelectionDtos.SelectRequest.class);
@@ -57,7 +57,7 @@ public final class SelectionController {
                     req.startedOnly(),
                     req.query()
             );
-            SelectionResult result = selectRandomMedia.executeWithReel(watchlistId, userId, criteria);
+            SelectionResult result = selectRandomMedia.executeWithReel(target, userId, criteria);
             ctx.json(SelectionDtos.SelectionResponse.from(result, scoreSourcePreference));
         });
     }

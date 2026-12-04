@@ -1,0 +1,138 @@
+package com.imdbselector.application.usecase.watchlist;
+
+import com.imdbselector.application.port.out.UserRepository;
+import com.imdbselector.application.port.out.VirtualWatchlistReadPort;
+import com.imdbselector.application.port.out.WatchlistPinRepository;
+import com.imdbselector.application.port.out.WatchlistReadRepository;
+import com.imdbselector.application.port.out.WatchlistSubscriptionRepository;
+import com.imdbselector.application.port.out.WatchlistSummaryProjection;
+import com.imdbselector.application.port.out.WatchlistTagRepository;
+import com.imdbselector.domain.valueobject.UserId;
+import com.imdbselector.domain.valueobject.VirtualWatchlistKind;
+import com.imdbselector.domain.valueobject.WatchlistId;
+import com.imdbselector.domain.valueobject.WatchlistTag;
+
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
+
+public final class GetWatchlistLibraryUseCase {
+    private final WatchlistReadRepository watchlistReadRepository;
+    private final WatchlistSubscriptionRepository subscriptionRepository;
+    private final WatchlistPinRepository pinRepository;
+    private final WatchlistTagRepository tagRepository;
+    private final VirtualWatchlistReadPort virtualWatchlistReadPort;
+    private final UserRepository userRepository;
+
+    public GetWatchlistLibraryUseCase(
+            WatchlistReadRepository watchlistReadRepository,
+            WatchlistSubscriptionRepository subscriptionRepository,
+            WatchlistPinRepository pinRepository,
+            WatchlistTagRepository tagRepository,
+            VirtualWatchlistReadPort virtualWatchlistReadPort,
+            UserRepository userRepository
+    ) {
+        this.watchlistReadRepository = Objects.requireNonNull(watchlistReadRepository);
+        this.subscriptionRepository = Objects.requireNonNull(subscriptionRepository);
+        this.pinRepository = Objects.requireNonNull(pinRepository);
+        this.tagRepository = Objects.requireNonNull(tagRepository);
+        this.virtualWatchlistReadPort = Objects.requireNonNull(virtualWatchlistReadPort);
+        this.userRepository = Objects.requireNonNull(userRepository);
+    }
+
+    public WatchlistLibrary execute(UserId userId) {
+        Objects.requireNonNull(userId, "userId must not be null");
+
+        List<WatchlistSummaryProjection> owned = watchlistReadRepository.findSummariesByOwner(userId);
+        List<WatchlistId> subIds = subscriptionRepository.findSubscribedWatchlistIds(userId);
+        List<WatchlistSummaryProjection> subscribed = watchlistReadRepository.findSummariesByIds(subIds).stream()
+                .filter(p -> !p.isOwnedBy(userId) && p.canBeViewedBy(userId, true) && !p.official())
+                .toList();
+        List<WatchlistSummaryProjection> official = watchlistReadRepository.findOfficialPublicSummaries();
+
+        Set<WatchlistId> allIds = new LinkedHashSet<>();
+        owned.forEach(p -> allIds.add(p.id()));
+        subscribed.forEach(p -> allIds.add(p.id()));
+        official.forEach(p -> allIds.add(p.id()));
+
+        Set<WatchlistId> pinnedIds = pinRepository.findPinnedWatchlistIds(userId);
+        Map<WatchlistId, List<WatchlistTag>> tagsByList = tagRepository.findTagsByWatchlistIds(allIds);
+
+        List<WatchlistSummaryProjection> allProjections = new ArrayList<>(allIds.size());
+        allProjections.addAll(owned);
+        allProjections.addAll(subscribed);
+        allProjections.addAll(official);
+        Map<UserId, String> ownerNames = WatchlistAccess.ownerNamesMapForProjections(userRepository, allProjections);
+
+        List<WatchlistSummary> mineSummaries = owned.stream()
+                .filter(p -> !p.official())
+                .map(p -> WatchlistSummary.from(
+                        p,
+                        true,
+                        ownerNames.getOrDefault(p.ownerUserId(), "You"),
+                        pinnedIds.contains(p.id()),
+                        tagsByList.getOrDefault(p.id(), List.of())))
+                .sorted(Comparator.comparing(WatchlistSummary::pinned).reversed()
+                        .thenComparing(WatchlistSummary::name, String.CASE_INSENSITIVE_ORDER))
+                .toList();
+
+        List<WatchlistSummary> subscribedSummaries = subscribed.stream()
+                .map(p -> WatchlistSummary.from(
+                        p,
+                        false,
+                        ownerNames.getOrDefault(p.ownerUserId(), "Unknown"),
+                        pinnedIds.contains(p.id()),
+                        tagsByList.getOrDefault(p.id(), List.of())))
+                .sorted(Comparator.comparing(WatchlistSummary::pinned).reversed()
+                        .thenComparing(WatchlistSummary::name, String.CASE_INSENSITIVE_ORDER))
+                .toList();
+
+        List<WatchlistSummary> officialSummaries = official.stream()
+                .map(p -> WatchlistSummary.from(
+                        p,
+                        p.isOwnedBy(userId),
+                        ownerNames.getOrDefault(p.ownerUserId(), "And... Rolling!"),
+                        pinnedIds.contains(p.id()),
+                        tagsByList.getOrDefault(p.id(), List.of())))
+                .sorted(Comparator.comparing(WatchlistSummary::pinned).reversed()
+                        .thenComparing(WatchlistSummary::name, String.CASE_INSENSITIVE_ORDER))
+                .toList();
+
+        Map<VirtualWatchlistKind, Integer> virtualCounts = virtualWatchlistReadPort.countByKind(userId);
+        List<VirtualWatchlistSummary> virtualSummaries = List.of(
+                new VirtualWatchlistSummary(
+                        VirtualWatchlistKind.SEEN.slug(),
+                        VirtualWatchlistKind.SEEN,
+                        virtualCounts.getOrDefault(VirtualWatchlistKind.SEEN, 0)),
+                new VirtualWatchlistSummary(
+                        VirtualWatchlistKind.IN_PROGRESS.slug(),
+                        VirtualWatchlistKind.IN_PROGRESS,
+                        virtualCounts.getOrDefault(VirtualWatchlistKind.IN_PROGRESS, 0)),
+                new VirtualWatchlistSummary(
+                        VirtualWatchlistKind.REVIEWED.slug(),
+                        VirtualWatchlistKind.REVIEWED,
+                        virtualCounts.getOrDefault(VirtualWatchlistKind.REVIEWED, 0))
+        );
+
+        return new WatchlistLibrary(mineSummaries, subscribedSummaries, officialSummaries, virtualSummaries);
+    }
+
+    public record VirtualWatchlistSummary(
+            String id,
+            VirtualWatchlistKind kind,
+            int itemCount
+    ) {
+    }
+
+    public record WatchlistLibrary(
+            List<WatchlistSummary> mine,
+            List<WatchlistSummary> subscribed,
+            List<WatchlistSummary> official,
+            List<VirtualWatchlistSummary> virtualLists
+    ) {
+    }
+}

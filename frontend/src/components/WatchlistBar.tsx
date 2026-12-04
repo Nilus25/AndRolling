@@ -3,11 +3,13 @@ import { useI18n } from '../i18n';
 import {
   ChevronDown,
   Copy,
+  FolderOpen,
   Globe,
   Link2,
   Lock,
   Plus,
   RefreshCw,
+  Search,
   Star,
   Ticket,
   Trash2,
@@ -15,7 +17,7 @@ import {
   Users,
   X,
 } from 'lucide-react';
-import type { WatchlistResponse, WatchlistVisibility } from '../types/api';
+import type { VirtualWatchlistResponse, WatchlistResponse, WatchlistVisibility } from '../types/api';
 import { CLIPBOARD_RESET_MS } from '../utils/constants';
 import { ConfirmDialog } from './ui/ConfirmDialog';
 
@@ -29,9 +31,11 @@ export interface WatchlistStats {
 interface WatchlistBarProps {
   watchlists: WatchlistResponse[];
   publicWatchlists: WatchlistResponse[];
+  virtualLists?: VirtualWatchlistResponse[];
   selectedWatchlistId: string | null;
   isGuest?: boolean;
   onSelectWatchlist: (id: string | null) => void;
+  onOpenLibrary?: () => void;
   onImportWatchlist: (name: string, file: File) => Promise<boolean>;
   onUpdateWatchlistCsv: (id: string, file: File) => Promise<boolean>;
   onChangeVisibility: (id: string, visibility: WatchlistVisibility) => Promise<boolean>;
@@ -45,9 +49,11 @@ interface WatchlistBarProps {
 export function WatchlistBar({
   watchlists,
   publicWatchlists,
+  virtualLists = [],
   selectedWatchlistId,
   isGuest = false,
   onSelectWatchlist,
+  onOpenLibrary,
   onImportWatchlist,
   onUpdateWatchlistCsv,
   onChangeVisibility,
@@ -137,8 +143,9 @@ export function WatchlistBar({
     }
   };
 
-  const ownedLists = watchlists.filter((w) => w.owned);
-  const subscribedLists = watchlists.filter((w) => !w.owned);
+  const pinnedLists = watchlists.filter((w) => w.pinned);
+  const ownedLists = watchlists.filter((w) => w.owned && !w.pinned);
+  const subscribedLists = watchlists.filter((w) => !w.owned && !w.pinned);
   const officialPublic = isGuest
     ? publicWatchlists
     : publicWatchlists.filter(
@@ -147,6 +154,11 @@ export function WatchlistBar({
   const discoverablePublic = publicWatchlists.filter(
     (pub) => !watchlists.some((mine) => mine.id === pub.id),
   );
+  const virtualLabel = (kind: VirtualWatchlistResponse['kind']) => {
+    if (kind === 'SEEN') return t('watchlist.virtualSeen');
+    if (kind === 'IN_PROGRESS') return t('watchlist.virtualInProgress');
+    return t('watchlist.virtualReviewed');
+  };
 
   return (
     <div className="neo-panel-pink p-4 space-y-3">
@@ -156,32 +168,48 @@ export function WatchlistBar({
           <span>{t('watchlist.title')}</span>
         </div>
 
-        {!isGuest && (
-          <div className="hidden lg:flex items-center gap-1.5">
+        <div className="flex items-center gap-1.5">
+          {onOpenLibrary && (
             <button
               type="button"
-              aria-expanded={panelMode === 'subscribe'}
-              onClick={() => setPanelMode((m) => (m === 'subscribe' ? 'none' : 'subscribe'))}
+              onClick={onOpenLibrary}
               className="inline-flex items-center gap-1 rounded border border-[#FF5CA8]/50 bg-[#FF1E8A]/10 px-2 py-0.5 text-[11px] font-bold text-[#FF8DC7] transition hover:border-[#FF1E8A] hover:text-white"
             >
-              <Users className="h-3 w-3" aria-hidden="true" />
-              <span>{panelMode === 'subscribe' ? t('common.close') : t('watchlist.follow')}</span>
-            </button>
-            <button
-              type="button"
-              aria-expanded={panelMode === 'import'}
-              onClick={() => setPanelMode((m) => (m === 'import' ? 'none' : 'import'))}
-              className="inline-flex items-center gap-1 rounded border-2 border-[#FF1E8A] bg-[#FF1E8A]/15 px-2 py-0.5 text-[11px] font-bold text-[#FF5CA8] transition hover:bg-[#FF1E8A] hover:text-white"
-            >
-              {panelMode === 'import' ? (
-                <X className="h-3 w-3" aria-hidden="true" />
+              {isGuest ? (
+                <Search className="h-3 w-3" aria-hidden="true" />
               ) : (
-                <Plus className="h-3 w-3" aria-hidden="true" />
+                <FolderOpen className="h-3 w-3" aria-hidden="true" />
               )}
-              <span>{panelMode === 'import' ? t('common.cancel') : t('watchlist.importShort')}</span>
+              <span>{isGuest ? t('library.guestSearchButton') : t('library.openButton')}</span>
             </button>
-          </div>
-        )}
+          )}
+          {!isGuest && (
+            <div className="hidden lg:flex items-center gap-1.5">
+              <button
+                type="button"
+                aria-expanded={panelMode === 'subscribe'}
+                onClick={() => setPanelMode((m) => (m === 'subscribe' ? 'none' : 'subscribe'))}
+                className="inline-flex items-center gap-1 rounded border border-[#FF5CA8]/50 bg-[#FF1E8A]/10 px-2 py-0.5 text-[11px] font-bold text-[#FF8DC7] transition hover:border-[#FF1E8A] hover:text-white"
+              >
+                <Users className="h-3 w-3" aria-hidden="true" />
+                <span>{panelMode === 'subscribe' ? t('common.close') : t('watchlist.follow')}</span>
+              </button>
+              <button
+                type="button"
+                aria-expanded={panelMode === 'import'}
+                onClick={() => setPanelMode((m) => (m === 'import' ? 'none' : 'import'))}
+                className="inline-flex items-center gap-1 rounded border-2 border-[#FF1E8A] bg-[#FF1E8A]/15 px-2 py-0.5 text-[11px] font-bold text-[#FF5CA8] transition hover:bg-[#FF1E8A] hover:text-white"
+              >
+                {panelMode === 'import' ? (
+                  <X className="h-3 w-3" aria-hidden="true" />
+                ) : (
+                  <Plus className="h-3 w-3" aria-hidden="true" />
+                )}
+                <span>{panelMode === 'import' ? t('common.cancel') : t('watchlist.importShort')}</span>
+              </button>
+            </div>
+          )}
+        </div>
       </div>
 
       {!isGuest && panelMode === 'import' && (
@@ -269,6 +297,15 @@ export function WatchlistBar({
             className="w-full appearance-none rounded border-2 border-[#FF1E8A]/50 bg-[#090118] pl-2.5 pr-8 py-2 text-xs font-semibold text-white focus:border-[#FF1E8A] focus:outline-none"
           >
             <option value="">{t('watchlist.selectPlaceholder')}</option>
+            {pinnedLists.length > 0 && (
+              <optgroup label={t('watchlist.pinnedGroup')}>
+                {pinnedLists.map((w) => (
+                  <option key={w.id} value={w.id}>
+                    {translateWatchlistName(w.name, w.official)} ({w.itemCount})
+                  </option>
+                ))}
+              </optgroup>
+            )}
             {ownedLists.length > 0 && (
               <optgroup label={t('watchlist.myWatchlistsGroup')}>
                 {ownedLists.map((w) => (
@@ -296,6 +333,15 @@ export function WatchlistBar({
                 {officialPublic.map((w) => (
                   <option key={w.id} value={w.id}>
                     {translateWatchlistName(w.name, w.official)} ({w.itemCount})
+                  </option>
+                ))}
+              </optgroup>
+            )}
+            {!isGuest && virtualLists.length > 0 && (
+              <optgroup label={t('watchlist.virtualGroup')}>
+                {virtualLists.map((v) => (
+                  <option key={v.id} value={v.id}>
+                    {virtualLabel(v.kind)} ({v.itemCount})
                   </option>
                 ))}
               </optgroup>

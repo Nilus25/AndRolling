@@ -1,11 +1,13 @@
 package com.imdbselector.domain.model;
 
+import com.imdbselector.domain.exception.ForbiddenException;
 import com.imdbselector.domain.valueobject.FilterCriteria;
 import com.imdbselector.domain.valueobject.MediaId;
 import com.imdbselector.domain.valueobject.ScoreSourcePreference;
 import com.imdbselector.domain.valueobject.UserId;
 import com.imdbselector.domain.valueobject.WatchlistDiff;
 import com.imdbselector.domain.valueobject.WatchlistId;
+import com.imdbselector.domain.valueobject.WatchlistName;
 import com.imdbselector.domain.valueobject.WatchlistVisibility;
 
 import java.time.Instant;
@@ -28,6 +30,7 @@ public final class Watchlist {
     private List<MediaId> mediaItemIds;
     private final Instant createdAt;
     private Instant updatedAt;
+    private Instant deletedAt;
 
     public Watchlist(
             WatchlistId id,
@@ -53,18 +56,31 @@ public final class Watchlist {
             Instant updatedAt,
             boolean official
     ) {
+        this(id, ownerUserId, name, visibility, shareCode, mediaItemIds, createdAt, updatedAt, official, null);
+    }
+
+    public Watchlist(
+            WatchlistId id,
+            UserId ownerUserId,
+            String name,
+            WatchlistVisibility visibility,
+            String shareCode,
+            List<MediaId> mediaItemIds,
+            Instant createdAt,
+            Instant updatedAt,
+            boolean official,
+            Instant deletedAt
+    ) {
         this.id = Objects.requireNonNull(id, "id must not be null");
         this.ownerUserId = ownerUserId;
-        if (name == null || name.isBlank()) {
-            throw new IllegalArgumentException("Watchlist name must not be blank");
-        }
-        this.name = name.trim();
+        this.name = WatchlistName.of(name).value();
         this.visibility = visibility == null ? WatchlistVisibility.PRIVATE : visibility;
         this.shareCode = shareCode;
         this.official = official;
         this.mediaItemIds = deduplicate(mediaItemIds);
         this.createdAt = createdAt == null ? Instant.now() : createdAt;
         this.updatedAt = updatedAt == null ? this.createdAt : updatedAt;
+        this.deletedAt = deletedAt;
     }
 
     public static Watchlist create(UserId ownerUserId, String name, List<MediaId> mediaItemIds) {
@@ -106,6 +122,9 @@ public final class Watchlist {
     }
 
     public boolean canBeViewedBy(UserId userId, boolean isSubscribed) {
+        if (isDeleted()) {
+            return false;
+        }
         if (isOwnedBy(userId)) {
             return true;
         }
@@ -127,11 +146,32 @@ public final class Watchlist {
     }
 
     public void rename(String newName, Instant updatedAt) {
-        if (newName == null || newName.isBlank()) {
-            throw new IllegalArgumentException("Watchlist name must not be blank");
+        if (isDeleted()) {
+            throw new IllegalStateException("Deleted watchlist cannot be renamed");
         }
-        this.name = newName.trim();
+        this.name = WatchlistName.of(newName).value();
         this.updatedAt = Objects.requireNonNull(updatedAt, "updatedAt must not be null");
+    }
+
+    public void softDelete(Instant deletedAt) {
+        if (official) {
+            throw new ForbiddenException("Official watchlists cannot be deleted via user endpoints");
+        }
+        Instant now = Objects.requireNonNull(deletedAt, "deletedAt must not be null");
+        if (this.deletedAt == null) {
+            this.deletedAt = now;
+            this.updatedAt = now;
+        }
+    }
+
+    public void restore(Instant updatedAt) {
+        Instant now = Objects.requireNonNull(updatedAt, "updatedAt must not be null");
+        this.deletedAt = null;
+        this.updatedAt = now;
+    }
+
+    public boolean isDeleted() {
+        return deletedAt != null;
     }
 
     public WatchlistDiff diffAgainst(List<MediaItem> currentItems, List<MediaItem> incomingItems) {
@@ -248,5 +288,9 @@ public final class Watchlist {
 
     public Instant updatedAt() {
         return updatedAt;
+    }
+
+    public Instant deletedAt() {
+        return deletedAt;
     }
 }

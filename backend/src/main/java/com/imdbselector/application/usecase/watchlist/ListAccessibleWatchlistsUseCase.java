@@ -1,30 +1,49 @@
 package com.imdbselector.application.usecase.watchlist;
 
 import com.imdbselector.application.port.out.UserRepository;
+import com.imdbselector.application.port.out.WatchlistPinRepository;
 import com.imdbselector.application.port.out.WatchlistReadRepository;
 import com.imdbselector.application.port.out.WatchlistSubscriptionRepository;
 import com.imdbselector.application.port.out.WatchlistSummaryProjection;
+import com.imdbselector.application.port.out.WatchlistTagRepository;
 import com.imdbselector.domain.valueobject.UserId;
 import com.imdbselector.domain.valueobject.WatchlistId;
+import com.imdbselector.domain.valueobject.WatchlistTag;
 
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 
 public final class ListAccessibleWatchlistsUseCase {
     private final WatchlistReadRepository watchlistReadRepository;
     private final WatchlistSubscriptionRepository subscriptionRepository;
     private final UserRepository userRepository;
+    private final WatchlistPinRepository pinRepository;
+    private final WatchlistTagRepository tagRepository;
 
     public ListAccessibleWatchlistsUseCase(
             WatchlistReadRepository watchlistReadRepository,
             WatchlistSubscriptionRepository subscriptionRepository,
             UserRepository userRepository
     ) {
+        this(watchlistReadRepository, subscriptionRepository, userRepository, null, null);
+    }
+
+    public ListAccessibleWatchlistsUseCase(
+            WatchlistReadRepository watchlistReadRepository,
+            WatchlistSubscriptionRepository subscriptionRepository,
+            UserRepository userRepository,
+            WatchlistPinRepository pinRepository,
+            WatchlistTagRepository tagRepository
+    ) {
         this.watchlistReadRepository = Objects.requireNonNull(watchlistReadRepository);
         this.subscriptionRepository = Objects.requireNonNull(subscriptionRepository);
         this.userRepository = Objects.requireNonNull(userRepository);
+        this.pinRepository = pinRepository;
+        this.tagRepository = tagRepository;
     }
 
     public List<WatchlistSummary> execute(UserId userId) {
@@ -39,13 +58,32 @@ public final class ListAccessibleWatchlistsUseCase {
         combined.addAll(subscribed);
         Map<UserId, String> ownerNames = WatchlistAccess.ownerNamesMapForProjections(userRepository, combined);
 
+        Set<WatchlistId> pinnedIds = pinRepository == null
+                ? Set.of()
+                : pinRepository.findPinnedWatchlistIds(userId);
+        List<WatchlistId> allIds = combined.stream().map(WatchlistSummaryProjection::id).toList();
+        Map<WatchlistId, List<WatchlistTag>> tagsByList = tagRepository == null
+                ? Map.of()
+                : tagRepository.findTagsByWatchlistIds(allIds);
+
         List<WatchlistSummary> result = new ArrayList<>(combined.size());
         for (WatchlistSummaryProjection p : owned) {
-            result.add(WatchlistSummary.from(p, true, ownerNames.getOrDefault(p.ownerUserId(), "You")));
+            result.add(WatchlistSummary.from(
+                    p,
+                    true,
+                    ownerNames.getOrDefault(p.ownerUserId(), "You"),
+                    pinnedIds.contains(p.id()),
+                    tagsByList.getOrDefault(p.id(), List.of())));
         }
         for (WatchlistSummaryProjection p : subscribed) {
-            result.add(WatchlistSummary.from(p, false, ownerNames.getOrDefault(p.ownerUserId(), "Unknown")));
+            result.add(WatchlistSummary.from(
+                    p,
+                    false,
+                    ownerNames.getOrDefault(p.ownerUserId(), "Unknown"),
+                    pinnedIds.contains(p.id()),
+                    tagsByList.getOrDefault(p.id(), List.of())));
         }
+        result.sort(Comparator.comparing(WatchlistSummary::pinned).reversed());
         return result;
     }
 }

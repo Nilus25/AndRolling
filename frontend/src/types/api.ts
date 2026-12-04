@@ -132,6 +132,11 @@ export interface CatalogSyncReportResponse {
   omdbEnrichedCount: number;
 }
 
+export interface WatchlistTagResponse {
+  slug: string;
+  label: string;
+}
+
 export interface WatchlistResponse {
   id: string;
   name: string;
@@ -142,7 +147,41 @@ export interface WatchlistResponse {
   visibility: WatchlistVisibility;
   shareCode: string | null;
   official: boolean;
+  pinned?: boolean;
+  tags?: WatchlistTagResponse[];
   importReport?: WatchlistImportReportResponse | null;
+}
+
+export type VirtualWatchlistKind = 'SEEN' | 'IN_PROGRESS' | 'REVIEWED';
+
+export interface VirtualWatchlistResponse {
+  id: string;
+  kind: VirtualWatchlistKind;
+  itemCount: number;
+}
+
+export interface WatchlistLibraryResponse {
+  mine: WatchlistResponse[];
+  subscribed: WatchlistResponse[];
+  official: WatchlistResponse[];
+  virtualLists: VirtualWatchlistResponse[];
+}
+
+export interface PublicWatchlistHitResponse {
+  id: string;
+  name: string;
+  itemCount: number;
+  updatedAt: string;
+  ownerName: string;
+  official: boolean;
+  subscriberCount: number;
+  tags: WatchlistTagResponse[];
+}
+
+export interface PublicWatchlistSearchResponse {
+  official: PublicWatchlistHitResponse[];
+  community: PublicWatchlistHitResponse[];
+  hasMore: boolean;
 }
 
 export interface WatchlistItemResponse {

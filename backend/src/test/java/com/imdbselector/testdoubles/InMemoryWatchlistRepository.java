@@ -27,7 +27,9 @@ public final class InMemoryWatchlistRepository implements WatchlistRepository, W
 
     @Override
     public List<Watchlist> findByOwner(UserId ownerUserId) {
-        return store.values().stream().filter(w -> w.isOwnedBy(ownerUserId)).toList();
+        return store.values().stream()
+                .filter(w -> !w.isDeleted() && w.isOwnedBy(ownerUserId))
+                .toList();
     }
 
     @Override
@@ -35,13 +37,16 @@ public final class InMemoryWatchlistRepository implements WatchlistRepository, W
         if (ids == null || ids.isEmpty()) {
             return List.of();
         }
-        return ids.stream().map(store::get).filter(Objects::nonNull).toList();
+        return ids.stream()
+                .map(store::get)
+                .filter(w -> w != null && !w.isDeleted())
+                .toList();
     }
 
     @Override
     public List<Watchlist> findPublicWatchlists() {
         return store.values().stream()
-                .filter(w -> w.visibility() == WatchlistVisibility.PUBLIC)
+                .filter(w -> !w.isDeleted() && w.visibility() == WatchlistVisibility.PUBLIC)
                 .toList();
     }
 
@@ -63,27 +68,42 @@ public final class InMemoryWatchlistRepository implements WatchlistRepository, W
     @Override
     public List<WatchlistSummaryProjection> findOfficialPublicSummaries() {
         return store.values().stream()
-                .filter(w -> w.visibility() == WatchlistVisibility.PUBLIC && w.official())
+                .filter(w -> !w.isDeleted() && w.visibility() == WatchlistVisibility.PUBLIC && w.official())
                 .map(InMemoryWatchlistRepository::toProjection)
                 .toList();
     }
 
     @Override
     public Optional<Watchlist> findById(WatchlistId id) {
+        return Optional.ofNullable(store.get(id)).filter(w -> !w.isDeleted());
+    }
+
+    @Override
+    public Optional<Watchlist> findByIdIncludingDeleted(WatchlistId id) {
         return Optional.ofNullable(store.get(id));
+    }
+
+    @Override
+    public List<WatchlistId> findExpiredDeletedIds(Instant cutoff) {
+        return store.values().stream()
+                .filter(w -> w.isDeleted() && !w.deletedAt().isAfter(cutoff))
+                .map(Watchlist::id)
+                .toList();
     }
 
     @Override
     public Optional<Watchlist> findByOwnerAndName(UserId ownerUserId, String name) {
         return store.values().stream()
-                .filter(w -> w.isOwnedBy(ownerUserId) && w.name().equals(name))
+                .filter(w -> !w.isDeleted()
+                        && w.isOwnedBy(ownerUserId)
+                        && w.name().equalsIgnoreCase(name))
                 .findFirst();
     }
 
     @Override
     public Optional<Watchlist> findByShareCode(String shareCode) {
         return store.values().stream()
-                .filter(w -> shareCode != null && shareCode.equals(w.shareCode()))
+                .filter(w -> !w.isDeleted() && shareCode != null && shareCode.equals(w.shareCode()))
                 .findFirst();
     }
 

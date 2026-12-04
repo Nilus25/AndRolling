@@ -19,6 +19,10 @@ public interface WatchlistRepository {
 
     Optional<Watchlist> findById(WatchlistId id);
 
+    Optional<Watchlist> findByIdIncludingDeleted(WatchlistId id);
+
+    List<WatchlistId> findExpiredDeletedIds(Instant cutoff);
+
     Optional<Watchlist> findByOwnerAndName(UserId ownerUserId, String name);
 
     Optional<Watchlist> findByShareCode(String shareCode);

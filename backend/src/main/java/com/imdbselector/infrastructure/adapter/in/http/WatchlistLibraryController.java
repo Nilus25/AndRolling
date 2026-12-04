@@ -1,0 +1,134 @@
+package com.imdbselector.infrastructure.adapter.in.http;
+
+import com.imdbselector.application.port.out.PublicWatchlistSearchPort;
+import com.imdbselector.application.usecase.watchlist.CloneWatchlistUseCase;
+import com.imdbselector.application.usecase.watchlist.GetWatchlistLibraryUseCase;
+import com.imdbselector.application.usecase.watchlist.PinWatchlistUseCase;
+import com.imdbselector.application.usecase.watchlist.RenameWatchlistUseCase;
+import com.imdbselector.application.usecase.watchlist.RestoreWatchlistUseCase;
+import com.imdbselector.application.usecase.watchlist.SearchPublicWatchlistsUseCase;
+import com.imdbselector.application.usecase.watchlist.SetWatchlistTagsUseCase;
+import com.imdbselector.application.usecase.watchlist.WatchlistSummary;
+import com.imdbselector.domain.valueobject.UserId;
+import com.imdbselector.domain.valueobject.WatchlistId;
+import com.imdbselector.domain.valueobject.WatchlistTag;
+import com.imdbselector.domain.valueobject.WatchlistTarget;
+import com.imdbselector.infrastructure.adapter.in.http.dto.WatchlistDtos;
+import io.javalin.Javalin;
+
+import java.util.List;
+import java.util.Objects;
+
+public final class WatchlistLibraryController {
+    private final GetWatchlistLibraryUseCase getLibrary;
+    private final SearchPublicWatchlistsUseCase searchPublic;
+    private final RenameWatchlistUseCase renameWatchlist;
+    private final RestoreWatchlistUseCase restoreWatchlist;
+    private final CloneWatchlistUseCase cloneWatchlist;
+    private final PinWatchlistUseCase pinWatchlist;
+    private final SetWatchlistTagsUseCase setTags;
+    private final AuthRequestContext authContext;
+
+    public WatchlistLibraryController(
+            GetWatchlistLibraryUseCase getLibrary,
+            SearchPublicWatchlistsUseCase searchPublic,
+            RenameWatchlistUseCase renameWatchlist,
+            RestoreWatchlistUseCase restoreWatchlist,
+            CloneWatchlistUseCase cloneWatchlist,
+            PinWatchlistUseCase pinWatchlist,
+            SetWatchlistTagsUseCase setTags,
+            AuthRequestContext authContext
+    ) {
+        this.getLibrary = Objects.requireNonNull(getLibrary);
+        this.searchPublic = Objects.requireNonNull(searchPublic);
+        this.renameWatchlist = Objects.requireNonNull(renameWatchlist);
+        this.restoreWatchlist = Objects.requireNonNull(restoreWatchlist);
+        this.cloneWatchlist = Objects.requireNonNull(cloneWatchlist);
+        this.pinWatchlist = Objects.requireNonNull(pinWatchlist);
+        this.setTags = Objects.requireNonNull(setTags);
+        this.authContext = Objects.requireNonNull(authContext);
+    }
+
+    public void registerRoutes(Javalin app) {
+        app.get("/api/watchlists/library", ctx -> {
+            UserId userId = authContext.requireAuthenticatedUser(ctx);
+            ctx.header("Cache-Control", "no-store");
+            GetWatchlistLibraryUseCase.WatchlistLibrary library = getLibrary.execute(userId);
+            ctx.json(WatchlistDtos.WatchlistLibraryResponse.from(library));
+        });
+
+        app.get("/api/watchlists/public/search", ctx -> {
+            UserId userId = authContext.tryAuthenticatedUser(ctx).orElse(null);
+            String q = ctx.queryParam("q");
+            String tag = ctx.queryParam("tag");
+            Integer limit = FilterCriteriaParser.parseOptionalInt("limit", ctx.queryParam("limit"));
+            Integer offset = FilterCriteriaParser.parseOptionalInt("offset", ctx.queryParam("offset"));
+
+            PublicWatchlistSearchPort.PublicWatchlistSearchPage page = searchPublic.execute(q, tag, limit, offset);
+            if (userId == null) {
+                ctx.header("Cache-Control", "public, max-age=60");
+            } else {
+                ctx.header("Cache-Control", "no-store");
+            }
+            ctx.json(WatchlistDtos.PublicWatchlistSearchResponse.from(page));
+        });
+
+        app.get("/api/tags/watchlist", ctx -> {
+            authContext.requireAuthenticatedUser(ctx);
+            String query = ctx.queryParam("query");
+            Integer limit = FilterCriteriaParser.parseOptionalInt("limit", ctx.queryParam("limit"));
+            int effectiveLimit = limit == null ? 10 : limit;
+            List<WatchlistDtos.WatchlistTagResponse> tags = setTags.searchAvailableTags(query, effectiveLimit).stream()
+                    .map(WatchlistDtos.WatchlistTagResponse::from)
+                    .toList();
+            ctx.header("Cache-Control", "no-store");
+            ctx.json(tags);
+        });
+
+        app.patch("/api/watchlists/{watchlistId}", ctx -> {
+            UserId userId = authContext.requireAuthenticatedUser(ctx);
+            WatchlistId watchlistId = WatchlistId.fromString(ctx.pathParam("watchlistId"));
+            WatchlistDtos.RenameWatchlistRequest req = ctx.bodyAsClass(WatchlistDtos.RenameWatchlistRequest.class);
+            String name = req == null ? null : req.name();
+            WatchlistSummary updated = renameWatchlist.execute(userId, watchlistId, name);
+            ctx.json(WatchlistDtos.WatchlistResponse.from(updated));
+        });
+
+        app.post("/api/watchlists/{watchlistId}/restore", ctx -> {
+            UserId userId = authContext.requireAuthenticatedUser(ctx);
+            WatchlistId watchlistId = WatchlistId.fromString(ctx.pathParam("watchlistId"));
+            WatchlistSummary restored = restoreWatchlist.execute(userId, watchlistId);
+            ctx.json(WatchlistDtos.WatchlistResponse.from(restored));
+        });
+
+        app.post("/api/watchlists/{watchlistId}/clone", ctx -> {
+            UserId userId = authContext.requireAuthenticatedUser(ctx);
+            WatchlistTarget sourceTarget = WatchlistTarget.parse(ctx.pathParam("watchlistId"));
+            WatchlistSummary cloned = cloneWatchlist.execute(userId, sourceTarget);
+            ctx.status(201).json(WatchlistDtos.WatchlistResponse.from(cloned));
+        });
+
+        app.put("/api/watchlists/{watchlistId}/pin", ctx -> {
+            UserId userId = authContext.requireAuthenticatedUser(ctx);
+            WatchlistId watchlistId = WatchlistId.fromString(ctx.pathParam("watchlistId"));
+            pinWatchlist.pin(userId, watchlistId);
+            ctx.status(204);
+        });
+
+        app.delete("/api/watchlists/{watchlistId}/pin", ctx -> {
+            UserId userId = authContext.requireAuthenticatedUser(ctx);
+            WatchlistId watchlistId = WatchlistId.fromString(ctx.pathParam("watchlistId"));
+            pinWatchlist.unpin(userId, watchlistId);
+            ctx.status(204);
+        });
+
+        app.put("/api/watchlists/{watchlistId}/tags", ctx -> {
+            UserId userId = authContext.requireAuthenticatedUser(ctx);
+            WatchlistId watchlistId = WatchlistId.fromString(ctx.pathParam("watchlistId"));
+            WatchlistDtos.SetWatchlistTagsRequest req = ctx.bodyAsClass(WatchlistDtos.SetWatchlistTagsRequest.class);
+            List<String> tagSlugs = req == null ? List.of() : req.tagSlugs();
+            List<WatchlistTag> updatedTags = setTags.execute(userId, watchlistId, tagSlugs);
+            ctx.json(updatedTags.stream().map(WatchlistDtos.WatchlistTagResponse::from).toList());
+        });
+    }
+}

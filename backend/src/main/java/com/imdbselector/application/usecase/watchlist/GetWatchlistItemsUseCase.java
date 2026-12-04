@@ -3,8 +3,10 @@ package com.imdbselector.application.usecase.watchlist;
 import com.imdbselector.application.port.out.MediaItemRepository;
 import com.imdbselector.application.port.out.ReviewRepository;
 import com.imdbselector.application.port.out.UserRepository;
+import com.imdbselector.application.port.out.VirtualWatchlistReadPort;
 import com.imdbselector.application.port.out.WatchlistRepository;
 import com.imdbselector.application.port.out.WatchlistSubscriptionRepository;
+import com.imdbselector.domain.exception.UnauthorizedException;
 import com.imdbselector.domain.model.MediaItem;
 import com.imdbselector.domain.model.User;
 import com.imdbselector.domain.model.Watchlist;
@@ -16,6 +18,7 @@ import com.imdbselector.domain.valueobject.SortBy;
 import com.imdbselector.domain.valueobject.SortDirection;
 import com.imdbselector.domain.valueobject.UserId;
 import com.imdbselector.domain.valueobject.WatchlistId;
+import com.imdbselector.domain.valueobject.WatchlistTarget;
 
 import java.time.LocalDate;
 import java.util.List;
@@ -32,6 +35,7 @@ public final class GetWatchlistItemsUseCase {
     private final MediaItemRepository mediaItemRepository;
     private final UserRepository userRepository;
     private final ReviewRepository reviewRepository;
+    private final VirtualWatchlistReadPort virtualWatchlistReadPort;
     private final ScoreSourcePreference scoreSourcePreference;
 
     public GetWatchlistItemsUseCase(
@@ -40,7 +44,7 @@ public final class GetWatchlistItemsUseCase {
             MediaItemRepository mediaItemRepository,
             UserRepository userRepository
     ) {
-        this(watchlistRepository, subscriptionRepository, mediaItemRepository, userRepository, null, ScoreSourcePreference.OMDB);
+        this(watchlistRepository, subscriptionRepository, mediaItemRepository, userRepository, null, null, ScoreSourcePreference.OMDB);
     }
 
     public GetWatchlistItemsUseCase(
@@ -50,7 +54,7 @@ public final class GetWatchlistItemsUseCase {
             UserRepository userRepository,
             ScoreSourcePreference scoreSourcePreference
     ) {
-        this(watchlistRepository, subscriptionRepository, mediaItemRepository, userRepository, null, scoreSourcePreference);
+        this(watchlistRepository, subscriptionRepository, mediaItemRepository, userRepository, null, null, scoreSourcePreference);
     }
 
     public GetWatchlistItemsUseCase(
@@ -61,11 +65,24 @@ public final class GetWatchlistItemsUseCase {
             ReviewRepository reviewRepository,
             ScoreSourcePreference scoreSourcePreference
     ) {
+        this(watchlistRepository, subscriptionRepository, mediaItemRepository, userRepository, reviewRepository, null, scoreSourcePreference);
+    }
+
+    public GetWatchlistItemsUseCase(
+            WatchlistRepository watchlistRepository,
+            WatchlistSubscriptionRepository subscriptionRepository,
+            MediaItemRepository mediaItemRepository,
+            UserRepository userRepository,
+            ReviewRepository reviewRepository,
+            VirtualWatchlistReadPort virtualWatchlistReadPort,
+            ScoreSourcePreference scoreSourcePreference
+    ) {
         this.watchlistRepository = Objects.requireNonNull(watchlistRepository);
         this.subscriptionRepository = Objects.requireNonNull(subscriptionRepository);
         this.mediaItemRepository = Objects.requireNonNull(mediaItemRepository);
         this.userRepository = Objects.requireNonNull(userRepository);
         this.reviewRepository = reviewRepository;
+        this.virtualWatchlistReadPort = virtualWatchlistReadPort;
         this.scoreSourcePreference = Objects.requireNonNull(scoreSourcePreference);
     }
 
@@ -80,9 +97,34 @@ public final class GetWatchlistItemsUseCase {
             SortBy sortBy,
             SortDirection sortDirection
     ) {
-        Watchlist watchlist = WatchlistAccess.findViewableOrThrow(
-                watchlistRepository, subscriptionRepository, actorId, watchlistId);
-        List<MediaItem> items = mediaItemRepository.findByIds(watchlist.mediaItemIds());
+        return execute(actorId, new WatchlistTarget.Persisted(watchlistId), criteria, sortBy, sortDirection);
+    }
+
+    public List<WatchlistItemView> execute(
+            UserId actorId,
+            WatchlistTarget target,
+            FilterCriteria criteria,
+            SortBy sortBy,
+            SortDirection sortDirection
+    ) {
+        List<MediaId> targetMediaIds;
+        switch (target) {
+            case WatchlistTarget.Persisted persisted -> {
+                Watchlist watchlist = WatchlistAccess.findViewableOrThrow(
+                        watchlistRepository, subscriptionRepository, actorId, persisted.id());
+                targetMediaIds = watchlist.mediaItemIds();
+            }
+            case WatchlistTarget.Virtual virtual -> {
+                if (actorId == null) {
+                    throw new UnauthorizedException("Authentication required for virtual watchlists");
+                }
+                if (virtualWatchlistReadPort == null) {
+                    throw new IllegalStateException("VirtualWatchlistReadPort is not configured");
+                }
+                targetMediaIds = virtualWatchlistReadPort.findMediaIds(actorId, virtual.kind());
+            }
+        }
+        List<MediaItem> items = mediaItemRepository.findByIds(targetMediaIds);
         java.util.Optional<User> actor = actorId == null
                 ? java.util.Optional.empty()
                 : userRepository.findById(actorId);
@@ -128,6 +170,18 @@ public final class GetWatchlistItemsUseCase {
             int page,
             int size
     ) {
+        return executePaged(actorId, new WatchlistTarget.Persisted(watchlistId), criteria, sortBy, sortDirection, page, size);
+    }
+
+    public PagedWatchlistItems executePaged(
+            UserId actorId,
+            WatchlistTarget target,
+            FilterCriteria criteria,
+            SortBy sortBy,
+            SortDirection sortDirection,
+            int page,
+            int size
+    ) {
         if (page < 0) {
             throw new IllegalArgumentException("page must be >= 0");
         }
@@ -135,7 +189,7 @@ public final class GetWatchlistItemsUseCase {
             throw new IllegalArgumentException("size must be between 1 and " + MAX_PAGE_SIZE);
         }
 
-        List<WatchlistItemView> allSorted = execute(actorId, watchlistId, criteria, sortBy, sortDirection);
+        List<WatchlistItemView> allSorted = execute(actorId, target, criteria, sortBy, sortDirection);
         int totalItems = allSorted.size();
         int totalPages = totalItems == 0 ? 0 : (int) Math.ceil((double) totalItems / size);
         long rawFrom = (long) page * (long) size;

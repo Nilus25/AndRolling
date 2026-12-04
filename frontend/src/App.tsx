@@ -22,7 +22,7 @@ import { useWatchlists } from './hooks/useWatchlists';
 import { useI18n, withLangParam } from './i18n';
 import { telemetry } from './telemetry';
 import { initWebVitals } from './telemetry/webVitals';
-import type { MediaItemResponse } from './types/api';
+import type { MediaItemResponse, WatchlistTagResponse } from './types/api';
 import { triggerBlobDownload } from './utils/download';
 import { ApiError, getErrorMessage, isAbortError } from './utils/errors';
 
@@ -35,6 +35,9 @@ const UpdateDiffModal = lazy(() =>
 const ReviewModal = lazy(() =>
   import('./components/ReviewModal').then((m) => ({ default: m.ReviewModal })),
 );
+const LibraryModal = lazy(() =>
+  import('./components/LibraryModal').then((m) => ({ default: m.LibraryModal })),
+);
 const AdminPage = lazy(() =>
   import('./components/AdminPage').then((m) => ({ default: m.AdminPage })),
 );
@@ -46,6 +49,7 @@ export function App() {
   const { locale, t } = useI18n();
   const [error, setError] = useState<string | null>(null);
   const [accountModalOpen, setAccountModalOpen] = useState(false);
+  const [libraryModalOpen, setLibraryModalOpen] = useState(false);
   const [reviewModalItem, setReviewModalItem] = useState<MediaItemResponse | null>(null);
   const [mobileTab, setMobileTab] = useState<MobileTab>('roulette');
   const [guestMode, setGuestMode] = useState(
@@ -116,12 +120,11 @@ export function App() {
 
   const undoStack = useUndoStack({ enabled: !isGuest && auth.userId !== null });
   useUndoShortcuts(undoStack);
-  const { clear: clearUndoStack } = undoStack;
-  const selectedWatchlistIdForUndo: string | null = watchlistsState.selectedWatchlistId;
+  const { clear: clearUndoStack, push: pushUndo } = undoStack;
 
   useEffect(() => {
     clearUndoStack();
-  }, [auth.userId, isGuest, selectedWatchlistIdForUndo, clearUndoStack]);
+  }, [auth.userId, isGuest, clearUndoStack]);
 
   const buildSeenLabel = useCallback(
     (targetSeen: boolean, title: string | null): string => {
@@ -205,6 +208,103 @@ export function App() {
       void refreshMe();
     };
   }, [isGuest, refreshMe, setLastGeneratedPrompt]);
+
+  const handleDeleteWatchlistWithUndo = useCallback(
+    async (id: string, name: string) => {
+      const ok = await watchlistsState.deleteWatchlist(id, () => resetRoulette());
+      if (ok && !isGuest) {
+        pushUndo({
+          label: t('library.undoDelete', { name }),
+          undo: async () => {
+            await watchlistsState.restoreWatchlist(id);
+          },
+          redo: async () => {
+            await watchlistsState.deleteWatchlist(id, () => resetRoulette());
+          },
+        });
+      }
+      return ok;
+    },
+    [isGuest, pushUndo, resetRoulette, t, watchlistsState],
+  );
+
+  const handleRenameWatchlistWithUndo = useCallback(
+    async (id: string, oldName: string, newName: string) => {
+      const ok = await watchlistsState.renameWatchlist(id, newName);
+      if (ok && !isGuest) {
+        pushUndo({
+          label: t('library.undoRename', { name: newName }),
+          undo: async () => {
+            await watchlistsState.renameWatchlist(id, oldName);
+          },
+          redo: async () => {
+            await watchlistsState.renameWatchlist(id, newName);
+          },
+        });
+      }
+      return ok;
+    },
+    [isGuest, pushUndo, t, watchlistsState],
+  );
+
+  const handlePinWatchlistWithUndo = useCallback(
+    async (id: string, currentlyPinned: boolean) => {
+      const target =
+        watchlistsState.watchlists.find((w) => w.id === id) ??
+        watchlistsState.publicWatchlists.find((w) => w.id === id);
+      const name = target?.name ?? 'Watchlist';
+      const ok = currentlyPinned
+        ? await watchlistsState.unpinWatchlist(id)
+        : await watchlistsState.pinWatchlist(id);
+      if (ok && !isGuest) {
+        pushUndo({
+          label: t(currentlyPinned ? 'library.undoUnpin' : 'library.undoPin', { name }),
+          undo: async () => {
+            if (currentlyPinned) {
+              await watchlistsState.pinWatchlist(id);
+            } else {
+              await watchlistsState.unpinWatchlist(id);
+            }
+          },
+          redo: async () => {
+            if (currentlyPinned) {
+              await watchlistsState.unpinWatchlist(id);
+            } else {
+              await watchlistsState.pinWatchlist(id);
+            }
+          },
+        });
+      }
+      return ok;
+    },
+    [isGuest, pushUndo, t, watchlistsState],
+  );
+
+  const handleSetTagsWithUndo = useCallback(
+    async (
+      id: string,
+      name: string,
+      previousTags: WatchlistTagResponse[],
+      nextTags: WatchlistTagResponse[],
+    ) => {
+      const prevSlugs = previousTags.map((tag) => tag.slug);
+      const nextSlugs = nextTags.map((tag) => tag.slug);
+      const ok = await watchlistsState.setWatchlistTags(id, nextSlugs);
+      if (ok && !isGuest) {
+        pushUndo({
+          label: t('library.undoTags', { name }),
+          undo: async () => {
+            await watchlistsState.setWatchlistTags(id, prevSlugs);
+          },
+          redo: async () => {
+            await watchlistsState.setWatchlistTags(id, nextSlugs);
+          },
+        });
+      }
+      return ok;
+    },
+    [isGuest, pushUndo, t, watchlistsState],
+  );
 
   const handleEnterAsGuest = useCallback(() => {
     setError(null);
@@ -513,21 +613,24 @@ export function App() {
             <WatchlistBar
               watchlists={watchlistsState.watchlists}
               publicWatchlists={watchlistsState.publicWatchlists}
+              virtualLists={watchlistsState.virtualLists}
               selectedWatchlistId={watchlistsState.selectedWatchlistId}
               isGuest={isGuest}
               onSelectWatchlist={(id) => {
                 watchlistsState.setSelectedWatchlistId(id);
                 roulette.setPicked(null);
               }}
+              onOpenLibrary={() => setLibraryModalOpen(true)}
               onImportWatchlist={watchlistsState.importWatchlist}
               onUpdateWatchlistCsv={watchlistsState.previewCsvUpdate}
               onChangeVisibility={watchlistsState.changeVisibility}
               onSubscribeByCode={watchlistsState.subscribeByCode}
               onSubscribePublic={watchlistsState.subscribePublic}
               onUnsubscribe={(id) => watchlistsState.unsubscribe(id, () => roulette.setPicked(null))}
-              onDeleteWatchlist={(id) =>
-                watchlistsState.deleteWatchlist(id, () => roulette.setPicked(null))
-              }
+              onDeleteWatchlist={(id) => {
+                const target = watchlistsState.watchlists.find((w) => w.id === id);
+                return handleDeleteWatchlistWithUndo(id, target?.name ?? 'Watchlist');
+              }}
               stats={
                 watchlistsState.selectedWatchlistId
                   ? {
@@ -584,6 +687,35 @@ export function App() {
       </div>
 
       <UndoToast stack={undoStack} />
+
+      {libraryModalOpen && (
+        <Suspense fallback={null}>
+          <LibraryModal
+            isGuest={isGuest}
+            library={watchlistsState.library}
+            watchlists={watchlistsState.watchlists}
+            publicWatchlists={watchlistsState.publicWatchlists}
+            virtualLists={watchlistsState.virtualLists}
+            selectedWatchlistId={watchlistsState.selectedWatchlistId}
+            onClose={() => setLibraryModalOpen(false)}
+            onSelectWatchlist={(id) => {
+              watchlistsState.setSelectedWatchlistId(id);
+              roulette.setPicked(null);
+            }}
+            onSelectPublicHit={(hit) => {
+              watchlistsState.selectPublicHit(hit);
+              roulette.setPicked(null);
+            }}
+            onPinWatchlist={handlePinWatchlistWithUndo}
+            onRenameWatchlist={handleRenameWatchlistWithUndo}
+            onCloneWatchlist={watchlistsState.cloneWatchlist}
+            onDeleteWatchlist={handleDeleteWatchlistWithUndo}
+            onSetWatchlistTags={handleSetTagsWithUndo}
+            onSubscribePublic={watchlistsState.subscribePublic}
+            onUnsubscribe={(id) => watchlistsState.unsubscribe(id, () => roulette.setPicked(null))}
+          />
+        </Suspense>
+      )}
 
       {!isGuest && reviewModalItem && (
         <Suspense fallback={null}>

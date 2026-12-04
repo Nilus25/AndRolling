@@ -1,0 +1,64 @@
+package com.imdbselector.application.usecase.watchlist;
+
+import com.imdbselector.application.port.out.TransactionPort;
+import com.imdbselector.application.port.out.WatchlistPinRepository;
+import com.imdbselector.application.port.out.WatchlistRepository;
+import com.imdbselector.application.port.out.WatchlistSubscriptionRepository;
+import com.imdbselector.application.port.out.WatchlistTagRepository;
+import com.imdbselector.domain.valueobject.WatchlistId;
+
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.List;
+import java.util.Objects;
+
+public final class PurgeDeletedWatchlistsUseCase {
+    private final WatchlistRepository watchlistRepository;
+    private final WatchlistSubscriptionRepository subscriptionRepository;
+    private final WatchlistPinRepository pinRepository;
+    private final WatchlistTagRepository tagRepository;
+    private final TransactionPort transactionPort;
+    private final Clock clock;
+    private final Duration retention;
+
+    public PurgeDeletedWatchlistsUseCase(
+            WatchlistRepository watchlistRepository,
+            WatchlistSubscriptionRepository subscriptionRepository,
+            WatchlistPinRepository pinRepository,
+            WatchlistTagRepository tagRepository,
+            TransactionPort transactionPort,
+            Clock clock,
+            Duration retention
+    ) {
+        this.watchlistRepository = Objects.requireNonNull(watchlistRepository);
+        this.subscriptionRepository = Objects.requireNonNull(subscriptionRepository);
+        this.pinRepository = Objects.requireNonNull(pinRepository);
+        this.tagRepository = Objects.requireNonNull(tagRepository);
+        this.transactionPort = Objects.requireNonNull(transactionPort);
+        this.clock = Objects.requireNonNull(clock);
+        if (retention == null || retention.isNegative() || retention.isZero()) {
+            throw new IllegalArgumentException("retention must be positive");
+        }
+        this.retention = retention;
+    }
+
+    public int execute() {
+        Instant cutoff = clock.instant().minus(retention);
+        List<WatchlistId> expiredIds = watchlistRepository.findExpiredDeletedIds(cutoff);
+        if (expiredIds.isEmpty()) {
+            return 0;
+        }
+        int purged = 0;
+        for (WatchlistId id : expiredIds) {
+            transactionPort.inTransaction(() -> {
+                pinRepository.deleteByWatchlistId(id);
+                tagRepository.deleteByWatchlistId(id);
+                subscriptionRepository.deleteByWatchlistId(id);
+                watchlistRepository.deleteById(id);
+            });
+            purged++;
+        }
+        return purged;
+    }
+}
