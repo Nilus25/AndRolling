@@ -54,11 +54,12 @@ public final class CreateReviewUseCase {
         Rating rating = rawRating == null ? null : Rating.ofOneDecimal(rawRating);
         ReviewText reviewText = ReviewText.ofNullable(rawReviewText);
         LocalDate today = LocalDate.now(clock.withZone(ZoneOffset.UTC));
-        LocalDate effectiveWatchedAt = watchedAt == null ? today : watchedAt;
-        validateWatchedAt(effectiveWatchedAt, today);
+        if (watchedAt != null) {
+            validateWatchedAt(watchedAt, today);
+        }
 
-        if (rating == null && reviewText == null && watchedAt == null) {
-            throw new IllegalArgumentException("Provide at least a rating, review text, or watched date");
+        if (rating == null && reviewText == null) {
+            throw new IllegalArgumentException("Provide at least a rating or a review");
         }
 
         return transactionPort.inTransaction(() -> {
@@ -70,7 +71,7 @@ public final class CreateReviewUseCase {
             Instant now = clock.instant();
             userRepository.addSeenMedia(userId, mediaId, now);
 
-            Review review = Review.create(userId, mediaId, rating, reviewText, effectiveWatchedAt, now);
+            Review review = Review.create(userId, mediaId, rating, reviewText, watchedAt, now);
             Review saved = reviewRepository.saveReview(review);
 
             if (rating != null) {

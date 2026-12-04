@@ -46,6 +46,9 @@ public final class UpdateReviewUseCase {
 
         Rating nextRating = rawRating == null ? null : Rating.ofOneDecimal(rawRating);
         ReviewText nextReviewText = ReviewText.ofNullable(rawReviewText);
+        if (nextRating == null && nextReviewText == null) {
+            throw new IllegalArgumentException("Provide at least a rating or a review");
+        }
         LocalDate today = LocalDate.now(clock.withZone(ZoneOffset.UTC));
         if (watchedAt != null) {
             CreateReviewUseCase.validateWatchedAt(watchedAt, today);

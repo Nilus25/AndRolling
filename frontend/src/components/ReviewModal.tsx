@@ -4,6 +4,7 @@ import { useI18n } from '../i18n';
 import { telemetry } from '../telemetry';
 import type { ApiClient } from '../api/client';
 import type { MediaItemResponse, MediaReviewsResponse, ReviewResponse } from '../types/api';
+import { TitleMetaPreview } from './TitleMetaPreview';
 
 const MAX_REVIEW_CHARS = 1000;
 const STAR_PATH =
@@ -98,7 +99,7 @@ export function ReviewModal({ item, apiClient, onClose, onUpdated }: ReviewModal
   const [editingReviewId, setEditingReviewId] = useState<string | null>(null);
   const [ratingInput, setRatingInput] = useState('');
   const [reviewTextInput, setReviewTextInput] = useState('');
-  const [watchedAtInput, setWatchedAtInput] = useState(todayIsoDate);
+  const [watchedAtInput, setWatchedAtInput] = useState('');
 
   useEffect(() => {
     if (!item) return;
@@ -108,7 +109,7 @@ export function ReviewModal({ item, apiClient, onClose, onUpdated }: ReviewModal
     setEditingReviewId(null);
     setRatingInput('');
     setReviewTextInput('');
-    setWatchedAtInput(todayIsoDate());
+    setWatchedAtInput('');
 
     apiClient
       .getMediaReviews(item.id, controller.signal)
@@ -166,14 +167,14 @@ export function ReviewModal({ item, apiClient, onClose, onUpdated }: ReviewModal
     setEditingReviewId(null);
     setRatingInput('');
     setReviewTextInput('');
-    setWatchedAtInput(todayIsoDate());
+    setWatchedAtInput('');
   };
 
   const startEditingLatest = (review: ReviewResponse) => {
     setEditingReviewId(review.id);
     setRatingInput(review.rating !== null ? review.rating.toFixed(1) : '');
     setReviewTextInput(review.reviewText ?? '');
-    setWatchedAtInput(review.watchedAt);
+    setWatchedAtInput(review.watchedAt ?? '');
     setError(null);
   };
 
@@ -184,7 +185,7 @@ export function ReviewModal({ item, apiClient, onClose, onUpdated }: ReviewModal
       return;
     }
     const trimmedText = reviewTextInput.trim();
-    if (parsedRating.value === null && !trimmedText && !watchedAtInput) {
+    if (parsedRating.value === null && !trimmedText) {
       setError(t('review.validationEmpty'));
       return;
     }
@@ -262,20 +263,12 @@ export function ReviewModal({ item, apiClient, onClose, onUpdated }: ReviewModal
               {t('review.modalTitle')}
             </p>
             <h2 className="truncate text-lg font-extrabold text-white">{item.title}</h2>
-            <div className="mt-1 flex flex-wrap items-center gap-3 text-xs text-purple-200/80">
-              {item.releaseYear && <span>{item.releaseYear}</span>}
-              {appRatingCount > 0 && appRating !== null ? (
-                <span className="inline-flex items-center gap-1 font-bold text-[#FFE600]">
-                  <Star className="h-3.5 w-3.5 fill-[#FFE600]" aria-hidden="true" />
-                  <span>{appRating.toFixed(2)}</span>
-                  <span className="font-normal text-purple-200/75">
-                    ({t('review.appVotes', { count: appRatingCount })})
-                  </span>
-                </span>
-              ) : (
-                <span className="text-purple-200/55">{t('review.appNoVotes')}</span>
-              )}
-            </div>
+            <TitleMetaPreview
+              item={item}
+              appRatingOverride={appRating}
+              appRatingCountOverride={appRatingCount}
+              className="mt-1 text-xs font-semibold text-purple-200/80"
+            />
           </div>
 
           <button
@@ -325,18 +318,28 @@ export function ReviewModal({ item, apiClient, onClose, onUpdated }: ReviewModal
               </div>
 
               <div>
-                <label
-                  htmlFor="review-watched-at"
-                  className="mb-1 block text-xs font-bold text-[#C8B2FF]"
-                >
-                  {t('review.watchedAtLabel')}
-                </label>
+                <div className="mb-1 flex items-center justify-between gap-2">
+                  <label
+                    htmlFor="review-watched-at"
+                    className="text-xs font-bold text-[#C8B2FF]"
+                  >
+                    {t('review.watchedAtLabel')}
+                  </label>
+                  <button
+                    type="button"
+                    onClick={() => setWatchedAtInput(todayIsoDate())}
+                    className="text-[11px] font-bold text-[#C8B2FF] underline decoration-[#9B6BFF]/60 underline-offset-2 hover:text-white"
+                  >
+                    {t('review.watchedAtToday')}
+                  </button>
+                </div>
                 <div className="relative">
                   <input
                     id="review-watched-at"
                     type="date"
                     value={watchedAtInput}
                     onChange={(e) => setWatchedAtInput(e.target.value)}
+                    style={{ colorScheme: 'dark' }}
                     className="w-full rounded-xl border border-[#9B6BFF]/45 bg-[#090118] px-3 py-2 text-sm text-white focus:border-[#9B6BFF] focus:outline-none"
                   />
                 </div>
@@ -413,7 +416,7 @@ export function ReviewModal({ item, apiClient, onClose, onUpdated }: ReviewModal
                       <div className="flex items-center gap-2.5">
                         <span className="inline-flex items-center gap-1 font-semibold text-purple-200/80">
                           <Calendar className="h-3 w-3 text-[#C8B2FF]" aria-hidden="true" />
-                          {rev.watchedAt}
+                          {rev.watchedAt ?? t('review.watchedAtUnknown')}
                         </span>
                         {rev.rating !== null && (
                           <span className="inline-flex items-center gap-1 font-extrabold text-[#FFE600]">

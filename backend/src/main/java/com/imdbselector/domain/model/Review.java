@@ -24,7 +24,6 @@ public record Review(
         Objects.requireNonNull(id, "id must not be null");
         Objects.requireNonNull(userId, "userId must not be null");
         Objects.requireNonNull(mediaId, "mediaId must not be null");
-        Objects.requireNonNull(watchedAt, "watchedAt must not be null");
         Objects.requireNonNull(createdAt, "createdAt must not be null");
         Objects.requireNonNull(updatedAt, "updatedAt must not be null");
     }
@@ -56,7 +55,7 @@ public record Review(
                 this.mediaId,
                 nextRating,
                 nextReviewText,
-                nextWatchedAt == null ? this.watchedAt : nextWatchedAt,
+                nextWatchedAt,
                 this.createdAt,
                 now
         );

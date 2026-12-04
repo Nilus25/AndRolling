@@ -1,14 +1,10 @@
 import { memo, type MouseEvent } from 'react';
-import { Check, Clock, ExternalLink, Eye, Play, Star, Users } from 'lucide-react';
+import { Check, ExternalLink, Eye, Play, Star } from 'lucide-react';
 import { useI18n } from '../i18n';
 import { telemetry } from '../telemetry';
 import type { MediaItemResponse } from '../types/api';
-import {
-  formatRuntime,
-  formatVotes,
-  isEpisodicMediaType,
-  sanitizeExternalUrl,
-} from '../utils/formatters';
+import { isEpisodicMediaType, sanitizeExternalUrl } from '../utils/formatters';
+import { TitleMetaPreview } from './TitleMetaPreview';
 
 interface WatchlistRowProps {
   item: MediaItemResponse;
@@ -29,7 +25,7 @@ export const WatchlistRow = memo(function WatchlistRow({
   onToggleProgress,
   onOpenReview,
 }: WatchlistRowProps) {
-  const { t, translateMediaType } = useI18n();
+  const { t } = useI18n();
   const isEpisodic = isEpisodicMediaType(item.mediaType);
   const showOriginal = Boolean(
     item.originalTitle && item.originalTitle.toLowerCase() !== item.title.toLowerCase(),
@@ -78,38 +74,7 @@ export const WatchlistRow = memo(function WatchlistRow({
         </div>
 
         <div className="flex items-end justify-between gap-2">
-          <div className="flex min-w-0 flex-wrap items-center gap-2 text-xs font-semibold text-orange-100/70">
-            {item.releaseYear && <span>{item.releaseYear}</span>}
-            {item.rating !== null && (
-              <span className="inline-flex items-center gap-0.5 font-extrabold text-[#FFE600]">
-                <Star className="h-3 w-3 fill-[#FFE600]" aria-hidden="true" />
-                {item.rating}
-              </span>
-            )}
-            {(item.appRatingCount ?? 0) > 0 && item.appRating !== null && item.appRating !== undefined && (
-              <span
-                className="inline-flex items-center gap-0.5 font-bold text-[#C8B2FF]"
-                title={t('review.appScore')}
-              >
-                <Star className="h-3 w-3 fill-[#9B6BFF] text-[#9B6BFF]" aria-hidden="true" />
-                {item.appRating.toFixed(2)} ({item.appRatingCount})
-              </span>
-            )}
-            {item.runtimeMinutes !== null && (
-              <span className="inline-flex items-center gap-0.5 text-[#00E5FF]">
-                <Clock className="h-3 w-3" aria-hidden="true" />
-                {formatRuntime(item.runtimeMinutes)}
-              </span>
-            )}
-            {item.numVotes !== null && (
-              <span className="inline-flex items-center gap-0.5 text-purple-200/70">
-                <Users className="h-3 w-3" aria-hidden="true" />
-                {formatVotes(item.numVotes)}
-              </span>
-            )}
-            <span className="text-[#FF5CA8]">{translateMediaType(item.mediaType)}</span>
-            {item.director && <span className="truncate">{item.director}</span>}
-          </div>
+          <TitleMetaPreview item={item} />
 
           {!isGuest && (
             <div className="relative z-10 flex shrink-0 flex-col items-stretch gap-1">

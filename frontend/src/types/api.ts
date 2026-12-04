@@ -204,7 +204,7 @@ export interface ReviewResponse {
   mediaId: string;
   rating: number | null;
   reviewText: string | null;
-  watchedAt: string;
+  watchedAt: string | null;
   createdAt: string;
   updatedAt: string;
 }

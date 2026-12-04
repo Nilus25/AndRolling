@@ -72,7 +72,7 @@ public final class JooqReviewRepository implements ReviewRepository {
         return dsl.selectFrom(USER_REVIEWS)
                 .where(USER_REVIEWS.USER_ID.eq(userId.value()))
                 .and(USER_REVIEWS.MEDIA_ID.eq(mediaId.value()))
-                .orderBy(USER_REVIEWS.WATCHED_AT.desc(), USER_REVIEWS.CREATED_AT.desc())
+                .orderBy(USER_REVIEWS.WATCHED_AT.desc().nullsLast(), USER_REVIEWS.CREATED_AT.desc())
                 .fetch(JooqReviewRepository::mapReview);
     }
 
@@ -81,7 +81,7 @@ public final class JooqReviewRepository implements ReviewRepository {
         Objects.requireNonNull(userId, "userId must not be null");
         return dsl.selectFrom(USER_REVIEWS)
                 .where(USER_REVIEWS.USER_ID.eq(userId.value()))
-                .orderBy(USER_REVIEWS.WATCHED_AT.desc(), USER_REVIEWS.CREATED_AT.desc())
+                .orderBy(USER_REVIEWS.WATCHED_AT.desc().nullsLast(), USER_REVIEWS.CREATED_AT.desc())
                 .limit(limit)
                 .offset(offset)
                 .fetch(JooqReviewRepository::mapReview);
@@ -119,7 +119,7 @@ public final class JooqReviewRepository implements ReviewRepository {
                 .where(USER_REVIEWS.USER_ID.eq(userId.value()))
                 .and(USER_REVIEWS.MEDIA_ID.eq(mediaId.value()))
                 .and(USER_REVIEWS.RATING.isNotNull())
-                .orderBy(USER_REVIEWS.WATCHED_AT.desc(), USER_REVIEWS.CREATED_AT.desc())
+                .orderBy(USER_REVIEWS.WATCHED_AT.desc().nullsLast(), USER_REVIEWS.CREATED_AT.desc())
                 .limit(1)
                 .fetchOptional(JooqReviewRepository::mapReview);
     }

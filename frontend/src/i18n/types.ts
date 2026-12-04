@@ -164,6 +164,8 @@ export type TranslationKey =
   | 'review.ratingPlaceholder'
   | 'review.starsHint'
   | 'review.watchedAtLabel'
+  | 'review.watchedAtToday'
+  | 'review.watchedAtUnknown'
   | 'review.noteLabel'
   | 'review.notePlaceholder'
   | 'review.save'

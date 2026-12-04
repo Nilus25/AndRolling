@@ -85,7 +85,7 @@ class ReviewUseCasesTest {
                 () -> update.execute(userId, first.id(), new BigDecimal("8.0"), "Edited old", null)
         );
 
-        Review updatedSecond = update.execute(userId, second.id(), new BigDecimal("9.5"), "Edited latest", null);
+        Review updatedSecond = update.execute(userId, second.id(), new BigDecimal("9.5"), "Edited latest", LocalDate.of(2026, 6, 15));
         assertEquals(new BigDecimal("9.5"), updatedSecond.rating().value());
         assertEquals(new BigDecimal("9.5"), reviewRepo.findUserRating(userId, mediaId).orElseThrow().rating().value());
 
@@ -94,6 +94,13 @@ class ReviewUseCasesTest {
 
         assertTrue(deleteRating.execute(userId, mediaId));
         assertTrue(reviewRepo.findUserRating(userId, mediaId).isEmpty());
+
+        Review unknownDate = create.execute(userId, mediaId, null, "No date review", null);
+        assertEquals("No date review", unknownDate.reviewText().value());
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> create.execute(userId, mediaId, null, "   ", LocalDate.of(2026, 12, 4))
+        );
     }
 
     private static final class DirectTransactionPort implements TransactionPort {
@@ -294,7 +301,9 @@ class ReviewUseCasesTest {
         public List<Review> findReviewsByUserAndMedia(UserId userId, MediaId mediaId) {
             return reviews.values().stream()
                     .filter(r -> r.userId().equals(userId) && r.mediaId().equals(mediaId))
-                    .sorted(Comparator.comparing(Review::watchedAt).thenComparing(Review::createdAt).reversed())
+                    .sorted(Comparator.comparing(Review::watchedAt, Comparator.nullsFirst(Comparator.naturalOrder()))
+                            .thenComparing(Review::createdAt)
+                            .reversed())
                     .toList();
         }
 
@@ -302,7 +311,9 @@ class ReviewUseCasesTest {
         public List<Review> findReviewsByUser(UserId userId, int limit, int offset) {
             return reviews.values().stream()
                     .filter(r -> r.userId().equals(userId))
-                    .sorted(Comparator.comparing(Review::watchedAt).thenComparing(Review::createdAt).reversed())
+                    .sorted(Comparator.comparing(Review::watchedAt, Comparator.nullsFirst(Comparator.naturalOrder()))
+                            .thenComparing(Review::createdAt)
+                            .reversed())
                     .skip(offset)
                     .limit(limit)
                     .toList();
