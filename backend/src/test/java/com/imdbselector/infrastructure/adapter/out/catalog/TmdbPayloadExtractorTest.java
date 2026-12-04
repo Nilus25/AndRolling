@@ -3,8 +3,9 @@ package com.imdbselector.infrastructure.adapter.out.catalog;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.imdbselector.domain.model.CatalogEnrichment;
-import com.imdbselector.domain.valueobject.CreditRole;
-import com.imdbselector.domain.valueobject.MonetizationType;
+import com.imdbselector.domain.valueobject.CrewJob;
+import com.imdbselector.domain.valueobject.CrewMember;
+import com.imdbselector.domain.valueobject.OfferType;
 import com.imdbselector.domain.valueobject.StudioKind;
 import org.junit.jupiter.api.Test;
 
@@ -91,19 +92,18 @@ class TmdbPayloadExtractorTest {
         assertThat(certification).isEqualTo("PG-13");
         assertThat(enrichment.backdropPath()).isEqualTo("/backdrop.jpg");
         assertThat(enrichment.tagline()).isEqualTo("Fear is the mind-killer.");
-        assertThat(enrichment.trailerYoutubeKey()).isEqualTo("n9xhJrPXop4");
-        assertThat(enrichment.tmdbPopularity()).isEqualByComparingTo(new BigDecimal("145.679"));
-        assertThat(enrichment.collection()).isNotNull();
-        assertThat(enrichment.collection().tmdbCollectionId()).isEqualTo(726871L);
-        assertThat(enrichment.credits())
-                .extracting(CatalogEnrichment.CreditEntry::role)
+        assertThat(enrichment.trailer().value()).isEqualTo("n9xhJrPXop4");
+        assertThat(enrichment.popularity()).isEqualByComparingTo(new BigDecimal("145.679"));
+        assertThat(enrichment.franchise()).isNotNull();
+        assertThat(enrichment.franchise().tmdbCollectionId()).isEqualTo(726871L);
+        assertThat(enrichment.cast()).hasSize(2);
+        assertThat(enrichment.crew())
+                .extracting(CrewMember::job)
                 .containsExactlyInAnyOrder(
-                        CreditRole.ACTOR,
-                        CreditRole.ACTOR,
-                        CreditRole.DIRECTOR,
-                        CreditRole.DIRECTOR_OF_PHOTOGRAPHY,
-                        CreditRole.ORIGINAL_MUSIC_COMPOSER,
-                        CreditRole.WRITER
+                        CrewJob.DIRECTOR,
+                        CrewJob.DIRECTOR_OF_PHOTOGRAPHY,
+                        CrewJob.ORIGINAL_MUSIC_COMPOSER,
+                        CrewJob.WRITER
                 );
         assertThat(enrichment.studios())
                 .singleElement()
@@ -111,17 +111,17 @@ class TmdbPayloadExtractorTest {
                     assertThat(s.kind()).isEqualTo(StudioKind.PRODUCTION);
                     assertThat(s.name()).isEqualTo("Legendary Pictures");
                 });
-        assertThat(enrichment.watchRegions())
+        assertThat(enrichment.availability())
                 .singleElement()
                 .satisfies(r -> {
-                    assertThat(r.regionCode()).isEqualTo("ES");
-                    assertThat(r.justwatchLink()).startsWith("https://");
-                    assertThat(r.providers()).singleElement().satisfies(p -> {
-                        assertThat(p.tmdbProviderId()).isEqualTo(8);
-                        assertThat(p.monetizationType()).isEqualTo(MonetizationType.FLATRATE);
+                    assertThat(r.region().value()).isEqualTo("ES");
+                    assertThat(r.justWatchLink()).startsWith("https://");
+                    assertThat(r.offers()).singleElement().satisfies(o -> {
+                        assertThat(o.service().tmdbProviderId()).isEqualTo(8);
+                        assertThat(o.type()).isEqualTo(OfferType.SUBSCRIPTION);
                     });
                 });
-        assertThat(enrichment.tags()).hasSize(15);
+        assertThat(enrichment.systemTags()).hasSize(15);
         assertThat(enrichment.tmdbExpiresAt()).isEqualTo(FIXED_NOW.plus(180L, ChronoUnit.DAYS));
     }
 
@@ -165,15 +165,15 @@ class TmdbPayloadExtractorTest {
         String rating = TmdbPayloadExtractor.extractTvUsRating(root);
 
         assertThat(rating).isEqualTo("TV-MA");
-        assertThat(enrichment.numberOfSeasons()).isEqualTo(5);
-        assertThat(enrichment.numberOfEpisodes()).isEqualTo(62);
-        assertThat(enrichment.seriesStatus()).isEqualTo("Ended");
-        assertThat(enrichment.credits())
-                .extracting(CatalogEnrichment.CreditEntry::role)
+        assertThat(enrichment.seriesRun().seasons()).isEqualTo(5);
+        assertThat(enrichment.seriesRun().episodes()).isEqualTo(62);
+        assertThat(enrichment.seriesRun().status()).isEqualTo("Ended");
+        assertThat(enrichment.cast()).hasSize(1);
+        assertThat(enrichment.crew())
+                .extracting(CrewMember::job)
                 .containsExactlyInAnyOrder(
-                        CreditRole.CREATOR,
-                        CreditRole.ACTOR,
-                        CreditRole.ORIGINAL_MUSIC_COMPOSER
+                        CrewJob.CREATOR,
+                        CrewJob.ORIGINAL_MUSIC_COMPOSER
                 );
         assertThat(enrichment.studios())
                 .singleElement()
@@ -181,8 +181,8 @@ class TmdbPayloadExtractorTest {
                     assertThat(s.kind()).isEqualTo(StudioKind.NETWORK);
                     assertThat(s.name()).isEqualTo("AMC");
                 });
-        assertThat(enrichment.tags())
+        assertThat(enrichment.systemTags())
                 .singleElement()
-                .satisfies(t -> assertThat(t.slug()).isEqualTo("drug-lord"));
+                .satisfies(t -> assertThat(t.slug().value()).isEqualTo("drug-lord"));
     }
 }

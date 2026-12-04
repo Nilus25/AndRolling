@@ -1,7 +1,6 @@
 package com.imdbselector.application.usecase.catalog;
 
 import com.imdbselector.application.port.out.CatalogEnrichmentRepositoryPort;
-import com.imdbselector.application.port.out.CatalogEnrichmentRepositoryPort.CollectionCacheEntry;
 import com.imdbselector.application.port.out.CatalogSyncStateRepository;
 import com.imdbselector.application.port.out.CatalogSyncStateRepository.SyncState;
 import com.imdbselector.application.port.out.MediaCatalogLookupPort;
@@ -10,7 +9,7 @@ import com.imdbselector.application.port.out.MediaCatalogLookupPort.LookupOutcom
 import com.imdbselector.application.port.out.MediaCatalogLookupPort.OmdbEnrichment;
 import com.imdbselector.application.port.out.MediaItemRepository;
 import com.imdbselector.domain.model.CatalogEnrichment;
-import com.imdbselector.domain.model.CatalogEnrichment.CollectionRef;
+import com.imdbselector.domain.model.Franchise;
 import com.imdbselector.domain.model.MediaItem;
 import com.imdbselector.domain.valueobject.ImdbId;
 import com.imdbselector.domain.valueobject.MediaId;
@@ -218,13 +217,13 @@ public final class SyncMediaCatalogUseCase {
             Map<Long, CollectionDetails> batchCollections,
             Instant now
     ) {
-        CollectionRef ref = enrichment.collection();
+        Franchise ref = enrichment.franchise();
         if (ref == null || movieTmdbId == null) {
             return enrichment;
         }
         CollectionDetails details = batchCollections.get(ref.tmdbCollectionId());
         if (details == null) {
-            Optional<CollectionCacheEntry> cached = enrichmentRepository.findCollection(ref.tmdbCollectionId());
+            Optional<Franchise> cached = enrichmentRepository.findFranchise(ref.tmdbCollectionId());
             boolean needsFetch = cached.isEmpty()
                     || cached.get().totalParts() == null
                     || cached.get().expiresAt().isBefore(now);
@@ -233,7 +232,7 @@ public final class SyncMediaCatalogUseCase {
                 if (fetched.isPresent()) {
                     details = fetched.get();
                     batchCollections.put(ref.tmdbCollectionId(), details);
-                    enrichmentRepository.saveCollection(new CollectionCacheEntry(
+                    enrichmentRepository.saveFranchise(new Franchise(
                             details.tmdbCollectionId(),
                             details.name(),
                             details.posterPath(),
@@ -243,14 +242,10 @@ public final class SyncMediaCatalogUseCase {
                     ));
                 }
             } else {
-                CollectionCacheEntry entry = cached.get();
-                return enrichment.withCollection(new CollectionRef(
-                        entry.tmdbCollectionId(),
-                        entry.name(),
-                        entry.posterPath(),
-                        entry.totalParts(),
-                        ref.position()
-                ));
+                Integer currentPart = enrichment.franchisePlacement() != null
+                        ? enrichment.franchisePlacement().partNumber()
+                        : null;
+                return enrichment.withFranchise(cached.get(), currentPart);
             }
         }
         if (details == null) {
@@ -258,13 +253,17 @@ public final class SyncMediaCatalogUseCase {
         }
         int index = details.orderedMovieTmdbIds().indexOf(movieTmdbId);
         Integer position = index >= 0 ? index + 1 : null;
-        return enrichment.withCollection(new CollectionRef(
-                details.tmdbCollectionId(),
-                details.name(),
-                details.posterPath(),
-                details.totalParts(),
+        return enrichment.withFranchise(
+                new Franchise(
+                        details.tmdbCollectionId(),
+                        details.name(),
+                        details.posterPath(),
+                        details.totalParts(),
+                        now,
+                        now.plus(180L, ChronoUnit.DAYS)
+                ),
                 position
-        ));
+        );
     }
 
     private int runTmdbDiscovery() {

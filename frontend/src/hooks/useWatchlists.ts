@@ -7,6 +7,7 @@ import type {
   WatchlistImportReportResponse,
   WatchlistLibraryResponse,
   WatchlistResponse,
+  WatchlistTagLinkResponse,
   WatchlistUpdateApplyOptions,
   WatchlistUpdatePreviewResponse,
   WatchlistVisibility,
@@ -314,9 +315,9 @@ export function useWatchlists({
   );
 
   const setWatchlistTags = useCallback(
-    (id: string, tagSlugs: string[]) =>
+    (id: string, tagSlugs: string[], tagLinks: WatchlistTagLinkResponse[] = []) =>
       runAction(async () => {
-        await apiClient.setWatchlistTags(id, tagSlugs);
+        await apiClient.setWatchlistTags(id, tagSlugs, tagLinks);
         await refreshWatchlists();
       }),
     [apiClient, refreshWatchlists, runAction],

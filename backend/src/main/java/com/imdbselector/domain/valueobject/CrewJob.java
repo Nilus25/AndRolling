@@ -1,7 +1,6 @@
 package com.imdbselector.domain.valueobject;
 
-public enum CreditRole {
-    ACTOR,
+public enum CrewJob {
     CREATOR,
     DIRECTOR,
     DIRECTOR_OF_PHOTOGRAPHY,

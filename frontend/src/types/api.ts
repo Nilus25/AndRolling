@@ -135,6 +135,17 @@ export interface CatalogSyncReportResponse {
 export interface WatchlistTagResponse {
   slug: string;
   label: string;
+  curated?: boolean;
+}
+
+export interface WatchlistTagLinkResponse {
+  parentSlug: string;
+  childSlug: string;
+}
+
+export interface SetWatchlistTagsResponse {
+  tags: WatchlistTagResponse[];
+  tagLinks: WatchlistTagLinkResponse[];
 }
 
 export interface WatchlistResponse {
@@ -149,6 +160,7 @@ export interface WatchlistResponse {
   official: boolean;
   pinned?: boolean;
   tags?: WatchlistTagResponse[];
+  tagLinks?: WatchlistTagLinkResponse[];
   importReport?: WatchlistImportReportResponse | null;
 }
 

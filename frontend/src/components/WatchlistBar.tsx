@@ -14,7 +14,6 @@ import {
   Ticket,
   Trash2,
   Upload,
-  Users,
   X,
 } from 'lucide-react';
 import type { VirtualWatchlistResponse, WatchlistResponse, WatchlistVisibility } from '../types/api';
@@ -39,7 +38,6 @@ interface WatchlistBarProps {
   onImportWatchlist: (name: string, file: File) => Promise<boolean>;
   onUpdateWatchlistCsv: (id: string, file: File) => Promise<boolean>;
   onChangeVisibility: (id: string, visibility: WatchlistVisibility) => Promise<boolean>;
-  onSubscribeByCode: (shareCode: string) => Promise<boolean>;
   onSubscribePublic: (id: string) => Promise<boolean>;
   onUnsubscribe: (id: string) => Promise<boolean>;
   onDeleteWatchlist: (id: string) => Promise<boolean>;
@@ -57,17 +55,15 @@ export function WatchlistBar({
   onImportWatchlist,
   onUpdateWatchlistCsv,
   onChangeVisibility,
-  onSubscribeByCode,
   onSubscribePublic,
   onUnsubscribe,
   onDeleteWatchlist,
   stats,
 }: WatchlistBarProps) {
   const { t, translateGenre, translateWatchlistName, formatNumber } = useI18n();
-  const [panelMode, setPanelMode] = useState<'none' | 'import' | 'subscribe'>('none');
+  const [importOpen, setImportOpen] = useState(false);
   const [newName, setNewName] = useState('');
   const [newFile, setNewFile] = useState<File | null>(null);
-  const [shareCodeInput, setShareCodeInput] = useState('');
   const [copied, setCopied] = useState(false);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const [deleting, setDeleting] = useState(false);
@@ -97,17 +93,7 @@ export function WatchlistBar({
     if (ok) {
       setNewName('');
       setNewFile(null);
-      setPanelMode('none');
-    }
-  };
-
-  const handleSubscribeCode = async (e: FormEvent) => {
-    e.preventDefault();
-    if (!shareCodeInput.trim()) return;
-    const ok = await onSubscribeByCode(shareCodeInput.trim());
-    if (ok) {
-      setShareCodeInput('');
-      setPanelMode('none');
+      setImportOpen(false);
     }
   };
 
@@ -151,9 +137,6 @@ export function WatchlistBar({
     : publicWatchlists.filter(
         (pub) => pub.official && !watchlists.some((mine) => mine.id === pub.id),
       );
-  const discoverablePublic = publicWatchlists.filter(
-    (pub) => !watchlists.some((mine) => mine.id === pub.id),
-  );
   const virtualLabel = (kind: VirtualWatchlistResponse['kind']) => {
     if (kind === 'SEEN') return t('watchlist.virtualSeen');
     if (kind === 'IN_PROGRESS') return t('watchlist.virtualInProgress');
@@ -187,32 +170,23 @@ export function WatchlistBar({
             <div className="hidden lg:flex items-center gap-1.5">
               <button
                 type="button"
-                aria-expanded={panelMode === 'subscribe'}
-                onClick={() => setPanelMode((m) => (m === 'subscribe' ? 'none' : 'subscribe'))}
-                className="inline-flex items-center gap-1 rounded border border-[#FF5CA8]/50 bg-[#FF1E8A]/10 px-2 py-0.5 text-[11px] font-bold text-[#FF8DC7] transition hover:border-[#FF1E8A] hover:text-white"
-              >
-                <Users className="h-3 w-3" aria-hidden="true" />
-                <span>{panelMode === 'subscribe' ? t('common.close') : t('watchlist.follow')}</span>
-              </button>
-              <button
-                type="button"
-                aria-expanded={panelMode === 'import'}
-                onClick={() => setPanelMode((m) => (m === 'import' ? 'none' : 'import'))}
+                aria-expanded={importOpen}
+                onClick={() => setImportOpen((open) => !open)}
                 className="inline-flex items-center gap-1 rounded border-2 border-[#FF1E8A] bg-[#FF1E8A]/15 px-2 py-0.5 text-[11px] font-bold text-[#FF5CA8] transition hover:bg-[#FF1E8A] hover:text-white"
               >
-                {panelMode === 'import' ? (
+                {importOpen ? (
                   <X className="h-3 w-3" aria-hidden="true" />
                 ) : (
                   <Plus className="h-3 w-3" aria-hidden="true" />
                 )}
-                <span>{panelMode === 'import' ? t('common.cancel') : t('watchlist.importShort')}</span>
+                <span>{importOpen ? t('common.cancel') : t('watchlist.importShort')}</span>
               </button>
             </div>
           )}
         </div>
       </div>
 
-      {!isGuest && panelMode === 'import' && (
+      {!isGuest && importOpen && (
         <form
           onSubmit={handleImport}
           className="hidden lg:block space-y-2 rounded border-2 border-[#FF1E8A]/60 bg-[#090118] p-3"
@@ -243,49 +217,6 @@ export function WatchlistBar({
             Upload Watchlist
           </button>
         </form>
-      )}
-
-      {!isGuest && panelMode === 'subscribe' && (
-        <div className="hidden lg:block space-y-2.5 rounded border-2 border-purple-500/60 bg-[#090118] p-3 text-xs">
-          <form onSubmit={handleSubscribeCode} className="flex gap-1.5">
-            <input
-              type="text"
-              aria-label="Watchlist share code"
-              value={shareCodeInput}
-              onChange={(e) => setShareCodeInput(e.target.value)}
-              placeholder="Paste share code..."
-              className="flex-1 min-w-0 rounded border border-purple-500/60 bg-[#14062B] px-2.5 py-1.5 text-xs text-white placeholder-purple-300/40 focus:border-[#FF2A85] focus:outline-none"
-            />
-            <button
-              type="submit"
-              className="rounded bg-[#FF2A85] px-2.5 py-1.5 text-xs font-bold text-white hover:brightness-110"
-            >
-              Add
-            </button>
-          </form>
-
-          {discoverablePublic.length > 0 && (
-            <div className="space-y-1.5 border-t border-purple-800/60 pt-2">
-              <p className="text-[10px] font-bold uppercase tracking-wider text-purple-300">Public Lists</p>
-              <div className="max-h-28 space-y-1 overflow-y-auto">
-                {discoverablePublic.map((pub) => (
-                  <div key={pub.id} className="flex items-center justify-between gap-2 rounded bg-[#14062B] px-2 py-1">
-                    <span className="truncate text-purple-100">
-                      {pub.name} <span className="text-purple-400">by {pub.ownerName}</span>
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => void onSubscribePublic(pub.id)}
-                      className="shrink-0 rounded bg-[#FF2A85] px-2 py-0.5 text-[10px] font-extrabold text-white transition hover:bg-[#FF5CA8]"
-                    >
-                      Follow
-                    </button>
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
-        </div>
       )}
 
       <div className="flex flex-wrap gap-2">

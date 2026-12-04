@@ -22,7 +22,11 @@ import { useWatchlists } from './hooks/useWatchlists';
 import { useI18n, withLangParam } from './i18n';
 import { telemetry } from './telemetry';
 import { initWebVitals } from './telemetry/webVitals';
-import type { MediaItemResponse, WatchlistTagResponse } from './types/api';
+import type {
+  MediaItemResponse,
+  WatchlistTagLinkResponse,
+  WatchlistTagResponse,
+} from './types/api';
 import { triggerBlobDownload } from './utils/download';
 import { ApiError, getErrorMessage, isAbortError } from './utils/errors';
 
@@ -286,18 +290,20 @@ export function App() {
       name: string,
       previousTags: WatchlistTagResponse[],
       nextTags: WatchlistTagResponse[],
+      previousLinks: WatchlistTagLinkResponse[] = [],
+      nextLinks: WatchlistTagLinkResponse[] = [],
     ) => {
       const prevSlugs = previousTags.map((tag) => tag.slug);
       const nextSlugs = nextTags.map((tag) => tag.slug);
-      const ok = await watchlistsState.setWatchlistTags(id, nextSlugs);
+      const ok = await watchlistsState.setWatchlistTags(id, nextSlugs, nextLinks);
       if (ok && !isGuest) {
         pushUndo({
           label: t('library.undoTags', { name }),
           undo: async () => {
-            await watchlistsState.setWatchlistTags(id, prevSlugs);
+            await watchlistsState.setWatchlistTags(id, prevSlugs, previousLinks);
           },
           redo: async () => {
-            await watchlistsState.setWatchlistTags(id, nextSlugs);
+            await watchlistsState.setWatchlistTags(id, nextSlugs, nextLinks);
           },
         });
       }
@@ -624,7 +630,6 @@ export function App() {
               onImportWatchlist={watchlistsState.importWatchlist}
               onUpdateWatchlistCsv={watchlistsState.previewCsvUpdate}
               onChangeVisibility={watchlistsState.changeVisibility}
-              onSubscribeByCode={watchlistsState.subscribeByCode}
               onSubscribePublic={watchlistsState.subscribePublic}
               onUnsubscribe={(id) => watchlistsState.unsubscribe(id, () => roulette.setPicked(null))}
               onDeleteWatchlist={(id) => {
@@ -711,6 +716,7 @@ export function App() {
             onCloneWatchlist={watchlistsState.cloneWatchlist}
             onDeleteWatchlist={handleDeleteWatchlistWithUndo}
             onSetWatchlistTags={handleSetTagsWithUndo}
+            onSubscribeByCode={watchlistsState.subscribeByCode}
             onSubscribePublic={watchlistsState.subscribePublic}
             onUnsubscribe={(id) => watchlistsState.unsubscribe(id, () => roulette.setPicked(null))}
           />

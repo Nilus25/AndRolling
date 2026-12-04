@@ -19,6 +19,7 @@ import com.imdbselector.domain.exception.ResourceNotFoundException;
 import com.imdbselector.domain.exception.UnauthorizedException;
 import com.imdbselector.domain.model.CinemaRoulette;
 import com.imdbselector.domain.model.MediaItem;
+import com.imdbselector.domain.model.Tag;
 import com.imdbselector.domain.model.User;
 import com.imdbselector.domain.model.Watchlist;
 import com.imdbselector.domain.valueobject.FilterCriteria;
@@ -32,12 +33,14 @@ import com.imdbselector.domain.valueobject.ReleaseYear;
 import com.imdbselector.domain.valueobject.ScoreSourcePreference;
 import com.imdbselector.domain.valueobject.SortBy;
 import com.imdbselector.domain.valueobject.SortDirection;
+import com.imdbselector.domain.valueobject.TagId;
+import com.imdbselector.domain.valueobject.TagOrigin;
 import com.imdbselector.domain.valueobject.TagSlug;
 import com.imdbselector.domain.valueobject.UserId;
 import com.imdbselector.domain.valueobject.UserRole;
 import com.imdbselector.domain.valueobject.VirtualWatchlistKind;
 import com.imdbselector.domain.valueobject.WatchlistId;
-import com.imdbselector.domain.valueobject.WatchlistTag;
+import com.imdbselector.domain.valueobject.WatchlistPin;
 import com.imdbselector.domain.valueobject.WatchlistTarget;
 import com.imdbselector.domain.valueobject.WatchlistVisibility;
 import com.imdbselector.infrastructure.adapter.out.csv.OpenCsvWatchlistWriter;
@@ -148,11 +151,11 @@ class WatchlistLibraryUseCaseTest {
         UserId owner = UserId.random();
         Watchlist list = Watchlist.create(owner, "Tagged", List.of(), T0);
         InMemoryWatchlistRepository repo = new InMemoryWatchlistRepository(list);
-        List<WatchlistTag> seeded = new ArrayList<>();
+        List<Tag> seeded = new ArrayList<>();
         for (int i = 0; i < 11; i++) {
-            seeded.add(new WatchlistTag(TagSlug.of("tag-" + i), "Tag " + i));
+            seeded.add(new Tag(TagId.random(), TagSlug.of("tag-" + i), "Tag " + i, TagOrigin.SYSTEM, (long) (i + 1)));
         }
-        InMemoryWatchlistTagRepository tagRepo = new InMemoryWatchlistTagRepository(seeded.toArray(WatchlistTag[]::new));
+        InMemoryWatchlistTagRepository tagRepo = new InMemoryWatchlistTagRepository(seeded.toArray(Tag[]::new));
         SetWatchlistTagsUseCase setTags = new SetWatchlistTagsUseCase(repo, tagRepo, new NoopTransactionPort());
 
         List<String> eleven = new ArrayList<>();
@@ -165,7 +168,7 @@ class WatchlistLibraryUseCaseTest {
         assertThatThrownBy(() -> setTags.execute(owner, list.id(), List.of("non-existent")))
                 .isInstanceOf(ResourceNotFoundException.class);
 
-        List<WatchlistTag> saved = setTags.execute(owner, list.id(), eleven.subList(0, 10));
+        List<Tag> saved = setTags.execute(owner, list.id(), eleven.subList(0, 10));
         assertThat(saved).hasSize(10);
         assertThat(setTags.searchAvailableTags("tag-1", 5)).hasSize(2);
     }
@@ -184,9 +187,9 @@ class WatchlistLibraryUseCaseTest {
         InMemoryWatchlistSubscriptionRepository subRepo = new InMemoryWatchlistSubscriptionRepository();
         subRepo.subscribe(subscriber, shared.id());
         InMemoryWatchlistPinRepository pinRepo = new InMemoryWatchlistPinRepository();
-        pinRepo.pin(owner, shared.id(), T0);
+        pinRepo.pin(new WatchlistPin(owner, shared.id(), T0));
         InMemoryWatchlistTagRepository tagRepo = new InMemoryWatchlistTagRepository(
-                new WatchlistTag(TagSlug.of("cozy"), "Cozy"));
+                Tag.userCreated(TagSlug.of("cozy"), "Cozy"));
         tagRepo.replaceTags(shared.id(), List.of(TagSlug.of("cozy")));
 
         DeleteWatchlistUseCase softDelete = new DeleteWatchlistUseCase(
@@ -289,5 +292,46 @@ class WatchlistLibraryUseCaseTest {
         GetWatchlistLibraryUseCase.WatchlistLibrary library = libraryUseCase.execute(userId);
         assertThat(library.mine()).hasSize(2);
         assertThat(library.virtualLists()).hasSize(3);
+    }
+
+    @Test
+    void tagHierarchySupportsMultiParentRejectsCyclesAndPreSearchFiltersCurated() {
+        UserId owner = UserId.random();
+        Watchlist list = Watchlist.create(owner, "Speculative", List.of(), T0);
+        InMemoryWatchlistRepository repo = new InMemoryWatchlistRepository(list);
+        Tag fantasy = Tag.curatedSystem(TagSlug.of("fantasy"), "Fantasy");
+        Tag sciFi = Tag.curatedSystem(TagSlug.of("sci-fi"), "Sci-Fi");
+        Tag cyberpunk = Tag.systemSeed(101L, TagSlug.of("cyberpunk"), "Cyberpunk");
+        InMemoryWatchlistTagRepository tagRepo = new InMemoryWatchlistTagRepository(fantasy, sciFi, cyberpunk);
+        SetWatchlistTagsUseCase setTags = new SetWatchlistTagsUseCase(repo, tagRepo, new NoopTransactionPort());
+
+        assertThat(setTags.searchAvailableTags("", 10))
+                .extracting(t -> t.slug().value())
+                .containsExactlyInAnyOrder("fantasy", "sci-fi");
+        assertThat(setTags.searchAvailableTags("cyber", 10))
+                .extracting(t -> t.slug().value())
+                .containsExactly("cyberpunk");
+
+        SetWatchlistTagsUseCase.Result saved = setTags.executeWithLinks(
+                owner,
+                list.id(),
+                List.of("fantasy", "sci-fi", "cyberpunk"),
+                List.of(
+                        new SetWatchlistTagsUseCase.TagLinkInput("fantasy", "cyberpunk"),
+                        new SetWatchlistTagsUseCase.TagLinkInput("sci-fi", "cyberpunk")
+                )
+        );
+        assertThat(saved.tags()).hasSize(3);
+        assertThat(saved.tagLinks()).hasSize(2);
+
+        assertThatThrownBy(() -> setTags.executeWithLinks(
+                owner,
+                list.id(),
+                List.of("fantasy", "cyberpunk"),
+                List.of(
+                        new SetWatchlistTagsUseCase.TagLinkInput("fantasy", "cyberpunk"),
+                        new SetWatchlistTagsUseCase.TagLinkInput("cyberpunk", "fantasy")
+                )
+        )).isInstanceOf(IllegalArgumentException.class);
     }
 }

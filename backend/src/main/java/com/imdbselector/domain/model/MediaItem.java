@@ -1,6 +1,8 @@
 package com.imdbselector.domain.model;
 
+import com.imdbselector.domain.valueobject.CatalogText;
 import com.imdbselector.domain.valueobject.FilterCriteria;
+import com.imdbselector.domain.valueobject.FranchisePlacement;
 import com.imdbselector.domain.valueobject.Genre;
 import com.imdbselector.domain.valueobject.ImdbId;
 import com.imdbselector.domain.valueobject.MediaId;
@@ -9,6 +11,8 @@ import com.imdbselector.domain.valueobject.MetadataSource;
 import com.imdbselector.domain.valueobject.Rating;
 import com.imdbselector.domain.valueobject.ReleaseYear;
 import com.imdbselector.domain.valueobject.ScoreSourcePreference;
+import com.imdbselector.domain.valueobject.SeriesRun;
+import com.imdbselector.domain.valueobject.YoutubeTrailerKey;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -46,7 +50,16 @@ public record MediaItem(
         MetadataSource source,
         Instant omdbEnrichedAt,
         BigDecimal appRating,
-        int appRatingCount
+        int appRatingCount,
+        String backdropPath,
+        String tagline,
+        YoutubeTrailerKey trailer,
+        BigDecimal popularity,
+        SeriesRun seriesRun,
+        String awardsText,
+        FranchisePlacement franchise,
+        Instant tmdbEnrichedAt,
+        Instant tmdbExpiresAt
 ) {
     public static final int MAX_TITLE_LENGTH = 512;
     public static final int MAX_DIRECTOR_LENGTH = 1000;
@@ -57,6 +70,9 @@ public record MediaItem(
     public static final int MAX_ORIGIN_COUNTRY_LENGTH = 128;
     public static final int MAX_RATED_LENGTH = 32;
     public static final int MAX_OVERVIEW_LENGTH = 10_000;
+    public static final int MAX_BACKDROP_PATH_LENGTH = CatalogText.MAX_PATH_LENGTH;
+    public static final int MAX_TAGLINE_LENGTH = 500;
+    public static final int MAX_AWARDS_LENGTH = 500;
 
     public MediaItem {
         Objects.requireNonNull(id, "id must not be null");
@@ -101,6 +117,82 @@ public record MediaItem(
         } else if (appRating != null) {
             appRating = appRating.setScale(2, RoundingMode.HALF_UP);
         }
+        backdropPath = CatalogText.trimToNull(backdropPath, MAX_BACKDROP_PATH_LENGTH);
+        tagline = CatalogText.trimToNull(tagline, MAX_TAGLINE_LENGTH);
+        if (popularity != null && popularity.signum() < 0) {
+            popularity = BigDecimal.ZERO;
+        }
+        awardsText = CatalogText.trimToNull(awardsText, MAX_AWARDS_LENGTH);
+        if (tmdbExpiresAt != null && tmdbEnrichedAt != null && tmdbExpiresAt.isBefore(tmdbEnrichedAt)) {
+            tmdbExpiresAt = tmdbEnrichedAt;
+        }
+    }
+
+    public MediaItem(
+            MediaId id,
+            ImdbId imdbId,
+            Long tmdbId,
+            String title,
+            String originalTitle,
+            String director,
+            ReleaseYear releaseYear,
+            Rating imdbRating,
+            Integer imdbVotes,
+            Rating tmdbRating,
+            Integer tmdbVotes,
+            Integer rtCriticScore,
+            Integer metacriticScore,
+            Integer runtimeMinutes,
+            MediaType mediaType,
+            String posterPath,
+            String originalLanguage,
+            String originCountry,
+            String rated,
+            String overview,
+            String imdbUrl,
+            Set<Genre> genres,
+            MetadataSource source,
+            Instant omdbEnrichedAt,
+            BigDecimal appRating,
+            int appRatingCount
+    ) {
+        this(
+                id,
+                imdbId,
+                tmdbId,
+                title,
+                originalTitle,
+                director,
+                releaseYear,
+                imdbRating,
+                imdbVotes,
+                tmdbRating,
+                tmdbVotes,
+                rtCriticScore,
+                metacriticScore,
+                runtimeMinutes,
+                mediaType,
+                posterPath,
+                originalLanguage,
+                originCountry,
+                rated,
+                overview,
+                imdbUrl,
+                genres,
+                source,
+                omdbEnrichedAt,
+                appRating,
+                appRatingCount,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null
+        );
     }
 
     public MediaItem(

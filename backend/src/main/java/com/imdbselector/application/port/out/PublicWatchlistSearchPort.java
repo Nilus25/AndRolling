@@ -1,9 +1,9 @@
 package com.imdbselector.application.port.out;
 
+import com.imdbselector.domain.model.Tag;
 import com.imdbselector.domain.valueobject.LibrarySearchQuery;
 import com.imdbselector.domain.valueobject.UserId;
 import com.imdbselector.domain.valueobject.WatchlistId;
-import com.imdbselector.domain.valueobject.WatchlistTag;
 
 import java.time.Instant;
 import java.util.List;
@@ -20,7 +20,7 @@ public interface PublicWatchlistSearchPort {
             String ownerName,
             boolean official,
             int subscriberCount,
-            List<WatchlistTag> tags
+            List<Tag> tags
     ) {
     }
 
