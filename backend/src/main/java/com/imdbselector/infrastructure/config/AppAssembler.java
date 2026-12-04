@@ -3,16 +3,20 @@ package com.imdbselector.infrastructure.config;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.SerializationFeature;
 import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
+import com.imdbselector.application.usecase.admin.AddCuratedTagAdminUseCase;
 import com.imdbselector.application.usecase.admin.CreateOfficialWatchlistUseCase;
 import com.imdbselector.application.usecase.admin.DeleteOfficialWatchlistUseCase;
 import com.imdbselector.application.usecase.admin.DeleteUserAdminUseCase;
 import com.imdbselector.application.usecase.admin.GetAdminOverviewUseCase;
+import com.imdbselector.application.usecase.admin.ListCuratedTagsAdminUseCase;
 import com.imdbselector.application.usecase.admin.ListOfficialWatchlistsAdminUseCase;
 import com.imdbselector.application.usecase.admin.ListUsersAdminUseCase;
 import com.imdbselector.application.usecase.admin.PreviewOfficialWatchlistUpdateUseCase;
 import com.imdbselector.application.usecase.admin.RenameOfficialWatchlistUseCase;
 import com.imdbselector.application.usecase.admin.ReseedOfficialWatchlistsUseCase;
 import com.imdbselector.application.usecase.admin.ResetUserPasswordAdminUseCase;
+import com.imdbselector.application.usecase.admin.SetOfficialWatchlistTagsAdminUseCase;
+import com.imdbselector.application.usecase.admin.SetTagCuratedAdminUseCase;
 import com.imdbselector.application.usecase.admin.TriggerCatalogSyncAdminUseCase;
 import com.imdbselector.application.usecase.admin.UpdateOfficialWatchlistUseCase;
 import com.imdbselector.application.usecase.admin.UpdateUserRoleAdminUseCase;
@@ -334,11 +338,15 @@ public final class AppAssembler implements AutoCloseable {
                 new UpdateUserRoleAdminUseCase(userRepo, txManager),
                 new ResetUserPasswordAdminUseCase(userRepo, passwordHasher, txManager),
                 new DeleteUserAdminUseCase(userRepo, deleteUserUseCase, txManager),
-                new ListOfficialWatchlistsAdminUseCase(userRepo, watchlistRepo),
+                new ListOfficialWatchlistsAdminUseCase(userRepo, watchlistRepo, tagRepo),
                 new CreateOfficialWatchlistUseCase(userRepo, watchlistRepo, mediaRepo, csvParser, catalogLookup, txManager, clock),
                 new PreviewOfficialWatchlistUpdateUseCase(userRepo, watchlistRepo, mediaRepo, csvParser, catalogLookup),
                 new UpdateOfficialWatchlistUseCase(userRepo, watchlistRepo, mediaRepo, csvParser, catalogLookup, txManager, clock),
                 new RenameOfficialWatchlistUseCase(userRepo, watchlistRepo, txManager, clock),
+                new SetOfficialWatchlistTagsAdminUseCase(userRepo, watchlistRepo, tagRepo, txManager),
+                new ListCuratedTagsAdminUseCase(userRepo, tagRepo),
+                new AddCuratedTagAdminUseCase(userRepo, tagRepo, txManager),
+                new SetTagCuratedAdminUseCase(userRepo, tagRepo, txManager),
                 new DeleteOfficialWatchlistUseCase(userRepo, watchlistRepo, subscriptionRepo, txManager),
                 new ReseedOfficialWatchlistsUseCase(userRepo, seedOfficialWatchlistsUseCase),
                 new TriggerCatalogSyncAdminUseCase(userRepo, syncMediaCatalogUseCase),
@@ -516,6 +524,10 @@ public final class AppAssembler implements AutoCloseable {
                 useCases.previewOfficialWatchlistUpdate(),
                 useCases.updateOfficialWatchlist(),
                 useCases.renameOfficialWatchlist(),
+                useCases.setOfficialWatchlistTagsAdmin(),
+                useCases.listCuratedTagsAdmin(),
+                useCases.addCuratedTagAdmin(),
+                useCases.setTagCuratedAdmin(),
                 useCases.deleteOfficialWatchlist(),
                 useCases.reseedOfficialWatchlists(),
                 useCases.triggerCatalogSync(),
@@ -606,6 +618,10 @@ public final class AppAssembler implements AutoCloseable {
             PreviewOfficialWatchlistUpdateUseCase previewOfficialWatchlistUpdate,
             UpdateOfficialWatchlistUseCase updateOfficialWatchlist,
             RenameOfficialWatchlistUseCase renameOfficialWatchlist,
+            SetOfficialWatchlistTagsAdminUseCase setOfficialWatchlistTagsAdmin,
+            ListCuratedTagsAdminUseCase listCuratedTagsAdmin,
+            AddCuratedTagAdminUseCase addCuratedTagAdmin,
+            SetTagCuratedAdminUseCase setTagCuratedAdmin,
             DeleteOfficialWatchlistUseCase deleteOfficialWatchlist,
             ReseedOfficialWatchlistsUseCase reseedOfficialWatchlists,
             TriggerCatalogSyncAdminUseCase triggerCatalogSync,

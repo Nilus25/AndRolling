@@ -1,15 +1,19 @@
 package com.imdbselector.infrastructure.adapter.in.http;
 
+import com.imdbselector.application.usecase.admin.AddCuratedTagAdminUseCase;
 import com.imdbselector.application.usecase.admin.CreateOfficialWatchlistUseCase;
 import com.imdbselector.application.usecase.admin.DeleteOfficialWatchlistUseCase;
 import com.imdbselector.application.usecase.admin.DeleteUserAdminUseCase;
 import com.imdbselector.application.usecase.admin.GetAdminOverviewUseCase;
+import com.imdbselector.application.usecase.admin.ListCuratedTagsAdminUseCase;
 import com.imdbselector.application.usecase.admin.ListOfficialWatchlistsAdminUseCase;
 import com.imdbselector.application.usecase.admin.ListUsersAdminUseCase;
 import com.imdbselector.application.usecase.admin.PreviewOfficialWatchlistUpdateUseCase;
 import com.imdbselector.application.usecase.admin.RenameOfficialWatchlistUseCase;
 import com.imdbselector.application.usecase.admin.ReseedOfficialWatchlistsUseCase;
 import com.imdbselector.application.usecase.admin.ResetUserPasswordAdminUseCase;
+import com.imdbselector.application.usecase.admin.SetOfficialWatchlistTagsAdminUseCase;
+import com.imdbselector.application.usecase.admin.SetTagCuratedAdminUseCase;
 import com.imdbselector.application.usecase.admin.TriggerCatalogSyncAdminUseCase;
 import com.imdbselector.application.usecase.admin.UpdateOfficialWatchlistUseCase;
 import com.imdbselector.application.usecase.admin.UpdateUserRoleAdminUseCase;
@@ -17,7 +21,9 @@ import com.imdbselector.application.usecase.catalog.SyncMediaCatalogUseCase.Sync
 import com.imdbselector.application.usecase.telemetry.GetTelemetrySummaryUseCase;
 import com.imdbselector.application.usecase.watchlist.ImportWatchlistUseCase.ImportResult;
 import com.imdbselector.application.usecase.watchlist.SeedOfficialWatchlistsUseCase;
+import com.imdbselector.application.usecase.watchlist.SetWatchlistTagsUseCase.TagLinkInput;
 import com.imdbselector.application.usecase.watchlist.WatchlistSummary;
+import com.imdbselector.domain.model.Tag;
 import com.imdbselector.domain.model.Watchlist;
 import com.imdbselector.domain.telemetry.TelemetrySummary;
 import com.imdbselector.domain.valueobject.MediaId;
@@ -52,6 +58,10 @@ public final class AdminController {
     private final PreviewOfficialWatchlistUpdateUseCase previewOfficialUpdate;
     private final UpdateOfficialWatchlistUseCase updateOfficialWatchlist;
     private final RenameOfficialWatchlistUseCase renameOfficialWatchlist;
+    private final SetOfficialWatchlistTagsAdminUseCase setOfficialWatchlistTags;
+    private final ListCuratedTagsAdminUseCase listCuratedTags;
+    private final AddCuratedTagAdminUseCase addCuratedTag;
+    private final SetTagCuratedAdminUseCase setTagCurated;
     private final DeleteOfficialWatchlistUseCase deleteOfficialWatchlist;
     private final ReseedOfficialWatchlistsUseCase reseedOfficialWatchlists;
     private final TriggerCatalogSyncAdminUseCase triggerCatalogSync;
@@ -70,6 +80,10 @@ public final class AdminController {
             PreviewOfficialWatchlistUpdateUseCase previewOfficialUpdate,
             UpdateOfficialWatchlistUseCase updateOfficialWatchlist,
             RenameOfficialWatchlistUseCase renameOfficialWatchlist,
+            SetOfficialWatchlistTagsAdminUseCase setOfficialWatchlistTags,
+            ListCuratedTagsAdminUseCase listCuratedTags,
+            AddCuratedTagAdminUseCase addCuratedTag,
+            SetTagCuratedAdminUseCase setTagCurated,
             DeleteOfficialWatchlistUseCase deleteOfficialWatchlist,
             ReseedOfficialWatchlistsUseCase reseedOfficialWatchlists,
             TriggerCatalogSyncAdminUseCase triggerCatalogSync,
@@ -87,6 +101,10 @@ public final class AdminController {
         this.previewOfficialUpdate = Objects.requireNonNull(previewOfficialUpdate);
         this.updateOfficialWatchlist = Objects.requireNonNull(updateOfficialWatchlist);
         this.renameOfficialWatchlist = Objects.requireNonNull(renameOfficialWatchlist);
+        this.setOfficialWatchlistTags = Objects.requireNonNull(setOfficialWatchlistTags);
+        this.listCuratedTags = Objects.requireNonNull(listCuratedTags);
+        this.addCuratedTag = Objects.requireNonNull(addCuratedTag);
+        this.setTagCurated = Objects.requireNonNull(setTagCurated);
         this.deleteOfficialWatchlist = Objects.requireNonNull(deleteOfficialWatchlist);
         this.reseedOfficialWatchlists = Objects.requireNonNull(reseedOfficialWatchlists);
         this.triggerCatalogSync = Objects.requireNonNull(triggerCatalogSync);
@@ -215,6 +233,58 @@ public final class AdminController {
                     actorId.value(), renamed.id().value());
             ctx.json(WatchlistDtos.WatchlistResponse.from(
                     WatchlistSummary.from(renamed, false, SeedOfficialWatchlistsUseCase.OFFICIAL_CURATOR_USERNAME)));
+        });
+
+        app.put("/api/admin/official-watchlists/{watchlistId}/tags", ctx -> {
+            UserId actorId = authContext.requireAuthenticatedUser(ctx);
+            WatchlistId watchlistId = WatchlistId.fromString(ctx.pathParam("watchlistId"));
+            WatchlistDtos.SetWatchlistTagsRequest req = ctx.bodyAsClass(WatchlistDtos.SetWatchlistTagsRequest.class);
+            if (req == null) {
+                throw new IllegalArgumentException("Request body must not be null");
+            }
+            List<TagLinkInput> links = req.tagLinks() == null
+                    ? List.of()
+                    : req.tagLinks().stream()
+                            .filter(Objects::nonNull)
+                            .map(link -> new TagLinkInput(link.parentSlug(), link.childSlug()))
+                            .toList();
+            WatchlistSummary updated = setOfficialWatchlistTags.execute(actorId, watchlistId, req.tagSlugs(), links);
+            log.info("Admin action: actor={} action=SET_OFFICIAL_WATCHLIST_TAGS target={} tagCount={}",
+                    actorId.value(), watchlistId.value(), updated.tags().size());
+            ctx.json(WatchlistDtos.WatchlistResponse.from(updated));
+        });
+
+        app.get("/api/admin/tags/curated", ctx -> {
+            UserId actorId = authContext.requireAuthenticatedUser(ctx);
+            List<WatchlistDtos.WatchlistTagResponse> tags = listCuratedTags.execute(actorId).stream()
+                    .map(WatchlistDtos.WatchlistTagResponse::from)
+                    .toList();
+            ctx.json(tags);
+        });
+
+        app.post("/api/admin/tags/curated", ctx -> {
+            UserId actorId = authContext.requireAuthenticatedUser(ctx);
+            AdminDtos.AddCuratedTagRequest req = ctx.bodyAsClass(AdminDtos.AddCuratedTagRequest.class);
+            if (req == null) {
+                throw new IllegalArgumentException("Request body must not be null");
+            }
+            Tag created = addCuratedTag.execute(actorId, req.label());
+            log.info("Admin action: actor={} action=ADD_CURATED_TAG slug={}",
+                    actorId.value(), created.slug().value());
+            ctx.status(201).json(WatchlistDtos.WatchlistTagResponse.from(created));
+        });
+
+        app.patch("/api/admin/tags/{slug}/curated", ctx -> {
+            UserId actorId = authContext.requireAuthenticatedUser(ctx);
+            String slug = ctx.pathParam("slug");
+            AdminDtos.SetTagCuratedRequest req = ctx.bodyAsClass(AdminDtos.SetTagCuratedRequest.class);
+            if (req == null) {
+                throw new IllegalArgumentException("Request body must not be null");
+            }
+            Tag updated = setTagCurated.execute(actorId, slug, req.curated());
+            log.info("Admin action: actor={} action=SET_TAG_CURATED slug={} curated={}",
+                    actorId.value(), updated.slug().value(), updated.curated());
+            ctx.json(WatchlistDtos.WatchlistTagResponse.from(updated));
         });
 
         app.delete("/api/admin/official-watchlists/{watchlistId}", ctx -> {

@@ -3,17 +3,21 @@ package com.imdbselector.testdoubles;
 import com.imdbselector.application.port.out.WatchlistTagRepository;
 import com.imdbselector.domain.exception.ResourceNotFoundException;
 import com.imdbselector.domain.model.Tag;
+import com.imdbselector.domain.valueobject.TagId;
 import com.imdbselector.domain.valueobject.TagLink;
+import com.imdbselector.domain.valueobject.TagOrigin;
 import com.imdbselector.domain.valueobject.TagSlug;
 import com.imdbselector.domain.valueobject.WatchlistId;
 
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.UUID;
 
 public final class InMemoryWatchlistTagRepository implements WatchlistTagRepository {
     private final Map<String, Tag> availableTags = new LinkedHashMap<>();
@@ -94,5 +98,34 @@ public final class InMemoryWatchlistTagRepository implements WatchlistTagReposit
                         || tag.slug().value().contains(normalized))
                 .limit(limit)
                 .toList();
+    }
+
+    @Override
+    public List<Tag> findCuratedTags() {
+        return availableTags.values().stream()
+                .filter(Tag::curated)
+                .sorted(Comparator.comparing(Tag::label))
+                .toList();
+    }
+
+    @Override
+    public Tag upsertCuratedTag(TagSlug slug, String label) {
+        Tag existing = availableTags.get(slug.value());
+        Tag updated = existing != null
+                ? new Tag(existing.id(), existing.slug(), existing.label(), existing.origin(), existing.tmdbKeywordId(), true)
+                : new Tag(new TagId(UUID.randomUUID()), slug, label, TagOrigin.SYSTEM, null, true);
+        availableTags.put(slug.value(), updated);
+        return updated;
+    }
+
+    @Override
+    public Tag setTagCurated(TagSlug slug, boolean curated) {
+        Tag existing = availableTags.get(slug.value());
+        if (existing == null) {
+            throw new ResourceNotFoundException("Tag not found: " + slug.value());
+        }
+        Tag updated = new Tag(existing.id(), existing.slug(), existing.label(), existing.origin(), existing.tmdbKeywordId(), curated);
+        availableTags.put(slug.value(), updated);
+        return updated;
     }
 }

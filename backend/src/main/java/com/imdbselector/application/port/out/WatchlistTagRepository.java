@@ -27,4 +27,10 @@ public interface WatchlistTagRepository {
     void deleteByWatchlistId(WatchlistId watchlistId);
 
     List<Tag> searchAvailableTags(String query, int limit);
+
+    List<Tag> findCuratedTags();
+
+    Tag upsertCuratedTag(TagSlug slug, String label);
+
+    Tag setTagCurated(TagSlug slug, boolean curated);
 }
