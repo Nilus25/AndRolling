@@ -1,9 +1,11 @@
-import { useEffect, useState } from 'react';
-import { X } from 'lucide-react';
+import { useEffect, useState, type ReactNode } from 'react';
+import { CornerDownRight, FolderTree, Unlink, X } from 'lucide-react';
 import { api, type ApiClient } from '../api/client';
 import { useDebouncedValue } from '../hooks/useDebouncedValue';
 import { useI18n } from '../i18n';
 import type { WatchlistTagLinkResponse, WatchlistTagResponse } from '../types/api';
+
+const TAG_PAGE_SIZE = 24;
 
 function wouldCreateTagCycle(
   parentSlug: string,
@@ -58,11 +60,12 @@ export function WatchlistTagEditor({
   const [tagLinkDrafts, setTagLinkDrafts] = useState<WatchlistTagLinkResponse[]>(initialTagLinks);
   const [tagSearchQuery, setTagSearchQuery] = useState('');
   const [tagSuggestions, setTagSuggestions] = useState<WatchlistTagResponse[]>([]);
+  const [visibleCount, setVisibleCount] = useState(TAG_PAGE_SIZE);
   const debouncedTagQuery = useDebouncedValue(tagSearchQuery, 200);
 
   useEffect(() => {
     const controller = new AbortController();
-    const limit = debouncedTagQuery.trim() ? 10 : 30;
+    const limit = debouncedTagQuery.trim() ? 40 : 200;
     apiClient
       .searchWatchlistTags(debouncedTagQuery, limit, controller.signal)
       .then((res) => {
@@ -110,105 +113,146 @@ export function WatchlistTagEditor({
     );
   };
 
+  const draftBySlug = new Map(tagDrafts.map((tag) => [tag.slug, tag]));
+  const rootTags = tagDrafts.filter(
+    (tag) => !tagLinkDrafts.some((link) => link.childSlug === tag.slug && draftBySlug.has(link.parentSlug)),
+  );
+
+  const renderTreeNode = (
+    tag: WatchlistTagResponse,
+    parentTag: WatchlistTagResponse | null,
+    ancestors: Set<string>,
+  ): ReactNode => {
+    const currentParents = tagLinkDrafts.filter((l) => l.childSlug === tag.slug);
+    const eligibleParents = tagDrafts.filter(
+      (candidate) =>
+        candidate.slug !== tag.slug &&
+        !currentParents.some((p) => p.parentSlug === candidate.slug) &&
+        !wouldCreateTagCycle(candidate.slug, tag.slug, tagLinkDrafts),
+    );
+    const childTags = tagLinkDrafts
+      .filter((l) => l.parentSlug === tag.slug)
+      .map((l) => draftBySlug.get(l.childSlug))
+      .filter((child): child is WatchlistTagResponse => Boolean(child && !ancestors.has(child.slug)));
+
+    const nextAncestors = new Set(ancestors);
+    nextAncestors.add(tag.slug);
+
+    return (
+      <div key={`${parentTag?.slug ?? 'root'}->${tag.slug}`} className="space-y-1">
+        <div className="flex flex-wrap items-center gap-1.5 rounded border border-[#FF1E8A]/25 bg-[#14062B]/70 px-2 py-1">
+          <FolderTree className="h-3 w-3 shrink-0 text-[#FF5CA8]" aria-hidden="true" />
+          <span className="inline-flex items-center gap-1 rounded bg-[#FF1E8A]/20 px-1.5 py-0.5 text-[10px] font-semibold text-[#FF8DC7]">
+            {tag.label}
+            <button
+              type="button"
+              onClick={() => removeDraftTag(tag.slug)}
+              aria-label={`Remove ${tag.label}`}
+              title={`Remove ${tag.label}`}
+              className="hover:text-white"
+            >
+              <X className="h-2.5 w-2.5" />
+            </button>
+          </span>
+
+          {parentTag && (
+            <button
+              type="button"
+              onClick={() => removeDraftTagParent(parentTag.slug, tag.slug)}
+              aria-label={`Unlink ${parentTag.label} from ${tag.label}`}
+              title={`Move out from ${parentTag.label}`}
+              className="inline-flex items-center gap-0.5 rounded border border-purple-400/40 bg-purple-950/60 px-1.5 py-0.5 text-[10px] text-purple-200 hover:border-[#FF2E54] hover:text-white"
+            >
+              <Unlink className="h-2.5 w-2.5" aria-hidden="true" />
+              <span>{parentTag.label}</span>
+            </button>
+          )}
+
+          {tagDrafts.length > 1 && eligibleParents.length > 0 && (
+            <select
+              aria-label={`${t('library.addParentTag')} ${tag.label}`}
+              value=""
+              onChange={(e) => {
+                if (e.target.value) {
+                  addDraftTagParent(e.target.value, tag.slug);
+                }
+              }}
+              className="ml-auto rounded border border-pink-500/35 bg-[#1F0722] px-1.5 py-0.5 text-[10px] text-pink-200 focus:border-[#FF2A85] focus:outline-none"
+            >
+              <option value="">{t('library.addParentTag')}</option>
+              {eligibleParents.map((parent) => (
+                <option key={parent.slug} value={parent.slug}>
+                  {parent.label}
+                </option>
+              ))}
+            </select>
+          )}
+        </div>
+
+        <div className="ml-4 space-y-1 border-l border-[#FF1E8A]/35 pl-2.5">
+          {childTags.length > 0 ? (
+            childTags.map((child) => renderTreeNode(child, tag, nextAncestors))
+          ) : (
+            <div className="flex items-center gap-1 py-0.5 text-[10px] italic text-pink-300/65">
+              <CornerDownRight className="h-2.5 w-2.5 shrink-0" aria-hidden="true" />
+              <span>{t('library.tagThisList')}</span>
+            </div>
+          )}
+        </div>
+      </div>
+    );
+  };
+
+  const availableSuggestions = tagSuggestions.filter(
+    (s) => !tagDrafts.some((d) => d.slug === s.slug),
+  );
+  const visibleSuggestions = availableSuggestions.slice(0, visibleCount);
+
   return (
-    <div className="space-y-2 rounded border border-[#FF1E8A]/45 bg-[#090118] p-2">
+    <div className="space-y-2.5 rounded border border-[#FF1E8A]/45 bg-[#090118] p-2.5">
       {tagDrafts.length > 0 && (
         <div className="space-y-1.5">
-          {tagDrafts.map((tag) => {
-            const currentParents = tagLinkDrafts.filter((l) => l.childSlug === tag.slug);
-            const eligibleParents = tagDrafts.filter(
-              (candidate) =>
-                candidate.slug !== tag.slug &&
-                !currentParents.some((p) => p.parentSlug === candidate.slug) &&
-                !wouldCreateTagCycle(candidate.slug, tag.slug, tagLinkDrafts),
-            );
-            return (
-              <div
-                key={tag.slug}
-                className="flex flex-wrap items-center gap-1.5 rounded border border-[#FF1E8A]/25 bg-[#14062B]/70 px-1.5 py-1"
-              >
-                <span className="inline-flex items-center gap-1 rounded bg-[#FF1E8A]/20 px-1.5 py-0.5 text-[10px] font-semibold text-[#FF8DC7]">
-                  {tag.label}
-                  <button
-                    type="button"
-                    onClick={() => removeDraftTag(tag.slug)}
-                    aria-label={`Remove ${tag.label}`}
-                    className="hover:text-white"
-                  >
-                    <X className="h-2.5 w-2.5" />
-                  </button>
-                </span>
-                {tagDrafts.length > 1 && (
-                  <>
-                    {currentParents.length > 0 && (
-                      <span className="text-[10px] text-pink-200/70">
-                        {t('library.tagParentsLabel')}:
-                      </span>
-                    )}
-                    {currentParents.map((link) => {
-                      const parentLabel =
-                        tagDrafts.find((d) => d.slug === link.parentSlug)?.label ?? link.parentSlug;
-                      return (
-                        <span
-                          key={`${link.parentSlug}->${link.childSlug}`}
-                          className="inline-flex items-center gap-0.5 rounded border border-purple-400/40 bg-purple-950/60 px-1.5 py-0.5 text-[10px] text-purple-200"
-                        >
-                          {parentLabel}
-                          <button
-                            type="button"
-                            onClick={() => removeDraftTagParent(link.parentSlug, tag.slug)}
-                            aria-label={`Unlink ${parentLabel} from ${tag.label}`}
-                            className="hover:text-white"
-                          >
-                            <X className="h-2.5 w-2.5" />
-                          </button>
-                        </span>
-                      );
-                    })}
-                    {eligibleParents.length > 0 && (
-                      <select
-                        aria-label={`${t('library.addParentTag')} ${tag.label}`}
-                        value=""
-                        onChange={(e) => {
-                          if (e.target.value) {
-                            addDraftTagParent(e.target.value, tag.slug);
-                          }
-                        }}
-                        className="rounded border border-pink-500/35 bg-[#1F0722] px-1.5 py-0.5 text-[10px] text-pink-200 focus:border-[#FF2A85] focus:outline-none"
-                      >
-                        <option value="">{t('library.addParentTag')}</option>
-                        {eligibleParents.map((parent) => (
-                          <option key={parent.slug} value={parent.slug}>
-                            {parent.label}
-                          </option>
-                        ))}
-                      </select>
-                    )}
-                  </>
-                )}
-              </div>
-            );
-          })}
+          <p className="text-[10px] font-bold uppercase tracking-wider text-pink-300/75">
+            {t('library.tagTreePreviewHint')}
+          </p>
+          <div className="max-h-48 space-y-1.5 overflow-y-auto overscroll-contain pr-1">
+            {rootTags.map((root) => renderTreeNode(root, null, new Set()))}
+          </div>
         </div>
       )}
+
       <input
         type="text"
         value={tagSearchQuery}
-        onChange={(e) => setTagSearchQuery(e.target.value)}
+        onChange={(e) => {
+          setTagSearchQuery(e.target.value);
+          setVisibleCount(TAG_PAGE_SIZE);
+        }}
         placeholder={t('library.tagSearchPlaceholder')}
         className="w-full rounded border border-pink-500/45 bg-[#1F0722] px-2 py-1 text-xs text-white placeholder-pink-300/40 focus:border-[#FF2A85] focus:outline-none"
       />
-      {tagSuggestions.length > 0 && (
+
+      {visibleSuggestions.length > 0 && (
         <div className="space-y-1">
           {!debouncedTagQuery.trim() && (
             <p className="text-[10px] font-bold uppercase tracking-wider text-pink-300/75">
               {t('library.curatedTagsHint')}
             </p>
           )}
-          <div className="flex max-h-24 flex-wrap gap-1 overflow-y-auto">
-            {tagSuggestions
-              .filter((s) => !tagDrafts.some((d) => d.slug === s.slug))
-              .map((suggestion) => (
+          <div
+            className="max-h-48 overflow-y-auto overscroll-contain pr-1"
+            onScroll={(e) => {
+              const el = e.currentTarget;
+              if (
+                visibleCount < availableSuggestions.length &&
+                el.scrollTop + el.clientHeight >= el.scrollHeight - 24
+              ) {
+                setVisibleCount((prev) => Math.min(availableSuggestions.length, prev + TAG_PAGE_SIZE));
+              }
+            }}
+          >
+            <div className="flex flex-wrap gap-1">
+              {visibleSuggestions.map((suggestion) => (
                 <button
                   key={suggestion.slug}
                   type="button"
@@ -219,9 +263,11 @@ export function WatchlistTagEditor({
                   + {suggestion.label}
                 </button>
               ))}
+            </div>
           </div>
         </div>
       )}
+
       <div className="flex items-center justify-between text-[10px] text-pink-200/75">
         <span>{t('library.tagLimitHint')}</span>
         <div className="flex gap-1.5">

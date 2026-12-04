@@ -257,9 +257,9 @@ describe('LibraryModal', () => {
     const tagButtons = screen.getAllByLabelText('Tags');
     fireEvent.click(tagButtons[tagButtons.length - 1]);
     await waitFor(() => {
-      expect(screen.getByText('Genres')).toBeInTheDocument();
+      expect(screen.getByText('Featured tags')).toBeInTheDocument();
     });
-    expect(apiMock.searchWatchlistTags).toHaveBeenCalledWith('', 30, expect.any(AbortSignal));
+    expect(apiMock.searchWatchlistTags).toHaveBeenCalledWith('', 200, expect.any(AbortSignal));
   });
 
   it('supports importing a CSV, updating CSV, and toggling visibility inside Manage watchlists', async () => {

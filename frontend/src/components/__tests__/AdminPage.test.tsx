@@ -95,10 +95,12 @@ describe('AdminPage', () => {
     await user.click(screen.getByRole('button', { name: 'Tags' }));
 
     await screen.findByText('Edit Official Watchlist Tags');
+    expect(screen.getByText('How this list will be filed')).toBeInTheDocument();
     await user.click(await screen.findByRole('button', { name: '+ Fantasy' }));
 
-    const parentSelect = screen.getByRole('combobox', { name: /\+ Parent Sci-Fi/ });
+    const parentSelect = screen.getByRole('combobox', { name: /\+ Under Sci-Fi/ });
     await user.selectOptions(parentSelect, 'fantasy');
+    expect(screen.getByRole('button', { name: 'Unlink Fantasy from Sci-Fi' })).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: 'Save tags' }));
 

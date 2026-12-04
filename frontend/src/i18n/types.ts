@@ -118,6 +118,8 @@ export type TranslationKey =
   | 'library.curatedTagsHint'
   | 'library.tagParentsLabel'
   | 'library.addParentTag'
+  | 'library.tagTreePreviewHint'
+  | 'library.tagThisList'
   | 'library.tagLimitHint'
   | 'library.saveTags'
   | 'library.readOnlyBadge'
