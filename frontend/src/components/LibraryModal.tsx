@@ -519,125 +519,128 @@ export function LibraryModal({
             )}
           </div>
 
-          <div className="flex flex-wrap shrink-0 items-center gap-1.5">
-            {canPin && (
-              <button
-                type="button"
-                onClick={() => void onPinWatchlist(list.id, isPinned)}
-                title={isPinned ? t('library.unpinAction') : t('library.pinAction')}
-                aria-label={isPinned ? t('library.unpinAction') : t('library.pinAction')}
-                aria-pressed={isPinned}
-                className={`inline-flex items-center gap-1.5 rounded border px-2.5 py-1.5 text-xs font-semibold transition ${
-                  isPinned
-                    ? 'border-[#FF2A85] bg-[#FF1E8A]/25 text-[#FF5CA8]'
-                    : 'border-pink-500/35 text-pink-200/85 hover:border-[#FF5CA8] hover:text-white'
-                }`}
-              >
-                <Pin className="h-3.5 w-3.5" aria-hidden="true" />
-                <span className="hidden sm:inline">{isPinned ? t('library.unpinAction') : t('library.pinAction')}</span>
-              </button>
-            )}
+          {canEdit && (
             <button
               type="button"
-              onClick={() => void onCloneWatchlist(list.id)}
-              title={t('library.cloneAction')}
-              aria-label={t('library.cloneAction')}
-              className="inline-flex items-center gap-1.5 rounded border border-pink-500/35 px-2.5 py-1.5 text-xs font-semibold text-pink-200/85 transition hover:border-[#FF5CA8] hover:text-white"
+              onClick={() => void onDeleteWatchlist(list.id, list.name)}
+              title={t('library.deleteAction')}
+              aria-label={t('library.deleteAction')}
+              className="ml-auto inline-flex shrink-0 items-center gap-1.5 rounded border border-[#FF2E54]/45 px-2.5 py-1.5 text-xs font-semibold text-[#FF2E54] transition hover:bg-[#FF2E54] hover:text-white"
             >
-              <Copy className="h-3.5 w-3.5" aria-hidden="true" />
-              <span className="hidden sm:inline">{t('library.cloneAction')}</span>
+              <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+              <span className="hidden sm:inline">{t('library.deleteAction')}</span>
             </button>
-            {canEdit && (
-              <>
-                {onUpdateWatchlistCsv && (
-                  <button
-                    type="button"
-                    onClick={() => triggerUpdateCsv(list.id)}
-                    title="Update watchlist from CSV"
-                    aria-label={`Update ${list.name} from CSV`}
-                    className="inline-flex items-center gap-1.5 rounded border border-pink-500/35 px-2.5 py-1.5 text-xs font-semibold text-pink-200/85 transition hover:border-[#FF5CA8] hover:text-white"
-                  >
-                    <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
-                    <span className="hidden sm:inline">CSV</span>
-                  </button>
-                )}
-                <button
-                  type="button"
-                  onClick={() => startRename(list)}
-                  title={t('library.renameAction')}
-                  aria-label={t('library.renameAction')}
-                  className="inline-flex items-center gap-1.5 rounded border border-pink-500/35 px-2.5 py-1.5 text-xs font-semibold text-pink-200/85 transition hover:border-[#FF5CA8] hover:text-white"
-                >
-                  <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
-                  <span className="hidden sm:inline">{t('library.renameAction')}</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => startTagging(list)}
-                  title={t('library.tagsAction')}
-                  aria-label={t('library.tagsAction')}
-                  className="inline-flex items-center gap-1.5 rounded border border-pink-500/35 px-2.5 py-1.5 text-xs font-semibold text-pink-200/85 transition hover:border-[#FF5CA8] hover:text-white"
-                >
-                  <Tag className="h-3.5 w-3.5" aria-hidden="true" />
-                  <span className="hidden sm:inline">{t('library.tagsAction')}</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => void onDeleteWatchlist(list.id, list.name)}
-                  title={t('library.deleteAction')}
-                  aria-label={t('library.deleteAction')}
-                  className="inline-flex items-center gap-1.5 rounded border border-[#FF2E54]/45 px-2.5 py-1.5 text-xs font-semibold text-[#FF2E54] transition hover:bg-[#FF2E54] hover:text-white"
-                >
-                  <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-                  <span className="hidden sm:inline">{t('library.deleteAction')}</span>
-                </button>
-              </>
-            )}
-          </div>
+          )}
         </div>
 
-        {canEdit && onChangeVisibility && !isTagging && (
-          <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
-            <div className="flex items-center gap-1.5">
-              {(['PRIVATE', 'SHARED', 'PUBLIC'] as const).map((vis) => {
-                const active = list.visibility === vis;
-                return (
-                  <button
-                    key={vis}
-                    type="button"
-                    aria-pressed={active}
-                    onClick={() => void onChangeVisibility(list.id, vis)}
-                    className={`inline-flex items-center gap-1.5 rounded px-2.5 py-1 font-bold transition ${
-                      active ? 'bg-[#FF2A85] text-white' : 'bg-[#090118]/70 text-pink-200/75 hover:text-white'
-                    }`}
-                  >
-                    {vis === 'PRIVATE' && <Lock className="h-3.5 w-3.5" aria-hidden="true" />}
-                    {vis === 'SHARED' && <Link2 className="h-3.5 w-3.5" aria-hidden="true" />}
-                    {vis === 'PUBLIC' && <Globe className="h-3.5 w-3.5" aria-hidden="true" />}
-                    <span>
-                      {vis === 'PRIVATE'
-                        ? t('watchlist.visPrivate')
-                        : vis === 'SHARED'
-                          ? t('watchlist.visShared')
-                          : t('watchlist.visPublic')}
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
-            {list.shareCode && (
+        <div className="mt-2.5 flex flex-wrap items-center gap-1.5 text-xs">
+          {canPin && (
+            <button
+              type="button"
+              onClick={() => void onPinWatchlist(list.id, isPinned)}
+              title={isPinned ? t('library.unpinAction') : t('library.pinAction')}
+              aria-label={isPinned ? t('library.unpinAction') : t('library.pinAction')}
+              aria-pressed={isPinned}
+              className={`inline-flex items-center gap-1.5 rounded border px-2.5 py-1.5 text-xs font-semibold transition ${
+                isPinned
+                  ? 'border-[#FF2A85] bg-[#FF1E8A]/25 text-[#FF5CA8]'
+                  : 'border-pink-500/35 text-pink-200/85 hover:border-[#FF5CA8] hover:text-white'
+              }`}
+            >
+              <Pin className="h-3.5 w-3.5" aria-hidden="true" />
+              <span className="hidden sm:inline">{isPinned ? t('library.unpinAction') : t('library.pinAction')}</span>
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={() => void onCloneWatchlist(list.id)}
+            title={t('library.cloneAction')}
+            aria-label={t('library.cloneAction')}
+            className="inline-flex items-center gap-1.5 rounded border border-pink-500/35 px-2.5 py-1.5 text-xs font-semibold text-pink-200/85 transition hover:border-[#FF5CA8] hover:text-white"
+          >
+            <Copy className="h-3.5 w-3.5" aria-hidden="true" />
+            <span className="hidden sm:inline">{t('library.cloneAction')}</span>
+          </button>
+          {canEdit && (
+            <>
+              {onUpdateWatchlistCsv && (
+                <button
+                  type="button"
+                  onClick={() => triggerUpdateCsv(list.id)}
+                  title="Update watchlist from CSV"
+                  aria-label={`Update ${list.name} from CSV`}
+                  className="inline-flex items-center gap-1.5 rounded border border-pink-500/35 px-2.5 py-1.5 text-xs font-semibold text-pink-200/85 transition hover:border-[#FF5CA8] hover:text-white"
+                >
+                  <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span className="hidden sm:inline">CSV</span>
+                </button>
+              )}
               <button
                 type="button"
-                onClick={() => void copyShareCode(list.id, list.shareCode ?? '')}
-                title="Copy share code"
-                className="inline-flex items-center gap-1.5 rounded border border-[#FF5CA8]/45 bg-[#FF1E8A]/15 px-2.5 py-1 font-mono text-xs font-bold text-[#FF8DC7] hover:bg-[#FF1E8A]/25"
+                onClick={() => startRename(list)}
+                title={t('library.renameAction')}
+                aria-label={t('library.renameAction')}
+                className="inline-flex items-center gap-1.5 rounded border border-pink-500/35 px-2.5 py-1.5 text-xs font-semibold text-pink-200/85 transition hover:border-[#FF5CA8] hover:text-white"
               >
-                <Copy className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>{copiedId === list.id ? t('watchlist.copied') : list.shareCode}</span>
+                <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
+                <span className="hidden sm:inline">{t('library.renameAction')}</span>
               </button>
-            )}
-          </div>
-        )}
+              <button
+                type="button"
+                onClick={() => startTagging(list)}
+                title={t('library.tagsAction')}
+                aria-label={t('library.tagsAction')}
+                className="inline-flex items-center gap-1.5 rounded border border-pink-500/35 px-2.5 py-1.5 text-xs font-semibold text-pink-200/85 transition hover:border-[#FF5CA8] hover:text-white"
+              >
+                <Tag className="h-3.5 w-3.5" aria-hidden="true" />
+                <span className="hidden sm:inline">{t('library.tagsAction')}</span>
+              </button>
+            </>
+          )}
+
+          {canEdit && onChangeVisibility && !isTagging && (
+            <>
+              <div className="flex items-center gap-1.5">
+                {(['PRIVATE', 'SHARED', 'PUBLIC'] as const).map((vis) => {
+                  const active = list.visibility === vis;
+                  return (
+                    <button
+                      key={vis}
+                      type="button"
+                      aria-pressed={active}
+                      onClick={() => void onChangeVisibility(list.id, vis)}
+                      className={`inline-flex items-center gap-1.5 rounded px-2.5 py-1.5 font-bold transition ${
+                        active ? 'bg-[#FF2A85] text-white' : 'bg-[#090118]/70 text-pink-200/75 hover:text-white'
+                      }`}
+                    >
+                      {vis === 'PRIVATE' && <Lock className="h-3.5 w-3.5" aria-hidden="true" />}
+                      {vis === 'SHARED' && <Link2 className="h-3.5 w-3.5" aria-hidden="true" />}
+                      {vis === 'PUBLIC' && <Globe className="h-3.5 w-3.5" aria-hidden="true" />}
+                      <span>
+                        {vis === 'PRIVATE'
+                          ? t('watchlist.visPrivate')
+                          : vis === 'SHARED'
+                            ? t('watchlist.visShared')
+                            : t('watchlist.visPublic')}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+              {list.shareCode && (
+                <button
+                  type="button"
+                  onClick={() => void copyShareCode(list.id, list.shareCode ?? '')}
+                  title="Copy share code"
+                  className="inline-flex items-center gap-1.5 rounded border border-[#FF5CA8]/45 bg-[#FF1E8A]/15 px-2.5 py-1.5 font-mono text-xs font-bold text-[#FF8DC7] hover:bg-[#FF1E8A]/25"
+                >
+                  <Copy className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>{copiedId === list.id ? t('watchlist.copied') : list.shareCode}</span>
+                </button>
+              )}
+            </>
+          )}
+        </div>
 
         {(list.tags?.length ?? 0) > 0 && !isTagging && (
           <div className="mt-1.5 flex flex-wrap gap-1">
