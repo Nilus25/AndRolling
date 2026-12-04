@@ -17,7 +17,8 @@ public sealed interface QueryExpression
                 QueryExpression.NumericComparison,
                 QueryExpression.TextMatch,
                 QueryExpression.SeenMatch,
-                QueryExpression.StartedMatch {
+                QueryExpression.StartedMatch,
+                QueryExpression.RatedMatch {
 
     boolean evaluate(MediaItem item, boolean seen);
 
@@ -27,6 +28,16 @@ public sealed interface QueryExpression
 
     default boolean evaluate(MediaItem item, boolean seen, boolean inProgress, ScoreSourcePreference preference) {
         return evaluate(item, seen, preference);
+    }
+
+    default boolean evaluate(
+            MediaItem item,
+            boolean seen,
+            boolean inProgress,
+            boolean rated,
+            ScoreSourcePreference preference
+    ) {
+        return evaluate(item, seen, inProgress, preference);
     }
 
     int cost();
@@ -60,6 +71,9 @@ public sealed interface QueryExpression
         if (operand instanceof StartedMatch startedMatch) {
             return new StartedMatch(!startedMatch.expectedStarted());
         }
+        if (operand instanceof RatedMatch ratedMatch) {
+            return new RatedMatch(!ratedMatch.expectedRated());
+        }
         return new Not(operand);
     }
 
@@ -83,6 +97,18 @@ public sealed interface QueryExpression
         public boolean evaluate(MediaItem item, boolean seen, boolean inProgress, ScoreSourcePreference preference) {
             return left.evaluate(item, seen, inProgress, preference)
                     && right.evaluate(item, seen, inProgress, preference);
+        }
+
+        @Override
+        public boolean evaluate(
+                MediaItem item,
+                boolean seen,
+                boolean inProgress,
+                boolean rated,
+                ScoreSourcePreference preference
+        ) {
+            return left.evaluate(item, seen, inProgress, rated, preference)
+                    && right.evaluate(item, seen, inProgress, rated, preference);
         }
 
         @Override
@@ -114,6 +140,18 @@ public sealed interface QueryExpression
         }
 
         @Override
+        public boolean evaluate(
+                MediaItem item,
+                boolean seen,
+                boolean inProgress,
+                boolean rated,
+                ScoreSourcePreference preference
+        ) {
+            return left.evaluate(item, seen, inProgress, rated, preference)
+                    || right.evaluate(item, seen, inProgress, rated, preference);
+        }
+
+        @Override
         public int cost() {
             return left.cost() + right.cost();
         }
@@ -137,6 +175,17 @@ public sealed interface QueryExpression
         @Override
         public boolean evaluate(MediaItem item, boolean seen, boolean inProgress, ScoreSourcePreference preference) {
             return !operand.evaluate(item, seen, inProgress, preference);
+        }
+
+        @Override
+        public boolean evaluate(
+                MediaItem item,
+                boolean seen,
+                boolean inProgress,
+                boolean rated,
+                ScoreSourcePreference preference
+        ) {
+            return !operand.evaluate(item, seen, inProgress, rated, preference);
         }
 
         @Override
@@ -259,6 +308,29 @@ public sealed interface QueryExpression
         @Override
         public boolean evaluate(MediaItem item, boolean seen, boolean inProgress, ScoreSourcePreference preference) {
             return inProgress == expectedStarted;
+        }
+
+        @Override
+        public int cost() {
+            return 1;
+        }
+    }
+
+    record RatedMatch(boolean expectedRated) implements QueryExpression {
+        @Override
+        public boolean evaluate(MediaItem item, boolean seen) {
+            return !expectedRated;
+        }
+
+        @Override
+        public boolean evaluate(
+                MediaItem item,
+                boolean seen,
+                boolean inProgress,
+                boolean rated,
+                ScoreSourcePreference preference
+        ) {
+            return rated == expectedRated;
         }
 
         @Override

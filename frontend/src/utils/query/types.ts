@@ -10,6 +10,7 @@ export type ChipKind =
   | 'text'
   | 'seen'
   | 'started'
+  | 'rated'
   | 'unknown';
 
 export interface QueryChip {

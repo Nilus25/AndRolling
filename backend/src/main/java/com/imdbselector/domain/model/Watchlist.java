@@ -178,18 +178,31 @@ public final class Watchlist {
             Set<MediaId> inProgressIds,
             ScoreSourcePreference preference
     ) {
+        return filterItems(items, criteria, seenIds, inProgressIds, Set.of(), preference);
+    }
+
+    public static List<MediaItem> filterItems(
+            List<MediaItem> items,
+            FilterCriteria criteria,
+            Set<MediaId> seenIds,
+            Set<MediaId> inProgressIds,
+            Set<MediaId> ratedIds,
+            ScoreSourcePreference preference
+    ) {
         if (items == null || items.isEmpty()) {
             return List.of();
         }
         FilterCriteria effective = criteria == null ? FilterCriteria.unfiltered() : criteria;
         Set<MediaId> effectiveSeen = seenIds == null ? Set.of() : seenIds;
         Set<MediaId> effectiveInProgress = inProgressIds == null ? Set.of() : inProgressIds;
+        Set<MediaId> effectiveRated = ratedIds == null ? Set.of() : ratedIds;
         ScoreSourcePreference effectivePreference = preference == null ? ScoreSourcePreference.OMDB : preference;
         return items.stream()
                 .filter(item -> item.matches(
                         effective,
                         effectiveSeen.contains(item.id()),
                         effectiveInProgress.contains(item.id()),
+                        effectiveRated.contains(item.id()),
                         effectivePreference))
                 .toList();
     }

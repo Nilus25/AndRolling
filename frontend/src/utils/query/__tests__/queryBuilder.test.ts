@@ -56,6 +56,20 @@ describe('query builder & compiler parity', () => {
     expect(validateQuerySyntax('started = maybe', METADATA).valid).toBe(false);
   });
 
+  it('supports rated and NOT rated boolean comparators', () => {
+    const valid = parseQueryChips('rated AND NOT rated AND rated != false', METADATA);
+    expect(valid.map((c) => [c.kind, c.raw])).toEqual([
+      ['rated', 'rated'],
+      ['operator', 'AND'],
+      ['not', 'NOT'],
+      ['rated', 'rated'],
+      ['operator', 'AND'],
+      ['rated', 'rated != false'],
+    ]);
+    expect(validateQuerySyntax('rated AND NOT rated', METADATA).valid).toBe(true);
+    expect(validateQuerySyntax('rated = maybe', METADATA).valid).toBe(false);
+  });
+
   it('cleans dangling NOT and empty parentheses cleanly after chip removal', () => {
     const chips = parseQueryChips('(Action) AND NOT Comedy', METADATA);
     const withoutActionAndComedy = chips.filter(

@@ -66,7 +66,7 @@ export function chipsToPlainEnglishPreview(chips: QueryChip[]): string {
       }
     } else if (chip.kind === 'seen') {
       parts.push(chip.raw === 'unseen' ? 'unseen' : chip.raw);
-    } else if (chip.kind === 'started') {
+    } else if (chip.kind === 'started' || chip.kind === 'rated') {
       parts.push(chip.raw);
     } else {
       parts.push(unquote(chip.raw));

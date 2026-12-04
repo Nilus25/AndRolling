@@ -97,7 +97,7 @@ public final class GetWatchlistItemsUseCase {
         FilterCriteria effectiveCriteria = actorId == null && criteria != null ? criteria.forGuest() : criteria;
 
         List<MediaItem> filtered = Watchlist.filterItems(
-                items, effectiveCriteria, seenIds, inProgressIds, scoreSourcePreference);
+                items, effectiveCriteria, seenIds, inProgressIds, userRatings.keySet(), scoreSourcePreference);
 
         List<WatchlistItemView> views = filtered.stream()
                 .filter(item -> effectiveCriteria == null || !effectiveCriteria.excludeSeen() || !seenIds.contains(item.id()))

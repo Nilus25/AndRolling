@@ -133,6 +133,9 @@ public final class QueryParser {
         if (lower.equals("started")) {
             return new QueryExpression.StartedMatch(parseBooleanFlag());
         }
+        if (lower.equals("rated")) {
+            return new QueryExpression.RatedMatch(parseBooleanFlag());
+        }
         int startPos = token.position();
         return resolveBareTerm(parseUnquotedPhrase(), startPos);
     }

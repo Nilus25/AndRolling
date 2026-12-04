@@ -1,6 +1,8 @@
 package com.imdbselector.domain;
 
 import com.imdbselector.domain.model.MediaItem;
+import com.imdbselector.domain.query.QueryExpression;
+import com.imdbselector.domain.query.QueryParser;
 import com.imdbselector.domain.valueobject.ImdbId;
 import com.imdbselector.domain.valueobject.MediaId;
 import com.imdbselector.domain.valueobject.MediaType;
@@ -110,5 +112,12 @@ class ReviewDomainTest {
         assertEquals(SortBy.MY_RATING, SortBy.fromString("my_rating"));
         assertEquals(SortBy.WATCHED_AT, SortBy.fromString("watched_at"));
         assertEquals(SortBy.APP_RATING, SortBy.fromString("app_rating"));
+
+        QueryExpression ratedExpr = QueryParser.parse("rated");
+        QueryExpression notRatedExpr = QueryParser.parse("NOT rated");
+        assertEquals(true, ratedExpr.evaluate(withApp, true, false, true, ScoreSourcePreference.ANDROLLING));
+        assertEquals(false, ratedExpr.evaluate(withApp, true, false, false, ScoreSourcePreference.ANDROLLING));
+        assertEquals(true, notRatedExpr.evaluate(withApp, true, false, false, ScoreSourcePreference.ANDROLLING));
+        assertEquals(false, notRatedExpr.evaluate(withApp, true, false, true, ScoreSourcePreference.ANDROLLING));
     }
 }

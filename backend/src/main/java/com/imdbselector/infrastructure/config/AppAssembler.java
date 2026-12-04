@@ -287,6 +287,7 @@ public final class AppAssembler implements AutoCloseable {
                         subscriptionRepo,
                         mediaRepo,
                         userRepo,
+                        reviewRepo,
                         txManager,
                         roulette,
                         clock,
