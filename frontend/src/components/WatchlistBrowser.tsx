@@ -22,6 +22,8 @@ import { useDragScroll } from '../hooks/useDragScroll';
 import { WatchlistRow } from './WatchlistRow';
 
 interface WatchlistBrowserProps {
+  listTitle?: string;
+  listOwner?: string;
   items: WatchlistItemResponse[];
   totalItems: number;
   hasMore: boolean;
@@ -57,6 +59,8 @@ const SORT_OPTIONS: { value: SortBy; labelKey: TranslationKey; defaultDir: SortD
 ];
 
 export function WatchlistBrowser({
+  listTitle,
+  listOwner,
   items,
   totalItems,
   hasMore,
@@ -163,15 +167,26 @@ export function WatchlistBrowser({
   return (
     <section className="neo-panel-orange p-4 space-y-3">
       <div className="flex items-center justify-between gap-2 border-b-2 border-[#FF7A00]/40 pb-2.5">
-        <div className="flex items-center gap-2 font-display text-sm font-bold text-[#FF9E44]">
-          <ListVideo className="h-4 w-4 shrink-0" aria-hidden="true" />
-          <span>{t('browser.title')}</span>
-          <span
-            title={`Loaded ${items.length} of ${totalItems}`}
-            className="rounded bg-[#FF7A00] px-2 py-0.5 text-xs font-extrabold text-[#090118]"
-          >
-            {totalItems}
-          </span>
+        <div className="flex min-w-0 items-center gap-2">
+          <ListVideo className="h-4 w-4 shrink-0 text-[#FF9E44]" aria-hidden="true" />
+          <div className="min-w-0">
+            <div className="flex items-center gap-2 font-display text-sm font-bold text-[#FF9E44]">
+              <span className="truncate" title={listTitle ?? t('browser.title')}>
+                {listTitle ?? t('browser.title')}
+              </span>
+              <span
+                title={`Loaded ${items.length} of ${totalItems}`}
+                className="shrink-0 rounded bg-[#FF7A00] px-2 py-0.5 text-xs font-extrabold text-[#090118]"
+              >
+                {totalItems}
+              </span>
+            </div>
+            {listOwner && (
+              <p className="truncate text-[11px] font-medium text-orange-200/75">
+                {t('browser.byOwner', { owner: listOwner })}
+              </p>
+            )}
+          </div>
         </div>
 
         <div className="flex items-center gap-1.5">

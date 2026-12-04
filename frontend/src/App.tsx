@@ -436,6 +436,27 @@ export function App() {
     });
   }, [isGuest, watchlistsState.publicWatchlists, watchlistsState.selectedWatchlistId, watchlistsState.watchlists]);
 
+  const activeWatchlist = watchlistsState.selectedWatchlistId
+    ? (watchlistsState.watchlists.find((w) => w.id === watchlistsState.selectedWatchlistId) ??
+      watchlistsState.publicWatchlists.find((w) => w.id === watchlistsState.selectedWatchlistId) ??
+      null)
+    : null;
+  const activeVirtualList =
+    !activeWatchlist && watchlistsState.selectedWatchlistId
+      ? (watchlistsState.virtualLists.find((v) => v.id === watchlistsState.selectedWatchlistId) ??
+        null)
+      : null;
+  const activeWatchlistTitle = activeWatchlist
+    ? activeWatchlist.name
+    : activeVirtualList
+      ? activeVirtualList.kind === 'SEEN'
+        ? t('watchlist.virtualSeen')
+        : activeVirtualList.kind === 'IN_PROGRESS'
+          ? t('watchlist.virtualInProgress')
+          : t('watchlist.virtualReviewed')
+      : undefined;
+  const activeWatchlistOwner = activeWatchlist?.ownerName || undefined;
+
   const handleSwipeLeft = useCallback(() => {
     setMobileTab((current) => {
       const idx = MOBILE_TAB_ORDER.indexOf(current);
@@ -651,6 +672,8 @@ export function App() {
 
             {watchlistsState.selectedWatchlistId && (
               <WatchlistBrowser
+                listTitle={activeWatchlistTitle}
+                listOwner={activeWatchlistOwner}
                 items={itemsState.items}
                 totalItems={itemsState.totalItems}
                 hasMore={itemsState.hasMore}
