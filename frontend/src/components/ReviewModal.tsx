@@ -148,7 +148,6 @@ export function ReviewModal({ item, apiClient, onClose, onUpdated }: ReviewModal
   const previewStars = previewRating === null ? '0.00' : (previewRating / 2).toFixed(2);
   const appRating = data ? data.appRating : (item.appRating ?? null);
   const appRatingCount = data ? data.appRatingCount : (item.appRatingCount ?? 0);
-  const userRating = data ? data.userRating : (item.userRating ?? null);
   const reviews = data?.reviews ?? [];
 
   const syncAfterMutation = async () => {
@@ -228,19 +227,6 @@ export function ReviewModal({ item, apiClient, onClose, onUpdated }: ReviewModal
       await syncAfterMutation();
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'Failed to delete review');
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  const handleClearRating = async () => {
-    setSaving(true);
-    setError(null);
-    try {
-      await apiClient.deleteUserRating(item.id);
-      await syncAfterMutation();
-    } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : 'Failed to clear rating');
     } finally {
       setSaving(false);
     }
@@ -343,17 +329,6 @@ export function ReviewModal({ item, apiClient, onClose, onUpdated }: ReviewModal
                     className="w-full rounded-xl border border-[#9B6BFF]/45 bg-[#090118] px-3 py-2 text-sm text-white focus:border-[#9B6BFF] focus:outline-none"
                   />
                 </div>
-                {userRating !== null && (
-                  <button
-                    type="button"
-                    disabled={saving}
-                    onClick={handleClearRating}
-                    className="mt-2 inline-flex items-center gap-1 rounded-full border border-[#FF2E54]/45 bg-[#090118] px-2.5 py-1 text-[11px] font-bold text-[#FF8CA0] transition hover:border-[#FF2E54] hover:bg-[#FF2E54]/15 disabled:opacity-50"
-                  >
-                    <Trash2 className="h-3 w-3" aria-hidden="true" />
-                    <span>{t('review.clearRating')} ({userRating.toFixed(1)})</span>
-                  </button>
-                )}
               </div>
             </div>
 
