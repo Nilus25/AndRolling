@@ -792,7 +792,7 @@ export function AdminPage({
                   curatedTags.map((tag) => (
                     <span
                       key={tag.slug}
-                      className="inline-flex items-center gap-1 rounded border border-[#FF1E8A]/40 bg-[#090118] px-2 py-1 text-xs text-[#FF8DC7]"
+                      className="inline-flex items-center gap-1 rounded border border-[#FF1E8A]/40 bg-[#090118] px-2 py-1 text-xs lowercase text-[#FF8DC7]"
                     >
                       {tag.label}
                       <button

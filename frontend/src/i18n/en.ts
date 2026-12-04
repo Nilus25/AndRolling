@@ -89,7 +89,7 @@ export const EN_TRANSLATIONS: Record<TranslationKey, string> = {
   'library.sourceSubscribed': 'Subscribed',
   'library.sourceOfficial': 'Official',
   'library.sourceVirtual': 'Virtual',
-  'library.untagged': 'General',
+  'library.untagged': 'general',
   'library.emptySection': 'No watchlists in this section yet.',
   'library.searchPlaceholder': 'Search by list name, owner or tag...',
   'library.searchMinChars': 'Type at least 2 characters to search.',

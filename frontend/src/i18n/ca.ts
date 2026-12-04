@@ -89,7 +89,7 @@ export const CA_TRANSLATIONS: Record<TranslationKey, string> = {
   'library.sourceSubscribed': 'Subscrites',
   'library.sourceOfficial': 'Oficials',
   'library.sourceVirtual': 'Virtuals',
-  'library.untagged': 'General',
+  'library.untagged': 'general',
   'library.emptySection': 'Encara no hi ha llistes en aquesta secció.',
   'library.searchPlaceholder': 'Cerca per nom, autor o etiqueta...',
   'library.searchMinChars': 'Escriu almenys 2 caràcters per cercar.',

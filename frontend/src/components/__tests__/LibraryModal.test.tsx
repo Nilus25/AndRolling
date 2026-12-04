@@ -247,7 +247,10 @@ describe('LibraryModal', () => {
       </I18nProvider>,
     );
 
-    expect(screen.getByRole('treeitem', { name: /^General/i })).toBeInTheDocument();
+    const generalItem = screen.getByRole('treeitem', { name: /^general/i });
+    const fantasyItem = screen.getByRole('treeitem', { name: /^Fantasy/i });
+    expect(generalItem).toBeInTheDocument();
+    expect(generalItem.compareDocumentPosition(fantasyItem) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(screen.queryByText('Untagged')).not.toBeInTheDocument();
     expect(screen.getByRole('treeitem', { name: /^Fantasy/i })).toBeInTheDocument();
     expect(screen.getByRole('treeitem', { name: /^Sci-Fi/i })).toBeInTheDocument();
@@ -255,7 +258,7 @@ describe('LibraryModal', () => {
     expect(screen.getAllByText('Speculative')).toHaveLength(2);
 
     const tagButtons = screen.getAllByLabelText('Tags');
-    fireEvent.click(tagButtons[tagButtons.length - 1]);
+    fireEvent.click(tagButtons[0]);
     await waitFor(() => {
       expect(screen.getByText('Featured tags')).toBeInTheDocument();
     });
