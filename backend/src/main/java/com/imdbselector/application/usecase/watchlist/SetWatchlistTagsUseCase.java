@@ -81,7 +81,7 @@ public final class SetWatchlistTagsUseCase {
     }
 
     public List<Tag> searchAvailableTags(String query, int limit) {
-        int boundedLimit = Math.max(1, Math.min(limit, 30));
+        int boundedLimit = Math.max(1, Math.min(limit, 200));
         String normalized = query == null ? "" : query.trim();
         if (normalized.length() > 64) {
             throw new IllegalArgumentException("Tag search query must be at most 64 characters");
