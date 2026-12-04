@@ -10,6 +10,7 @@ import {
   sanitizeExternalUrl,
 } from '../utils/formatters';
 import { FilmstripReel } from './FilmstripReel';
+import { resolveScoreTooltipKey } from './TitleMetaPreview';
 
 function FilmReelIcon({ className, spinning = false }: { className?: string; spinning?: boolean }) {
   return (
@@ -206,7 +207,10 @@ export function PickCard({
               </div>
 
               {picked.rating !== null && (
-                <div className="flex shrink-0 items-center gap-1 rounded border-2 border-[#FFE600] bg-[#FFE600] px-3 py-1 text-sm font-extrabold text-[#090118] shadow-[3px_3px_0px_rgba(255,230,0,0.35)]">
+                <div
+                  title={t(resolveScoreTooltipKey(picked))}
+                  className="flex shrink-0 items-center gap-1 rounded border-2 border-[#FFE600] bg-[#FFE600] px-3 py-1 text-sm font-extrabold text-[#090118] shadow-[3px_3px_0px_rgba(255,230,0,0.35)]"
+                >
                   <Star className="h-4 w-4 fill-[#090118]" aria-hidden="true" />
                   <span>
                     {(picked.appRatingCount ?? 0) > 0 &&
