@@ -596,9 +596,10 @@ export function LibraryModal({
               </button>
             </>
           )}
+        </div>
 
-          {canEdit && onChangeVisibility && !isTagging && (
-            <>
+        {canEdit && onChangeVisibility && !isTagging && (
+          <div className="mt-2 flex flex-wrap items-center gap-1.5 text-xs">
               <div className="flex items-center gap-1.5">
                 {(['PRIVATE', 'SHARED', 'PUBLIC'] as const).map((vis) => {
                   const active = list.visibility === vis;
@@ -637,9 +638,8 @@ export function LibraryModal({
                   <span>{copiedId === list.id ? t('watchlist.copied') : list.shareCode}</span>
                 </button>
               )}
-            </>
-          )}
-        </div>
+          </div>
+        )}
 
         {(list.tags?.length ?? 0) > 0 && !isTagging && (
           <div className="mt-1.5 flex flex-wrap gap-1">
