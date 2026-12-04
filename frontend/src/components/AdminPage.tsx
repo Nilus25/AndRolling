@@ -1,14 +1,20 @@
 import { Suspense, lazy, useCallback, useEffect, useState, type FormEvent } from 'react';
+import { Tag, X } from 'lucide-react';
 import { api, type ApiClient } from '../api/client';
+import { useDebouncedValue } from '../hooks/useDebouncedValue';
 import { useI18n } from '../i18n/I18nContext';
 import type {
   AdminOverviewResponse,
   AdminUserResponse,
   UserDetailsResponse,
   WatchlistResponse,
+  WatchlistTagLinkResponse,
+  WatchlistTagResponse,
   WatchlistUpdatePreviewResponse,
 } from '../types/api';
 import { getErrorMessage } from '../utils/errors';
+import { Modal } from './ui/Modal';
+import { WatchlistTagEditor } from './WatchlistTagEditor';
 
 const AdminTelemetryPanel = lazy(() =>
   import('./AdminTelemetryPanel').then((m) => ({ default: m.AdminTelemetryPanel })),
@@ -38,6 +44,7 @@ export function AdminPage({
   const [overview, setOverview] = useState<AdminOverviewResponse | null>(null);
   const [users, setUsers] = useState<AdminUserResponse[]>([]);
   const [officials, setOfficials] = useState<WatchlistResponse[]>([]);
+  const [curatedTags, setCuratedTags] = useState<WatchlistTagResponse[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -48,6 +55,12 @@ export function AdminPage({
 
   const [renamingId, setRenamingId] = useState<string | null>(null);
   const [renameValue, setRenameValue] = useState('');
+  const [taggingOfficial, setTaggingOfficial] = useState<WatchlistResponse | null>(null);
+
+  const [newCuratedLabel, setNewCuratedLabel] = useState('');
+  const [promoteQuery, setPromoteQuery] = useState('');
+  const [promoteSuggestions, setPromoteSuggestions] = useState<WatchlistTagResponse[]>([]);
+  const debouncedPromoteQuery = useDebouncedValue(promoteQuery, 200);
 
   const [updatingWatchlistId, setUpdatingWatchlistId] = useState<string | null>(null);
   const [updateFile, setUpdateFile] = useState<File | null>(null);
@@ -63,14 +76,16 @@ export function AdminPage({
     setLoading(true);
     setError(null);
     try {
-      const [ov, us, off] = await Promise.all([
+      const [ov, us, off, curated] = await Promise.all([
         apiClient.getAdminOverview(),
         apiClient.listAdminUsers(),
         apiClient.listOfficialWatchlistsAdmin(),
+        apiClient.listAdminCuratedTags(),
       ]);
       setOverview(ov);
       setUsers(us);
       setOfficials(off);
+      setCuratedTags(curated);
     } catch (err: unknown) {
       setError(getErrorMessage(err));
     } finally {
@@ -90,6 +105,97 @@ export function AdminPage({
   useEffect(() => {
     void loadAll();
   }, [loadAll]);
+
+  useEffect(() => {
+    if (!isAdmin || !debouncedPromoteQuery.trim()) {
+      setPromoteSuggestions([]);
+      return;
+    }
+    const controller = new AbortController();
+    apiClient
+      .searchWatchlistTags(debouncedPromoteQuery, 10, controller.signal)
+      .then((res) => {
+        if (!controller.signal.aborted) {
+          setPromoteSuggestions(res.filter((tag) => !tag.curated));
+        }
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) {
+          setPromoteSuggestions([]);
+        }
+      });
+    return () => controller.abort();
+  }, [apiClient, debouncedPromoteQuery, isAdmin]);
+
+  const handleSaveOfficialTags = async (
+    watchlist: WatchlistResponse,
+    nextTags: WatchlistTagResponse[],
+    nextLinks: WatchlistTagLinkResponse[],
+  ) => {
+    setBusy(true);
+    setError(null);
+    setNotice(null);
+    try {
+      const updated = await apiClient.setAdminOfficialWatchlistTags(
+        watchlist.id,
+        nextTags.map((tag) => tag.slug),
+        nextLinks,
+      );
+      setOfficials((prev) => prev.map((item) => (item.id === updated.id ? updated : item)));
+      setTaggingOfficial(null);
+      setNotice(`Updated tags for "${updated.name}".`);
+    } catch (err: unknown) {
+      setError(getErrorMessage(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleAddCuratedTag = async (e: FormEvent) => {
+    e.preventDefault();
+    const trimmed = newCuratedLabel.trim();
+    if (!trimmed) return;
+    setBusy(true);
+    setError(null);
+    setNotice(null);
+    try {
+      const created = await apiClient.addAdminCuratedTag(trimmed);
+      setNewCuratedLabel('');
+      setCuratedTags((prev) => {
+        const filtered = prev.filter((item) => item.slug !== created.slug);
+        return [...filtered, created].sort((a, b) => a.label.localeCompare(b.label));
+      });
+      setNotice(`Added curated tag "${created.label}".`);
+    } catch (err: unknown) {
+      setError(getErrorMessage(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleSetTagCurated = async (tag: WatchlistTagResponse, curated: boolean) => {
+    setBusy(true);
+    setError(null);
+    setNotice(null);
+    try {
+      const updated = await apiClient.setAdminTagCurated(tag.slug, curated);
+      if (curated) {
+        setCuratedTags((prev) => {
+          const filtered = prev.filter((item) => item.slug !== updated.slug);
+          return [...filtered, updated].sort((a, b) => a.label.localeCompare(b.label));
+        });
+        setPromoteSuggestions((prev) => prev.filter((item) => item.slug !== updated.slug));
+        setNotice(`Promoted "${updated.label}" to curated tags.`);
+      } else {
+        setCuratedTags((prev) => prev.filter((item) => item.slug !== updated.slug));
+        setNotice(`Removed "${updated.label}" from curated tags.`);
+      }
+    } catch (err: unknown) {
+      setError(getErrorMessage(err));
+    } finally {
+      setBusy(false);
+    }
+  };
 
   const handleCreateOfficial = async (e: FormEvent) => {
     e.preventDefault();
@@ -463,6 +569,7 @@ export function AdminPage({
                   <thead className="border-b border-slate-700 text-slate-400">
                     <tr>
                       <th className="py-2 pr-3">Name</th>
+                      <th className="py-2 pr-3">Tags</th>
                       <th className="py-2 pr-3">Items</th>
                       <th className="py-2 pr-3">Updated</th>
                       <th className="py-2 text-right">Actions</th>
@@ -499,12 +606,37 @@ export function AdminPage({
                             wl.name
                           )}
                         </td>
+                        <td className="py-2 pr-3">
+                          {(wl.tags?.length ?? 0) > 0 ? (
+                            <div className="flex flex-wrap gap-1">
+                              {wl.tags?.map((tag) => (
+                                <span
+                                  key={tag.slug}
+                                  className="rounded border border-[#FF1E8A]/35 bg-[#090118] px-1.5 py-0.5 text-[10px] text-[#FF8DC7]"
+                                >
+                                  {tag.label}
+                                </span>
+                              ))}
+                            </div>
+                          ) : (
+                            <span className="text-[11px] text-slate-500">General</span>
+                          )}
+                        </td>
                         <td className="py-2 pr-3 text-slate-300">{wl.itemCount}</td>
                         <td className="py-2 pr-3 text-slate-400">
                           {new Date(wl.updatedAt).toLocaleDateString()}
                         </td>
                         <td className="py-2 text-right">
                           <div className="inline-flex flex-wrap items-center justify-end gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => setTaggingOfficial(wl)}
+                              disabled={busy}
+                              className="inline-flex items-center gap-1 rounded border border-[#FF1E8A]/50 px-2 py-1 text-[11px] text-[#FF8DC7] hover:border-[#FF2A85] hover:text-white disabled:opacity-50"
+                            >
+                              <Tag className="h-3 w-3" aria-hidden="true" />
+                              Tags
+                            </button>
                             <button
                               type="button"
                               onClick={() => {
@@ -542,6 +674,88 @@ export function AdminPage({
                     ))}
                   </tbody>
                 </table>
+              </div>
+            </section>
+
+            <section className="space-y-3 rounded border border-slate-700 bg-slate-900/50 p-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h2 className="text-sm font-semibold uppercase tracking-wider text-slate-300">
+                    Curated Tags ({curatedTags.length})
+                  </h2>
+                  <p className="text-xs text-slate-400">
+                    Shown by default in the watchlist tag picker before searching.
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex flex-wrap gap-1.5">
+                {curatedTags.length === 0 ? (
+                  <span className="text-xs text-slate-500">No curated tags yet.</span>
+                ) : (
+                  curatedTags.map((tag) => (
+                    <span
+                      key={tag.slug}
+                      className="inline-flex items-center gap-1 rounded border border-[#FF1E8A]/40 bg-[#090118] px-2 py-1 text-xs text-[#FF8DC7]"
+                    >
+                      {tag.label}
+                      <button
+                        type="button"
+                        onClick={() => void handleSetTagCurated(tag, false)}
+                        disabled={busy}
+                        aria-label={`Remove ${tag.label} from curated tags`}
+                        className="text-pink-300/70 hover:text-white disabled:opacity-50"
+                      >
+                        <X className="h-3 w-3" />
+                      </button>
+                    </span>
+                  ))
+                )}
+              </div>
+
+              <div className="grid gap-3 border-t border-slate-800 pt-3 sm:grid-cols-2">
+                <form onSubmit={handleAddCuratedTag} className="flex items-center gap-2">
+                  <input
+                    type="text"
+                    value={newCuratedLabel}
+                    onChange={(e) => setNewCuratedLabel(e.target.value)}
+                    placeholder="New curated tag label (e.g. Cyberpunk)"
+                    maxLength={64}
+                    className="min-w-0 flex-1 rounded border border-slate-700 bg-slate-950 px-2.5 py-1.5 text-xs text-white focus:border-cyan-400 focus:outline-none"
+                  />
+                  <button
+                    type="submit"
+                    disabled={busy || !newCuratedLabel.trim()}
+                    className="rounded bg-cyan-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-cyan-500 disabled:opacity-50"
+                  >
+                    Add Curated
+                  </button>
+                </form>
+
+                <div className="space-y-1.5">
+                  <input
+                    type="text"
+                    value={promoteQuery}
+                    onChange={(e) => setPromoteQuery(e.target.value)}
+                    placeholder="Search existing tags to promote..."
+                    className="w-full rounded border border-slate-700 bg-slate-950 px-2.5 py-1.5 text-xs text-white focus:border-cyan-400 focus:outline-none"
+                  />
+                  {promoteSuggestions.length > 0 && (
+                    <div className="flex flex-wrap gap-1">
+                      {promoteSuggestions.map((tag) => (
+                        <button
+                          key={tag.slug}
+                          type="button"
+                          disabled={busy}
+                          onClick={() => void handleSetTagCurated(tag, true)}
+                          className="rounded border border-cyan-500/40 bg-slate-950 px-2 py-0.5 text-[11px] text-cyan-200 hover:border-cyan-400 hover:text-white disabled:opacity-50"
+                        >
+                          + Promote {tag.label}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
               </div>
             </section>
 
@@ -658,6 +872,47 @@ export function AdminPage({
           </>
         )}
       </div>
+
+      {taggingOfficial && (
+        <Modal
+          titleId="admin-official-tags-title"
+          onClose={() => !busy && setTaggingOfficial(null)}
+          closeDisabled={busy}
+          panelClassName="neo-panel-pink max-w-lg"
+        >
+          <div className="space-y-3 p-5">
+            <div className="flex items-center justify-between gap-2">
+              <div>
+                <h2 id="admin-official-tags-title" className="text-base font-bold text-white">
+                  Edit Official Watchlist Tags
+                </h2>
+                <p className="text-xs text-pink-200/75">{taggingOfficial.name}</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setTaggingOfficial(null)}
+                disabled={busy}
+                aria-label="Close"
+                className="rounded border border-pink-500/40 p-1 text-pink-200 hover:text-white disabled:opacity-50"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <WatchlistTagEditor
+              key={taggingOfficial.id}
+              initialTags={taggingOfficial.tags ?? []}
+              initialTagLinks={taggingOfficial.tagLinks ?? []}
+              onSave={(nextTags, nextLinks) =>
+                handleSaveOfficialTags(taggingOfficial, nextTags, nextLinks)
+              }
+              onCancel={() => setTaggingOfficial(null)}
+              saving={busy}
+              saveLabel={t('library.saveTags')}
+              apiClient={apiClient}
+            />
+          </div>
+        </Modal>
+      )}
     </div>
   );
 }

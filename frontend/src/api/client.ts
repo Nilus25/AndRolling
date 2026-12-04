@@ -188,6 +188,14 @@ export interface ApiClient {
     options?: Pick<WatchlistUpdateApplyOptions, 'excludeAddedIds' | 'keepRemovedIds'>,
   ): Promise<WatchlistResponse>;
   renameOfficialWatchlist(watchlistId: string, name: string): Promise<WatchlistResponse>;
+  setAdminOfficialWatchlistTags(
+    watchlistId: string,
+    tagSlugs: string[],
+    tagLinks?: WatchlistTagLinkResponse[],
+  ): Promise<WatchlistResponse>;
+  listAdminCuratedTags(signal?: AbortSignal): Promise<WatchlistTagResponse[]>;
+  addAdminCuratedTag(label: string): Promise<WatchlistTagResponse>;
+  setAdminTagCurated(slug: string, curated: boolean): Promise<WatchlistTagResponse>;
   deleteOfficialWatchlist(watchlistId: string): Promise<void>;
   reseedOfficialWatchlists(): Promise<WatchlistResponse[]>;
   triggerCatalogSync(): Promise<CatalogSyncReportResponse>;
@@ -543,6 +551,36 @@ export const api: ApiClient = {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ name }),
     }),
+
+  setAdminOfficialWatchlistTags: (watchlistId, tagSlugs, tagLinks = []) =>
+    request<WatchlistResponse>(
+      `/api/admin/official-watchlists/${encodeURIComponent(watchlistId)}/tags`,
+      {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ tagSlugs, tagLinks }),
+      },
+    ),
+
+  listAdminCuratedTags: (signal) =>
+    request<WatchlistTagResponse[]>('/api/admin/tags/curated', { signal }),
+
+  addAdminCuratedTag: (label) =>
+    request<WatchlistTagResponse>('/api/admin/tags/curated', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ label }),
+    }),
+
+  setAdminTagCurated: (slug, curated) =>
+    request<WatchlistTagResponse>(
+      `/api/admin/tags/${encodeURIComponent(slug)}/curated`,
+      {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ curated }),
+      },
+    ),
 
   deleteOfficialWatchlist: (watchlistId) =>
     request<void>(`/api/admin/official-watchlists/${encodeURIComponent(watchlistId)}`, {

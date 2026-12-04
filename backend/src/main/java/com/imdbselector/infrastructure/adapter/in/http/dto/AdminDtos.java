@@ -20,6 +20,12 @@ public final class AdminDtos {
     public record RenameWatchlistRequest(String name) {
     }
 
+    public record AddCuratedTagRequest(String label) {
+    }
+
+    public record SetTagCuratedRequest(boolean curated) {
+    }
+
     public record AdminOverviewResponse(
             long totalUsers,
             long totalAdmins,

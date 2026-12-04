@@ -206,6 +206,54 @@ public final class JooqWatchlistTagRepository implements WatchlistTagRepository 
                 .fetch(JooqWatchlistTagRepository::mapTag);
     }
 
+    @Override
+    public List<Tag> findCuratedTags() {
+        return dsl.select(TAGS.ID, TAGS.SLUG, TAGS.LABEL, TAGS.SOURCE, TAGS.TMDB_KEYWORD_ID, TAGS.CURATED)
+                .from(TAGS)
+                .where(TAGS.CURATED.isTrue())
+                .orderBy(TAGS.LABEL.asc())
+                .fetch(JooqWatchlistTagRepository::mapTag);
+    }
+
+    @Override
+    public Tag upsertCuratedTag(TagSlug slug, String label) {
+        dsl.insertInto(TAGS)
+                .set(TAGS.ID, UUID.randomUUID())
+                .set(TAGS.SLUG, slug.value())
+                .set(TAGS.LABEL, label)
+                .set(TAGS.SOURCE, TagOrigin.SYSTEM.name())
+                .set(TAGS.TMDB_KEYWORD_ID, (Long) null)
+                .set(TAGS.CURATED, true)
+                .onConflict(TAGS.SLUG)
+                .doUpdate()
+                .set(TAGS.CURATED, true)
+                .execute();
+        return findTagBySlugOrThrow(slug);
+    }
+
+    @Override
+    public Tag setTagCurated(TagSlug slug, boolean curated) {
+        int updated = dsl.update(TAGS)
+                .set(TAGS.CURATED, curated)
+                .where(TAGS.SLUG.eq(slug.value()))
+                .execute();
+        if (updated == 0) {
+            throw new ResourceNotFoundException("Tag not found: " + slug.value());
+        }
+        return findTagBySlugOrThrow(slug);
+    }
+
+    private Tag findTagBySlugOrThrow(TagSlug slug) {
+        Tag found = dsl.select(TAGS.ID, TAGS.SLUG, TAGS.LABEL, TAGS.SOURCE, TAGS.TMDB_KEYWORD_ID, TAGS.CURATED)
+                .from(TAGS)
+                .where(TAGS.SLUG.eq(slug.value()))
+                .fetchOne(JooqWatchlistTagRepository::mapTag);
+        if (found == null) {
+            throw new ResourceNotFoundException("Tag not found: " + slug.value());
+        }
+        return found;
+    }
+
     static Tag mapTag(Record r) {
         Boolean curated = r.get(TAGS.CURATED);
         return new Tag(
