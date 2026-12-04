@@ -242,6 +242,7 @@ export type TranslationKey =
   | 'pick.directedBy'
   | 'pick.runtimeMinutes'
   | 'browser.title'
+  | 'browser.byOwner'
   | 'browser.searchPlaceholder'
   | 'browser.countSummary'
   | 'browser.sortLabel'
