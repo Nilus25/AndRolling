@@ -226,7 +226,7 @@ export function PickCard({
 
             {(pickedHref || !isGuest) && (
               <div className="ticket-perforation pt-4">
-                <div className="flex gap-3">
+                <div className="flex items-end gap-3">
                   {pickedHref && (
                     <a
                       href={pickedHref}
@@ -242,7 +242,7 @@ export function PickCard({
                     </a>
                   )}
                   {!isGuest && (
-                    <div className="flex flex-1 flex-col gap-1.5">
+                    <div className="flex flex-1 flex-col items-end gap-1.5">
                       {isEpisodic && !pickedIsSeen && onToggleProgress && (
                         <button
                           type="button"
@@ -254,14 +254,14 @@ export function PickCard({
                             });
                             void onToggleProgress(picked.id, pickedIsInProgress);
                           }}
-                          className={`inline-flex items-center justify-center gap-1.5 rounded border px-3 py-1 text-[11px] font-bold uppercase tracking-wider transition ${
+                          className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0 text-[9px] font-extrabold uppercase tracking-widest leading-[16px] transition ${
                             pickedIsInProgress
-                              ? 'border-[#9B6BFF] bg-[#9B6BFF] text-[#090118]'
-                              : 'border-[#9B6BFF]/60 bg-[#14062B] text-[#C8B2FF] hover:border-[#9B6BFF] hover:text-[#9B6BFF]'
+                              ? 'border-[#9B6BFF] bg-[#9B6BFF] text-[#090118] shadow-[0_0_8px_rgba(155,107,255,0.5)]'
+                              : 'border-[#9B6BFF]/50 bg-[#14062B] text-[#C8B2FF]/80 hover:border-[#9B6BFF] hover:text-[#9B6BFF]'
                           }`}
                         >
                           <Play
-                            className={`h-3 w-3 ${pickedIsInProgress ? 'fill-[#090118]' : ''}`}
+                            className={`h-2 w-2 ${pickedIsInProgress ? 'fill-[#090118]' : ''}`}
                             aria-hidden="true"
                           />
                           <span>{pickedIsInProgress ? t('pick.started') : t('pick.start')}</span>
@@ -276,7 +276,7 @@ export function PickCard({
                           }
                           void onToggleSeen(picked.id, pickedIsSeen);
                         }}
-                        className={`inline-flex flex-1 items-center justify-center gap-2 rounded border-2 px-4 py-2.5 text-xs font-extrabold transition ${
+                        className={`inline-flex w-full items-center justify-center gap-2 rounded border-2 px-4 py-2.5 text-xs font-extrabold transition ${
                           pickedIsSeen
                             ? 'border-[#39FF14] bg-[#39FF14] text-[#090118]'
                             : 'border-purple-400 bg-[#14062B] text-purple-100 hover:border-[#39FF14] hover:text-[#39FF14]'

@@ -114,13 +114,13 @@ export const WatchlistRow = memo(function WatchlistRow({
                     });
                     void onToggleProgress(item.id, inProgress);
                   }}
-                  className={`inline-flex shrink-0 items-center gap-1 rounded border px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider transition ${
+                  className={`inline-flex shrink-0 items-center gap-1 rounded-full border px-2 py-0 text-[9px] font-extrabold uppercase tracking-widest leading-[15px] transition ${
                     inProgress
-                      ? 'border-[#9B6BFF] bg-[#9B6BFF] text-[#090118]'
-                      : 'border-[#9B6BFF]/55 bg-[#090118] text-[#C8B2FF] hover:border-[#9B6BFF] hover:text-[#9B6BFF]'
+                      ? 'border-[#9B6BFF] bg-[#9B6BFF] text-[#090118] shadow-[0_0_8px_rgba(155,107,255,0.5)]'
+                      : 'border-[#9B6BFF]/50 bg-[#090118] text-[#C8B2FF]/80 hover:border-[#9B6BFF] hover:text-[#9B6BFF]'
                   }`}
                 >
-                  <Play className={`h-2.5 w-2.5 ${inProgress ? 'fill-[#090118]' : ''}`} aria-hidden="true" />
+                  <Play className={`h-2 w-2 ${inProgress ? 'fill-[#090118]' : ''}`} aria-hidden="true" />
                   <span>{inProgress ? t('browser.started') : t('browser.start')}</span>
                 </button>
               )}
