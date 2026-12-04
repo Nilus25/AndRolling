@@ -66,8 +66,17 @@ export function useWatchlists({
           : Promise.resolve(null),
       ]);
       if (signal?.aborted) return;
+      const pinnedOfficialIds = new Set(
+        (lib?.official ?? []).filter((o) => o.pinned).map((o) => o.id),
+      );
       setWatchlists(accessible);
-      setPublicWatchlists(pub);
+      setPublicWatchlists(
+        pinnedOfficialIds.size === 0
+          ? pub
+          : pub.map((w) =>
+              w.official && pinnedOfficialIds.has(w.id) ? { ...w, pinned: true } : w,
+            ),
+      );
       if (lib) {
         setLibrary(lib);
         setVirtualLists(lib.virtualLists);

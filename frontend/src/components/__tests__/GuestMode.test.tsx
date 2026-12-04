@@ -225,9 +225,23 @@ describe('Guest Mode & Public Watchlists UI', () => {
 
     expect(screen.getByRole('option', { name: 'IMDb Top 250 (250)' })).toBeInTheDocument();
     expect(screen.queryByRole('option', { name: /Indie Gems/i })).not.toBeInTheDocument();
+    expect(screen.queryByTitle('Follow public watchlist')).not.toBeInTheDocument();
 
-    const followOfficialBtn = screen.getByTitle('Follow public watchlist');
-    fireEvent.click(followOfficialBtn);
-    expect(onSubscribePublic).toHaveBeenCalledWith('pub-1');
+    rerender(
+      <WatchlistBar
+        watchlists={[]}
+        publicWatchlists={[official, community]}
+        selectedWatchlistId="pub-2"
+        isGuest={false}
+        onSelectWatchlist={vi.fn()}
+        onSubscribePublic={onSubscribePublic}
+        onUnsubscribe={vi.fn()}
+        stats={{ total: 40, unseenCount: 40, avgRating: '7.9', topGenre: 'Drama' }}
+      />,
+    );
+
+    const followCommunityBtn = screen.getByTitle('Follow public watchlist');
+    fireEvent.click(followCommunityBtn);
+    expect(onSubscribePublic).toHaveBeenCalledWith('pub-2');
   });
 });

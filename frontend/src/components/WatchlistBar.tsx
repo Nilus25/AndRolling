@@ -43,13 +43,18 @@ export function WatchlistBar({
       null);
   const isSubscribed = selected ? watchlists.some((w) => w.id === selected.id) : false;
 
-  const pinnedLists = watchlists.filter((w) => w.pinned);
+  const pinnedLists = [
+    ...watchlists.filter((w) => w.pinned),
+    ...publicWatchlists.filter(
+      (pub) => pub.official && pub.pinned && !watchlists.some((mine) => mine.id === pub.id),
+    ),
+  ];
   const ownedLists = watchlists.filter((w) => w.owned && !w.pinned);
   const subscribedLists = watchlists.filter((w) => !w.owned && !w.pinned);
   const officialPublic = isGuest
     ? publicWatchlists
     : publicWatchlists.filter(
-        (pub) => pub.official && !watchlists.some((mine) => mine.id === pub.id),
+        (pub) => pub.official && !pub.pinned && !watchlists.some((mine) => mine.id === pub.id),
       );
 
   const virtualLabel = (kind: VirtualWatchlistResponse['kind']) => {
@@ -147,7 +152,7 @@ export function WatchlistBar({
           />
         </div>
 
-        {!isGuest && selected && !selected.owned && (
+        {!isGuest && selected && !selected.owned && !selected.official && (
           <div className="hidden lg:flex items-center">
             {isSubscribed ? (
               <button
