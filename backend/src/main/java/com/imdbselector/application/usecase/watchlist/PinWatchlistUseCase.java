@@ -10,6 +10,7 @@ import com.imdbselector.domain.model.Watchlist;
 import com.imdbselector.domain.valueobject.UserId;
 import com.imdbselector.domain.valueobject.WatchlistId;
 import com.imdbselector.domain.valueobject.WatchlistPin;
+import com.imdbselector.domain.valueobject.WatchlistVisibility;
 
 import java.time.Clock;
 import java.util.Objects;
@@ -44,8 +45,9 @@ public final class PinWatchlistUseCase {
             Watchlist watchlist = WatchlistAccess.findOrThrow(watchlistRepository, watchlistId);
             boolean owned = watchlist.isOwnedBy(actorId);
             boolean subscribed = subscriptionRepository.isSubscribed(actorId, watchlistId);
-            if (!owned && !subscribed) {
-                throw new ForbiddenException("Only owned or subscribed watchlists can be pinned");
+            boolean officialPublic = watchlist.official() && watchlist.visibility() == WatchlistVisibility.PUBLIC;
+            if (!owned && !subscribed && !officialPublic) {
+                throw new ForbiddenException("Only owned, subscribed, or official public watchlists can be pinned");
             }
             if (pinRepository.isPinned(actorId, watchlistId)) {
                 return;

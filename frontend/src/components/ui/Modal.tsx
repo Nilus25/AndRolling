@@ -67,7 +67,7 @@ export function Modal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-sm"
+      className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-black/80 p-4 pt-8 sm:pt-14 backdrop-blur-sm"
       role="dialog"
       aria-modal="true"
       aria-labelledby={titleId}
@@ -80,7 +80,7 @@ export function Modal({
       <div
         ref={panelRef}
         tabIndex={-1}
-        className={`flex max-h-[90vh] w-full flex-col overflow-hidden p-5 outline-none ${panelClassName}`}
+        className={`flex max-h-[85vh] w-full flex-col overflow-hidden p-5 outline-none ${panelClassName}`}
       >
         {children}
       </div>

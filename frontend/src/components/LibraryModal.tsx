@@ -756,22 +756,24 @@ export function LibraryModal({
             </button>
             {!isGuest && (
               <>
-                {isSub ? (
-                  <button
-                    type="button"
-                    onClick={() => void onUnsubscribe(hit.id)}
-                    className="rounded border border-pink-500/40 px-2 py-1 text-[11px] font-bold text-pink-200 hover:border-[#FF2E54] hover:text-[#FF2E54]"
-                  >
-                    {t('watchlist.unfollow')}
-                  </button>
-                ) : (
-                  <button
-                    type="button"
-                    onClick={() => void onSubscribePublic(hit.id)}
-                    className="rounded border border-[#FF5CA8]/50 px-2 py-1 text-[11px] font-bold text-[#FF8DC7] hover:border-[#FF1E8A] hover:text-white"
-                  >
-                    {t('watchlist.follow')}
-                  </button>
+                {!hit.official && (
+                  isSub ? (
+                    <button
+                      type="button"
+                      onClick={() => void onUnsubscribe(hit.id)}
+                      className="rounded border border-pink-500/40 px-2 py-1 text-[11px] font-bold text-pink-200 hover:border-[#FF2E54] hover:text-[#FF2E54]"
+                    >
+                      {t('watchlist.unfollow')}
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => void onSubscribePublic(hit.id)}
+                      className="rounded border border-[#FF5CA8]/50 px-2 py-1 text-[11px] font-bold text-[#FF8DC7] hover:border-[#FF1E8A] hover:text-white"
+                    >
+                      {t('watchlist.follow')}
+                    </button>
+                  )
                 )}
                 <button
                   type="button"
@@ -929,7 +931,7 @@ export function LibraryModal({
           >
             {renderSourceBranch('mine', t('library.sourceMine'), mineLists, true, true)}
             {renderSourceBranch('subscribed', t('library.sourceSubscribed'), subscribedLists, false, true)}
-            {renderSourceBranch('official', t('library.sourceOfficial'), officialLists, false, false)}
+            {renderSourceBranch('official', t('library.sourceOfficial'), officialLists, false, true)}
 
             <div className="space-y-1.5">
               <button
