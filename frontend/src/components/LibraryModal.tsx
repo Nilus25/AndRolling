@@ -509,7 +509,7 @@ export function LibraryModal({
                 }}
                 className="flex w-full items-center gap-2 text-left text-sm font-semibold text-white hover:text-[#FF5CA8]"
               >
-                <ListVideo className="h-4 w-4 shrink-0 text-[#FF9E44]" aria-hidden="true" />
+                <ListVideo className="h-4 w-4 shrink-0 text-[#FF5CA8]" aria-hidden="true" />
                 <span className="truncate">{translateWatchlistName(list.name, list.official)}</span>
                 <span className="shrink-0 font-mono text-xs text-purple-300/80">
                   ({formatNumber(list.itemCount)})
@@ -1000,11 +1000,7 @@ export function LibraryModal({
                           }}
                           className="flex min-w-0 flex-1 items-center gap-2 text-left font-semibold text-white hover:text-[#FF5CA8]"
                         >
-                          {v.kind === 'SEEN' ? (
-                            <Eye className="h-4 w-4 shrink-0 text-[#FF5CA8]" aria-hidden="true" />
-                          ) : (
-                            <ListVideo className="h-4 w-4 shrink-0 text-[#FF9E44]" aria-hidden="true" />
-                          )}
+                          <Eye className="h-4 w-4 shrink-0 text-[#FF5CA8]" aria-hidden="true" />
                           <span className="truncate">{virtualLabel(v.kind)}</span>
                           <span className="font-mono text-[10px] text-pink-300/80">
                             ({formatNumber(v.itemCount)})
