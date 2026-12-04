@@ -85,11 +85,15 @@ interface MutableTagTreeNode {
   childrenMap: Map<string, MutableTagTreeNode>;
 }
 
+function isGeneralNode(node: { slug: string | null }): boolean {
+  return node.slug === null || node.slug === 'general';
+}
+
 function finalizeTagNodes(map: Map<string, MutableTagTreeNode>): TagTreeNode[] {
   return Array.from(map.values())
     .sort((a, b) => {
-      if (a.slug === null && b.slug !== null) return -1;
-      if (a.slug !== null && b.slug === null) return 1;
+      if (isGeneralNode(a) && !isGeneralNode(b)) return -1;
+      if (!isGeneralNode(a) && isGeneralNode(b)) return 1;
       return a.label.localeCompare(b.label);
     })
     .map((node) => ({
@@ -179,17 +183,26 @@ function buildTagTree(lists: WatchlistResponse[], generalLabel: string): TagTree
     }
   }
 
-  const sorted = finalizeTagNodes(rootMap);
   if (generalLists.length > 0) {
-    sorted.unshift({
-      key: '__general__',
-      label: generalLabel,
-      slug: null,
-      lists: generalLists,
-      children: [],
-    });
+    const existingGeneral = rootMap.get('general');
+    if (existingGeneral) {
+      for (const list of generalLists) {
+        if (!existingGeneral.lists.some((item) => item.id === list.id)) {
+          existingGeneral.lists.push(list);
+        }
+      }
+    } else {
+      rootMap.set('general', {
+        key: '__general__',
+        label: generalLabel,
+        slug: null,
+        lists: generalLists,
+        childrenMap: new Map<string, MutableTagTreeNode>(),
+      });
+    }
   }
-  return sorted;
+
+  return finalizeTagNodes(rootMap);
 }
 
 function collectNodeListIds(node: TagTreeNode, acc: Set<string>): void {
