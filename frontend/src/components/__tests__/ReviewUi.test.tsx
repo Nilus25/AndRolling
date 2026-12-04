@@ -80,10 +80,10 @@ describe('F-11 Personal Reviews & App Ratings UI', () => {
     expect(screen.queryByRole('button', { name: /Review: The Shawshank Redemption/i })).toBeNull();
   });
 
-  it('renders Review secondary action separated from Undo in UndoToast', () => {
+  it('renders Review secondary action separated from Undo in UndoToast on pushed and redone', () => {
     const onReview = vi.fn();
     const undo = vi.fn().mockResolvedValue(undefined);
-    render(
+    const { rerender } = render(
       <UndoToast
         stack={{
           enabled: true,
@@ -98,7 +98,7 @@ describe('F-11 Personal Reviews & App Ratings UI', () => {
           notice: {
             id: 1,
             kind: 'pushed',
-            label: 'Marked "The Shawshank Redemption" as Seen',
+            label: 'Seen "The Shawshank Redemption"',
             secondaryAction: { label: 'Review', onClick: onReview },
           },
         }}
@@ -108,6 +108,31 @@ describe('F-11 Personal Reviews & App Ratings UI', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Review' }));
     expect(onReview).toHaveBeenCalledTimes(1);
     expect(undo).not.toHaveBeenCalled();
+
+    rerender(
+      <UndoToast
+        stack={{
+          enabled: true,
+          push: vi.fn(),
+          undo,
+          redo: vi.fn().mockResolvedValue(undefined),
+          clear: vi.fn(),
+          dismissNotice: vi.fn(),
+          canUndo: true,
+          canRedo: false,
+          busy: false,
+          notice: {
+            id: 2,
+            kind: 'redone',
+            label: 'Seen "The Shawshank Redemption"',
+            secondaryAction: { label: 'Review', onClick: onReview },
+          },
+        }}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Review' }));
+    expect(onReview).toHaveBeenCalledTimes(2);
   });
 
   it('shows Edit only on the latest review in ReviewModal (Option B)', async () => {

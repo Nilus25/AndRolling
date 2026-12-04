@@ -137,7 +137,7 @@ export function useUndoStack({
           futureRef.current = futureRef.current.slice(0, -1);
           pastRef.current = [...pastRef.current, entry];
           syncSizes();
-          showNotice('redone', entry.label);
+          showNotice('redone', entry.label, entry.secondaryAction);
         }
       } catch {
         return;

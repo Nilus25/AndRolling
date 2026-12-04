@@ -51,7 +51,8 @@ export function UndoToast({ stack, durationMs = UNDO_TOAST_DURATION_MS }: UndoTo
     }
   };
 
-  const secondaryAction = notice.kind === 'pushed' ? notice.secondaryAction : undefined;
+  const secondaryAction =
+    notice.kind === 'pushed' || notice.kind === 'redone' ? notice.secondaryAction : undefined;
 
   return (
     <div
@@ -64,7 +65,7 @@ export function UndoToast({ stack, durationMs = UNDO_TOAST_DURATION_MS }: UndoTo
       onBlur={() => setPaused(false)}
       className="pointer-events-none fixed inset-x-0 bottom-[calc(env(safe-area-inset-bottom)+4.75rem)] z-50 flex justify-center px-4 lg:bottom-6"
     >
-      <div className="pointer-events-auto flex w-full max-w-lg items-center gap-2 neo-toast py-1.5 pl-5 pr-1.5 text-xs font-semibold text-white">
+      <div className="pointer-events-auto flex w-full max-w-xl items-center gap-2 neo-toast py-1.5 pl-4 pr-1.5 text-xs font-semibold text-white">
         <span className="min-w-0 flex-1 truncate">{message}</span>
         {secondaryAction && (
           <>
