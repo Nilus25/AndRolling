@@ -180,6 +180,7 @@ export type TranslationKey =
   | 'review.validationEmpty'
   | 'review.validationRating'
   | 'preview.releaseYear'
+  | 'preview.originalTitle'
   | 'preview.imdbScore'
   | 'preview.tmdbScore'
   | 'preview.score'

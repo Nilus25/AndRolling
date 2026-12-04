@@ -171,6 +171,7 @@ export const CA_TRANSLATIONS: Record<TranslationKey, string> = {
   'review.validationEmpty': 'Afegeix una nota o una ressenya.',
   'review.validationRating': 'La nota ha d’estar entre 0.0 i 10.0 en passos de 0.1.',
   'preview.releaseYear': 'Any d’estrena',
+  'preview.originalTitle': 'Títol original',
   'preview.imdbScore': 'Nota d’IMDb',
   'preview.tmdbScore': 'Nota de TMDB',
   'preview.score': 'Nota',

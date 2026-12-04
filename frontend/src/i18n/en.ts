@@ -171,6 +171,7 @@ export const EN_TRANSLATIONS: Record<TranslationKey, string> = {
   'review.validationEmpty': 'Add a rating or a review.',
   'review.validationRating': 'Rating must be between 0.0 and 10.0 in 0.1 steps.',
   'preview.releaseYear': 'Release year',
+  'preview.originalTitle': 'Original title',
   'preview.imdbScore': 'IMDb score',
   'preview.tmdbScore': 'TMDB score',
   'preview.score': 'Score',

@@ -197,7 +197,12 @@ export function PickCard({
                 </h3>
                 {picked.originalTitle &&
                   picked.originalTitle.toLowerCase() !== picked.title.toLowerCase() && (
-                    <p className="text-xs italic text-purple-200/70">{picked.originalTitle}</p>
+                    <p
+                      className="text-xs italic text-purple-200/70"
+                      title={`${t('preview.originalTitle')}: ${picked.originalTitle}`}
+                    >
+                      {picked.originalTitle}
+                    </p>
                   )}
                 {picked.director && (
                   <p className="text-xs font-semibold text-purple-200/85">

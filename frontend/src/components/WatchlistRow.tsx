@@ -4,7 +4,7 @@ import { useI18n } from '../i18n';
 import { telemetry } from '../telemetry';
 import type { MediaItemResponse } from '../types/api';
 import { isEpisodicMediaType, sanitizeExternalUrl } from '../utils/formatters';
-import { TitleMetaPreview } from './TitleMetaPreview';
+import { TitleMetaPreview, TitleOriginalSubtitle } from './TitleMetaPreview';
 
 interface WatchlistRowProps {
   item: MediaItemResponse;
@@ -27,9 +27,6 @@ export const WatchlistRow = memo(function WatchlistRow({
 }: WatchlistRowProps) {
   const { t } = useI18n();
   const isEpisodic = isEpisodicMediaType(item.mediaType);
-  const showOriginal = Boolean(
-    item.originalTitle && item.originalTitle.toLowerCase() !== item.title.toLowerCase(),
-  );
   const safeHref = sanitizeExternalUrl(item.imdbUrl);
 
   const handleRowClick = (event: MouseEvent<HTMLDivElement>) => {
@@ -68,9 +65,7 @@ export const WatchlistRow = memo(function WatchlistRow({
               <span className="truncate">{item.title}</span>
             </span>
           )}
-          {showOriginal && (
-            <p className="truncate text-[11px] italic text-purple-200/55">{item.originalTitle}</p>
-          )}
+          <TitleOriginalSubtitle item={item} />
         </div>
 
         <div className="flex items-end justify-between gap-2">

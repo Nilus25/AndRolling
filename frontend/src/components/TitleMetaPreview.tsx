@@ -3,6 +3,26 @@ import { useI18n, type TranslationKey } from '../i18n';
 import type { MediaItemResponse } from '../types/api';
 import { formatRuntime, formatVotes } from '../utils/formatters';
 
+interface TitleOriginalSubtitleProps {
+  item: MediaItemResponse;
+  className?: string;
+}
+
+export function TitleOriginalSubtitle({
+  item,
+  className = 'truncate text-[11px] italic text-purple-200/55',
+}: TitleOriginalSubtitleProps) {
+  const { t } = useI18n();
+  if (!item.originalTitle || item.originalTitle.toLowerCase() === item.title.toLowerCase()) {
+    return null;
+  }
+  return (
+    <p className={className} title={`${t('preview.originalTitle')}: ${item.originalTitle}`}>
+      {item.originalTitle}
+    </p>
+  );
+}
+
 interface TitleMetaPreviewProps {
   item: MediaItemResponse;
   className?: string;

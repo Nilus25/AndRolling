@@ -4,7 +4,7 @@ import { useI18n } from '../i18n';
 import { telemetry } from '../telemetry';
 import type { ApiClient } from '../api/client';
 import type { MediaItemResponse, MediaReviewsResponse, ReviewResponse } from '../types/api';
-import { TitleMetaPreview } from './TitleMetaPreview';
+import { TitleMetaPreview, TitleOriginalSubtitle } from './TitleMetaPreview';
 
 const MAX_REVIEW_CHARS = 1000;
 const STAR_PATH =
@@ -253,6 +253,7 @@ export function ReviewModal({ item, apiClient, onClose, onUpdated }: ReviewModal
               {t('review.modalTitle')}
             </p>
             <h2 className="truncate text-lg font-extrabold text-white">{item.title}</h2>
+            <TitleOriginalSubtitle item={item} className="truncate text-xs italic text-purple-200/70" />
             <TitleMetaPreview
               item={item}
               className="mt-1 text-xs font-semibold text-purple-200/80"
