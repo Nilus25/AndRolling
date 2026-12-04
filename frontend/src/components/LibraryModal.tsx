@@ -87,7 +87,11 @@ interface MutableTagTreeNode {
 
 function finalizeTagNodes(map: Map<string, MutableTagTreeNode>): TagTreeNode[] {
   return Array.from(map.values())
-    .sort((a, b) => a.label.localeCompare(b.label))
+    .sort((a, b) => {
+      if (a.slug === null && b.slug !== null) return -1;
+      if (a.slug !== null && b.slug === null) return 1;
+      return a.label.localeCompare(b.label);
+    })
     .map((node) => ({
       key: node.key,
       label: node.label,
@@ -177,7 +181,7 @@ function buildTagTree(lists: WatchlistResponse[], generalLabel: string): TagTree
 
   const sorted = finalizeTagNodes(rootMap);
   if (generalLists.length > 0) {
-    sorted.push({
+    sorted.unshift({
       key: '__general__',
       label: generalLabel,
       slug: null,
@@ -621,7 +625,7 @@ export function LibraryModal({
             {list.tags?.map((tag) => (
               <span
                 key={tag.slug}
-                className="rounded bg-[#090118] px-1.5 py-0.5 text-[10px] text-[#FF8DC7] border border-[#FF1E8A]/35"
+                className="rounded bg-[#090118] px-1.5 py-0.5 text-[10px] lowercase text-[#FF8DC7] border border-[#FF1E8A]/35"
               >
                 {tag.label}
               </span>
@@ -670,7 +674,7 @@ export function LibraryModal({
           ) : (
             <ChevronRight className="h-3 w-3 text-[#FF5CA8]" />
           )}
-          <span>{node.label}</span>
+          <span className="lowercase">{node.label}</span>
           <span className="font-mono text-[10px] text-pink-300/75">({totalCount})</span>
         </button>
         {bucketOpen && (
@@ -795,7 +799,7 @@ export function LibraryModal({
                 key={tag.slug}
                 type="button"
                 onClick={() => searchState.setTagFilter(tag.slug)}
-                className={`rounded border px-1.5 py-0.5 text-[10px] transition ${
+                className={`rounded border px-1.5 py-0.5 text-[10px] lowercase transition ${
                   searchState.tagFilter === tag.slug
                     ? 'border-[#FF2A85] bg-[#FF1E8A]/25 text-[#FF8DC7]'
                     : 'border-[#FF1E8A]/35 bg-[#1F0722] text-pink-200 hover:border-[#FF5CA8]'

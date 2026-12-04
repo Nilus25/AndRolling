@@ -144,7 +144,7 @@ export function WatchlistTagEditor({
       <div key={`${parentTag?.slug ?? 'root'}->${tag.slug}`} className="space-y-1">
         <div className="flex flex-wrap items-center gap-1.5 rounded border border-[#FF1E8A]/25 bg-[#14062B]/70 px-2 py-1">
           <FolderTree className="h-3 w-3 shrink-0 text-[#FF5CA8]" aria-hidden="true" />
-          <span className="inline-flex items-center gap-1 rounded bg-[#FF1E8A]/20 px-1.5 py-0.5 text-[10px] font-semibold text-[#FF8DC7]">
+          <span className="inline-flex items-center gap-1 rounded bg-[#FF1E8A]/20 px-1.5 py-0.5 text-[10px] font-semibold lowercase text-[#FF8DC7]">
             {tag.label}
             <button
               type="button"
@@ -283,7 +283,7 @@ export function WatchlistTagEditor({
                   type="button"
                   disabled={tagDrafts.length >= 10}
                   onClick={() => addDraftTag(suggestion)}
-                  className="rounded border border-pink-500/40 bg-[#1F0722] px-1.5 py-0.5 text-[10px] text-pink-200 hover:border-[#FF2A85] hover:text-white disabled:opacity-40"
+                  className="rounded border border-pink-500/40 bg-[#1F0722] px-1.5 py-0.5 text-[10px] lowercase text-pink-200 hover:border-[#FF2A85] hover:text-white disabled:opacity-40"
                 >
                   + {suggestion.label}
                 </button>

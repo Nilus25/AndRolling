@@ -37,7 +37,7 @@ public final class AddCuratedTagAdminUseCase {
         if (rawLabel == null || rawLabel.trim().isEmpty()) {
             throw new IllegalArgumentException("Tag label must not be blank");
         }
-        String label = rawLabel.trim();
+        String label = rawLabel.trim().toLowerCase(Locale.ROOT);
         if (label.length() > MAX_LABEL_LENGTH) {
             throw new IllegalArgumentException("Tag label must be at most " + MAX_LABEL_LENGTH + " characters");
         }
