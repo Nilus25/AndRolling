@@ -114,6 +114,8 @@ export const EN_TRANSLATIONS: Record<TranslationKey, string> = {
   'library.undoPin': 'Pinned "{name}"',
   'library.undoUnpin': 'Unpinned "{name}"',
   'library.undoTags': 'Updated tags on "{name}"',
+  'library.shareCodePlaceholder': 'Paste share code to follow...',
+  'library.followByCodeAction': 'Follow',
   'filter.title': 'Filters',
   'filter.reset': 'Reset filters',
   'filter.includeSeen': 'Include Seen',

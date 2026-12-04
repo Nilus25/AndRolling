@@ -114,6 +114,8 @@ export const CA_TRANSLATIONS: Record<TranslationKey, string> = {
   'library.undoPin': 'Fixada "{name}"',
   'library.undoUnpin': 'Desfixada "{name}"',
   'library.undoTags': 'Etiquetes actualitzades a "{name}"',
+  'library.shareCodePlaceholder': 'Enganxa el codi compartit per seguir...',
+  'library.followByCodeAction': 'Segueix',
   'filter.title': 'Filtres',
   'filter.reset': 'Reinicia els filtres',
   'filter.includeSeen': 'Inclou vistes',

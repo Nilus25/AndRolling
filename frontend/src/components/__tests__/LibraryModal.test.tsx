@@ -80,6 +80,7 @@ describe('LibraryModal', () => {
           onCloneWatchlist={vi.fn().mockResolvedValue(true)}
           onDeleteWatchlist={vi.fn().mockResolvedValue(true)}
           onSetWatchlistTags={vi.fn().mockResolvedValue(true)}
+          onSubscribeByCode={vi.fn().mockResolvedValue(true)}
           onSubscribePublic={vi.fn().mockResolvedValue(true)}
           onUnsubscribe={vi.fn().mockResolvedValue(true)}
           apiClient={apiMock}
@@ -119,6 +120,7 @@ describe('LibraryModal', () => {
           onCloneWatchlist={vi.fn().mockResolvedValue(true)}
           onDeleteWatchlist={vi.fn().mockResolvedValue(true)}
           onSetWatchlistTags={vi.fn().mockResolvedValue(true)}
+          onSubscribeByCode={vi.fn().mockResolvedValue(true)}
           onSubscribePublic={vi.fn().mockResolvedValue(true)}
           onUnsubscribe={vi.fn().mockResolvedValue(true)}
           apiClient={apiMock}
@@ -127,10 +129,52 @@ describe('LibraryModal', () => {
     );
 
     expect(screen.queryByRole('tree')).not.toBeInTheDocument();
+    expect(screen.queryByPlaceholderText('Paste share code to follow...')).not.toBeInTheDocument();
     await waitFor(() => {
       expect(screen.getByText('90s Sci-Fi Gems')).toBeInTheDocument();
     });
     expect(screen.queryByLabelText('Clone')).not.toBeInTheDocument();
     expect(screen.getByText('Load more')).toBeInTheDocument();
+  });
+
+  it('allows authenticated users to follow by share code from the public search tab', async () => {
+    const apiMock = makeApiMock() as ApiClient;
+    const onSubscribeByCode = vi.fn().mockResolvedValue(true);
+    render(
+      <I18nProvider>
+        <LibraryModal
+          isGuest={false}
+          library={{ mine: [], subscribed: [], official: [], virtualLists: [] }}
+          watchlists={[]}
+          publicWatchlists={[]}
+          virtualLists={[]}
+          selectedWatchlistId={null}
+          onClose={vi.fn()}
+          onSelectWatchlist={vi.fn()}
+          onSelectPublicHit={vi.fn()}
+          onPinWatchlist={vi.fn().mockResolvedValue(true)}
+          onRenameWatchlist={vi.fn().mockResolvedValue(true)}
+          onCloneWatchlist={vi.fn().mockResolvedValue(true)}
+          onDeleteWatchlist={vi.fn().mockResolvedValue(true)}
+          onSetWatchlistTags={vi.fn().mockResolvedValue(true)}
+          onSubscribeByCode={onSubscribeByCode}
+          onSubscribePublic={vi.fn().mockResolvedValue(true)}
+          onUnsubscribe={vi.fn().mockResolvedValue(true)}
+          apiClient={apiMock}
+        />
+      </I18nProvider>,
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Public search' }));
+    const input = screen.getByPlaceholderText('Paste share code to follow...');
+    fireEvent.change(input, { target: { value: 'SHARE-123' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Follow' }));
+
+    await waitFor(() => {
+      expect(onSubscribeByCode).toHaveBeenCalledWith('SHARE-123');
+    });
+    await waitFor(() => {
+      expect((input as HTMLInputElement).value).toBe('');
+    });
   });
 });

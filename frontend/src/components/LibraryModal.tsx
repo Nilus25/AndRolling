@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
 import {
   Check,
   ChevronDown,
@@ -50,6 +50,7 @@ interface LibraryModalProps {
     previousTags: WatchlistTagResponse[],
     nextTags: WatchlistTagResponse[],
   ) => Promise<boolean>;
+  onSubscribeByCode: (shareCode: string) => Promise<boolean>;
   onSubscribePublic: (id: string) => Promise<boolean>;
   onUnsubscribe: (id: string) => Promise<boolean>;
   apiClient?: ApiClient;
@@ -106,6 +107,7 @@ export function LibraryModal({
   onCloneWatchlist,
   onDeleteWatchlist,
   onSetWatchlistTags,
+  onSubscribeByCode,
   onSubscribePublic,
   onUnsubscribe,
   apiClient = api,
@@ -127,7 +129,24 @@ export function LibraryModal({
   const [tagDrafts, setTagDrafts] = useState<WatchlistTagResponse[]>([]);
   const [tagSearchQuery, setTagSearchQuery] = useState('');
   const [tagSuggestions, setTagSuggestions] = useState<WatchlistTagResponse[]>([]);
+  const [shareCodeInput, setShareCodeInput] = useState('');
+  const [subscribingCode, setSubscribingCode] = useState(false);
   const debouncedTagQuery = useDebouncedValue(tagSearchQuery, 200);
+
+  const handleSubscribeCode = async (e: FormEvent) => {
+    e.preventDefault();
+    const trimmed = shareCodeInput.trim();
+    if (!trimmed || subscribingCode) return;
+    setSubscribingCode(true);
+    try {
+      const ok = await onSubscribeByCode(trimmed);
+      if (ok) {
+        setShareCodeInput('');
+      }
+    } finally {
+      setSubscribingCode(false);
+    }
+  };
 
   const treeRef = useRef<HTMLDivElement | null>(null);
 
@@ -760,6 +779,32 @@ export function LibraryModal({
           </div>
         ) : (
           <div className="space-y-3">
+            {!isGuest && (
+              <form onSubmit={handleSubscribeCode} className="flex items-center gap-2">
+                <div className="relative flex-1 min-w-[200px]">
+                  <Link2
+                    className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#FF5CA8]"
+                    aria-hidden="true"
+                  />
+                  <input
+                    type="text"
+                    value={shareCodeInput}
+                    onChange={(e) => setShareCodeInput(e.target.value)}
+                    placeholder={t('library.shareCodePlaceholder')}
+                    aria-label={t('library.shareCodePlaceholder')}
+                    className="w-full rounded border border-[#FF1E8A]/45 bg-[#090118] pl-8 pr-3 py-1.5 text-xs text-white placeholder-pink-300/45 focus:border-[#FF2A85] focus:outline-none"
+                  />
+                </div>
+                <button
+                  type="submit"
+                  disabled={!shareCodeInput.trim() || subscribingCode}
+                  className="rounded border border-[#FF1E8A] bg-[#FF1E8A] px-3 py-1.5 text-xs font-bold text-white transition hover:brightness-110 disabled:opacity-40"
+                >
+                  {t('library.followByCodeAction')}
+                </button>
+              </form>
+            )}
+
             <div className="flex flex-wrap items-center gap-2">
               <div className="relative flex-1 min-w-[200px]">
                 <Search

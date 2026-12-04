@@ -123,6 +123,8 @@ export type TranslationKey =
   | 'library.undoPin'
   | 'library.undoUnpin'
   | 'library.undoTags'
+  | 'library.shareCodePlaceholder'
+  | 'library.followByCodeAction'
   | 'filter.title'
   | 'filter.reset'
   | 'filter.includeSeen'

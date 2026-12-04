@@ -624,7 +624,6 @@ export function App() {
               onImportWatchlist={watchlistsState.importWatchlist}
               onUpdateWatchlistCsv={watchlistsState.previewCsvUpdate}
               onChangeVisibility={watchlistsState.changeVisibility}
-              onSubscribeByCode={watchlistsState.subscribeByCode}
               onSubscribePublic={watchlistsState.subscribePublic}
               onUnsubscribe={(id) => watchlistsState.unsubscribe(id, () => roulette.setPicked(null))}
               onDeleteWatchlist={(id) => {
@@ -711,6 +710,7 @@ export function App() {
             onCloneWatchlist={watchlistsState.cloneWatchlist}
             onDeleteWatchlist={handleDeleteWatchlistWithUndo}
             onSetWatchlistTags={handleSetTagsWithUndo}
+            onSubscribeByCode={watchlistsState.subscribeByCode}
             onSubscribePublic={watchlistsState.subscribePublic}
             onUnsubscribe={(id) => watchlistsState.unsubscribe(id, () => roulette.setPicked(null))}
           />
