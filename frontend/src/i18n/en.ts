@@ -77,6 +77,8 @@ export const EN_TRANSLATIONS: Record<TranslationKey, string> = {
   'watchlist.itemsCount': '{count} titles',
   'watchlist.pinnedGroup': 'Pinned',
   'watchlist.virtualGroup': 'Virtual lists',
+  'watchlist.selectorSearchPlaceholder': 'Filter watchlists or tags...',
+  'watchlist.selectorNoMatches': 'No matching watchlists',
   'watchlist.virtualSeen': 'Watched',
   'watchlist.virtualInProgress': 'In progress',
   'watchlist.virtualReviewed': 'Reviewed',

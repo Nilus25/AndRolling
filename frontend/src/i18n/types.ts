@@ -86,6 +86,8 @@ export type TranslationKey =
   | 'watchlist.itemsCount'
   | 'watchlist.pinnedGroup'
   | 'watchlist.virtualGroup'
+  | 'watchlist.selectorSearchPlaceholder'
+  | 'watchlist.selectorNoMatches'
   | 'watchlist.virtualSeen'
   | 'watchlist.virtualInProgress'
   | 'watchlist.virtualReviewed'

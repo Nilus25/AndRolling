@@ -207,6 +207,7 @@ describe('Guest Mode & Public Watchlists UI', () => {
     expect(screen.queryByRole('button', { name: /Follow/i })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Import/i })).not.toBeInTheDocument();
     expect(screen.getByText('Matching')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Active watchlist' }));
     expect(screen.getByRole('option', { name: 'IMDb Top 250 (250)' })).toBeInTheDocument();
 
     const onSubscribePublic = vi.fn().mockResolvedValue(true);
@@ -226,6 +227,7 @@ describe('Guest Mode & Public Watchlists UI', () => {
     expect(screen.getByRole('option', { name: 'IMDb Top 250 (250)' })).toBeInTheDocument();
     expect(screen.queryByRole('option', { name: /Indie Gems/i })).not.toBeInTheDocument();
     expect(screen.queryByTitle('Follow public watchlist')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Active watchlist' }));
 
     rerender(
       <WatchlistBar

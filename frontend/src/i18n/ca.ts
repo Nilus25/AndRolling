@@ -77,6 +77,8 @@ export const CA_TRANSLATIONS: Record<TranslationKey, string> = {
   'watchlist.itemsCount': '{count} títols',
   'watchlist.pinnedGroup': 'Fixades',
   'watchlist.virtualGroup': 'Llistes virtuals',
+  'watchlist.selectorSearchPlaceholder': 'Filtra llistes o etiquetes...',
+  'watchlist.selectorNoMatches': 'Cap llista coincident',
   'watchlist.virtualSeen': 'Vistes',
   'watchlist.virtualInProgress': 'En curs',
   'watchlist.virtualReviewed': 'Ressenyades',
