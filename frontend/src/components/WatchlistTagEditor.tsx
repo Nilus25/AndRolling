@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { CornerDownRight, FolderTree, Unlink, X } from 'lucide-react';
 import { api, type ApiClient } from '../api/client';
 import { useDebouncedValue } from '../hooks/useDebouncedValue';
@@ -62,6 +62,8 @@ export function WatchlistTagEditor({
   const [tagSuggestions, setTagSuggestions] = useState<WatchlistTagResponse[]>([]);
   const [visibleCount, setVisibleCount] = useState(TAG_PAGE_SIZE);
   const debouncedTagQuery = useDebouncedValue(tagSearchQuery, 200);
+  const pickerScrollRef = useRef<HTMLDivElement | null>(null);
+  const pickerSentinelRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -207,6 +209,28 @@ export function WatchlistTagEditor({
     (s) => !tagDrafts.some((d) => d.slug === s.slug),
   );
   const visibleSuggestions = availableSuggestions.slice(0, visibleCount);
+  const hasMoreSuggestions = visibleCount < availableSuggestions.length;
+
+  useEffect(() => {
+    if (!hasMoreSuggestions || typeof IntersectionObserver === 'undefined') {
+      return;
+    }
+    const root = pickerScrollRef.current;
+    const sentinel = pickerSentinelRef.current;
+    if (!root || !sentinel) {
+      return;
+    }
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) {
+          setVisibleCount((prev) => Math.min(availableSuggestions.length, prev + TAG_PAGE_SIZE));
+        }
+      },
+      { root, rootMargin: '24px' },
+    );
+    observer.observe(sentinel);
+    return () => observer.disconnect();
+  }, [availableSuggestions.length, hasMoreSuggestions, visibleCount]);
 
   return (
     <div className="space-y-2.5 rounded border border-[#FF1E8A]/45 bg-[#090118] p-2.5">
@@ -240,11 +264,12 @@ export function WatchlistTagEditor({
             </p>
           )}
           <div
-            className="max-h-48 overflow-y-auto overscroll-contain pr-1"
+            ref={pickerScrollRef}
+            className="max-h-32 overflow-y-auto overscroll-contain pr-1"
             onScroll={(e) => {
               const el = e.currentTarget;
               if (
-                visibleCount < availableSuggestions.length &&
+                hasMoreSuggestions &&
                 el.scrollTop + el.clientHeight >= el.scrollHeight - 24
               ) {
                 setVisibleCount((prev) => Math.min(availableSuggestions.length, prev + TAG_PAGE_SIZE));
@@ -264,6 +289,7 @@ export function WatchlistTagEditor({
                 </button>
               ))}
             </div>
+            {hasMoreSuggestions && <div ref={pickerSentinelRef} className="h-1 w-full" aria-hidden="true" />}
           </div>
         </div>
       )}
