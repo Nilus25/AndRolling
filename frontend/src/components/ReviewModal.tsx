@@ -74,6 +74,12 @@ function todayIsoDate(): string {
   return new Date().toISOString().slice(0, 10);
 }
 
+function yesterdayIsoDate(): string {
+  const date = new Date();
+  date.setUTCDate(date.getUTCDate() - 1);
+  return date.toISOString().slice(0, 10);
+}
+
 function parseOneDecimalRating(raw: string): { valid: boolean; value: number | null } {
   const trimmed = raw.trim();
   if (!trimmed) {
@@ -307,13 +313,22 @@ export function ReviewModal({ item, apiClient, onClose, onUpdated }: ReviewModal
                   >
                     {t('review.watchedAtLabel')}
                   </label>
-                  <button
-                    type="button"
-                    onClick={() => setWatchedAtInput(todayIsoDate())}
-                    className="text-[11px] font-bold text-[#C8B2FF] underline decoration-[#9B6BFF]/60 underline-offset-2 hover:text-white"
-                  >
-                    {t('review.watchedAtToday')}
-                  </button>
+                  <div className="flex items-center gap-2.5">
+                    <button
+                      type="button"
+                      onClick={() => setWatchedAtInput(yesterdayIsoDate())}
+                      className="text-[11px] font-bold text-[#C8B2FF] underline decoration-[#9B6BFF]/60 underline-offset-2 hover:text-white"
+                    >
+                      {t('review.watchedAtYesterday')}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setWatchedAtInput(todayIsoDate())}
+                      className="text-[11px] font-bold text-[#C8B2FF] underline decoration-[#9B6BFF]/60 underline-offset-2 hover:text-white"
+                    >
+                      {t('review.watchedAtToday')}
+                    </button>
+                  </div>
                 </div>
                 <div className="relative">
                   <input

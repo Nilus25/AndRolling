@@ -156,6 +156,7 @@ export const EN_TRANSLATIONS: Record<TranslationKey, string> = {
   'review.starsHint': '{stars} / 5 stars',
   'review.watchedAtLabel': 'Watched date',
   'review.watchedAtToday': 'Today',
+  'review.watchedAtYesterday': 'Yesterday',
   'review.watchedAtUnknown': 'Unknown date',
   'review.noteLabel': 'Quick review',
   'review.notePlaceholder': 'Add your review',

@@ -156,6 +156,7 @@ export const CA_TRANSLATIONS: Record<TranslationKey, string> = {
   'review.starsHint': '{stars} / 5 estrelles',
   'review.watchedAtLabel': 'Data de visionat',
   'review.watchedAtToday': 'Avui',
+  'review.watchedAtYesterday': 'Ahir',
   'review.watchedAtUnknown': 'Data desconeguda',
   'review.noteLabel': 'Ressenya ràpida',
   'review.notePlaceholder': 'Afegeix la teva ressenya',
