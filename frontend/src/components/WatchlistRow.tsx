@@ -112,7 +112,7 @@ export const WatchlistRow = memo(function WatchlistRow({
           </div>
 
           {!isGuest && (
-            <div className="relative z-10 flex shrink-0 flex-col items-end gap-1">
+            <div className="relative z-10 flex shrink-0 flex-col items-stretch gap-1">
               {isEpisodic && !seen && onToggleProgress && (
                 <button
                   type="button"
@@ -125,7 +125,7 @@ export const WatchlistRow = memo(function WatchlistRow({
                     });
                     void onToggleProgress(item.id, inProgress);
                   }}
-                  className={`inline-flex shrink-0 items-center gap-1 rounded-full border px-2 py-0 text-[9px] font-extrabold uppercase tracking-widest leading-[15px] transition ${
+                  className={`inline-flex shrink-0 self-end items-center gap-1 rounded-full border px-2 py-0 text-[9px] font-extrabold uppercase tracking-widest leading-[15px] transition ${
                     inProgress
                       ? 'border-[#9B6BFF] bg-[#9B6BFF] text-[#090118] shadow-[0_0_8px_rgba(155,107,255,0.5)]'
                       : 'border-[#9B6BFF]/50 bg-[#090118] text-[#C8B2FF]/80 hover:border-[#9B6BFF] hover:text-[#9B6BFF]'
@@ -140,16 +140,16 @@ export const WatchlistRow = memo(function WatchlistRow({
                   type="button"
                   aria-label={`${t('review.modalTitle')}: ${item.title}`}
                   onClick={() => onOpenReview(item)}
-                  className={`inline-flex shrink-0 items-center gap-1 rounded-full border px-2 py-0 text-[9px] font-extrabold uppercase tracking-widest leading-[15px] transition ${
+                  className={`inline-flex w-full shrink-0 items-center justify-center gap-1.5 rounded border-2 px-2.5 py-0.5 text-xs font-bold transition ${
                     item.userRating !== null && item.userRating !== undefined
-                      ? 'border-[#9B6BFF] bg-[#9B6BFF] text-[#090118] shadow-[0_0_8px_rgba(155,107,255,0.5)]'
+                      ? 'border-[#9B6BFF] bg-[#9B6BFF] text-[#090118] shadow-[0_0_8px_rgba(155,107,255,0.45)]'
                       : item.lastWatchedAt
                         ? 'border-[#9B6BFF] bg-[#9B6BFF]/25 text-[#E9D5FF]'
-                        : 'border-[#9B6BFF]/50 bg-[#090118] text-[#C8B2FF]/80 hover:border-[#9B6BFF] hover:text-[#9B6BFF]'
+                        : 'border-[#9B6BFF]/60 bg-[#090118] text-[#C8B2FF] hover:border-[#9B6BFF] hover:text-[#9B6BFF]'
                   }`}
                 >
                   <Star
-                    className={`h-2 w-2 ${
+                    className={`h-3.5 w-3.5 ${
                       item.userRating !== null && item.userRating !== undefined ? 'fill-[#090118]' : ''
                     }`}
                     aria-hidden="true"
@@ -173,7 +173,7 @@ export const WatchlistRow = memo(function WatchlistRow({
                   }
                   void onToggleSeen(item.id, seen);
                 }}
-                className={`inline-flex shrink-0 items-center gap-1.5 rounded border-2 px-2.5 py-0.5 text-xs font-bold transition ${
+                className={`inline-flex w-full shrink-0 items-center justify-center gap-1.5 rounded border-2 px-2.5 py-0.5 text-xs font-bold transition ${
                   seen
                     ? 'border-[#39FF14] bg-[#39FF14] text-[#090118]'
                     : 'border-[#FF7A00]/60 bg-[#090118] text-orange-100 hover:border-[#39FF14] hover:text-[#39FF14]'
