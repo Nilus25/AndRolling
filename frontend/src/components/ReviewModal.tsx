@@ -146,8 +146,6 @@ export function ReviewModal({ item, apiClient, onClose, onUpdated }: ReviewModal
   const parsedRating = parseOneDecimalRating(ratingInput);
   const previewRating = parsedRating.valid ? parsedRating.value : null;
   const previewStars = previewRating === null ? '0.00' : (previewRating / 2).toFixed(2);
-  const appRating = data ? data.appRating : (item.appRating ?? null);
-  const appRatingCount = data ? data.appRatingCount : (item.appRatingCount ?? 0);
   const reviews = data?.reviews ?? [];
 
   const syncAfterMutation = async () => {
@@ -251,8 +249,6 @@ export function ReviewModal({ item, apiClient, onClose, onUpdated }: ReviewModal
             <h2 className="truncate text-lg font-extrabold text-white">{item.title}</h2>
             <TitleMetaPreview
               item={item}
-              appRatingOverride={appRating}
-              appRatingCountOverride={appRatingCount}
               className="mt-1 text-xs font-semibold text-purple-200/80"
             />
           </div>

@@ -208,21 +208,16 @@ export function PickCard({
               {picked.rating !== null && (
                 <div className="flex shrink-0 items-center gap-1 rounded border-2 border-[#FFE600] bg-[#FFE600] px-3 py-1 text-sm font-extrabold text-[#090118] shadow-[3px_3px_0px_rgba(255,230,0,0.35)]">
                   <Star className="h-4 w-4 fill-[#090118]" aria-hidden="true" />
-                  <span>{picked.rating}</span>
+                  <span>
+                    {(picked.appRatingCount ?? 0) > 0 &&
+                    picked.appRating !== null &&
+                    picked.appRating !== undefined &&
+                    picked.rating === picked.appRating
+                      ? picked.rating.toFixed(2)
+                      : picked.rating}
+                  </span>
                 </div>
               )}
-              {(picked.appRatingCount ?? 0) > 0 &&
-                picked.appRating !== null &&
-                picked.appRating !== undefined && (
-                  <div
-                    className="flex shrink-0 items-center gap-1 rounded border border-[#9B6BFF]/70 bg-[#1B0938] px-2.5 py-1 text-xs font-extrabold text-[#E9D5FF]"
-                    title={t('review.appScore')}
-                  >
-                    <Star className="h-3.5 w-3.5 fill-[#9B6BFF] text-[#9B6BFF]" aria-hidden="true" />
-                    <span>{picked.appRating.toFixed(2)}</span>
-                    <span className="font-normal text-purple-200/70">({picked.appRatingCount})</span>
-                  </div>
-                )}
             </div>
 
             {picked.genres.length > 0 && (

@@ -5,21 +5,19 @@ import { formatRuntime, formatVotes } from '../utils/formatters';
 
 interface TitleMetaPreviewProps {
   item: MediaItemResponse;
-  appRatingOverride?: number | null;
-  appRatingCountOverride?: number;
   className?: string;
 }
 
 export function TitleMetaPreview({
   item,
-  appRatingOverride,
-  appRatingCountOverride,
   className = 'text-xs font-semibold text-orange-100/70',
 }: TitleMetaPreviewProps) {
-  const { t, translateMediaType } = useI18n();
-  const appRating = appRatingOverride !== undefined ? appRatingOverride : (item.appRating ?? null);
-  const appRatingCount =
-    appRatingCountOverride !== undefined ? appRatingCountOverride : (item.appRatingCount ?? 0);
+  const { translateMediaType } = useI18n();
+  const isAndRollingScore =
+    (item.appRatingCount ?? 0) > 0 &&
+    item.appRating !== null &&
+    item.appRating !== undefined &&
+    item.rating === item.appRating;
 
   return (
     <div className={`flex min-w-0 flex-wrap items-center gap-2 ${className}`}>
@@ -27,16 +25,7 @@ export function TitleMetaPreview({
       {item.rating !== null && (
         <span className="inline-flex items-center gap-0.5 font-extrabold text-[#FFE600]">
           <Star className="h-3 w-3 fill-[#FFE600]" aria-hidden="true" />
-          {item.rating}
-        </span>
-      )}
-      {appRatingCount > 0 && appRating !== null && (
-        <span
-          className="inline-flex items-center gap-0.5 font-bold text-[#C8B2FF]"
-          title={t('review.appScore')}
-        >
-          <Star className="h-3 w-3 fill-[#9B6BFF] text-[#9B6BFF]" aria-hidden="true" />
-          {appRating.toFixed(2)} ({appRatingCount})
+          {isAndRollingScore ? item.rating.toFixed(2) : item.rating}
         </span>
       )}
       {item.runtimeMinutes !== null && (

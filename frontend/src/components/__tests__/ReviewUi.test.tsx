@@ -40,18 +40,19 @@ describe('F-11 Personal Reviews & App Ratings UI', () => {
     expect(rects[4]).toHaveAttribute('width', '35%');
   });
 
-  it('hides review button on unseen items, shows compact purple pill on seen items, and shows 2-decimal app rating for guests', () => {
+  it('hides review button on unseen items, shows purple button on seen items, and renders single score without duplicate appRating badge', () => {
     const onOpenReview = vi.fn();
     const { rerender } = render(
       <WatchlistRow
-        item={makeItem()}
+        item={makeItem({ rating: 8.33, numVotes: 12, appRating: 8.33, appRatingCount: 12 })}
         seen={false}
         onToggleSeen={vi.fn()}
         onOpenReview={onOpenReview}
       />,
     );
 
-    expect(screen.getByText('8.33 (12)')).toBeInTheDocument();
+    expect(screen.getAllByText('8.33')).toHaveLength(1);
+    expect(screen.getByText('12')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Review: The Shawshank Redemption/i })).toBeNull();
 
     rerender(
@@ -76,7 +77,8 @@ describe('F-11 Personal Reviews & App Ratings UI', () => {
         onOpenReview={onOpenReview}
       />,
     );
-    expect(screen.getByText('8.33 (12)')).toBeInTheDocument();
+    expect(screen.getByText('9.3')).toBeInTheDocument();
+    expect(screen.queryByText(/8\.33/)).toBeNull();
     expect(screen.queryByRole('button', { name: /Review: The Shawshank Redemption/i })).toBeNull();
   });
 
