@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type ChangeEvent, type FormEvent, type KeyboardEvent } from 'react';
 import {
   Check,
   ChevronDown,
@@ -11,9 +11,12 @@ import {
   Lock,
   Pencil,
   Pin,
+  Plus,
+  RefreshCw,
   Search,
   Tag,
   Trash2,
+  Upload,
   X,
 } from 'lucide-react';
 import { api, type ApiClient } from '../api/client';
@@ -27,7 +30,9 @@ import type {
   WatchlistResponse,
   WatchlistTagLinkResponse,
   WatchlistTagResponse,
+  WatchlistVisibility,
 } from '../types/api';
+import { CLIPBOARD_RESET_MS } from '../utils/constants';
 import { Modal } from './ui/Modal';
 import { WatchlistTagEditor } from './WatchlistTagEditor';
 
@@ -42,6 +47,9 @@ interface LibraryModalProps {
   onSelectWatchlist: (id: string) => void;
   onSelectPublicHit: (hit: PublicWatchlistHitResponse) => void;
   onPinWatchlist: (id: string, currentlyPinned: boolean) => Promise<boolean>;
+  onImportWatchlist?: (name: string, file: File) => Promise<boolean>;
+  onUpdateWatchlistCsv?: (id: string, file: File) => Promise<boolean>;
+  onChangeVisibility?: (id: string, visibility: WatchlistVisibility) => Promise<boolean>;
   onRenameWatchlist: (id: string, currentName: string, newName: string) => Promise<boolean>;
   onCloneWatchlist: (id: string) => Promise<boolean>;
   onDeleteWatchlist: (id: string, name: string) => Promise<boolean>;
@@ -206,6 +214,9 @@ export function LibraryModal({
   onSelectWatchlist,
   onSelectPublicHit,
   onPinWatchlist,
+  onImportWatchlist,
+  onUpdateWatchlistCsv,
+  onChangeVisibility,
   onRenameWatchlist,
   onCloneWatchlist,
   onDeleteWatchlist,
@@ -231,6 +242,65 @@ export function LibraryModal({
   const [taggingId, setTaggingId] = useState<string | null>(null);
   const [shareCodeInput, setShareCodeInput] = useState('');
   const [subscribingCode, setSubscribingCode] = useState(false);
+  const [importOpen, setImportOpen] = useState(false);
+  const [newName, setNewName] = useState('');
+  const [newFile, setNewFile] = useState<File | null>(null);
+  const [importing, setImporting] = useState(false);
+  const [updatingId, setUpdatingId] = useState<string | null>(null);
+  const [copiedId, setCopiedId] = useState<string | null>(null);
+  const updateInputRef = useRef<HTMLInputElement | null>(null);
+  const copyTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (copyTimerRef.current !== null) {
+        window.clearTimeout(copyTimerRef.current);
+      }
+    };
+  }, []);
+
+  const handleImport = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!onImportWatchlist || !newName.trim() || !newFile || importing) return;
+    setImporting(true);
+    try {
+      const ok = await onImportWatchlist(newName.trim(), newFile);
+      if (ok) {
+        setNewName('');
+        setNewFile(null);
+        setImportOpen(false);
+      }
+    } finally {
+      setImporting(false);
+    }
+  };
+
+  const triggerUpdateCsv = (id: string) => {
+    setUpdatingId(id);
+    updateInputRef.current?.click();
+  };
+
+  const handleUpdateFile = async (e: ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file && updatingId && onUpdateWatchlistCsv) {
+      await onUpdateWatchlistCsv(updatingId, file);
+    }
+    e.target.value = '';
+    setUpdatingId(null);
+  };
+
+  const copyShareCode = async (id: string, code: string) => {
+    try {
+      await navigator.clipboard.writeText(code);
+      setCopiedId(id);
+      if (copyTimerRef.current !== null) {
+        window.clearTimeout(copyTimerRef.current);
+      }
+      copyTimerRef.current = window.setTimeout(() => setCopiedId(null), CLIPBOARD_RESET_MS);
+    } catch {
+      setCopiedId(null);
+    }
+  };
 
   const handleSubscribeCode = async (e: FormEvent) => {
     e.preventDefault();
@@ -460,6 +530,17 @@ export function LibraryModal({
             </button>
             {canEdit && (
               <>
+                {onUpdateWatchlistCsv && (
+                  <button
+                    type="button"
+                    onClick={() => triggerUpdateCsv(list.id)}
+                    title="Update watchlist from CSV"
+                    aria-label={`Update ${list.name} from CSV`}
+                    className="rounded border border-pink-500/35 p-1 text-pink-200/80 transition hover:border-[#FF5CA8] hover:text-white"
+                  >
+                    <RefreshCw className="h-3 w-3" aria-hidden="true" />
+                  </button>
+                )}
                 <button
                   type="button"
                   onClick={() => startRename(list)}
@@ -491,6 +572,49 @@ export function LibraryModal({
             )}
           </div>
         </div>
+
+        {canEdit && onChangeVisibility && !isTagging && (
+          <div className="mt-1.5 flex flex-wrap items-center justify-between gap-2 text-[10px]">
+            <div className="flex items-center gap-1">
+              {(['PRIVATE', 'SHARED', 'PUBLIC'] as const).map((vis) => {
+                const active = list.visibility === vis;
+                return (
+                  <button
+                    key={vis}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => void onChangeVisibility(list.id, vis)}
+                    className={`inline-flex items-center gap-1 rounded px-1.5 py-0.5 font-bold transition ${
+                      active ? 'bg-[#FF2A85] text-white' : 'bg-[#090118]/70 text-pink-200/70 hover:text-white'
+                    }`}
+                  >
+                    {vis === 'PRIVATE' && <Lock className="h-2.5 w-2.5" aria-hidden="true" />}
+                    {vis === 'SHARED' && <Link2 className="h-2.5 w-2.5" aria-hidden="true" />}
+                    {vis === 'PUBLIC' && <Globe className="h-2.5 w-2.5" aria-hidden="true" />}
+                    <span>
+                      {vis === 'PRIVATE'
+                        ? t('watchlist.visPrivate')
+                        : vis === 'SHARED'
+                          ? t('watchlist.visShared')
+                          : t('watchlist.visPublic')}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+            {list.shareCode && (
+              <button
+                type="button"
+                onClick={() => void copyShareCode(list.id, list.shareCode ?? '')}
+                title="Copy share code"
+                className="inline-flex items-center gap-1 rounded border border-[#FF5CA8]/45 bg-[#FF1E8A]/15 px-1.5 py-0.5 font-mono text-[10px] font-bold text-[#FF8DC7] hover:bg-[#FF1E8A]/25"
+              >
+                <Copy className="h-2.5 w-2.5" aria-hidden="true" />
+                <span>{copiedId === list.id ? t('watchlist.copied') : list.shareCode}</span>
+              </button>
+            )}
+          </div>
+        )}
 
         {(list.tags?.length ?? 0) > 0 && !isTagging && (
           <div className="mt-1.5 flex flex-wrap gap-1">
@@ -688,7 +812,7 @@ export function LibraryModal({
     <Modal
       titleId="library-modal-title"
       onClose={onClose}
-      panelClassName="neo-panel-pink max-w-3xl text-white"
+      panelClassName="neo-panel-pink max-w-5xl text-white"
     >
       <div className="flex items-center justify-between gap-3 border-b border-[#FF1E8A]/35 pb-3">
         <div className="flex items-center gap-2">
@@ -708,33 +832,93 @@ export function LibraryModal({
       </div>
 
       {!isGuest && (
-        <div className="mt-3 flex gap-2 border-b border-[#FF1E8A]/25 pb-2 text-xs font-bold">
-          <button
-            type="button"
-            onClick={() => setActiveTab('tree')}
-            className={`rounded px-3 py-1.5 transition ${
-              activeTab === 'tree'
-                ? 'bg-[#FF2A85] text-white'
-                : 'text-pink-200/80 hover:bg-[#FF1E8A]/15 hover:text-white'
-            }`}
-          >
-            {t('library.tabMyLibrary')}
-          </button>
-          <button
-            type="button"
-            onClick={() => setActiveTab('search')}
-            className={`rounded px-3 py-1.5 transition ${
-              activeTab === 'search'
-                ? 'bg-[#FF2A85] text-white'
-                : 'text-pink-200/80 hover:bg-[#FF1E8A]/15 hover:text-white'
-            }`}
-          >
-            {t('library.tabPublicSearch')}
-          </button>
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-b border-[#FF1E8A]/25 pb-2 text-xs font-bold">
+          <div className="flex gap-2">
+            <button
+              type="button"
+              onClick={() => setActiveTab('tree')}
+              className={`rounded px-3 py-1.5 transition ${
+                activeTab === 'tree'
+                  ? 'bg-[#FF2A85] text-white'
+                  : 'text-pink-200/80 hover:bg-[#FF1E8A]/15 hover:text-white'
+              }`}
+            >
+              {t('library.tabMyLibrary')}
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveTab('search')}
+              className={`rounded px-3 py-1.5 transition ${
+                activeTab === 'search'
+                  ? 'bg-[#FF2A85] text-white'
+                  : 'text-pink-200/80 hover:bg-[#FF1E8A]/15 hover:text-white'
+              }`}
+            >
+              {t('library.tabPublicSearch')}
+            </button>
+          </div>
+
+          {activeTab === 'tree' && onImportWatchlist && (
+            <button
+              type="button"
+              aria-expanded={importOpen}
+              onClick={() => setImportOpen((open) => !open)}
+              className="inline-flex items-center gap-1 rounded border-2 border-[#FF1E8A] bg-[#FF1E8A]/15 px-3 py-1 text-xs font-bold text-[#FF5CA8] transition hover:bg-[#FF1E8A] hover:text-white"
+            >
+              {importOpen ? (
+                <X className="h-3.5 w-3.5" aria-hidden="true" />
+              ) : (
+                <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+              )}
+              <span>{importOpen ? t('common.cancel') : t('watchlist.importCsv')}</span>
+            </button>
+          )}
         </div>
       )}
 
-      <div className="mt-3 flex-1 overflow-y-auto pr-1">
+      {!isGuest && activeTab === 'tree' && importOpen && onImportWatchlist && (
+        <form
+          onSubmit={handleImport}
+          className="mt-3 grid gap-2 rounded border-2 border-[#FF1E8A]/60 bg-[#090118] p-3 sm:grid-cols-[1fr_1fr_auto]"
+        >
+          <input
+            type="text"
+            aria-label="New watchlist name"
+            value={newName}
+            onChange={(e) => setNewName(e.target.value)}
+            placeholder="Watchlist name..."
+            className="rounded border-2 border-pink-500/50 bg-[#1F0722] px-3 py-1.5 text-xs text-white placeholder-pink-300/40 focus:border-[#FF7A00] focus:outline-none"
+          />
+          <label className="flex cursor-pointer items-center justify-center gap-2 rounded border-2 border-dashed border-[#FF7A00]/80 bg-[#1F0722] px-3 py-1.5 text-xs font-bold text-[#FF9E44] hover:border-[#FF1E8A]">
+            <Upload className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+            <span className="truncate">{newFile ? newFile.name : 'Choose IMDb CSV...'}</span>
+            <input
+              type="file"
+              accept=".csv,text/csv"
+              onChange={(e) => setNewFile(e.target.files?.[0] ?? null)}
+              className="hidden"
+            />
+          </label>
+          <button
+            type="submit"
+            disabled={importing || !newName.trim() || !newFile}
+            className="rounded border-2 border-[#FF1E8A] bg-[#FF1E8A] px-4 py-1.5 text-xs font-extrabold text-white hover:brightness-110 disabled:opacity-40"
+          >
+            Upload Watchlist
+          </button>
+        </form>
+      )}
+
+      <input
+        ref={updateInputRef}
+        type="file"
+        accept=".csv,text/csv"
+        aria-label="Update watchlist CSV file"
+        onChange={handleUpdateFile}
+        className="hidden"
+      />
+
+      <div className="mt-3 max-h-[68vh] flex-1 overflow-y-auto pr-1">
         {activeTab === 'tree' && !isGuest ? (
           <div
             ref={treeRef}

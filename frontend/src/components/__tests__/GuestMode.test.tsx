@@ -198,12 +198,8 @@ describe('Guest Mode & Public Watchlists UI', () => {
         selectedWatchlistId="pub-1"
         isGuest
         onSelectWatchlist={vi.fn()}
-        onImportWatchlist={vi.fn()}
-        onUpdateWatchlistCsv={vi.fn()}
-        onChangeVisibility={vi.fn()}
         onSubscribePublic={vi.fn()}
         onUnsubscribe={vi.fn()}
-        onDeleteWatchlist={vi.fn()}
         stats={{ total: 250, unseenCount: 250, avgRating: '8.3', topGenre: 'Drama' }}
       />,
     );
@@ -221,12 +217,8 @@ describe('Guest Mode & Public Watchlists UI', () => {
         selectedWatchlistId="pub-1"
         isGuest={false}
         onSelectWatchlist={vi.fn()}
-        onImportWatchlist={vi.fn()}
-        onUpdateWatchlistCsv={vi.fn()}
-        onChangeVisibility={vi.fn()}
         onSubscribePublic={onSubscribePublic}
         onUnsubscribe={vi.fn()}
-        onDeleteWatchlist={vi.fn()}
         stats={{ total: 250, unseenCount: 250, avgRating: '8.3', topGenre: 'Drama' }}
       />,
     );

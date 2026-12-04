@@ -261,4 +261,84 @@ describe('LibraryModal', () => {
     });
     expect(apiMock.searchWatchlistTags).toHaveBeenCalledWith('', 30, expect.any(AbortSignal));
   });
+
+  it('supports importing a CSV, updating CSV, and toggling visibility inside Manage watchlists', async () => {
+    const apiMock = makeApiMock() as ApiClient;
+    const onImportWatchlist = vi.fn().mockResolvedValue(true);
+    const onUpdateWatchlistCsv = vi.fn().mockResolvedValue(true);
+    const onChangeVisibility = vi.fn().mockResolvedValue(true);
+
+    render(
+      <I18nProvider>
+        <LibraryModal
+          isGuest={false}
+          library={{
+            mine: [
+              {
+                id: 'w-1',
+                name: 'My Sci-Fi',
+                itemCount: 12,
+                updatedAt: '2026-01-01T00:00:00Z',
+                owned: true,
+                ownerName: 'You',
+                visibility: 'PRIVATE',
+                shareCode: null,
+                official: false,
+                pinned: false,
+                tags: [],
+                tagLinks: [],
+              },
+            ],
+            subscribed: [],
+            official: [],
+            virtualLists: [],
+          }}
+          watchlists={[]}
+          publicWatchlists={[]}
+          virtualLists={[]}
+          selectedWatchlistId={null}
+          onClose={vi.fn()}
+          onSelectWatchlist={vi.fn()}
+          onSelectPublicHit={vi.fn()}
+          onPinWatchlist={vi.fn().mockResolvedValue(true)}
+          onImportWatchlist={onImportWatchlist}
+          onUpdateWatchlistCsv={onUpdateWatchlistCsv}
+          onChangeVisibility={onChangeVisibility}
+          onRenameWatchlist={vi.fn().mockResolvedValue(true)}
+          onCloneWatchlist={vi.fn().mockResolvedValue(true)}
+          onDeleteWatchlist={vi.fn().mockResolvedValue(true)}
+          onSetWatchlistTags={vi.fn().mockResolvedValue(true)}
+          onSubscribeByCode={vi.fn().mockResolvedValue(true)}
+          onSubscribePublic={vi.fn().mockResolvedValue(true)}
+          onUnsubscribe={vi.fn().mockResolvedValue(true)}
+          apiClient={apiMock}
+        />
+      </I18nProvider>,
+    );
+
+    expect(screen.getByText('Manage watchlists')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Import CSV' }));
+    fireEvent.change(screen.getByLabelText('New watchlist name'), { target: { value: 'New List' } });
+    const csvFile = new File(['Const\ntt0133093\n'], 'watchlist.csv', { type: 'text/csv' });
+    const importFileInput = document.querySelector('form input[type="file"]') as HTMLInputElement;
+    fireEvent.change(importFileInput, { target: { files: [csvFile] } });
+    fireEvent.click(screen.getByRole('button', { name: 'Upload Watchlist' }));
+
+    await waitFor(() => {
+      expect(onImportWatchlist).toHaveBeenCalledWith('New List', csvFile);
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: 'public' }));
+    await waitFor(() => {
+      expect(onChangeVisibility).toHaveBeenCalledWith('w-1', 'PUBLIC');
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Update My Sci-Fi from CSV' }));
+    const updateInput = screen.getByLabelText('Update watchlist CSV file') as HTMLInputElement;
+    fireEvent.change(updateInput, { target: { files: [csvFile] } });
+    await waitFor(() => {
+      expect(onUpdateWatchlistCsv).toHaveBeenCalledWith('w-1', csvFile);
+    });
+  });
 });

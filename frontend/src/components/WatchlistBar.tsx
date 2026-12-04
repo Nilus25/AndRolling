@@ -1,24 +1,6 @@
-import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
+import { ChevronDown, FolderOpen, Search, Star, Ticket } from 'lucide-react';
 import { useI18n } from '../i18n';
-import {
-  ChevronDown,
-  Copy,
-  FolderOpen,
-  Globe,
-  Link2,
-  Lock,
-  Plus,
-  RefreshCw,
-  Search,
-  Star,
-  Ticket,
-  Trash2,
-  Upload,
-  X,
-} from 'lucide-react';
-import type { VirtualWatchlistResponse, WatchlistResponse, WatchlistVisibility } from '../types/api';
-import { CLIPBOARD_RESET_MS } from '../utils/constants';
-import { ConfirmDialog } from './ui/ConfirmDialog';
+import type { VirtualWatchlistResponse, WatchlistResponse } from '../types/api';
 
 export interface WatchlistStats {
   total: number;
@@ -35,12 +17,8 @@ interface WatchlistBarProps {
   isGuest?: boolean;
   onSelectWatchlist: (id: string | null) => void;
   onOpenLibrary?: () => void;
-  onImportWatchlist: (name: string, file: File) => Promise<boolean>;
-  onUpdateWatchlistCsv: (id: string, file: File) => Promise<boolean>;
-  onChangeVisibility: (id: string, visibility: WatchlistVisibility) => Promise<boolean>;
   onSubscribePublic: (id: string) => Promise<boolean>;
   onUnsubscribe: (id: string) => Promise<boolean>;
-  onDeleteWatchlist: (id: string) => Promise<boolean>;
   stats: WatchlistStats | null;
 }
 
@@ -52,32 +30,11 @@ export function WatchlistBar({
   isGuest = false,
   onSelectWatchlist,
   onOpenLibrary,
-  onImportWatchlist,
-  onUpdateWatchlistCsv,
-  onChangeVisibility,
   onSubscribePublic,
   onUnsubscribe,
-  onDeleteWatchlist,
   stats,
 }: WatchlistBarProps) {
   const { t, translateGenre, translateWatchlistName, formatNumber } = useI18n();
-  const [importOpen, setImportOpen] = useState(false);
-  const [newName, setNewName] = useState('');
-  const [newFile, setNewFile] = useState<File | null>(null);
-  const [copied, setCopied] = useState(false);
-  const [confirmingDelete, setConfirmingDelete] = useState(false);
-  const [deleting, setDeleting] = useState(false);
-
-  const updateInputRef = useRef<HTMLInputElement>(null);
-  const copyTimerRef = useRef<number | null>(null);
-
-  useEffect(() => {
-    return () => {
-      if (copyTimerRef.current !== null) {
-        window.clearTimeout(copyTimerRef.current);
-      }
-    };
-  }, []);
 
   const selected = isGuest
     ? null
@@ -85,49 +42,6 @@ export function WatchlistBar({
       publicWatchlists.find((w) => w.id === selectedWatchlistId) ??
       null);
   const isSubscribed = selected ? watchlists.some((w) => w.id === selected.id) : false;
-
-  const handleImport = async (e: FormEvent) => {
-    e.preventDefault();
-    if (!newName.trim() || !newFile) return;
-    const ok = await onImportWatchlist(newName.trim(), newFile);
-    if (ok) {
-      setNewName('');
-      setNewFile(null);
-      setImportOpen(false);
-    }
-  };
-
-  const handleUpdateFile = async (e: ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (file && selectedWatchlistId) {
-      await onUpdateWatchlistCsv(selectedWatchlistId, file);
-      e.target.value = '';
-    }
-  };
-
-  const copyShareCode = async (code: string) => {
-    try {
-      await navigator.clipboard.writeText(code);
-      setCopied(true);
-      if (copyTimerRef.current !== null) {
-        window.clearTimeout(copyTimerRef.current);
-      }
-      copyTimerRef.current = window.setTimeout(() => setCopied(false), CLIPBOARD_RESET_MS);
-    } catch {
-      setCopied(false);
-    }
-  };
-
-  const handleConfirmDelete = async () => {
-    if (!selected) return;
-    setDeleting(true);
-    try {
-      await onDeleteWatchlist(selected.id);
-      setConfirmingDelete(false);
-    } finally {
-      setDeleting(false);
-    }
-  };
 
   const pinnedLists = watchlists.filter((w) => w.pinned);
   const ownedLists = watchlists.filter((w) => w.owned && !w.pinned);
@@ -137,6 +51,7 @@ export function WatchlistBar({
     : publicWatchlists.filter(
         (pub) => pub.official && !watchlists.some((mine) => mine.id === pub.id),
       );
+
   const virtualLabel = (kind: VirtualWatchlistResponse['kind']) => {
     if (kind === 'SEEN') return t('watchlist.virtualSeen');
     if (kind === 'IN_PROGRESS') return t('watchlist.virtualInProgress');
@@ -145,79 +60,27 @@ export function WatchlistBar({
 
   return (
     <div className="neo-panel-pink p-4 space-y-3">
-      <div className="flex items-center justify-between gap-2 border-b border-[#FF1E8A]/35 pb-2">
+      <div className="flex items-center justify-between gap-2 border-b border-[#FF1E8A]/35 pb-2.5">
         <div className="flex items-center gap-2 font-display text-sm font-bold text-[#FF5CA8]">
           <Ticket className="h-4 w-4" aria-hidden="true" />
           <span>{t('watchlist.title')}</span>
         </div>
 
-        <div className="flex items-center gap-1.5">
-          {onOpenLibrary && (
-            <button
-              type="button"
-              onClick={onOpenLibrary}
-              className="inline-flex items-center gap-1 rounded border border-[#FF5CA8]/50 bg-[#FF1E8A]/10 px-2 py-0.5 text-[11px] font-bold text-[#FF8DC7] transition hover:border-[#FF1E8A] hover:text-white"
-            >
-              {isGuest ? (
-                <Search className="h-3 w-3" aria-hidden="true" />
-              ) : (
-                <FolderOpen className="h-3 w-3" aria-hidden="true" />
-              )}
-              <span>{isGuest ? t('library.guestSearchButton') : t('library.openButton')}</span>
-            </button>
-          )}
-          {!isGuest && (
-            <div className="hidden lg:flex items-center gap-1.5">
-              <button
-                type="button"
-                aria-expanded={importOpen}
-                onClick={() => setImportOpen((open) => !open)}
-                className="inline-flex items-center gap-1 rounded border-2 border-[#FF1E8A] bg-[#FF1E8A]/15 px-2 py-0.5 text-[11px] font-bold text-[#FF5CA8] transition hover:bg-[#FF1E8A] hover:text-white"
-              >
-                {importOpen ? (
-                  <X className="h-3 w-3" aria-hidden="true" />
-                ) : (
-                  <Plus className="h-3 w-3" aria-hidden="true" />
-                )}
-                <span>{importOpen ? t('common.cancel') : t('watchlist.importShort')}</span>
-              </button>
-            </div>
-          )}
-        </div>
-      </div>
-
-      {!isGuest && importOpen && (
-        <form
-          onSubmit={handleImport}
-          className="hidden lg:block space-y-2 rounded border-2 border-[#FF1E8A]/60 bg-[#090118] p-3"
-        >
-          <input
-            type="text"
-            aria-label="New watchlist name"
-            value={newName}
-            onChange={(e) => setNewName(e.target.value)}
-            placeholder="Watchlist name..."
-            className="w-full rounded border-2 border-pink-500/50 bg-[#1F0722] px-3 py-1.5 text-xs text-white placeholder-pink-300/40 focus:border-[#FF7A00] focus:outline-none"
-          />
-          <label className="flex cursor-pointer items-center justify-center gap-2 rounded border-2 border-dashed border-[#FF7A00]/80 bg-[#1F0722] px-3 py-2 text-xs font-bold text-[#FF9E44] hover:border-[#FF1E8A]">
-            <Upload className="h-3.5 w-3.5" aria-hidden="true" />
-            <span className="truncate">{newFile ? newFile.name : 'Choose IMDb CSV...'}</span>
-            <input
-              type="file"
-              accept=".csv,text/csv"
-              onChange={(e) => setNewFile(e.target.files?.[0] ?? null)}
-              className="hidden"
-            />
-          </label>
+        {onOpenLibrary && (
           <button
-            type="submit"
-            disabled={!newName.trim() || !newFile}
-            className="w-full rounded border-2 border-[#FF1E8A] bg-[#FF1E8A] px-3 py-1.5 text-xs font-extrabold text-white hover:brightness-110 disabled:opacity-40"
+            type="button"
+            onClick={onOpenLibrary}
+            className="inline-flex items-center gap-1.5 rounded border-2 border-[#FF1E8A] bg-[#FF1E8A]/20 px-3 py-1 text-xs font-extrabold text-white transition hover:bg-[#FF1E8A] hover:shadow-[0_0_12px_rgba(255,30,138,0.5)]"
           >
-            Upload Watchlist
+            {isGuest ? (
+              <Search className="h-3.5 w-3.5" aria-hidden="true" />
+            ) : (
+              <FolderOpen className="h-3.5 w-3.5" aria-hidden="true" />
+            )}
+            <span>{isGuest ? t('library.guestSearchButton') : t('library.openButton')}</span>
           </button>
-        </form>
-      )}
+        )}
+      </div>
 
       <div className="flex flex-wrap gap-2">
         <div className="relative min-w-[140px] flex-1">
@@ -284,38 +147,9 @@ export function WatchlistBar({
           />
         </div>
 
-        {!isGuest && selected && (
-          <div className="hidden lg:flex items-center gap-1.5">
-            {selected.owned ? (
-              <>
-                <input
-                  ref={updateInputRef}
-                  type="file"
-                  accept=".csv,text/csv"
-                  aria-label="Update watchlist CSV file"
-                  onChange={handleUpdateFile}
-                  className="hidden"
-                />
-                <button
-                  type="button"
-                  onClick={() => updateInputRef.current?.click()}
-                  title="Update watchlist from CSV"
-                  aria-label="Update watchlist from CSV"
-                  className="inline-flex items-center gap-1 rounded border-2 border-[#FF1E8A] bg-[#FF1E8A]/15 px-2.5 py-2 text-xs font-bold text-[#FF5CA8] transition hover:bg-[#FF1E8A] hover:text-white"
-                >
-                  <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setConfirmingDelete(true)}
-                  title="Delete watchlist"
-                  aria-label="Delete watchlist"
-                  className="inline-flex items-center justify-center rounded border-2 border-[#FF2E54] bg-[#FF2E54]/15 px-2.5 py-2 text-[#FF2E54] transition hover:bg-[#FF2E54] hover:text-white"
-                >
-                  <Trash2 className="h-4 w-4" aria-hidden="true" />
-                </button>
-              </>
-            ) : isSubscribed ? (
+        {!isGuest && selected && !selected.owned && (
+          <div className="hidden lg:flex items-center">
+            {isSubscribed ? (
               <button
                 type="button"
                 onClick={() => void onUnsubscribe(selected.id)}
@@ -337,50 +171,6 @@ export function WatchlistBar({
           </div>
         )}
       </div>
-
-      {!isGuest && selected?.owned && (
-        <div className="hidden lg:flex flex-wrap items-center justify-between gap-2 rounded border border-[#FF1E8A]/30 bg-[#090118]/75 px-2.5 py-1.5 text-[11px]">
-          <div className="flex items-center gap-1">
-            {(['PRIVATE', 'SHARED', 'PUBLIC'] as const).map((vis) => {
-              const active = selected.visibility === vis;
-              return (
-                <button
-                  key={vis}
-                  type="button"
-                  aria-pressed={active}
-                  onClick={() => void onChangeVisibility(selected.id, vis)}
-                  className={`inline-flex items-center gap-1 rounded px-2 py-0.5 font-bold transition ${
-                    active ? 'bg-[#FF2A85] text-white' : 'text-pink-200/70 hover:text-white'
-                  }`}
-                >
-                  {vis === 'PRIVATE' && <Lock className="h-2.5 w-2.5" aria-hidden="true" />}
-                  {vis === 'SHARED' && <Link2 className="h-2.5 w-2.5" aria-hidden="true" />}
-                  {vis === 'PUBLIC' && <Globe className="h-2.5 w-2.5" aria-hidden="true" />}
-                    <span>
-                      {vis === 'PRIVATE'
-                        ? t('watchlist.visPrivate')
-                        : vis === 'SHARED'
-                          ? t('watchlist.visShared')
-                          : t('watchlist.visPublic')}
-                    </span>
-                </button>
-              );
-            })}
-          </div>
-
-          {selected.shareCode && (
-            <button
-              type="button"
-              onClick={() => void copyShareCode(selected.shareCode ?? '')}
-              title="Copy share code"
-              className="inline-flex items-center gap-1 rounded border border-[#FF5CA8]/45 bg-[#FF1E8A]/15 px-2 py-0.5 font-mono text-[11px] font-bold text-[#FF8DC7] hover:bg-[#FF1E8A]/25"
-            >
-              <Copy className="h-2.5 w-2.5" aria-hidden="true" />
-              <span>{copied ? t('watchlist.copied') : selected.shareCode}</span>
-            </button>
-          )}
-        </div>
-      )}
 
       {stats && (
         <div className="grid grid-cols-3 gap-2 border-t border-[#FF1E8A]/25 pt-3 text-xs">
@@ -404,19 +194,6 @@ export function WatchlistBar({
             </p>
           </div>
         </div>
-      )}
-
-      {!isGuest && confirmingDelete && selected && (
-        <ConfirmDialog
-          title={t('watchlist.deleteConfirmTitle')}
-          description={t('watchlist.deleteConfirmBody', {
-            name: translateWatchlistName(selected.name, selected.official),
-          })}
-          confirmLabel={t('watchlist.deleteConfirmAction')}
-          busy={deleting}
-          onConfirm={handleConfirmDelete}
-          onCancel={() => setConfirmingDelete(false)}
-        />
       )}
     </div>
   );
