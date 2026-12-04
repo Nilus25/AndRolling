@@ -8,6 +8,7 @@ import {
   FolderOpen,
   Globe,
   Link2,
+  ListVideo,
   Lock,
   Pencil,
   Pin,
@@ -508,9 +509,7 @@ export function LibraryModal({
                 }}
                 className="flex w-full items-center gap-2 text-left text-sm font-semibold text-white hover:text-[#FF5CA8]"
               >
-                {list.visibility === 'PRIVATE' && <Lock className="h-3.5 w-3.5 shrink-0 text-pink-300" aria-hidden="true" />}
-                {list.visibility === 'SHARED' && <Link2 className="h-3.5 w-3.5 shrink-0 text-pink-300" aria-hidden="true" />}
-                {list.visibility === 'PUBLIC' && <Globe className="h-3.5 w-3.5 shrink-0 text-[#FF5CA8]" aria-hidden="true" />}
+                <ListVideo className="h-4 w-4 shrink-0 text-[#FF9E44]" aria-hidden="true" />
                 <span className="truncate">{translateWatchlistName(list.name, list.official)}</span>
                 <span className="shrink-0 font-mono text-xs text-purple-300/80">
                   ({formatNumber(list.itemCount)})
@@ -689,15 +688,15 @@ export function LibraryModal({
           role="treeitem"
           aria-expanded={bucketOpen}
           onClick={() => toggleBucket(bucketId)}
-          className="flex items-center gap-1 text-[11px] font-semibold text-pink-200 hover:text-white focus:outline-none focus:ring-1 focus:ring-[#FF2A85]"
+          className="flex items-center gap-1.5 py-0.5 text-sm font-semibold text-pink-200 hover:text-white focus:outline-none focus:ring-1 focus:ring-[#FF2A85]"
         >
           {bucketOpen ? (
-            <ChevronDown className="h-3 w-3 text-[#FF5CA8]" />
+            <ChevronDown className="h-4 w-4 text-[#FF5CA8]" />
           ) : (
-            <ChevronRight className="h-3 w-3 text-[#FF5CA8]" />
+            <ChevronRight className="h-4 w-4 text-[#FF5CA8]" />
           )}
           <span className="lowercase">{node.label}</span>
-          <span className="font-mono text-[10px] text-pink-300/75">({totalCount})</span>
+          <span className="font-mono text-xs text-pink-300/75">({totalCount})</span>
         </button>
         {bucketOpen && (
           <div role="group" className="ml-3 space-y-1.5 border-l border-[#FF1E8A]/25 pl-2.5">
@@ -725,11 +724,11 @@ export function LibraryModal({
           role="treeitem"
           aria-expanded={isOpen}
           onClick={() => toggleSource(key)}
-          className="flex w-full items-center gap-1.5 rounded px-1.5 py-1 text-left text-xs font-bold uppercase tracking-wider text-[#FF5CA8] hover:bg-[#FF1E8A]/10 focus:outline-none focus:ring-1 focus:ring-[#FF2A85]"
+          className="flex w-full items-center gap-2 rounded px-1.5 py-1.5 text-left text-sm font-bold uppercase tracking-wider text-[#FF5CA8] hover:bg-[#FF1E8A]/10 focus:outline-none focus:ring-1 focus:ring-[#FF2A85]"
         >
-          {isOpen ? <ChevronDown className="h-3.5 w-3.5" /> : <ChevronRight className="h-3.5 w-3.5" />}
+          {isOpen ? <ChevronDown className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />}
           <span>{label}</span>
-          <span className="font-mono text-[10px] text-pink-300/75">({lists.length})</span>
+          <span className="font-mono text-xs text-pink-300/75">({lists.length})</span>
         </button>
 
         {isOpen && (
@@ -965,15 +964,15 @@ export function LibraryModal({
                 role="treeitem"
                 aria-expanded={expandedSources.virtual}
                 onClick={() => toggleSource('virtual')}
-                className="flex w-full items-center gap-1.5 rounded px-1.5 py-1 text-left text-xs font-bold uppercase tracking-wider text-[#FF5CA8] hover:bg-[#FF1E8A]/10 focus:outline-none focus:ring-1 focus:ring-[#FF2A85]"
+                className="flex w-full items-center gap-2 rounded px-1.5 py-1.5 text-left text-sm font-bold uppercase tracking-wider text-[#FF5CA8] hover:bg-[#FF1E8A]/10 focus:outline-none focus:ring-1 focus:ring-[#FF2A85]"
               >
                 {expandedSources.virtual ? (
-                  <ChevronDown className="h-3.5 w-3.5" />
+                  <ChevronDown className="h-4 w-4" />
                 ) : (
-                  <ChevronRight className="h-3.5 w-3.5" />
+                  <ChevronRight className="h-4 w-4" />
                 )}
                 <span>{t('library.sourceVirtual')}</span>
-                <span className="font-mono text-[10px] text-pink-300/75">
+                <span className="font-mono text-xs text-pink-300/75">
                   ({effectiveVirtual.length})
                 </span>
               </button>
@@ -987,7 +986,7 @@ export function LibraryModal({
                         role="treeitem"
                         tabIndex={0}
                         aria-selected={isSelected}
-                        className={`flex items-center justify-between gap-2 rounded border px-2.5 py-2 text-xs outline-none focus:ring-1 focus:ring-[#FF2A85] ${
+                        className={`flex items-center justify-between gap-2 rounded border px-3.5 py-3 text-sm outline-none focus:ring-1 focus:ring-[#FF2A85] ${
                           isSelected
                             ? 'border-[#FF2A85] bg-[#FF1E8A]/15'
                             : 'border-[#FF1E8A]/30 bg-[#090118]/80 hover:border-[#FF5CA8]/60'
@@ -999,9 +998,13 @@ export function LibraryModal({
                             onSelectWatchlist(v.id);
                             onClose();
                           }}
-                          className="flex min-w-0 flex-1 items-center gap-1.5 text-left font-semibold text-white hover:text-[#FF5CA8]"
+                          className="flex min-w-0 flex-1 items-center gap-2 text-left font-semibold text-white hover:text-[#FF5CA8]"
                         >
-                          <Eye className="h-3.5 w-3.5 shrink-0 text-[#FF5CA8]" aria-hidden="true" />
+                          {v.kind === 'SEEN' ? (
+                            <Eye className="h-4 w-4 shrink-0 text-[#FF5CA8]" aria-hidden="true" />
+                          ) : (
+                            <ListVideo className="h-4 w-4 shrink-0 text-[#FF9E44]" aria-hidden="true" />
+                          )}
                           <span className="truncate">{virtualLabel(v.kind)}</span>
                           <span className="font-mono text-[10px] text-pink-300/80">
                             ({formatNumber(v.itemCount)})
