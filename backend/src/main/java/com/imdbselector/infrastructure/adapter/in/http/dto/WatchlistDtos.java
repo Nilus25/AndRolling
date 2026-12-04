@@ -93,7 +93,11 @@ public final class WatchlistDtos {
         }
 
         public static WatchlistItemResponse from(WatchlistItemView view, ScoreSourcePreference preference) {
-            return new WatchlistItemResponse(MediaItemResponse.from(view.item(), preference), view.seen(), view.inProgress());
+            return new WatchlistItemResponse(
+                    MediaItemResponse.from(view.item(), preference, view.userRating(), view.lastWatchedAt()),
+                    view.seen(),
+                    view.inProgress()
+            );
         }
     }
 

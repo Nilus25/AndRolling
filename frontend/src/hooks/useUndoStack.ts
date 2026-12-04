@@ -2,10 +2,16 @@ import { useCallback, useMemo, useRef, useState } from 'react';
 
 export const UNDO_STACK_LIMIT = 20;
 
+export interface UndoSecondaryAction {
+  label: string;
+  onClick: () => void;
+}
+
 export interface UndoCommand {
   label: string;
   undo: () => Promise<void>;
   redo: () => Promise<void>;
+  secondaryAction?: UndoSecondaryAction;
 }
 
 export type UndoSource = 'keyboard' | 'toast';
@@ -16,6 +22,7 @@ export interface UndoNotice {
   id: number;
   kind: UndoNoticeKind;
   label: string;
+  secondaryAction?: UndoSecondaryAction;
 }
 
 interface UseUndoStackOptions {
@@ -56,10 +63,13 @@ export function useUndoStack({
     setFutureSize(futureRef.current.length);
   }, []);
 
-  const showNotice = useCallback((kind: UndoNoticeKind, label: string): void => {
-    noticeIdRef.current += 1;
-    setNotice({ id: noticeIdRef.current, kind, label });
-  }, []);
+  const showNotice = useCallback(
+    (kind: UndoNoticeKind, label: string, secondaryAction?: UndoSecondaryAction): void => {
+      noticeIdRef.current += 1;
+      setNotice({ id: noticeIdRef.current, kind, label, secondaryAction });
+    },
+    [],
+  );
 
   const push = useCallback(
     (command: UndoCommand): void => {
@@ -68,7 +78,7 @@ export function useUndoStack({
       pastRef.current = nextPast.length > limit ? nextPast.slice(nextPast.length - limit) : nextPast;
       futureRef.current = [];
       syncSizes();
-      showNotice('pushed', command.label);
+      showNotice('pushed', command.label, command.secondaryAction);
     },
     [enabled, limit, showNotice, syncSizes],
   );

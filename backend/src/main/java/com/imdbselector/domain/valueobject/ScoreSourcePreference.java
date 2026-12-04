@@ -4,7 +4,8 @@ import java.util.Locale;
 
 public enum ScoreSourcePreference {
     OMDB,
-    TMDB;
+    TMDB,
+    ANDROLLING;
 
     public static ScoreSourcePreference fromString(String raw) {
         if (raw == null || raw.isBlank()) {
@@ -14,6 +15,7 @@ public enum ScoreSourcePreference {
         return switch (normalized) {
             case "OMDB" -> OMDB;
             case "TMDB" -> TMDB;
+            case "ANDROLLING" -> ANDROLLING;
             default -> throw new IllegalArgumentException("Unsupported scoreSource value: " + raw);
         };
     }

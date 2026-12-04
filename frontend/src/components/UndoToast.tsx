@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Redo2, Undo2, X } from 'lucide-react';
+import { Redo2, Star, Undo2, X } from 'lucide-react';
 import { useI18n } from '../i18n';
 import type { UndoNotice, UndoStackApi } from '../hooks/useUndoStack';
 
@@ -51,6 +51,8 @@ export function UndoToast({ stack, durationMs = UNDO_TOAST_DURATION_MS }: UndoTo
     }
   };
 
+  const secondaryAction = notice.kind === 'pushed' ? notice.secondaryAction : undefined;
+
   return (
     <div
       role="status"
@@ -62,8 +64,24 @@ export function UndoToast({ stack, durationMs = UNDO_TOAST_DURATION_MS }: UndoTo
       onBlur={() => setPaused(false)}
       className="pointer-events-none fixed inset-x-0 bottom-[calc(env(safe-area-inset-bottom)+4.75rem)] z-50 flex justify-center px-4 lg:bottom-6"
     >
-      <div className="pointer-events-auto flex w-full max-w-md items-center gap-2 neo-toast py-1.5 pl-5 pr-1.5 text-xs font-semibold text-white">
+      <div className="pointer-events-auto flex w-full max-w-lg items-center gap-2 neo-toast py-1.5 pl-5 pr-1.5 text-xs font-semibold text-white">
         <span className="min-w-0 flex-1 truncate">{message}</span>
+        {secondaryAction && (
+          <>
+            <button
+              type="button"
+              onClick={() => {
+                dismissNotice();
+                secondaryAction.onClick();
+              }}
+              className="inline-flex min-h-11 shrink-0 items-center justify-center gap-1.5 rounded-full border-2 border-[#9B6BFF]/85 bg-[#1B0B38] px-3.5 font-extrabold text-[#D8B4FE] transition hover:bg-[#9B6BFF] hover:text-[#090118]"
+            >
+              <Star className="h-3.5 w-3.5 fill-current" aria-hidden="true" />
+              <span>{secondaryAction.label}</span>
+            </button>
+            <span aria-hidden="true" className="mx-0.5 h-6 w-px shrink-0 bg-purple-300/25" />
+          </>
+        )}
         <button
           type="button"
           onClick={handleAction}

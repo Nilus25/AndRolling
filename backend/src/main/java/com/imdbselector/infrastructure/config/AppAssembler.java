@@ -29,13 +29,19 @@ import com.imdbselector.application.usecase.telemetry.PruneTelemetryUseCase;
 import com.imdbselector.application.usecase.telemetry.RecordTelemetryEventUseCase;
 import com.imdbselector.application.usecase.telemetry.RecordWebVitalUseCase;
 import com.imdbselector.application.usecase.user.ClearMediaProgressUseCase;
+import com.imdbselector.application.usecase.user.CreateReviewUseCase;
+import com.imdbselector.application.usecase.user.DeleteReviewUseCase;
+import com.imdbselector.application.usecase.user.DeleteUserRatingUseCase;
 import com.imdbselector.application.usecase.user.DeleteUserUseCase;
 import com.imdbselector.application.usecase.user.ExportUserDataUseCase;
+import com.imdbselector.application.usecase.user.GetMediaReviewsUseCase;
 import com.imdbselector.application.usecase.user.GetUserDetailsUseCase;
+import com.imdbselector.application.usecase.user.ListUserReviewsUseCase;
 import com.imdbselector.application.usecase.user.MarkMediaSeenUseCase;
 import com.imdbselector.application.usecase.user.StartMediaProgressUseCase;
 import com.imdbselector.application.usecase.user.UnmarkMediaSeenUseCase;
 import com.imdbselector.application.usecase.user.UpdateQueryFlavorUseCase;
+import com.imdbselector.application.usecase.user.UpdateReviewUseCase;
 import com.imdbselector.application.usecase.watchlist.ChangeWatchlistVisibilityUseCase;
 import com.imdbselector.application.usecase.watchlist.DeleteWatchlistUseCase;
 import com.imdbselector.application.usecase.watchlist.ExportWatchlistCsvUseCase;
@@ -55,6 +61,7 @@ import com.imdbselector.infrastructure.adapter.in.http.AuthController;
 import com.imdbselector.infrastructure.adapter.in.http.AuthRequestContext;
 import com.imdbselector.infrastructure.adapter.in.http.HttpObservability;
 import com.imdbselector.infrastructure.adapter.in.http.RateLimitFilter;
+import com.imdbselector.infrastructure.adapter.in.http.ReviewController;
 import com.imdbselector.infrastructure.adapter.in.http.SecurityHeaders;
 import com.imdbselector.infrastructure.adapter.in.http.SelectionController;
 import com.imdbselector.infrastructure.adapter.in.http.TelemetryController;
@@ -74,6 +81,7 @@ import com.imdbselector.infrastructure.adapter.out.persistence.DatabaseConfig;
 import com.imdbselector.infrastructure.adapter.out.persistence.JooqCatalogEnrichmentRepository;
 import com.imdbselector.infrastructure.adapter.out.persistence.JooqCatalogSyncStateRepository;
 import com.imdbselector.infrastructure.adapter.out.persistence.JooqMediaItemRepository;
+import com.imdbselector.infrastructure.adapter.out.persistence.JooqReviewRepository;
 import com.imdbselector.infrastructure.adapter.out.persistence.JooqTelemetryRepository;
 import com.imdbselector.infrastructure.adapter.out.persistence.JooqTransactionManager;
 import com.imdbselector.infrastructure.adapter.out.persistence.JooqUserRepository;
@@ -183,6 +191,7 @@ public final class AppAssembler implements AutoCloseable {
         JooqWatchlistRepository watchlistRepo = new JooqWatchlistRepository(dsl);
         JooqWatchlistSubscriptionRepository subscriptionRepo = new JooqWatchlistSubscriptionRepository(dsl, clock);
         JooqTelemetryRepository telemetryRepo = new JooqTelemetryRepository(dsl);
+        JooqReviewRepository reviewRepo = new JooqReviewRepository(dsl);
         OpenCsvWatchlistParser csvParser = new OpenCsvWatchlistParser();
         OpenCsvWatchlistWriter csvWriter = new OpenCsvWatchlistWriter(clock, catalogSettings.scoreSource());
         ClasspathOfficialCatalogSource officialCatalogSource = new ClasspathOfficialCatalogSource();
@@ -226,9 +235,9 @@ public final class AppAssembler implements AutoCloseable {
         JwtTokenAdapter tokenPort = new JwtTokenAdapter(settings.jwtSecret(), clock, Duration.ofDays(14));
         CinemaRoulette roulette = new CinemaRoulette();
         GetWatchlistItemsUseCase getWatchlistItems = new GetWatchlistItemsUseCase(
-                watchlistRepo, subscriptionRepo, mediaRepo, userRepo, catalogSettings.scoreSource());
+                watchlistRepo, subscriptionRepo, mediaRepo, userRepo, reviewRepo, catalogSettings.scoreSource());
         DeleteUserUseCase deleteUserUseCase = new DeleteUserUseCase(
-                userRepo, watchlistRepo, subscriptionRepo, txManager);
+                userRepo, watchlistRepo, subscriptionRepo, reviewRepo, txManager);
         SeedOfficialWatchlistsUseCase seedOfficialWatchlistsUseCase = new SeedOfficialWatchlistsUseCase(
                 userRepo,
                 watchlistRepo,
@@ -248,13 +257,19 @@ public final class AppAssembler implements AutoCloseable {
                 new AuthenticateTokenUseCase(tokenPort, userRepo),
                 new ChangePasswordUseCase(userRepo, passwordHasher, tokenPort, txManager),
                 new GetUserDetailsUseCase(userRepo, mediaRepo),
-                new ExportUserDataUseCase(userRepo, watchlistRepo, subscriptionRepo, mediaRepo, clock),
+                new ExportUserDataUseCase(userRepo, watchlistRepo, subscriptionRepo, mediaRepo, reviewRepo, clock),
                 new UpdateQueryFlavorUseCase(userRepo, txManager),
                 deleteUserUseCase,
                 new MarkMediaSeenUseCase(userRepo, mediaRepo, txManager, clock),
                 new UnmarkMediaSeenUseCase(userRepo, txManager),
                 new StartMediaProgressUseCase(userRepo, mediaRepo, txManager, clock),
                 new ClearMediaProgressUseCase(userRepo, txManager),
+                new CreateReviewUseCase(reviewRepo, userRepo, mediaRepo, txManager, clock),
+                new UpdateReviewUseCase(reviewRepo, txManager, clock),
+                new DeleteReviewUseCase(reviewRepo, txManager, clock),
+                new DeleteUserRatingUseCase(reviewRepo, txManager),
+                new GetMediaReviewsUseCase(reviewRepo, mediaRepo),
+                new ListUserReviewsUseCase(reviewRepo),
                 new ImportWatchlistUseCase(watchlistRepo, mediaRepo, csvParser, catalogLookup, txManager, clock),
                 new PreviewWatchlistUpdateUseCase(watchlistRepo, mediaRepo, csvParser, catalogLookup),
                 new UpdateWatchlistUseCase(watchlistRepo, mediaRepo, userRepo, csvParser, catalogLookup, txManager, clock),
@@ -392,6 +407,15 @@ public final class AppAssembler implements AutoCloseable {
                 authContext,
                 clock
         ).registerRoutes(app);
+        new ReviewController(
+                useCases.createReview(),
+                useCases.updateReview(),
+                useCases.deleteReview(),
+                useCases.deleteUserRating(),
+                useCases.getMediaReviews(),
+                useCases.listUserReviews(),
+                authContext
+        ).registerRoutes(app);
         new WatchlistCrudController(
                 useCases.importWatchlist(),
                 useCases.previewWatchlistUpdate(),
@@ -469,6 +493,12 @@ public final class AppAssembler implements AutoCloseable {
             UnmarkMediaSeenUseCase unmarkMediaSeen,
             StartMediaProgressUseCase startMediaProgress,
             ClearMediaProgressUseCase clearMediaProgress,
+            CreateReviewUseCase createReview,
+            UpdateReviewUseCase updateReview,
+            DeleteReviewUseCase deleteReview,
+            DeleteUserRatingUseCase deleteUserRating,
+            GetMediaReviewsUseCase getMediaReviews,
+            ListUserReviewsUseCase listUserReviews,
             ImportWatchlistUseCase importWatchlist,
             PreviewWatchlistUpdateUseCase previewWatchlistUpdate,
             UpdateWatchlistUseCase updateWatchlist,

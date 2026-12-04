@@ -4,6 +4,7 @@ import { telemetry } from '../telemetry';
 import type {
   FilterMetadata,
   FilterState,
+  MediaItemResponse,
   SortBy,
   SortDirection,
   WatchlistItemResponse,
@@ -32,6 +33,7 @@ interface UseWatchlistItemsOptions {
   registerUndo?: (command: UndoCommand) => void;
   buildSeenLabel?: (targetSeen: boolean, title: string | null) => string;
   buildProgressLabel?: (targetStarted: boolean, title: string | null) => string;
+  buildReviewAction?: (item: MediaItemResponse) => { label: string; onClick: () => void } | undefined;
 }
 
 interface RemovedRowSnapshot {
@@ -46,6 +48,7 @@ interface ApplySeenResult {
 
 export interface ToggleSeenOptions {
   title?: string | null;
+  item?: MediaItemResponse | null;
   wasInProgress?: boolean;
   onUndone?: () => void;
   onRedone?: () => void;
@@ -63,6 +66,7 @@ export function useWatchlistItems({
   registerUndo,
   buildSeenLabel,
   buildProgressLabel,
+  buildReviewAction,
 }: UseWatchlistItemsOptions) {
   const [filter, setFilter] = useState<FilterState>(EMPTY_FILTER);
   const [sortBy, setSortBy] = useState<SortBy>('DEFAULT');
@@ -456,8 +460,13 @@ export function useWatchlistItems({
         ? buildSeenLabel(targetSeen, knownTitle)
         : knownTitle ?? mediaId;
 
+      const targetItem: MediaItemResponse | null = options?.item ?? existingRow?.item ?? null;
+      const secondaryAction =
+        targetSeen && targetItem && buildReviewAction ? buildReviewAction(targetItem) : undefined;
+
       registerUndo({
         label,
+        secondaryAction,
         undo: async () => {
           const undone: ApplySeenResult = await applySeen(mediaId, currentlySeen, snapshot);
           if (!undone.ok) throw new Error('undo failed');
@@ -476,7 +485,7 @@ export function useWatchlistItems({
         },
       });
     },
-    [applyProgress, applySeen, buildSeenLabel, isGuest, registerUndo],
+    [applyProgress, applySeen, buildReviewAction, buildSeenLabel, isGuest, registerUndo],
   );
   const resetItemsAndFilters = useCallback(() => {
     activeAbortRef.current?.abort();
@@ -493,6 +502,36 @@ export function useWatchlistItems({
     setTopGenre(null);
   }, []);
 
+  const updateItemReviewSummary = useCallback(
+    (
+      mediaId: string,
+      summary: {
+        appRating: number | null;
+        appRatingCount: number;
+        userRating: number | null;
+        lastWatchedAt: string | null;
+      },
+    ) => {
+      setItems((prev) =>
+        prev.map((row) =>
+          row.item.id === mediaId
+            ? {
+                ...row,
+                item: {
+                  ...row.item,
+                  appRating: summary.appRating,
+                  appRatingCount: summary.appRatingCount,
+                  userRating: summary.userRating,
+                  lastWatchedAt: summary.lastWatchedAt,
+                },
+              }
+            : row,
+        ),
+      );
+    },
+    [],
+  );
+
   const listResetKey = `${selectedWatchlistId ?? ''}|${effectiveSortBy}|${sortDir}|${debouncedQuickSearch}`;
 
   return {
@@ -503,7 +542,15 @@ export function useWatchlistItems({
     sortBy: effectiveSortBy,
     sortDir,
     changeSort: useCallback((nextSortBy: SortBy, nextSortDir: SortDirection) => {
-      setSortBy(isGuest && (nextSortBy === 'UNSEEN' || nextSortBy === 'STARTED') ? 'DEFAULT' : nextSortBy);
+      setSortBy(
+        isGuest &&
+          (nextSortBy === 'UNSEEN' ||
+            nextSortBy === 'STARTED' ||
+            nextSortBy === 'MY_RATING' ||
+            nextSortBy === 'WATCHED_AT')
+          ? 'DEFAULT'
+          : nextSortBy,
+      );
       setSortDir(nextSortDir);
     }, [isGuest]),
     quickSearch,
@@ -522,6 +569,7 @@ export function useWatchlistItems({
     loadMoreItems,
     toggleSeen,
     toggleProgress,
+    updateItemReviewSummary,
     resetItemsAndFilters,
   };
 }

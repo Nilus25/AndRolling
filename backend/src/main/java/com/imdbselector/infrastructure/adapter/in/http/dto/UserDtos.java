@@ -2,9 +2,11 @@ package com.imdbselector.infrastructure.adapter.in.http.dto;
 
 import com.imdbselector.application.usecase.user.UserDetails;
 import com.imdbselector.application.usecase.user.UserExportData;
+import com.imdbselector.domain.model.UserMediaRating;
 import com.imdbselector.domain.model.User;
 import com.imdbselector.domain.model.Watchlist;
 
+import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
@@ -71,7 +73,9 @@ public final class UserDtos {
             List<MediaItemResponse> seenMovies,
             List<MediaItemResponse> inProgressItems,
             List<OwnedWatchlistExportResponse> ownedWatchlists,
-            List<SubscribedWatchlistSummaryResponse> subscriptions
+            List<SubscribedWatchlistSummaryResponse> subscriptions,
+            List<ReviewDtos.ReviewResponse> reviews,
+            List<UserRatingExportResponse> ratings
     ) {
         public static UserExportResponse from(UserExportData data) {
             User user = data.user();
@@ -84,7 +88,23 @@ public final class UserDtos {
                     data.seenMovies().stream().map(MediaItemResponse::from).toList(),
                     data.inProgressItems().stream().map(MediaItemResponse::from).toList(),
                     data.ownedWatchlists().stream().map(OwnedWatchlistExportResponse::from).toList(),
-                    data.subscriptions().stream().map(SubscribedWatchlistSummaryResponse::from).toList()
+                    data.subscriptions().stream().map(SubscribedWatchlistSummaryResponse::from).toList(),
+                    data.reviews().stream().map(ReviewDtos.ReviewResponse::from).toList(),
+                    data.ratings().stream().map(UserRatingExportResponse::from).toList()
+            );
+        }
+    }
+
+    public record UserRatingExportResponse(
+            UUID mediaId,
+            BigDecimal rating,
+            Instant updatedAt
+    ) {
+        public static UserRatingExportResponse from(UserMediaRating userRating) {
+            return new UserRatingExportResponse(
+                    userRating.mediaId().value(),
+                    userRating.rating().value(),
+                    userRating.updatedAt()
             );
         }
     }

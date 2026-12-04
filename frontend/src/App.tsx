@@ -32,6 +32,9 @@ const AccountModal = lazy(() =>
 const UpdateDiffModal = lazy(() =>
   import('./components/UpdateDiffModal').then((m) => ({ default: m.UpdateDiffModal })),
 );
+const ReviewModal = lazy(() =>
+  import('./components/ReviewModal').then((m) => ({ default: m.ReviewModal })),
+);
 const AdminPage = lazy(() =>
   import('./components/AdminPage').then((m) => ({ default: m.AdminPage })),
 );
@@ -43,6 +46,7 @@ export function App() {
   const { locale, t } = useI18n();
   const [error, setError] = useState<string | null>(null);
   const [accountModalOpen, setAccountModalOpen] = useState(false);
+  const [reviewModalItem, setReviewModalItem] = useState<MediaItemResponse | null>(null);
   const [mobileTab, setMobileTab] = useState<MobileTab>('roulette');
   const [guestMode, setGuestMode] = useState(
     () => !window.location.pathname.startsWith('/admin') && new URLSearchParams(window.location.search).get('guest') === '1',
@@ -139,6 +143,14 @@ export function App() {
     [t],
   );
 
+  const buildReviewAction = useCallback(
+    (item: MediaItemResponse) => ({
+      label: t('review.promptAction'),
+      onClick: () => setReviewModalItem(item),
+    }),
+    [t],
+  );
+
   const itemsState = useWatchlistItems({
     userId: auth.userId,
     isGuest,
@@ -150,6 +162,7 @@ export function App() {
     registerUndo: undoStack.push,
     buildSeenLabel,
     buildProgressLabel,
+    buildReviewAction,
   });
 
   const roulette = useRoulette({
@@ -234,6 +247,7 @@ export function App() {
       const previousPrompt: MediaItemResponse | null = auth.lastGeneratedPrompt;
       await itemsState.toggleSeen(imdbId, false, {
         title: previousPrompt?.title ?? null,
+        item: previousPrompt,
         onUndone: () => auth.setLastGeneratedPrompt(previousPrompt),
         onRedone: () => auth.setLastGeneratedPrompt(null),
       });
@@ -480,6 +494,7 @@ export function App() {
                   onToggleSeen={(id, currentlySeen) =>
                     itemsState.toggleSeen(id, currentlySeen, {
                       title: roulette.picked?.title,
+                      item: roulette.picked,
                       wasInProgress: pickedIsInProgress,
                     })
                   }
@@ -488,6 +503,7 @@ export function App() {
                       title: roulette.picked?.title,
                     })
                   }
+                  onOpenReview={!isGuest ? setReviewModalItem : undefined}
                 />
               </div>
             </section>
@@ -544,6 +560,7 @@ export function App() {
                 onLoadMore={itemsState.loadMoreItems}
                 onToggleSeen={itemsState.toggleSeen}
                 onToggleProgress={itemsState.toggleProgress}
+                onOpenReview={!isGuest ? setReviewModalItem : undefined}
               />
             )}
           </aside>
@@ -567,6 +584,31 @@ export function App() {
       </div>
 
       <UndoToast stack={undoStack} />
+
+      {!isGuest && reviewModalItem && (
+        <Suspense fallback={null}>
+          <ReviewModal
+            item={reviewModalItem}
+            apiClient={api}
+            onClose={() => setReviewModalItem(null)}
+            onUpdated={(mediaId, summary) => {
+              itemsState.updateItemReviewSummary(mediaId, summary);
+              setReviewModalItem((prev) =>
+                prev && prev.id === mediaId
+                  ? {
+                      ...prev,
+                      appRating: summary.appRating,
+                      appRatingCount: summary.appRatingCount,
+                      userRating: summary.userRating,
+                      lastWatchedAt: summary.lastWatchedAt,
+                    }
+                  : prev,
+              );
+              void auth.refreshMe();
+            }}
+          />
+        </Suspense>
+      )}
 
       <nav
         aria-label="Mobile navigation"

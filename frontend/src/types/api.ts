@@ -28,6 +28,10 @@ export interface MediaItemResponse {
   tmdbVotes?: number | null;
   rtCriticScore?: number | null;
   metacriticScore?: number | null;
+  appRating?: number | null;
+  appRatingCount?: number;
+  userRating?: number | null;
+  lastWatchedAt?: string | null;
   posterPath?: string | null;
   originalLanguage?: string | null;
   originCountry?: string | null;
@@ -181,8 +185,43 @@ export interface FilterMetadata {
   minYear: number;
 }
 
-export type SortBy = 'DEFAULT' | 'RATING' | 'YEAR' | 'RUNTIME' | 'VOTES' | 'TITLE' | 'UNSEEN' | 'STARTED';
+export type SortBy =
+  | 'DEFAULT'
+  | 'RATING'
+  | 'YEAR'
+  | 'RUNTIME'
+  | 'VOTES'
+  | 'TITLE'
+  | 'UNSEEN'
+  | 'STARTED'
+  | 'MY_RATING'
+  | 'WATCHED_AT'
+  | 'APP_RATING';
 export type SortDirection = 'ASC' | 'DESC';
+
+export interface ReviewResponse {
+  id: string;
+  mediaId: string;
+  rating: number | null;
+  reviewText: string | null;
+  watchedAt: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface MediaReviewsResponse {
+  mediaId: string;
+  appRating: number | null;
+  appRatingCount: number;
+  userRating: number | null;
+  reviews: ReviewResponse[];
+}
+
+export interface UpsertReviewRequest {
+  rating: number | null;
+  reviewText: string | null;
+  watchedAt: string | null;
+}
 
 export interface FilterState {
   minRating: string;

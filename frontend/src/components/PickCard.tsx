@@ -95,6 +95,7 @@ interface PickCardProps {
   onSelectFromHistory: (item: MediaItemResponse) => void;
   onToggleSeen: (imdbId: string, currentlySeen: boolean) => Promise<void>;
   onToggleProgress?: (mediaId: string, currentlyInProgress: boolean) => Promise<void>;
+  onOpenReview?: (item: MediaItemResponse) => void;
 }
 
 export function PickCard({
@@ -116,6 +117,7 @@ export function PickCard({
   onSelectFromHistory,
   onToggleSeen,
   onToggleProgress,
+  onOpenReview,
 }: PickCardProps) {
   const { t, translateGenre, translateMediaType } = useI18n();
   const canPick = hasWatchlist && queryValid && candidateCount > 0;
@@ -209,6 +211,18 @@ export function PickCard({
                   <span>{picked.rating}</span>
                 </div>
               )}
+              {(picked.appRatingCount ?? 0) > 0 &&
+                picked.appRating !== null &&
+                picked.appRating !== undefined && (
+                  <div
+                    className="flex shrink-0 items-center gap-1 rounded border border-[#9B6BFF]/70 bg-[#1B0938] px-2.5 py-1 text-xs font-extrabold text-[#E9D5FF]"
+                    title={t('review.appScore')}
+                  >
+                    <Star className="h-3.5 w-3.5 fill-[#9B6BFF] text-[#9B6BFF]" aria-hidden="true" />
+                    <span>{picked.appRating.toFixed(2)}</span>
+                    <span className="font-normal text-purple-200/70">({picked.appRatingCount})</span>
+                  </div>
+                )}
             </div>
 
             {picked.genres.length > 0 && (
@@ -265,6 +279,35 @@ export function PickCard({
                             aria-hidden="true"
                           />
                           <span>{pickedIsInProgress ? t('pick.started') : t('pick.start')}</span>
+                        </button>
+                      )}
+                      {pickedIsSeen && onOpenReview && (
+                        <button
+                          type="button"
+                          onClick={() => onOpenReview(picked)}
+                          className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0 text-[9px] font-extrabold uppercase tracking-widest leading-[16px] transition ${
+                            picked.userRating !== null && picked.userRating !== undefined
+                              ? 'border-[#9B6BFF] bg-[#9B6BFF] text-[#090118] shadow-[0_0_8px_rgba(155,107,255,0.5)]'
+                              : picked.lastWatchedAt
+                                ? 'border-[#9B6BFF] bg-[#9B6BFF]/25 text-[#E9D5FF]'
+                                : 'border-[#9B6BFF]/50 bg-[#14062B] text-[#C8B2FF]/80 hover:border-[#9B6BFF] hover:text-[#9B6BFF]'
+                          }`}
+                        >
+                          <Star
+                            className={`h-2 w-2 ${
+                              picked.userRating !== null && picked.userRating !== undefined
+                                ? 'fill-[#090118]'
+                                : ''
+                            }`}
+                            aria-hidden="true"
+                          />
+                          <span>
+                            {picked.userRating !== null && picked.userRating !== undefined
+                              ? picked.userRating.toFixed(1)
+                              : picked.lastWatchedAt
+                                ? t('review.badgeReviewed')
+                                : t('review.badgeAdd')}
+                          </span>
                         </button>
                       )}
                       <button

@@ -4,13 +4,16 @@ import type {
   CatalogSyncReportResponse,
   FilterMetadata,
   FilterState,
+  MediaReviewsResponse,
   PagedWatchlistItemsResponse,
   QueryFlavor,
+  ReviewResponse,
   SelectionResponse,
   SortBy,
   SortDirection,
   TelemetryRange,
   TelemetrySummaryResponse,
+  UpsertReviewRequest,
   UserDetailsResponse,
   UserResponse,
   UserRole,
@@ -109,6 +112,11 @@ export interface ApiClient {
   unmarkSeen(mediaId: string): Promise<UserResponse>;
   startProgress(mediaId: string): Promise<void>;
   clearProgress(mediaId: string): Promise<void>;
+  getMediaReviews(mediaId: string, signal?: AbortSignal): Promise<MediaReviewsResponse>;
+  createReview(mediaId: string, payload: UpsertReviewRequest): Promise<ReviewResponse>;
+  updateReview(reviewId: string, payload: UpsertReviewRequest): Promise<ReviewResponse>;
+  deleteReview(reviewId: string): Promise<void>;
+  deleteUserRating(mediaId: string): Promise<void>;
   listWatchlists(signal?: AbortSignal): Promise<WatchlistResponse[]>;
   listPublicWatchlists(signal?: AbortSignal, officialOnly?: boolean): Promise<WatchlistResponse[]>;
   importWatchlist(name: string, file: File): Promise<WatchlistResponse>;
@@ -228,6 +236,29 @@ export const api: ApiClient = {
 
   clearProgress: (mediaId) =>
     request<void>(`/api/users/me/progress/${encodeURIComponent(mediaId)}`, { method: 'DELETE' }),
+
+  getMediaReviews: (mediaId, signal) =>
+    request<MediaReviewsResponse>(`/api/users/me/media/${encodeURIComponent(mediaId)}/reviews`, { signal }),
+
+  createReview: (mediaId, payload) =>
+    request<ReviewResponse>(`/api/users/me/media/${encodeURIComponent(mediaId)}/reviews`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    }),
+
+  updateReview: (reviewId, payload) =>
+    request<ReviewResponse>(`/api/users/me/reviews/${encodeURIComponent(reviewId)}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    }),
+
+  deleteReview: (reviewId) =>
+    request<void>(`/api/users/me/reviews/${encodeURIComponent(reviewId)}`, { method: 'DELETE' }),
+
+  deleteUserRating: (mediaId) =>
+    request<void>(`/api/users/me/ratings/${encodeURIComponent(mediaId)}`, { method: 'DELETE' }),
 
   listWatchlists: (signal) => request<WatchlistResponse[]>('/api/watchlists', { signal }),
 

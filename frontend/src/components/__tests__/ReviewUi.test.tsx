@@ -1,0 +1,158 @@
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { describe, expect, it, vi } from 'vitest';
+import type { ApiClient } from '../../api/client';
+import type { MediaItemResponse } from '../../types/api';
+import { FiveStarDisplay, ReviewModal } from '../ReviewModal';
+import { UndoToast } from '../UndoToast';
+import { WatchlistRow } from '../WatchlistRow';
+
+function makeItem(overrides: Partial<MediaItemResponse> = {}): MediaItemResponse {
+  return {
+    id: 'media-1',
+    imdbId: 'tt0111161',
+    title: 'The Shawshank Redemption',
+    originalTitle: null,
+    director: 'Frank Darabont',
+    releaseYear: 1994,
+    rating: 9.3,
+    runtimeMinutes: 142,
+    numVotes: 2900000,
+    appRating: 8.33,
+    appRatingCount: 12,
+    userRating: null,
+    lastWatchedAt: null,
+    mediaType: 'Movie',
+    imdbUrl: 'https://www.imdb.com/title/tt0111161/',
+    genres: ['Drama'],
+    ...overrides,
+  };
+}
+
+describe('F-11 Personal Reviews & App Ratings UI', () => {
+  it('renders 5 stars using exact percentage clipPath widths ignoring gaps', () => {
+    const { container } = render(<FiveStarDisplay ratingOutOfTen={8.7} />);
+    const rects = container.querySelectorAll('defs rect');
+    expect(rects).toHaveLength(5);
+    expect(rects[0]).toHaveAttribute('width', '100%');
+    expect(rects[1]).toHaveAttribute('width', '100%');
+    expect(rects[2]).toHaveAttribute('width', '100%');
+    expect(rects[3]).toHaveAttribute('width', '100%');
+    expect(rects[4]).toHaveAttribute('width', '35%');
+  });
+
+  it('hides review button on unseen items, shows compact purple pill on seen items, and shows 2-decimal app rating for guests', () => {
+    const onOpenReview = vi.fn();
+    const { rerender } = render(
+      <WatchlistRow
+        item={makeItem()}
+        seen={false}
+        onToggleSeen={vi.fn()}
+        onOpenReview={onOpenReview}
+      />,
+    );
+
+    expect(screen.getByText('8.33 (12)')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Review: The Shawshank Redemption/i })).toBeNull();
+
+    rerender(
+      <WatchlistRow
+        item={makeItem({ userRating: 8.7 })}
+        seen
+        onToggleSeen={vi.fn()}
+        onOpenReview={onOpenReview}
+      />,
+    );
+    const reviewBtn = screen.getByRole('button', { name: /Review: The Shawshank Redemption/i });
+    expect(reviewBtn).toHaveTextContent('8.7');
+    fireEvent.click(reviewBtn);
+    expect(onOpenReview).toHaveBeenCalledTimes(1);
+
+    rerender(
+      <WatchlistRow
+        item={makeItem({ userRating: 8.7 })}
+        seen
+        isGuest
+        onToggleSeen={vi.fn()}
+        onOpenReview={onOpenReview}
+      />,
+    );
+    expect(screen.getByText('8.33 (12)')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Review: The Shawshank Redemption/i })).toBeNull();
+  });
+
+  it('renders Review secondary action separated from Undo in UndoToast', () => {
+    const onReview = vi.fn();
+    const undo = vi.fn().mockResolvedValue(undefined);
+    render(
+      <UndoToast
+        stack={{
+          enabled: true,
+          push: vi.fn(),
+          undo,
+          redo: vi.fn().mockResolvedValue(undefined),
+          clear: vi.fn(),
+          dismissNotice: vi.fn(),
+          canUndo: true,
+          canRedo: false,
+          busy: false,
+          notice: {
+            id: 1,
+            kind: 'pushed',
+            label: 'Marked "The Shawshank Redemption" as Seen',
+            secondaryAction: { label: 'Review', onClick: onReview },
+          },
+        }}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Review' }));
+    expect(onReview).toHaveBeenCalledTimes(1);
+    expect(undo).not.toHaveBeenCalled();
+  });
+
+  it('shows Edit only on the latest review in ReviewModal (Option B)', async () => {
+    const apiClient = {
+      getMediaReviews: vi.fn().mockResolvedValue({
+        mediaId: 'media-1',
+        appRating: 8.33,
+        appRatingCount: 12,
+        userRating: 9.0,
+        reviews: [
+          {
+            id: 'rev-2',
+            mediaId: 'media-1',
+            rating: 9.0,
+            reviewText: 'Latest rewatch',
+            watchedAt: '2026-12-01',
+            createdAt: '2026-12-01T10:00:00Z',
+            updatedAt: '2026-12-01T10:00:00Z',
+          },
+          {
+            id: 'rev-1',
+            mediaId: 'media-1',
+            rating: 7.5,
+            reviewText: 'Older watch',
+            watchedAt: '2025-05-01',
+            createdAt: '2025-05-01T10:00:00Z',
+            updatedAt: '2025-05-01T10:00:00Z',
+          },
+        ],
+      }),
+    } as unknown as ApiClient;
+
+    render(
+      <ReviewModal
+        item={makeItem({ userRating: 9.0 })}
+        apiClient={apiClient}
+        onClose={vi.fn()}
+        onUpdated={vi.fn()}
+      />,
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText('Latest rewatch')).toBeInTheDocument();
+    });
+    expect(screen.getByText('Older watch')).toBeInTheDocument();
+    expect(screen.getAllByRole('button', { name: 'Edit' })).toHaveLength(1);
+  });
+});

@@ -17,6 +17,7 @@ interface WatchlistRowProps {
   isGuest?: boolean;
   onToggleSeen: (imdbId: string, currentlySeen: boolean) => Promise<void>;
   onToggleProgress?: (mediaId: string, currentlyInProgress: boolean) => Promise<void>;
+  onOpenReview?: (item: MediaItemResponse) => void;
 }
 
 export const WatchlistRow = memo(function WatchlistRow({
@@ -26,6 +27,7 @@ export const WatchlistRow = memo(function WatchlistRow({
   isGuest = false,
   onToggleSeen,
   onToggleProgress,
+  onOpenReview,
 }: WatchlistRowProps) {
   const { t, translateMediaType } = useI18n();
   const isEpisodic = isEpisodicMediaType(item.mediaType);
@@ -84,6 +86,15 @@ export const WatchlistRow = memo(function WatchlistRow({
                 {item.rating}
               </span>
             )}
+            {(item.appRatingCount ?? 0) > 0 && item.appRating !== null && item.appRating !== undefined && (
+              <span
+                className="inline-flex items-center gap-0.5 font-bold text-[#C8B2FF]"
+                title={t('review.appScore')}
+              >
+                <Star className="h-3 w-3 fill-[#9B6BFF] text-[#9B6BFF]" aria-hidden="true" />
+                {item.appRating.toFixed(2)} ({item.appRatingCount})
+              </span>
+            )}
             {item.runtimeMinutes !== null && (
               <span className="inline-flex items-center gap-0.5 text-[#00E5FF]">
                 <Clock className="h-3 w-3" aria-hidden="true" />
@@ -122,6 +133,34 @@ export const WatchlistRow = memo(function WatchlistRow({
                 >
                   <Play className={`h-2 w-2 ${inProgress ? 'fill-[#090118]' : ''}`} aria-hidden="true" />
                   <span>{inProgress ? t('browser.started') : t('browser.start')}</span>
+                </button>
+              )}
+              {seen && onOpenReview && (
+                <button
+                  type="button"
+                  aria-label={`${t('review.modalTitle')}: ${item.title}`}
+                  onClick={() => onOpenReview(item)}
+                  className={`inline-flex shrink-0 items-center gap-1 rounded-full border px-2 py-0 text-[9px] font-extrabold uppercase tracking-widest leading-[15px] transition ${
+                    item.userRating !== null && item.userRating !== undefined
+                      ? 'border-[#9B6BFF] bg-[#9B6BFF] text-[#090118] shadow-[0_0_8px_rgba(155,107,255,0.5)]'
+                      : item.lastWatchedAt
+                        ? 'border-[#9B6BFF] bg-[#9B6BFF]/25 text-[#E9D5FF]'
+                        : 'border-[#9B6BFF]/50 bg-[#090118] text-[#C8B2FF]/80 hover:border-[#9B6BFF] hover:text-[#9B6BFF]'
+                  }`}
+                >
+                  <Star
+                    className={`h-2 w-2 ${
+                      item.userRating !== null && item.userRating !== undefined ? 'fill-[#090118]' : ''
+                    }`}
+                    aria-hidden="true"
+                  />
+                  <span>
+                    {item.userRating !== null && item.userRating !== undefined
+                      ? item.userRating.toFixed(1)
+                      : item.lastWatchedAt
+                        ? t('review.badgeReviewed')
+                        : t('review.badgeAdd')}
+                  </span>
                 </button>
               )}
               <button

@@ -10,7 +10,10 @@ public enum SortBy {
     VOTES,
     TITLE,
     UNSEEN,
-    STARTED;
+    STARTED,
+    MY_RATING,
+    WATCHED_AT,
+    APP_RATING;
 
     public static SortBy fromString(String raw) {
         if (raw == null || raw.isBlank()) {

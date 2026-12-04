@@ -12,7 +12,7 @@ import {
 } from 'lucide-react';
 import { useI18n } from '../i18n';
 import type { TranslationKey } from '../i18n';
-import type { SortBy, SortDirection, WatchlistItemResponse } from '../types/api';
+import type { MediaItemResponse, SortBy, SortDirection, WatchlistItemResponse } from '../types/api';
 import {
   PREFETCH_THRESHOLD,
   VIRTUAL_OVERSCAN,
@@ -39,17 +39,21 @@ interface WatchlistBrowserProps {
   onLoadMore: () => void;
   onToggleSeen: (imdbId: string, currentlySeen: boolean) => Promise<void>;
   onToggleProgress?: (mediaId: string, currentlyInProgress: boolean) => Promise<void>;
+  onOpenReview?: (item: MediaItemResponse) => void;
 }
 
-const SORT_OPTIONS: { value: SortBy; labelKey: TranslationKey; defaultDir: SortDirection }[] = [
+const SORT_OPTIONS: { value: SortBy; labelKey: TranslationKey; defaultDir: SortDirection; authOnly?: boolean }[] = [
   { value: 'DEFAULT', labelKey: 'browser.sortDefault', defaultDir: 'DESC' },
   { value: 'RATING', labelKey: 'browser.sortRatingDesc', defaultDir: 'DESC' },
+  { value: 'APP_RATING', labelKey: 'browser.sortAppRatingDesc', defaultDir: 'DESC' },
+  { value: 'MY_RATING', labelKey: 'browser.sortMyRatingDesc', defaultDir: 'DESC', authOnly: true },
+  { value: 'WATCHED_AT', labelKey: 'browser.sortWatchedAtDesc', defaultDir: 'DESC', authOnly: true },
   { value: 'YEAR', labelKey: 'browser.sortYearDesc', defaultDir: 'DESC' },
   { value: 'RUNTIME', labelKey: 'browser.sortRuntimeAsc', defaultDir: 'ASC' },
   { value: 'VOTES', labelKey: 'browser.sortVotesDesc', defaultDir: 'DESC' },
   { value: 'TITLE', labelKey: 'browser.sortTitleAsc', defaultDir: 'ASC' },
-  { value: 'UNSEEN', labelKey: 'browser.sortUnseenFirst', defaultDir: 'DESC' },
-  { value: 'STARTED', labelKey: 'browser.sortStartedFirst', defaultDir: 'DESC' },
+  { value: 'UNSEEN', labelKey: 'browser.sortUnseenFirst', defaultDir: 'DESC', authOnly: true },
+  { value: 'STARTED', labelKey: 'browser.sortStartedFirst', defaultDir: 'DESC', authOnly: true },
 ];
 
 export function WatchlistBrowser({
@@ -70,6 +74,7 @@ export function WatchlistBrowser({
   onLoadMore,
   onToggleSeen,
   onToggleProgress,
+  onOpenReview,
 }: WatchlistBrowserProps) {
   const { t } = useI18n();
   const [sortMenuOpen, setSortMenuOpen] = useState(false);
@@ -149,7 +154,7 @@ export function WatchlistBrowser({
   }, [sortMenuOpen]);
 
   const sortOptions = isGuest
-    ? SORT_OPTIONS.filter((opt) => opt.value !== 'UNSEEN' && opt.value !== 'STARTED')
+    ? SORT_OPTIONS.filter((opt) => !opt.authOnly)
     : SORT_OPTIONS;
   const activeSortOption = sortOptions.find((o) => o.value === sortBy);
   const activeSortLabel = activeSortOption ? t(activeSortOption.labelKey) : t('browser.sortDefault');
@@ -317,6 +322,7 @@ export function WatchlistBrowser({
                         isGuest={isGuest}
                         onToggleSeen={onToggleSeen}
                         onToggleProgress={onToggleProgress}
+                        onOpenReview={onOpenReview}
                       />
                     </div>
                   );
