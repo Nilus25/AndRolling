@@ -105,7 +105,7 @@ export const EN_TRANSLATIONS: Record<TranslationKey, string> = {
   'library.cloneAction': 'Clone',
   'library.tagsAction': 'Tags',
   'library.deleteAction': 'Delete',
-  'library.tagSearchPlaceholder': 'Search existing tags...',
+  'library.tagSearchPlaceholder': 'Search existing tags (in English)...',
   'library.curatedTagsHint': 'Genres',
   'library.tagParentsLabel': 'Under',
   'library.addParentTag': '+ Parent',

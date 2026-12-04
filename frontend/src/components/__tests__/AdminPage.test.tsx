@@ -44,6 +44,11 @@ function createMockClient(): ApiClient {
       tags: CURATED_TAGS,
       tagLinks: [{ parentSlug: 'fantasy', childSlug: 'sci-fi' }],
     }),
+    createAdminTag: vi.fn().mockImplementation(async (label: string, curated: boolean) => ({
+      slug: label.toLowerCase().replace(/\s+/g, '-'),
+      label,
+      curated,
+    })),
     addAdminCuratedTag: vi.fn().mockResolvedValue({
       slug: 'space-opera',
       label: 'Space Opera',
@@ -125,15 +130,26 @@ describe('AdminPage', () => {
 
     await screen.findByText('Curated Tags (2)');
     await user.type(
-      screen.getByPlaceholderText('New curated tag label (e.g. Cyberpunk)'),
+      screen.getByPlaceholderText('New tag label (e.g. Cyberpunk)'),
       'Space Opera',
     );
     await user.click(screen.getByRole('button', { name: 'Add Curated' }));
 
     await waitFor(() => {
-      expect(apiClient.addAdminCuratedTag).toHaveBeenCalledWith('Space Opera');
+      expect(apiClient.createAdminTag).toHaveBeenCalledWith('Space Opera', true);
     });
     expect(await screen.findByText('Curated Tags (3)')).toBeInTheDocument();
+
+    await user.type(
+      screen.getByPlaceholderText('New tag label (e.g. Cyberpunk)'),
+      'Time Travel',
+    );
+    await user.click(screen.getByRole('button', { name: 'Add Normal' }));
+    await waitFor(() => {
+      expect(apiClient.createAdminTag).toHaveBeenCalledWith('Time Travel', false);
+    });
+    expect(await screen.findByText('Added searchable tag "Time Travel".')).toBeInTheDocument();
+    expect(screen.getByText('Curated Tags (3)')).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: 'Remove Fantasy from curated tags' }));
     await waitFor(() => {

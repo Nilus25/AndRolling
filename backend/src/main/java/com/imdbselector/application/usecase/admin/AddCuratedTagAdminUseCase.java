@@ -28,6 +28,10 @@ public final class AddCuratedTagAdminUseCase {
     }
 
     public Tag execute(UserId actorId, String rawLabel) {
+        return execute(actorId, rawLabel, true);
+    }
+
+    public Tag execute(UserId actorId, String rawLabel, boolean curated) {
         Objects.requireNonNull(actorId, "actorId must not be null");
         AdminAuthorization.requireAdmin(userRepository, actorId);
         if (rawLabel == null || rawLabel.trim().isEmpty()) {
@@ -38,7 +42,7 @@ public final class AddCuratedTagAdminUseCase {
             throw new IllegalArgumentException("Tag label must be at most " + MAX_LABEL_LENGTH + " characters");
         }
         TagSlug slug = toSlug(label);
-        return transactionPort.inTransaction(() -> tagRepository.upsertCuratedTag(slug, label));
+        return transactionPort.inTransaction(() -> tagRepository.upsertTag(slug, label, curated));
     }
 
     private static TagSlug toSlug(String label) {

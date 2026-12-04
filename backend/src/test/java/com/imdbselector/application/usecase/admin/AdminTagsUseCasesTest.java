@@ -162,6 +162,12 @@ class AdminTagsUseCasesTest {
         assertThat(listCurated.execute(admin.id())).extracting(tag -> tag.slug().value())
                 .containsExactly("fantasy", "sci-fi", "space-opera");
 
+        Tag normalCreated = addCurated.execute(admin.id(), "Time Travel", false);
+        assertThat(normalCreated.slug().value()).isEqualTo("time-travel");
+        assertThat(normalCreated.curated()).isFalse();
+        assertThat(tagRepo.searchAvailableTags("time", 10)).extracting(tag -> tag.slug().value())
+                .containsExactly("time-travel");
+
         assertThatThrownBy(() -> addCurated.execute(regularUser.id(), "Indie"))
                 .isInstanceOf(ForbiddenException.class);
         assertThatThrownBy(() -> addCurated.execute(admin.id(), "   "))

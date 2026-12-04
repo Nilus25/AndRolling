@@ -30,7 +30,11 @@ public interface WatchlistTagRepository {
 
     List<Tag> findCuratedTags();
 
-    Tag upsertCuratedTag(TagSlug slug, String label);
+    default Tag upsertCuratedTag(TagSlug slug, String label) {
+        return upsertTag(slug, label, true);
+    }
+
+    Tag upsertTag(TagSlug slug, String label, boolean curated);
 
     Tag setTagCurated(TagSlug slug, boolean curated);
 }

@@ -105,7 +105,7 @@ export const CA_TRANSLATIONS: Record<TranslationKey, string> = {
   'library.cloneAction': 'Clonar',
   'library.tagsAction': 'Etiquetes',
   'library.deleteAction': 'Eliminar',
-  'library.tagSearchPlaceholder': 'Cerca etiquetes existents...',
+  'library.tagSearchPlaceholder': 'Cerca etiquetes existents (en anglès)...',
   'library.curatedTagsHint': 'Gèneres',
   'library.tagParentsLabel': 'Sota',
   'library.addParentTag': '+ Pare',

@@ -151,26 +151,37 @@ export function AdminPage({
     }
   };
 
-  const handleAddCuratedTag = async (e: FormEvent) => {
-    e.preventDefault();
+  const handleCreateTag = async (curated: boolean) => {
     const trimmed = newCuratedLabel.trim();
     if (!trimmed) return;
     setBusy(true);
     setError(null);
     setNotice(null);
     try {
-      const created = await apiClient.addAdminCuratedTag(trimmed);
+      const created = await apiClient.createAdminTag(trimmed, curated);
       setNewCuratedLabel('');
       setCuratedTags((prev) => {
         const filtered = prev.filter((item) => item.slug !== created.slug);
+        if (!created.curated) {
+          return filtered;
+        }
         return [...filtered, created].sort((a, b) => a.label.localeCompare(b.label));
       });
-      setNotice(`Added curated tag "${created.label}".`);
+      setNotice(
+        created.curated
+          ? `Added curated tag "${created.label}".`
+          : `Added searchable tag "${created.label}".`,
+      );
     } catch (err: unknown) {
       setError(getErrorMessage(err));
     } finally {
       setBusy(false);
     }
+  };
+
+  const handleAddCuratedTag = async (e: FormEvent) => {
+    e.preventDefault();
+    await handleCreateTag(true);
   };
 
   const handleSetTagCurated = async (tag: WatchlistTagResponse, curated: boolean) => {
@@ -714,12 +725,12 @@ export function AdminPage({
               </div>
 
               <div className="grid gap-3 border-t border-slate-800 pt-3 sm:grid-cols-2">
-                <form onSubmit={handleAddCuratedTag} className="flex items-center gap-2">
+                <form onSubmit={handleAddCuratedTag} className="flex flex-wrap items-center gap-2">
                   <input
                     type="text"
                     value={newCuratedLabel}
                     onChange={(e) => setNewCuratedLabel(e.target.value)}
-                    placeholder="New curated tag label (e.g. Cyberpunk)"
+                    placeholder="New tag label (e.g. Cyberpunk)"
                     maxLength={64}
                     className="min-w-0 flex-1 rounded border border-slate-700 bg-slate-950 px-2.5 py-1.5 text-xs text-white focus:border-cyan-400 focus:outline-none"
                   />
@@ -729,6 +740,14 @@ export function AdminPage({
                     className="rounded bg-cyan-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-cyan-500 disabled:opacity-50"
                   >
                     Add Curated
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => void handleCreateTag(false)}
+                    disabled={busy || !newCuratedLabel.trim()}
+                    className="rounded border border-slate-600 bg-slate-950 px-3 py-1.5 text-xs font-semibold text-slate-200 hover:border-cyan-400 hover:text-white disabled:opacity-50"
+                  >
+                    Add Normal
                   </button>
                 </form>
 

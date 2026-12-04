@@ -90,6 +90,7 @@ function createMockApiClient(overrides: Partial<ApiClient> = {}): ApiClient {
     deleteAdminUser: vi.fn(),
     setAdminOfficialWatchlistTags: vi.fn(),
     listAdminCuratedTags: vi.fn(),
+    createAdminTag: vi.fn(),
     addAdminCuratedTag: vi.fn(),
     setAdminTagCurated: vi.fn(),
     listOfficialWatchlistsAdmin: vi.fn(),
