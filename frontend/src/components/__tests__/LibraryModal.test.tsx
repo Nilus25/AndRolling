@@ -202,6 +202,23 @@ describe('LibraryModal', () => {
                 tagLinks: [],
               },
               {
+                id: 'w-classics',
+                name: 'All-Timer Movies',
+                itemCount: 50,
+                updatedAt: '2026-01-01T00:00:00Z',
+                owned: true,
+                ownerName: 'You',
+                visibility: 'PRIVATE',
+                shareCode: null,
+                official: false,
+                pinned: false,
+                tags: [
+                  { slug: 'general', label: 'general', curated: true },
+                  { slug: 'classics', label: 'classics', curated: true },
+                ],
+                tagLinks: [{ parentSlug: 'general', childSlug: 'classics' }],
+              },
+              {
                 id: 'w-spec',
                 name: 'Speculative',
                 itemCount: 8,
@@ -251,6 +268,8 @@ describe('LibraryModal', () => {
     const fantasyItem = screen.getByRole('treeitem', { name: /^Fantasy/i });
     expect(generalItem).toBeInTheDocument();
     expect(generalItem.compareDocumentPosition(fantasyItem) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.getAllByRole('treeitem', { name: /^general/i })).toHaveLength(1);
+    expect(screen.getByRole('treeitem', { name: /^classics/i })).toBeInTheDocument();
     expect(screen.queryByText('Untagged')).not.toBeInTheDocument();
     expect(screen.getByRole('treeitem', { name: /^Fantasy/i })).toBeInTheDocument();
     expect(screen.getByRole('treeitem', { name: /^Sci-Fi/i })).toBeInTheDocument();
