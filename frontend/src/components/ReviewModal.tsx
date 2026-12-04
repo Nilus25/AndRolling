@@ -212,6 +212,7 @@ export function ReviewModal({ item, apiClient, onClose, onUpdated }: ReviewModal
       }
       resetForm();
       await syncAfterMutation();
+      onClose();
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'Failed to save review');
     } finally {
