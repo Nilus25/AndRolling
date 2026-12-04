@@ -1,6 +1,6 @@
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ApiClient } from '../../api/client';
 import { I18nProvider } from '../../i18n/I18nContext';
 import type { WatchlistResponse, WatchlistTagResponse } from '../../types/api';
@@ -63,6 +63,10 @@ function createMockClient(): ApiClient {
 }
 
 describe('AdminPage', () => {
+  beforeEach(() => {
+    window.localStorage.clear();
+  });
+
   it('edits official watchlist tags and tag dependency links in modal', async () => {
     const user = userEvent.setup();
     const apiClient = createMockClient();
@@ -85,6 +89,8 @@ describe('AdminPage', () => {
       </I18nProvider>,
     );
 
+    const officialsToggle = await screen.findByRole('button', { name: 'Official Watchlists (1)' });
+    await user.click(officialsToggle);
     await screen.findByText('IMDb Top Sci-Fi');
     await user.click(screen.getByRole('button', { name: 'Tags' }));
 
@@ -128,7 +134,8 @@ describe('AdminPage', () => {
       </I18nProvider>,
     );
 
-    await screen.findByText('Curated Tags (2)');
+    const tagsToggle = await screen.findByRole('button', { name: 'Curated Tags (2)' });
+    await user.click(tagsToggle);
     await user.type(
       screen.getByPlaceholderText('New tag label (e.g. Cyberpunk)'),
       'Space Opera',
@@ -156,5 +163,62 @@ describe('AdminPage', () => {
       expect(apiClient.setAdminTagCurated).toHaveBeenCalledWith('fantasy', false);
     });
     expect(await screen.findByText('Curated Tags (2)')).toBeInTheDocument();
+  });
+
+  it('starts all operations panels collapsed and remembers open state in localStorage', async () => {
+    const user = userEvent.setup();
+    const apiClient = createMockClient();
+
+    const { unmount } = render(
+      <I18nProvider>
+        <AdminPage
+          userDetails={{
+            id: 'admin-1',
+            name: 'boss',
+            role: 'ADMIN',
+            queryFlavor: 'NETFLIX_AND_CHILL',
+            unseenLastGeneratedPrompt: null,
+            seenItems: [],
+          }}
+          authLoading={false}
+          onBackToApp={vi.fn()}
+          apiClient={apiClient}
+        />
+      </I18nProvider>,
+    );
+
+    const overviewToggle = await screen.findByRole('button', { name: 'System Overview' });
+    expect(overviewToggle).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.getByRole('button', { name: 'Official Watchlists (1)' })).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.getByRole('button', { name: 'Curated Tags (2)' })).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.getByRole('button', { name: 'Users (0)' })).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.queryByText('Media Items')).not.toBeInTheDocument();
+
+    await user.click(overviewToggle);
+    expect(overviewToggle).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getByText('Media Items')).toBeInTheDocument();
+
+    unmount();
+
+    render(
+      <I18nProvider>
+        <AdminPage
+          userDetails={{
+            id: 'admin-1',
+            name: 'boss',
+            role: 'ADMIN',
+            queryFlavor: 'NETFLIX_AND_CHILL',
+            unseenLastGeneratedPrompt: null,
+            seenItems: [],
+          }}
+          authLoading={false}
+          onBackToApp={vi.fn()}
+          apiClient={apiClient}
+        />
+      </I18nProvider>,
+    );
+
+    expect(await screen.findByRole('button', { name: 'System Overview' })).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getByText('Media Items')).toBeInTheDocument();
   });
 });
