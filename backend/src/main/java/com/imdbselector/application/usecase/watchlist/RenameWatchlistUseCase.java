@@ -11,7 +11,7 @@ import com.imdbselector.domain.model.Watchlist;
 import com.imdbselector.domain.valueobject.UserId;
 import com.imdbselector.domain.valueobject.WatchlistId;
 import com.imdbselector.domain.valueobject.WatchlistName;
-import com.imdbselector.domain.valueobject.WatchlistTag;
+import com.imdbselector.domain.model.Tag;
 
 import java.time.Clock;
 import java.util.List;
@@ -56,7 +56,7 @@ public final class RenameWatchlistUseCase {
             watchlist.rename(validName.value(), clock.instant());
             Watchlist saved = watchlistRepository.save(watchlist);
             boolean pinned = pinRepository.isPinned(actorId, saved.id());
-            List<WatchlistTag> tags = tagRepository.findTagsByWatchlistId(saved.id());
+            List<Tag> tags = tagRepository.findTagsByWatchlistId(saved.id());
             String ownerName = userRepository.findNamesByIds(java.util.Set.of(actorId)).getOrDefault(actorId, "You");
             return WatchlistSummary.from(saved, true, ownerName, pinned, tags);
         });

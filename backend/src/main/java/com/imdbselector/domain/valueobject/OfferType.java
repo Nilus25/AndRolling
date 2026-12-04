@@ -1,9 +1,9 @@
 package com.imdbselector.domain.valueobject;
 
-public enum MonetizationType {
-    FLATRATE,
+public enum OfferType {
+    SUBSCRIPTION,
     FREE,
-    ADS,
+    WITH_ADS,
     RENT,
     BUY
 }

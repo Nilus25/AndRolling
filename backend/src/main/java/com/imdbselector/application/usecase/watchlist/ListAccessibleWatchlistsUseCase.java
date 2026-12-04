@@ -8,7 +8,8 @@ import com.imdbselector.application.port.out.WatchlistSummaryProjection;
 import com.imdbselector.application.port.out.WatchlistTagRepository;
 import com.imdbselector.domain.valueobject.UserId;
 import com.imdbselector.domain.valueobject.WatchlistId;
-import com.imdbselector.domain.valueobject.WatchlistTag;
+import com.imdbselector.domain.model.Tag;
+import com.imdbselector.domain.valueobject.TagLink;
 
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -62,9 +63,12 @@ public final class ListAccessibleWatchlistsUseCase {
                 ? Set.of()
                 : pinRepository.findPinnedWatchlistIds(userId);
         List<WatchlistId> allIds = combined.stream().map(WatchlistSummaryProjection::id).toList();
-        Map<WatchlistId, List<WatchlistTag>> tagsByList = tagRepository == null
+        Map<WatchlistId, List<Tag>> tagsByList = tagRepository == null
                 ? Map.of()
                 : tagRepository.findTagsByWatchlistIds(allIds);
+        Map<WatchlistId, List<TagLink>> tagLinksByList = tagRepository == null
+                ? Map.of()
+                : tagRepository.findTagLinksByWatchlistIds(allIds);
 
         List<WatchlistSummary> result = new ArrayList<>(combined.size());
         for (WatchlistSummaryProjection p : owned) {
@@ -73,7 +77,8 @@ public final class ListAccessibleWatchlistsUseCase {
                     true,
                     ownerNames.getOrDefault(p.ownerUserId(), "You"),
                     pinnedIds.contains(p.id()),
-                    tagsByList.getOrDefault(p.id(), List.of())));
+                    tagsByList.getOrDefault(p.id(), List.of()),
+                    tagLinksByList.getOrDefault(p.id(), List.of())));
         }
         for (WatchlistSummaryProjection p : subscribed) {
             result.add(WatchlistSummary.from(
@@ -81,7 +86,8 @@ public final class ListAccessibleWatchlistsUseCase {
                     false,
                     ownerNames.getOrDefault(p.ownerUserId(), "Unknown"),
                     pinnedIds.contains(p.id()),
-                    tagsByList.getOrDefault(p.id(), List.of())));
+                    tagsByList.getOrDefault(p.id(), List.of()),
+                    tagLinksByList.getOrDefault(p.id(), List.of())));
         }
         result.sort(Comparator.comparing(WatchlistSummary::pinned).reversed());
         return result;

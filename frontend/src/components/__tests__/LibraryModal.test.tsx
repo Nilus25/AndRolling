@@ -177,4 +177,88 @@ describe('LibraryModal', () => {
       expect((input as HTMLInputElement).value).toBe('');
     });
   });
+
+  it('groups untagged lists under General and renders multi-parent tag dependency trees', async () => {
+    const apiMock = makeApiMock() as ApiClient;
+    const onSetWatchlistTags = vi.fn().mockResolvedValue(true);
+    render(
+      <I18nProvider>
+        <LibraryModal
+          isGuest={false}
+          library={{
+            mine: [
+              {
+                id: 'w-general',
+                name: 'Weekend Watch',
+                itemCount: 4,
+                updatedAt: '2026-01-01T00:00:00Z',
+                owned: true,
+                ownerName: 'You',
+                visibility: 'PRIVATE',
+                shareCode: null,
+                official: false,
+                pinned: false,
+                tags: [],
+                tagLinks: [],
+              },
+              {
+                id: 'w-spec',
+                name: 'Speculative',
+                itemCount: 8,
+                updatedAt: '2026-01-01T00:00:00Z',
+                owned: true,
+                ownerName: 'You',
+                visibility: 'PRIVATE',
+                shareCode: null,
+                official: false,
+                pinned: false,
+                tags: [
+                  { slug: 'fantasy', label: 'Fantasy', curated: true },
+                  { slug: 'sci-fi', label: 'Sci-Fi', curated: true },
+                  { slug: 'cyberpunk', label: 'Cyberpunk', curated: false },
+                ],
+                tagLinks: [
+                  { parentSlug: 'fantasy', childSlug: 'cyberpunk' },
+                  { parentSlug: 'sci-fi', childSlug: 'cyberpunk' },
+                ],
+              },
+            ],
+            subscribed: [],
+            official: [],
+            virtualLists: [],
+          }}
+          watchlists={[]}
+          publicWatchlists={[]}
+          virtualLists={[]}
+          selectedWatchlistId={null}
+          onClose={vi.fn()}
+          onSelectWatchlist={vi.fn()}
+          onSelectPublicHit={vi.fn()}
+          onPinWatchlist={vi.fn().mockResolvedValue(true)}
+          onRenameWatchlist={vi.fn().mockResolvedValue(true)}
+          onCloneWatchlist={vi.fn().mockResolvedValue(true)}
+          onDeleteWatchlist={vi.fn().mockResolvedValue(true)}
+          onSetWatchlistTags={onSetWatchlistTags}
+          onSubscribeByCode={vi.fn().mockResolvedValue(true)}
+          onSubscribePublic={vi.fn().mockResolvedValue(true)}
+          onUnsubscribe={vi.fn().mockResolvedValue(true)}
+          apiClient={apiMock}
+        />
+      </I18nProvider>,
+    );
+
+    expect(screen.getByRole('treeitem', { name: /^General/i })).toBeInTheDocument();
+    expect(screen.queryByText('Untagged')).not.toBeInTheDocument();
+    expect(screen.getByRole('treeitem', { name: /^Fantasy/i })).toBeInTheDocument();
+    expect(screen.getByRole('treeitem', { name: /^Sci-Fi/i })).toBeInTheDocument();
+    expect(screen.getAllByRole('treeitem', { name: /^Cyberpunk/i })).toHaveLength(2);
+    expect(screen.getAllByText('Speculative')).toHaveLength(2);
+
+    const tagButtons = screen.getAllByLabelText('Tags');
+    fireEvent.click(tagButtons[tagButtons.length - 1]);
+    await waitFor(() => {
+      expect(screen.getByText('Genres')).toBeInTheDocument();
+    });
+    expect(apiMock.searchWatchlistTags).toHaveBeenCalledWith('', 30, expect.any(AbortSignal));
+  });
 });

@@ -1,9 +1,10 @@
 package com.imdbselector.application.usecase.watchlist;
 
 import com.imdbselector.application.port.out.WatchlistSummaryProjection;
+import com.imdbselector.domain.model.Tag;
 import com.imdbselector.domain.model.Watchlist;
+import com.imdbselector.domain.valueobject.TagLink;
 import com.imdbselector.domain.valueobject.WatchlistId;
-import com.imdbselector.domain.valueobject.WatchlistTag;
 import com.imdbselector.domain.valueobject.WatchlistVisibility;
 
 import java.time.Instant;
@@ -20,7 +21,8 @@ public record WatchlistSummary(
         String shareCode,
         boolean official,
         boolean pinned,
-        List<WatchlistTag> tags
+        List<Tag> tags,
+        List<TagLink> tagLinks
 ) {
     public WatchlistSummary(
             WatchlistId id,
@@ -33,11 +35,27 @@ public record WatchlistSummary(
             String shareCode,
             boolean official
     ) {
-        this(id, name, itemCount, updatedAt, owned, ownerName, visibility, shareCode, official, false, List.of());
+        this(id, name, itemCount, updatedAt, owned, ownerName, visibility, shareCode, official, false, List.of(), List.of());
+    }
+
+    public WatchlistSummary(
+            WatchlistId id,
+            String name,
+            int itemCount,
+            Instant updatedAt,
+            boolean owned,
+            String ownerName,
+            WatchlistVisibility visibility,
+            String shareCode,
+            boolean official,
+            boolean pinned,
+            List<Tag> tags
+    ) {
+        this(id, name, itemCount, updatedAt, owned, ownerName, visibility, shareCode, official, pinned, tags, List.of());
     }
 
     public static WatchlistSummary from(Watchlist watchlist, boolean owned, String ownerName) {
-        return from(watchlist, owned, ownerName, false, List.of());
+        return from(watchlist, owned, ownerName, false, List.of(), List.of());
     }
 
     public static WatchlistSummary from(
@@ -45,7 +63,18 @@ public record WatchlistSummary(
             boolean owned,
             String ownerName,
             boolean pinned,
-            List<WatchlistTag> tags
+            List<Tag> tags
+    ) {
+        return from(watchlist, owned, ownerName, pinned, tags, List.of());
+    }
+
+    public static WatchlistSummary from(
+            Watchlist watchlist,
+            boolean owned,
+            String ownerName,
+            boolean pinned,
+            List<Tag> tags,
+            List<TagLink> tagLinks
     ) {
         return new WatchlistSummary(
                 watchlist.id(),
@@ -58,12 +87,13 @@ public record WatchlistSummary(
                 owned ? watchlist.shareCode() : null,
                 watchlist.official(),
                 pinned,
-                tags == null ? List.of() : List.copyOf(tags)
+                tags == null ? List.of() : List.copyOf(tags),
+                tagLinks == null ? List.of() : List.copyOf(tagLinks)
         );
     }
 
     public static WatchlistSummary from(WatchlistSummaryProjection projection, boolean owned, String ownerName) {
-        return from(projection, owned, ownerName, false, List.of());
+        return from(projection, owned, ownerName, false, List.of(), List.of());
     }
 
     public static WatchlistSummary from(
@@ -71,7 +101,18 @@ public record WatchlistSummary(
             boolean owned,
             String ownerName,
             boolean pinned,
-            List<WatchlistTag> tags
+            List<Tag> tags
+    ) {
+        return from(projection, owned, ownerName, pinned, tags, List.of());
+    }
+
+    public static WatchlistSummary from(
+            WatchlistSummaryProjection projection,
+            boolean owned,
+            String ownerName,
+            boolean pinned,
+            List<Tag> tags,
+            List<TagLink> tagLinks
     ) {
         return new WatchlistSummary(
                 projection.id(),
@@ -84,7 +125,8 @@ public record WatchlistSummary(
                 owned ? projection.shareCode() : null,
                 projection.official(),
                 pinned,
-                tags == null ? List.of() : List.copyOf(tags)
+                tags == null ? List.of() : List.copyOf(tags),
+                tagLinks == null ? List.of() : List.copyOf(tagLinks)
         );
     }
 }

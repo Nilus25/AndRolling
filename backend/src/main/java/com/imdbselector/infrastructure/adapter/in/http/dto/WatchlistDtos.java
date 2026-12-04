@@ -6,9 +6,10 @@ import com.imdbselector.application.usecase.watchlist.GetWatchlistLibraryUseCase
 import com.imdbselector.application.usecase.watchlist.PagedWatchlistItems;
 import com.imdbselector.application.usecase.watchlist.WatchlistItemView;
 import com.imdbselector.application.usecase.watchlist.WatchlistSummary;
+import com.imdbselector.domain.model.Tag;
 import com.imdbselector.domain.valueobject.ScoreSourcePreference;
+import com.imdbselector.domain.valueobject.TagLink;
 import com.imdbselector.domain.valueobject.WatchlistDiff;
-import com.imdbselector.domain.valueobject.WatchlistTag;
 
 import java.math.BigDecimal;
 import java.time.Instant;
@@ -28,13 +29,25 @@ public final class WatchlistDtos {
     public record RenameWatchlistRequest(String name) {
     }
 
-    public record SetWatchlistTagsRequest(List<String> tagSlugs) {
+    public record WatchlistTagLinkDto(String parentSlug, String childSlug) {
+        public static WatchlistTagLinkDto from(TagLink link) {
+            return new WatchlistTagLinkDto(link.parentSlug().value(), link.childSlug().value());
+        }
     }
 
-    public record WatchlistTagResponse(String slug, String label) {
-        public static WatchlistTagResponse from(WatchlistTag tag) {
-            return new WatchlistTagResponse(tag.slug().value(), tag.label());
+    public record SetWatchlistTagsRequest(List<String> tagSlugs, List<WatchlistTagLinkDto> tagLinks) {
+    }
+
+    public record WatchlistTagResponse(String slug, String label, boolean curated) {
+        public static WatchlistTagResponse from(Tag tag) {
+            return new WatchlistTagResponse(tag.slug().value(), tag.label(), tag.curated());
         }
+    }
+
+    public record SetWatchlistTagsResponse(
+            List<WatchlistTagResponse> tags,
+            List<WatchlistTagLinkDto> tagLinks
+    ) {
     }
 
     public record SkippedImportItemResponse(
@@ -82,6 +95,7 @@ public final class WatchlistDtos {
             boolean official,
             boolean pinned,
             List<WatchlistTagResponse> tags,
+            List<WatchlistTagLinkDto> tagLinks,
             WatchlistImportReportResponse importReport
     ) {
         public static WatchlistResponse from(WatchlistSummary summary) {
@@ -101,6 +115,7 @@ public final class WatchlistDtos {
                     summary.official(),
                     summary.pinned(),
                     summary.tags().stream().map(WatchlistTagResponse::from).toList(),
+                    summary.tagLinks().stream().map(WatchlistTagLinkDto::from).toList(),
                     WatchlistImportReportResponse.from(report)
             );
         }

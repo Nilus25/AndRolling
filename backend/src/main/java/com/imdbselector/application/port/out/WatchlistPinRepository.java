@@ -2,8 +2,8 @@ package com.imdbselector.application.port.out;
 
 import com.imdbselector.domain.valueobject.UserId;
 import com.imdbselector.domain.valueobject.WatchlistId;
+import com.imdbselector.domain.valueobject.WatchlistPin;
 
-import java.time.Instant;
 import java.util.Set;
 
 public interface WatchlistPinRepository {
@@ -13,7 +13,7 @@ public interface WatchlistPinRepository {
 
     boolean isPinned(UserId userId, WatchlistId watchlistId);
 
-    void pin(UserId userId, WatchlistId watchlistId, Instant pinnedAt);
+    void pin(WatchlistPin pin);
 
     void unpin(UserId userId, WatchlistId watchlistId);
 

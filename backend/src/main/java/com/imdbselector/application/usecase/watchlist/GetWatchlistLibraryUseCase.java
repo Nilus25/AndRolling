@@ -10,7 +10,8 @@ import com.imdbselector.application.port.out.WatchlistTagRepository;
 import com.imdbselector.domain.valueobject.UserId;
 import com.imdbselector.domain.valueobject.VirtualWatchlistKind;
 import com.imdbselector.domain.valueobject.WatchlistId;
-import com.imdbselector.domain.valueobject.WatchlistTag;
+import com.imdbselector.domain.model.Tag;
+import com.imdbselector.domain.valueobject.TagLink;
 
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -60,7 +61,8 @@ public final class GetWatchlistLibraryUseCase {
         official.forEach(p -> allIds.add(p.id()));
 
         Set<WatchlistId> pinnedIds = pinRepository.findPinnedWatchlistIds(userId);
-        Map<WatchlistId, List<WatchlistTag>> tagsByList = tagRepository.findTagsByWatchlistIds(allIds);
+        Map<WatchlistId, List<Tag>> tagsByList = tagRepository.findTagsByWatchlistIds(allIds);
+        Map<WatchlistId, List<TagLink>> tagLinksByList = tagRepository.findTagLinksByWatchlistIds(allIds);
 
         List<WatchlistSummaryProjection> allProjections = new ArrayList<>(allIds.size());
         allProjections.addAll(owned);
@@ -75,7 +77,8 @@ public final class GetWatchlistLibraryUseCase {
                         true,
                         ownerNames.getOrDefault(p.ownerUserId(), "You"),
                         pinnedIds.contains(p.id()),
-                        tagsByList.getOrDefault(p.id(), List.of())))
+                        tagsByList.getOrDefault(p.id(), List.of()),
+                        tagLinksByList.getOrDefault(p.id(), List.of())))
                 .sorted(Comparator.comparing(WatchlistSummary::pinned).reversed()
                         .thenComparing(WatchlistSummary::name, String.CASE_INSENSITIVE_ORDER))
                 .toList();
@@ -86,7 +89,8 @@ public final class GetWatchlistLibraryUseCase {
                         false,
                         ownerNames.getOrDefault(p.ownerUserId(), "Unknown"),
                         pinnedIds.contains(p.id()),
-                        tagsByList.getOrDefault(p.id(), List.of())))
+                        tagsByList.getOrDefault(p.id(), List.of()),
+                        tagLinksByList.getOrDefault(p.id(), List.of())))
                 .sorted(Comparator.comparing(WatchlistSummary::pinned).reversed()
                         .thenComparing(WatchlistSummary::name, String.CASE_INSENSITIVE_ORDER))
                 .toList();
@@ -97,7 +101,8 @@ public final class GetWatchlistLibraryUseCase {
                         p.isOwnedBy(userId),
                         ownerNames.getOrDefault(p.ownerUserId(), "And... Rolling!"),
                         pinnedIds.contains(p.id()),
-                        tagsByList.getOrDefault(p.id(), List.of())))
+                        tagsByList.getOrDefault(p.id(), List.of()),
+                        tagLinksByList.getOrDefault(p.id(), List.of())))
                 .sorted(Comparator.comparing(WatchlistSummary::pinned).reversed()
                         .thenComparing(WatchlistSummary::name, String.CASE_INSENSITIVE_ORDER))
                 .toList();

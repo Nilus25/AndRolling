@@ -1,21 +1,30 @@
 package com.imdbselector.application.port.out;
 
+import com.imdbselector.domain.model.Tag;
+import com.imdbselector.domain.valueobject.TagLink;
 import com.imdbselector.domain.valueobject.TagSlug;
 import com.imdbselector.domain.valueobject.WatchlistId;
-import com.imdbselector.domain.valueobject.WatchlistTag;
 
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 
 public interface WatchlistTagRepository {
-    Map<WatchlistId, List<WatchlistTag>> findTagsByWatchlistIds(Collection<WatchlistId> watchlistIds);
+    Map<WatchlistId, List<Tag>> findTagsByWatchlistIds(Collection<WatchlistId> watchlistIds);
 
-    List<WatchlistTag> findTagsByWatchlistId(WatchlistId watchlistId);
+    List<Tag> findTagsByWatchlistId(WatchlistId watchlistId);
 
-    void replaceTags(WatchlistId watchlistId, List<TagSlug> tagSlugs);
+    Map<WatchlistId, List<TagLink>> findTagLinksByWatchlistIds(Collection<WatchlistId> watchlistIds);
+
+    List<TagLink> findTagLinksByWatchlistId(WatchlistId watchlistId);
+
+    default void replaceTags(WatchlistId watchlistId, List<TagSlug> tagSlugs) {
+        replaceTags(watchlistId, tagSlugs, List.of());
+    }
+
+    void replaceTags(WatchlistId watchlistId, List<TagSlug> tagSlugs, List<TagLink> tagLinks);
 
     void deleteByWatchlistId(WatchlistId watchlistId);
 
-    List<WatchlistTag> searchAvailableTags(String query, int limit);
+    List<Tag> searchAvailableTags(String query, int limit);
 }

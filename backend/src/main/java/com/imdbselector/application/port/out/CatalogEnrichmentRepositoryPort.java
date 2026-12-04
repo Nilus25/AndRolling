@@ -1,9 +1,9 @@
 package com.imdbselector.application.port.out;
 
 import com.imdbselector.domain.model.CatalogEnrichment;
+import com.imdbselector.domain.model.Franchise;
 import com.imdbselector.domain.valueobject.MediaId;
 
-import java.time.Instant;
 import java.util.Optional;
 
 public interface CatalogEnrichmentRepositoryPort {
@@ -12,17 +12,7 @@ public interface CatalogEnrichmentRepositoryPort {
 
     void saveOmdbAwards(MediaId mediaId, String awardsText);
 
-    Optional<CollectionCacheEntry> findCollection(long tmdbCollectionId);
+    Optional<Franchise> findFranchise(long tmdbCollectionId);
 
-    void saveCollection(CollectionCacheEntry collection);
-
-    record CollectionCacheEntry(
-            long tmdbCollectionId,
-            String name,
-            String posterPath,
-            Integer totalParts,
-            Instant fetchedAt,
-            Instant expiresAt
-    ) {
-    }
+    void saveFranchise(Franchise franchise);
 }

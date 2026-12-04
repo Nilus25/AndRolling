@@ -26,6 +26,7 @@ import type {
   VirtualWatchlistResponse,
   WatchlistLibraryResponse,
   WatchlistResponse,
+  WatchlistTagLinkResponse,
   WatchlistTagResponse,
 } from '../types/api';
 import { Modal } from './ui/Modal';
@@ -49,6 +50,8 @@ interface LibraryModalProps {
     name: string,
     previousTags: WatchlistTagResponse[],
     nextTags: WatchlistTagResponse[],
+    previousLinks?: WatchlistTagLinkResponse[],
+    nextLinks?: WatchlistTagLinkResponse[],
   ) => Promise<boolean>;
   onSubscribeByCode: (shareCode: string) => Promise<boolean>;
   onSubscribePublic: (id: string) => Promise<boolean>;
@@ -58,38 +61,164 @@ interface LibraryModalProps {
 
 type TreeSourceKey = 'mine' | 'subscribed' | 'official' | 'virtual';
 
-interface TagBucket {
+interface TagTreeNode {
   key: string;
   label: string;
   slug: string | null;
   lists: WatchlistResponse[];
+  children: TagTreeNode[];
 }
 
-function groupByTag(lists: WatchlistResponse[], untaggedLabel: string): TagBucket[] {
-  const map = new Map<string, TagBucket>();
-  const untagged: WatchlistResponse[] = [];
+interface MutableTagTreeNode {
+  key: string;
+  label: string;
+  slug: string | null;
+  lists: WatchlistResponse[];
+  childrenMap: Map<string, MutableTagTreeNode>;
+}
+
+function finalizeTagNodes(map: Map<string, MutableTagTreeNode>): TagTreeNode[] {
+  return Array.from(map.values())
+    .sort((a, b) => a.label.localeCompare(b.label))
+    .map((node) => ({
+      key: node.key,
+      label: node.label,
+      slug: node.slug,
+      lists: node.lists,
+      children: finalizeTagNodes(node.childrenMap),
+    }));
+}
+
+function buildTagTree(lists: WatchlistResponse[], generalLabel: string): TagTreeNode[] {
+  const rootMap = new Map<string, MutableTagTreeNode>();
+  const generalLists: WatchlistResponse[] = [];
 
   for (const list of lists) {
     const tags = list.tags ?? [];
     if (tags.length === 0) {
-      untagged.push(list);
+      generalLists.push(list);
       continue;
     }
+
+    const tagBySlug = new Map<string, WatchlistTagResponse>();
     for (const tag of tags) {
-      let bucket = map.get(tag.slug);
-      if (!bucket) {
-        bucket = { key: tag.slug, label: tag.label, slug: tag.slug, lists: [] };
-        map.set(tag.slug, bucket);
+      tagBySlug.set(tag.slug, tag);
+    }
+
+    const childrenByParent = new Map<string, string[]>();
+    const incomingCount = new Map<string, number>();
+    for (const link of list.tagLinks ?? []) {
+      if (
+        link.parentSlug === link.childSlug ||
+        !tagBySlug.has(link.parentSlug) ||
+        !tagBySlug.has(link.childSlug)
+      ) {
+        continue;
       }
-      bucket.lists.push(list);
+      const existing = childrenByParent.get(link.parentSlug) ?? [];
+      if (!existing.includes(link.childSlug)) {
+        existing.push(link.childSlug);
+        childrenByParent.set(link.parentSlug, existing);
+        incomingCount.set(link.childSlug, (incomingCount.get(link.childSlug) ?? 0) + 1);
+      }
+    }
+
+    const roots = tags.filter((tag) => (incomingCount.get(tag.slug) ?? 0) === 0);
+    const effectiveRoots = roots.length > 0 ? roots : tags;
+
+    const placeAt = (
+      slug: string,
+      targetMap: Map<string, MutableTagTreeNode>,
+      pathPrefix: string,
+      visited: Set<string>,
+    ) => {
+      const tag = tagBySlug.get(slug);
+      if (!tag) return;
+      const nodeKey = pathPrefix ? `${pathPrefix}/${slug}` : slug;
+      let node = targetMap.get(slug);
+      if (!node) {
+        node = {
+          key: nodeKey,
+          label: tag.label,
+          slug: tag.slug,
+          lists: [],
+          childrenMap: new Map<string, MutableTagTreeNode>(),
+        };
+        targetMap.set(slug, node);
+      }
+      const nextVisited = new Set(visited);
+      nextVisited.add(slug);
+      const nextChildren = (childrenByParent.get(slug) ?? []).filter(
+        (childSlug) => !nextVisited.has(childSlug),
+      );
+      if (nextChildren.length === 0) {
+        if (!node.lists.some((existing) => existing.id === list.id)) {
+          node.lists.push(list);
+        }
+        return;
+      }
+      for (const childSlug of nextChildren) {
+        placeAt(childSlug, node.childrenMap, nodeKey, nextVisited);
+      }
+    };
+
+    for (const root of effectiveRoots) {
+      placeAt(root.slug, rootMap, '', new Set<string>());
     }
   }
 
-  const sorted = Array.from(map.values()).sort((a, b) => a.label.localeCompare(b.label));
-  if (untagged.length > 0) {
-    sorted.push({ key: '__untagged__', label: untaggedLabel, slug: null, lists: untagged });
+  const sorted = finalizeTagNodes(rootMap);
+  if (generalLists.length > 0) {
+    sorted.push({
+      key: '__general__',
+      label: generalLabel,
+      slug: null,
+      lists: generalLists,
+      children: [],
+    });
   }
   return sorted;
+}
+
+function collectNodeListIds(node: TagTreeNode, acc: Set<string>): void {
+  for (const list of node.lists) {
+    acc.add(list.id);
+  }
+  for (const child of node.children) {
+    collectNodeListIds(child, acc);
+  }
+}
+
+function countNodeLists(node: TagTreeNode): number {
+  const ids = new Set<string>();
+  collectNodeListIds(node, ids);
+  return ids.size;
+}
+
+function wouldCreateTagCycle(
+  parentSlug: string,
+  childSlug: string,
+  links: WatchlistTagLinkResponse[],
+): boolean {
+  if (parentSlug === childSlug) return true;
+  const childrenByParent = new Map<string, string[]>();
+  for (const link of links) {
+    const existing = childrenByParent.get(link.parentSlug) ?? [];
+    existing.push(link.childSlug);
+    childrenByParent.set(link.parentSlug, existing);
+  }
+  const visited = new Set<string>();
+  const queue = [childSlug];
+  while (queue.length > 0) {
+    const current = queue.shift();
+    if (!current || visited.has(current)) continue;
+    if (current === parentSlug) return true;
+    visited.add(current);
+    for (const next of childrenByParent.get(current) ?? []) {
+      queue.push(next);
+    }
+  }
+  return false;
 }
 
 export function LibraryModal({
@@ -127,6 +256,7 @@ export function LibraryModal({
   const [renameDraft, setRenameDraft] = useState('');
   const [taggingId, setTaggingId] = useState<string | null>(null);
   const [tagDrafts, setTagDrafts] = useState<WatchlistTagResponse[]>([]);
+  const [tagLinkDrafts, setTagLinkDrafts] = useState<WatchlistTagLinkResponse[]>([]);
   const [tagSearchQuery, setTagSearchQuery] = useState('');
   const [tagSuggestions, setTagSuggestions] = useState<WatchlistTagResponse[]>([]);
   const [shareCodeInput, setShareCodeInput] = useState('');
@@ -158,8 +288,9 @@ export function LibraryModal({
   useEffect(() => {
     if (!taggingId) return;
     const controller = new AbortController();
+    const limit = debouncedTagQuery.trim() ? 10 : 30;
     apiClient
-      .searchWatchlistTags(debouncedTagQuery, 10, controller.signal)
+      .searchWatchlistTags(debouncedTagQuery, limit, controller.signal)
       .then((res) => {
         if (!controller.signal.aborted) {
           setTagSuggestions(res);
@@ -261,6 +392,7 @@ export function LibraryModal({
     setRenamingId(null);
     setTaggingId(list.id);
     setTagDrafts(list.tags ?? []);
+    setTagLinkDrafts(list.tagLinks ?? []);
     setTagSearchQuery('');
   };
 
@@ -273,10 +405,38 @@ export function LibraryModal({
 
   const removeDraftTag = (slug: string) => {
     setTagDrafts((prev) => prev.filter((item) => item.slug !== slug));
+    setTagLinkDrafts((prev) =>
+      prev.filter((link) => link.parentSlug !== slug && link.childSlug !== slug),
+    );
+  };
+
+  const addDraftTagParent = (parentSlug: string, childSlug: string) => {
+    if (!parentSlug || wouldCreateTagCycle(parentSlug, childSlug, tagLinkDrafts)) {
+      return;
+    }
+    setTagLinkDrafts((prev) => {
+      if (prev.some((l) => l.parentSlug === parentSlug && l.childSlug === childSlug)) {
+        return prev;
+      }
+      return [...prev, { parentSlug, childSlug }];
+    });
+  };
+
+  const removeDraftTagParent = (parentSlug: string, childSlug: string) => {
+    setTagLinkDrafts((prev) =>
+      prev.filter((l) => !(l.parentSlug === parentSlug && l.childSlug === childSlug)),
+    );
   };
 
   const saveTags = async (list: WatchlistResponse) => {
-    const ok = await onSetWatchlistTags(list.id, list.name, list.tags ?? [], tagDrafts);
+    const ok = await onSetWatchlistTags(
+      list.id,
+      list.name,
+      list.tags ?? [],
+      tagDrafts,
+      list.tagLinks ?? [],
+      tagLinkDrafts,
+    );
     if (ok) {
       setTaggingId(null);
     }
@@ -428,24 +588,86 @@ export function LibraryModal({
 
         {isTagging && (
           <div className="mt-2 space-y-2 rounded border border-[#FF1E8A]/45 bg-[#090118] p-2">
-            <div className="flex flex-wrap gap-1">
-              {tagDrafts.map((tag) => (
-                <span
-                  key={tag.slug}
-                  className="inline-flex items-center gap-1 rounded bg-[#FF1E8A]/20 px-1.5 py-0.5 text-[10px] text-[#FF8DC7]"
-                >
-                  {tag.label}
-                  <button
-                    type="button"
-                    onClick={() => removeDraftTag(tag.slug)}
-                    aria-label={`Remove ${tag.label}`}
-                    className="hover:text-white"
-                  >
-                    <X className="h-2.5 w-2.5" />
-                  </button>
-                </span>
-              ))}
-            </div>
+            {tagDrafts.length > 0 && (
+              <div className="space-y-1.5">
+                {tagDrafts.map((tag) => {
+                  const currentParents = tagLinkDrafts.filter((l) => l.childSlug === tag.slug);
+                  const eligibleParents = tagDrafts.filter(
+                    (candidate) =>
+                      candidate.slug !== tag.slug &&
+                      !currentParents.some((p) => p.parentSlug === candidate.slug) &&
+                      !wouldCreateTagCycle(candidate.slug, tag.slug, tagLinkDrafts),
+                  );
+                  return (
+                    <div
+                      key={tag.slug}
+                      className="flex flex-wrap items-center gap-1.5 rounded border border-[#FF1E8A]/25 bg-[#14062B]/70 px-1.5 py-1"
+                    >
+                      <span className="inline-flex items-center gap-1 rounded bg-[#FF1E8A]/20 px-1.5 py-0.5 text-[10px] font-semibold text-[#FF8DC7]">
+                        {tag.label}
+                        <button
+                          type="button"
+                          onClick={() => removeDraftTag(tag.slug)}
+                          aria-label={`Remove ${tag.label}`}
+                          className="hover:text-white"
+                        >
+                          <X className="h-2.5 w-2.5" />
+                        </button>
+                      </span>
+                      {tagDrafts.length > 1 && (
+                        <>
+                          {currentParents.length > 0 && (
+                            <span className="text-[10px] text-pink-200/70">
+                              {t('library.tagParentsLabel')}:
+                            </span>
+                          )}
+                          {currentParents.map((link) => {
+                            const parentLabel =
+                              tagDrafts.find((d) => d.slug === link.parentSlug)?.label ??
+                              link.parentSlug;
+                            return (
+                              <span
+                                key={`${link.parentSlug}->${link.childSlug}`}
+                                className="inline-flex items-center gap-0.5 rounded border border-purple-400/40 bg-purple-950/60 px-1.5 py-0.5 text-[10px] text-purple-200"
+                              >
+                                {parentLabel}
+                                <button
+                                  type="button"
+                                  onClick={() => removeDraftTagParent(link.parentSlug, tag.slug)}
+                                  aria-label={`Unlink ${parentLabel} from ${tag.label}`}
+                                  className="hover:text-white"
+                                >
+                                  <X className="h-2.5 w-2.5" />
+                                </button>
+                              </span>
+                            );
+                          })}
+                          {eligibleParents.length > 0 && (
+                            <select
+                              aria-label={`${t('library.addParentTag')} ${tag.label}`}
+                              value=""
+                              onChange={(e) => {
+                                if (e.target.value) {
+                                  addDraftTagParent(e.target.value, tag.slug);
+                                }
+                              }}
+                              className="rounded border border-pink-500/35 bg-[#1F0722] px-1.5 py-0.5 text-[10px] text-pink-200 focus:border-[#FF2A85] focus:outline-none"
+                            >
+                              <option value="">{t('library.addParentTag')}</option>
+                              {eligibleParents.map((parent) => (
+                                <option key={parent.slug} value={parent.slug}>
+                                  {parent.label}
+                                </option>
+                              ))}
+                            </select>
+                          )}
+                        </>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            )}
             <input
               type="text"
               value={tagSearchQuery}
@@ -454,20 +676,27 @@ export function LibraryModal({
               className="w-full rounded border border-pink-500/45 bg-[#1F0722] px-2 py-1 text-xs text-white placeholder-pink-300/40 focus:border-[#FF2A85] focus:outline-none"
             />
             {tagSuggestions.length > 0 && (
-              <div className="flex max-h-24 flex-wrap gap-1 overflow-y-auto">
-                {tagSuggestions
-                  .filter((s) => !tagDrafts.some((d) => d.slug === s.slug))
-                  .map((suggestion) => (
-                    <button
-                      key={suggestion.slug}
-                      type="button"
-                      disabled={tagDrafts.length >= 10}
-                      onClick={() => addDraftTag(suggestion)}
-                      className="rounded border border-pink-500/40 bg-[#1F0722] px-1.5 py-0.5 text-[10px] text-pink-200 hover:border-[#FF2A85] hover:text-white disabled:opacity-40"
-                    >
-                      + {suggestion.label}
-                    </button>
-                  ))}
+              <div className="space-y-1">
+                {!debouncedTagQuery.trim() && (
+                  <p className="text-[10px] font-bold uppercase tracking-wider text-pink-300/75">
+                    {t('library.curatedTagsHint')}
+                  </p>
+                )}
+                <div className="flex max-h-24 flex-wrap gap-1 overflow-y-auto">
+                  {tagSuggestions
+                    .filter((s) => !tagDrafts.some((d) => d.slug === s.slug))
+                    .map((suggestion) => (
+                      <button
+                        key={suggestion.slug}
+                        type="button"
+                        disabled={tagDrafts.length >= 10}
+                        onClick={() => addDraftTag(suggestion)}
+                        className="rounded border border-pink-500/40 bg-[#1F0722] px-1.5 py-0.5 text-[10px] text-pink-200 hover:border-[#FF2A85] hover:text-white disabled:opacity-40"
+                      >
+                        + {suggestion.label}
+                      </button>
+                    ))}
+                </div>
               </div>
             )}
             <div className="flex items-center justify-between text-[10px] text-pink-200/75">
@@ -495,6 +724,43 @@ export function LibraryModal({
     );
   };
 
+  const renderTagNode = (
+    sourceKey: TreeSourceKey,
+    node: TagTreeNode,
+    canEdit: boolean,
+    canPin: boolean,
+  ) => {
+    const bucketId = `${sourceKey}:${node.key}`;
+    const bucketOpen = expandedBuckets[bucketId] ?? true;
+    const totalCount = countNodeLists(node);
+
+    return (
+      <div key={bucketId} className="space-y-1">
+        <button
+          type="button"
+          role="treeitem"
+          aria-expanded={bucketOpen}
+          onClick={() => toggleBucket(bucketId)}
+          className="flex items-center gap-1 text-[11px] font-semibold text-pink-200 hover:text-white focus:outline-none focus:ring-1 focus:ring-[#FF2A85]"
+        >
+          {bucketOpen ? (
+            <ChevronDown className="h-3 w-3 text-[#FF5CA8]" />
+          ) : (
+            <ChevronRight className="h-3 w-3 text-[#FF5CA8]" />
+          )}
+          <span>{node.label}</span>
+          <span className="font-mono text-[10px] text-pink-300/75">({totalCount})</span>
+        </button>
+        {bucketOpen && (
+          <div role="group" className="ml-3 space-y-1.5 border-l border-[#FF1E8A]/25 pl-2.5">
+            {node.children.map((child) => renderTagNode(sourceKey, child, canEdit, canPin))}
+            {node.lists.map((list) => renderWatchlistRow(list, canEdit, canPin))}
+          </div>
+        )}
+      </div>
+    );
+  };
+
   const renderSourceBranch = (
     key: TreeSourceKey,
     label: string,
@@ -503,7 +769,7 @@ export function LibraryModal({
     canPin: boolean,
   ) => {
     const isOpen = expandedSources[key];
-    const buckets = groupByTag(lists, t('library.untagged'));
+    const nodes = buildTagTree(lists, t('library.untagged'));
     return (
       <div key={key} className="space-y-1.5">
         <button
@@ -523,34 +789,7 @@ export function LibraryModal({
             {lists.length === 0 ? (
               <p className="text-[11px] text-pink-200/60">{t('library.emptySection')}</p>
             ) : (
-              buckets.map((bucket) => {
-                const bucketId = `${key}:${bucket.key}`;
-                const bucketOpen = expandedBuckets[bucketId] ?? true;
-                return (
-                  <div key={bucketId} className="space-y-1">
-                    <button
-                      type="button"
-                      role="treeitem"
-                      aria-expanded={bucketOpen}
-                      onClick={() => toggleBucket(bucketId)}
-                      className="flex items-center gap-1 text-[11px] font-semibold text-pink-200 hover:text-white focus:outline-none focus:ring-1 focus:ring-[#FF2A85]"
-                    >
-                      {bucketOpen ? (
-                        <ChevronDown className="h-3 w-3 text-[#FF5CA8]" />
-                      ) : (
-                        <ChevronRight className="h-3 w-3 text-[#FF5CA8]" />
-                      )}
-                      <span>{bucket.label}</span>
-                      <span className="font-mono text-[10px] text-pink-300/75">({bucket.lists.length})</span>
-                    </button>
-                    {bucketOpen && (
-                      <div role="group" className="ml-3 space-y-1.5">
-                        {bucket.lists.map((list) => renderWatchlistRow(list, canEdit, canPin))}
-                      </div>
-                    )}
-                  </div>
-                );
-              })
+              nodes.map((node) => renderTagNode(key, node, canEdit, canPin))
             )}
           </div>
         )}

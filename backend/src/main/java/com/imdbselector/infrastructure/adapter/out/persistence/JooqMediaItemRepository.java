@@ -2,6 +2,7 @@ package com.imdbselector.infrastructure.adapter.out.persistence;
 
 import com.imdbselector.application.port.out.MediaItemRepository;
 import com.imdbselector.domain.model.MediaItem;
+import com.imdbselector.domain.valueobject.FranchisePlacement;
 import com.imdbselector.domain.valueobject.Genre;
 import com.imdbselector.domain.valueobject.ImdbId;
 import com.imdbselector.domain.valueobject.MediaId;
@@ -9,6 +10,8 @@ import com.imdbselector.domain.valueobject.MediaType;
 import com.imdbselector.domain.valueobject.MetadataSource;
 import com.imdbselector.domain.valueobject.Rating;
 import com.imdbselector.domain.valueobject.ReleaseYear;
+import com.imdbselector.domain.valueobject.SeriesRun;
+import com.imdbselector.domain.valueobject.YoutubeTrailerKey;
 import org.jooq.Condition;
 import org.jooq.DSLContext;
 import org.jooq.Query;
@@ -254,7 +257,19 @@ public final class JooqMediaItemRepository implements MediaItemRepository {
                         MEDIA_ITEMS.SOURCE,
                         MEDIA_ITEMS.OMDB_ENRICHED_AT,
                         MEDIA_ITEMS.APP_RATING_SUM,
-                        MEDIA_ITEMS.APP_RATING_COUNT
+                        MEDIA_ITEMS.APP_RATING_COUNT,
+                        MEDIA_ITEMS.BACKDROP_PATH,
+                        MEDIA_ITEMS.TAGLINE,
+                        MEDIA_ITEMS.TRAILER_YOUTUBE_KEY,
+                        MEDIA_ITEMS.TMDB_POPULARITY,
+                        MEDIA_ITEMS.NUMBER_OF_SEASONS,
+                        MEDIA_ITEMS.NUMBER_OF_EPISODES,
+                        MEDIA_ITEMS.SERIES_STATUS,
+                        MEDIA_ITEMS.AWARDS_TEXT,
+                        MEDIA_ITEMS.TMDB_COLLECTION_ID,
+                        MEDIA_ITEMS.COLLECTION_POSITION,
+                        MEDIA_ITEMS.TMDB_ENRICHED_AT,
+                        MEDIA_ITEMS.TMDB_EXPIRES_AT
                 )
                 .from(MEDIA_ITEMS)
                 .innerJoin(MEDIA_TYPES).on(MEDIA_ITEMS.MEDIA_TYPE_ID.eq(MEDIA_TYPES.ID))
@@ -290,7 +305,19 @@ public final class JooqMediaItemRepository implements MediaItemRepository {
                         MEDIA_ITEMS.SOURCE,
                         MEDIA_ITEMS.OMDB_ENRICHED_AT,
                         MEDIA_ITEMS.APP_RATING_SUM,
-                        MEDIA_ITEMS.APP_RATING_COUNT
+                        MEDIA_ITEMS.APP_RATING_COUNT,
+                        MEDIA_ITEMS.BACKDROP_PATH,
+                        MEDIA_ITEMS.TAGLINE,
+                        MEDIA_ITEMS.TRAILER_YOUTUBE_KEY,
+                        MEDIA_ITEMS.TMDB_POPULARITY,
+                        MEDIA_ITEMS.NUMBER_OF_SEASONS,
+                        MEDIA_ITEMS.NUMBER_OF_EPISODES,
+                        MEDIA_ITEMS.SERIES_STATUS,
+                        MEDIA_ITEMS.AWARDS_TEXT,
+                        MEDIA_ITEMS.TMDB_COLLECTION_ID,
+                        MEDIA_ITEMS.COLLECTION_POSITION,
+                        MEDIA_ITEMS.TMDB_ENRICHED_AT,
+                        MEDIA_ITEMS.TMDB_EXPIRES_AT
                 )
                 .from(MEDIA_ITEMS)
                 .innerJoin(MEDIA_TYPES).on(MEDIA_ITEMS.MEDIA_TYPE_ID.eq(MEDIA_TYPES.ID))
@@ -338,6 +365,18 @@ public final class JooqMediaItemRepository implements MediaItemRepository {
                 ? appRatingSum.divide(BigDecimal.valueOf(appRatingCount), 2, RoundingMode.HALF_UP)
                 : null;
 
+        OffsetDateTime tmdbEnrichedAt = r.get(MEDIA_ITEMS.TMDB_ENRICHED_AT);
+        OffsetDateTime tmdbExpiresAt = r.get(MEDIA_ITEMS.TMDB_EXPIRES_AT);
+        SeriesRun seriesRun = SeriesRun.ofNullable(
+                r.get(MEDIA_ITEMS.NUMBER_OF_SEASONS),
+                r.get(MEDIA_ITEMS.NUMBER_OF_EPISODES),
+                r.get(MEDIA_ITEMS.SERIES_STATUS)
+        );
+        FranchisePlacement franchise = FranchisePlacement.ofNullable(
+                r.get(MEDIA_ITEMS.TMDB_COLLECTION_ID),
+                r.get(MEDIA_ITEMS.COLLECTION_POSITION)
+        );
+
         return new MediaItem(
                 new MediaId(r.get(MEDIA_ITEMS.ID)),
                 rawImdbId == null ? null : new ImdbId(rawImdbId),
@@ -364,7 +403,16 @@ public final class JooqMediaItemRepository implements MediaItemRepository {
                 MetadataSource.valueOf(r.get(MEDIA_ITEMS.SOURCE)),
                 omdbEnrichedAt == null ? null : omdbEnrichedAt.toInstant(),
                 appRating,
-                appRatingCount
+                appRatingCount,
+                r.get(MEDIA_ITEMS.BACKDROP_PATH),
+                r.get(MEDIA_ITEMS.TAGLINE),
+                YoutubeTrailerKey.ofNullable(r.get(MEDIA_ITEMS.TRAILER_YOUTUBE_KEY)),
+                r.get(MEDIA_ITEMS.TMDB_POPULARITY),
+                seriesRun,
+                r.get(MEDIA_ITEMS.AWARDS_TEXT),
+                franchise,
+                tmdbEnrichedAt == null ? null : tmdbEnrichedAt.toInstant(),
+                tmdbExpiresAt == null ? null : tmdbExpiresAt.toInstant()
         );
     }
 

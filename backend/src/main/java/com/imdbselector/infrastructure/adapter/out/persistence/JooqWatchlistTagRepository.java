@@ -2,12 +2,16 @@ package com.imdbselector.infrastructure.adapter.out.persistence;
 
 import com.imdbselector.application.port.out.WatchlistTagRepository;
 import com.imdbselector.domain.exception.ResourceNotFoundException;
+import com.imdbselector.domain.model.Tag;
+import com.imdbselector.domain.valueobject.TagId;
+import com.imdbselector.domain.valueobject.TagLink;
+import com.imdbselector.domain.valueobject.TagOrigin;
 import com.imdbselector.domain.valueobject.TagSlug;
 import com.imdbselector.domain.valueobject.WatchlistId;
-import com.imdbselector.domain.valueobject.WatchlistTag;
 import org.jooq.Condition;
 import org.jooq.DSLContext;
 import org.jooq.Query;
+import org.jooq.Record;
 import org.jooq.impl.DSL;
 
 import java.util.ArrayList;
@@ -21,6 +25,7 @@ import java.util.UUID;
 
 import static com.imdbselector.infrastructure.jooq.Tables.TAGS;
 import static com.imdbselector.infrastructure.jooq.Tables.WATCHLIST_TAGS;
+import static com.imdbselector.infrastructure.jooq.Tables.WATCHLIST_TAG_LINKS;
 
 public final class JooqWatchlistTagRepository implements WatchlistTagRepository {
     private final DSLContext dsl;
@@ -30,13 +35,13 @@ public final class JooqWatchlistTagRepository implements WatchlistTagRepository 
     }
 
     @Override
-    public Map<WatchlistId, List<WatchlistTag>> findTagsByWatchlistIds(Collection<WatchlistId> watchlistIds) {
+    public Map<WatchlistId, List<Tag>> findTagsByWatchlistIds(Collection<WatchlistId> watchlistIds) {
         if (watchlistIds == null || watchlistIds.isEmpty()) {
             return Map.of();
         }
         List<UUID> rawIds = watchlistIds.stream().map(WatchlistId::value).toList();
-        Map<WatchlistId, List<WatchlistTag>> grouped = new LinkedHashMap<>();
-        dsl.select(WATCHLIST_TAGS.WATCHLIST_ID, TAGS.SLUG, TAGS.LABEL)
+        Map<WatchlistId, List<Tag>> grouped = new LinkedHashMap<>();
+        dsl.select(WATCHLIST_TAGS.WATCHLIST_ID, TAGS.ID, TAGS.SLUG, TAGS.LABEL, TAGS.SOURCE, TAGS.TMDB_KEYWORD_ID, TAGS.CURATED)
                 .from(WATCHLIST_TAGS)
                 .join(TAGS).on(TAGS.ID.eq(WATCHLIST_TAGS.TAG_ID))
                 .where(WATCHLIST_TAGS.WATCHLIST_ID.in(rawIds))
@@ -44,24 +49,67 @@ public final class JooqWatchlistTagRepository implements WatchlistTagRepository 
                 .fetch()
                 .forEach(r -> {
                     WatchlistId id = new WatchlistId(r.get(WATCHLIST_TAGS.WATCHLIST_ID));
-                    WatchlistTag tag = new WatchlistTag(TagSlug.of(r.get(TAGS.SLUG)), r.get(TAGS.LABEL));
+                    Tag tag = mapTag(r);
                     grouped.computeIfAbsent(id, k -> new ArrayList<>()).add(tag);
                 });
         return grouped;
     }
 
     @Override
-    public List<WatchlistTag> findTagsByWatchlistId(WatchlistId watchlistId) {
-        return dsl.select(TAGS.SLUG, TAGS.LABEL)
+    public List<Tag> findTagsByWatchlistId(WatchlistId watchlistId) {
+        return dsl.select(TAGS.ID, TAGS.SLUG, TAGS.LABEL, TAGS.SOURCE, TAGS.TMDB_KEYWORD_ID, TAGS.CURATED)
                 .from(WATCHLIST_TAGS)
                 .join(TAGS).on(TAGS.ID.eq(WATCHLIST_TAGS.TAG_ID))
                 .where(WATCHLIST_TAGS.WATCHLIST_ID.eq(watchlistId.value()))
                 .orderBy(TAGS.LABEL.asc())
-                .fetch(r -> new WatchlistTag(TagSlug.of(r.get(TAGS.SLUG)), r.get(TAGS.LABEL)));
+                .fetch(JooqWatchlistTagRepository::mapTag);
     }
 
     @Override
-    public void replaceTags(WatchlistId watchlistId, List<TagSlug> tagSlugs) {
+    public Map<WatchlistId, List<TagLink>> findTagLinksByWatchlistIds(Collection<WatchlistId> watchlistIds) {
+        if (watchlistIds == null || watchlistIds.isEmpty()) {
+            return Map.of();
+        }
+        List<UUID> rawIds = watchlistIds.stream().map(WatchlistId::value).toList();
+        com.imdbselector.infrastructure.jooq.tables.Tags parentTag = TAGS.as("parent_tag");
+        com.imdbselector.infrastructure.jooq.tables.Tags childTag = TAGS.as("child_tag");
+        Map<WatchlistId, List<TagLink>> grouped = new LinkedHashMap<>();
+        dsl.select(WATCHLIST_TAG_LINKS.WATCHLIST_ID, parentTag.SLUG, childTag.SLUG)
+                .from(WATCHLIST_TAG_LINKS)
+                .join(parentTag).on(parentTag.ID.eq(WATCHLIST_TAG_LINKS.PARENT_TAG_ID))
+                .join(childTag).on(childTag.ID.eq(WATCHLIST_TAG_LINKS.CHILD_TAG_ID))
+                .where(WATCHLIST_TAG_LINKS.WATCHLIST_ID.in(rawIds))
+                .orderBy(parentTag.LABEL.asc(), childTag.LABEL.asc())
+                .fetch()
+                .forEach(r -> {
+                    WatchlistId id = new WatchlistId(r.get(WATCHLIST_TAG_LINKS.WATCHLIST_ID));
+                    TagLink link = new TagLink(
+                            TagSlug.of(r.get(parentTag.SLUG)),
+                            TagSlug.of(r.get(childTag.SLUG))
+                    );
+                    grouped.computeIfAbsent(id, k -> new ArrayList<>()).add(link);
+                });
+        return grouped;
+    }
+
+    @Override
+    public List<TagLink> findTagLinksByWatchlistId(WatchlistId watchlistId) {
+        com.imdbselector.infrastructure.jooq.tables.Tags parentTag = TAGS.as("parent_tag");
+        com.imdbselector.infrastructure.jooq.tables.Tags childTag = TAGS.as("child_tag");
+        return dsl.select(parentTag.SLUG, childTag.SLUG)
+                .from(WATCHLIST_TAG_LINKS)
+                .join(parentTag).on(parentTag.ID.eq(WATCHLIST_TAG_LINKS.PARENT_TAG_ID))
+                .join(childTag).on(childTag.ID.eq(WATCHLIST_TAG_LINKS.CHILD_TAG_ID))
+                .where(WATCHLIST_TAG_LINKS.WATCHLIST_ID.eq(watchlistId.value()))
+                .orderBy(parentTag.LABEL.asc(), childTag.LABEL.asc())
+                .fetch(r -> new TagLink(
+                        TagSlug.of(r.get(parentTag.SLUG)),
+                        TagSlug.of(r.get(childTag.SLUG))
+                ));
+    }
+
+    @Override
+    public void replaceTags(WatchlistId watchlistId, List<TagSlug> tagSlugs, List<TagLink> tagLinks) {
         List<String> slugStrings = tagSlugs.stream().map(TagSlug::value).toList();
         Map<String, UUID> slugToId = slugStrings.isEmpty()
                 ? Map.of()
@@ -76,6 +124,9 @@ public final class JooqWatchlistTagRepository implements WatchlistTagRepository 
             }
         }
 
+        dsl.deleteFrom(WATCHLIST_TAG_LINKS)
+                .where(WATCHLIST_TAG_LINKS.WATCHLIST_ID.eq(watchlistId.value()))
+                .execute();
         dsl.deleteFrom(WATCHLIST_TAGS)
                 .where(WATCHLIST_TAGS.WATCHLIST_ID.eq(watchlistId.value()))
                 .execute();
@@ -92,24 +143,46 @@ public final class JooqWatchlistTagRepository implements WatchlistTagRepository 
                     .onConflictDoNothing());
         }
         dsl.batch(inserts).execute();
+
+        if (tagLinks != null && !tagLinks.isEmpty()) {
+            List<Query> linkInserts = new ArrayList<>(tagLinks.size());
+            for (TagLink link : tagLinks) {
+                UUID parentId = slugToId.get(link.parentSlug().value());
+                UUID childId = slugToId.get(link.childSlug().value());
+                if (parentId != null && childId != null) {
+                    linkInserts.add(dsl.insertInto(WATCHLIST_TAG_LINKS)
+                            .set(WATCHLIST_TAG_LINKS.WATCHLIST_ID, watchlistId.value())
+                            .set(WATCHLIST_TAG_LINKS.PARENT_TAG_ID, parentId)
+                            .set(WATCHLIST_TAG_LINKS.CHILD_TAG_ID, childId)
+                            .onConflictDoNothing());
+                }
+            }
+            if (!linkInserts.isEmpty()) {
+                dsl.batch(linkInserts).execute();
+            }
+        }
     }
 
     @Override
     public void deleteByWatchlistId(WatchlistId watchlistId) {
+        dsl.deleteFrom(WATCHLIST_TAG_LINKS)
+                .where(WATCHLIST_TAG_LINKS.WATCHLIST_ID.eq(watchlistId.value()))
+                .execute();
         dsl.deleteFrom(WATCHLIST_TAGS)
                 .where(WATCHLIST_TAGS.WATCHLIST_ID.eq(watchlistId.value()))
                 .execute();
     }
 
     @Override
-    public List<WatchlistTag> searchAvailableTags(String query, int limit) {
+    public List<Tag> searchAvailableTags(String query, int limit) {
         String normalized = query == null ? "" : query.trim().toLowerCase(Locale.ROOT);
         if (normalized.isEmpty()) {
-            return dsl.select(TAGS.SLUG, TAGS.LABEL)
+            return dsl.select(TAGS.ID, TAGS.SLUG, TAGS.LABEL, TAGS.SOURCE, TAGS.TMDB_KEYWORD_ID, TAGS.CURATED)
                     .from(TAGS)
+                    .where(TAGS.CURATED.isTrue())
                     .orderBy(TAGS.LABEL.asc())
                     .limit(limit)
-                    .fetch(r -> new WatchlistTag(TagSlug.of(r.get(TAGS.SLUG)), r.get(TAGS.LABEL)));
+                    .fetch(JooqWatchlistTagRepository::mapTag);
         }
         String escaped = escapeLike(normalized);
         String contains = "%" + escaped + "%";
@@ -117,7 +190,7 @@ public final class JooqWatchlistTagRepository implements WatchlistTagRepository 
         Condition matchCondition = DSL.lower(TAGS.LABEL).like(contains, '\\')
                 .or(DSL.lower(TAGS.SLUG).like(contains, '\\'));
 
-        return dsl.select(TAGS.SLUG, TAGS.LABEL)
+        return dsl.select(TAGS.ID, TAGS.SLUG, TAGS.LABEL, TAGS.SOURCE, TAGS.TMDB_KEYWORD_ID, TAGS.CURATED)
                 .from(TAGS)
                 .where(matchCondition)
                 .orderBy(
@@ -126,10 +199,23 @@ public final class JooqWatchlistTagRepository implements WatchlistTagRepository 
                                 .when(DSL.lower(TAGS.LABEL).like(prefix, '\\'), 1)
                                 .otherwise(2)
                                 .asc(),
+                        TAGS.CURATED.desc(),
                         TAGS.LABEL.asc()
                 )
                 .limit(limit)
-                .fetch(r -> new WatchlistTag(TagSlug.of(r.get(TAGS.SLUG)), r.get(TAGS.LABEL)));
+                .fetch(JooqWatchlistTagRepository::mapTag);
+    }
+
+    static Tag mapTag(Record r) {
+        Boolean curated = r.get(TAGS.CURATED);
+        return new Tag(
+                new TagId(r.get(TAGS.ID)),
+                TagSlug.of(r.get(TAGS.SLUG)),
+                r.get(TAGS.LABEL),
+                TagOrigin.valueOf(r.get(TAGS.SOURCE)),
+                r.get(TAGS.TMDB_KEYWORD_ID),
+                Boolean.TRUE.equals(curated)
+        );
     }
 
     static String escapeLike(String raw) {

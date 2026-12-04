@@ -3,8 +3,8 @@ package com.imdbselector.testdoubles;
 import com.imdbselector.application.port.out.WatchlistPinRepository;
 import com.imdbselector.domain.valueobject.UserId;
 import com.imdbselector.domain.valueobject.WatchlistId;
+import com.imdbselector.domain.valueobject.WatchlistPin;
 
-import java.time.Instant;
 import java.util.HashMap;
 import java.util.LinkedHashSet;
 import java.util.Map;
@@ -29,8 +29,8 @@ public final class InMemoryWatchlistPinRepository implements WatchlistPinReposit
     }
 
     @Override
-    public void pin(UserId userId, WatchlistId watchlistId, Instant pinnedAt) {
-        pinsByUser.computeIfAbsent(userId, k -> new LinkedHashSet<>()).add(watchlistId);
+    public void pin(WatchlistPin pin) {
+        pinsByUser.computeIfAbsent(pin.userId(), k -> new LinkedHashSet<>()).add(pin.watchlistId());
     }
 
     @Override

@@ -2,13 +2,19 @@ package com.imdbselector.infrastructure.adapter.out.persistence;
 
 import com.imdbselector.application.port.out.CatalogEnrichmentRepositoryPort;
 import com.imdbselector.domain.model.CatalogEnrichment;
-import com.imdbselector.domain.model.CatalogEnrichment.CollectionRef;
-import com.imdbselector.domain.model.CatalogEnrichment.CreditEntry;
-import com.imdbselector.domain.model.CatalogEnrichment.RegionWatchAvailability;
-import com.imdbselector.domain.model.CatalogEnrichment.StudioEntry;
-import com.imdbselector.domain.model.CatalogEnrichment.SystemTagSeed;
-import com.imdbselector.domain.model.CatalogEnrichment.WatchProviderEntry;
+import com.imdbselector.domain.model.Franchise;
+import com.imdbselector.domain.model.Person;
+import com.imdbselector.domain.model.StreamingService;
+import com.imdbselector.domain.model.Studio;
+import com.imdbselector.domain.model.Tag;
+import com.imdbselector.domain.valueobject.CastMember;
+import com.imdbselector.domain.valueobject.CrewMember;
+import com.imdbselector.domain.valueobject.FranchisePlacement;
 import com.imdbselector.domain.valueobject.MediaId;
+import com.imdbselector.domain.valueobject.OfferType;
+import com.imdbselector.domain.valueobject.RegionalAvailability;
+import com.imdbselector.domain.valueobject.SeriesRun;
+import com.imdbselector.domain.valueobject.StreamingOffer;
 import com.imdbselector.domain.valueobject.StudioKind;
 import org.jooq.DSLContext;
 import org.jooq.Query;
@@ -23,6 +29,7 @@ import java.time.ZoneOffset;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -43,6 +50,7 @@ import static com.imdbselector.infrastructure.jooq.Tables.WATCH_PROVIDERS;
 
 public final class JooqCatalogEnrichmentRepository implements CatalogEnrichmentRepositoryPort {
     private static final long MAX_TTL_DAYS = 180L;
+    static final String ROLE_ACTOR = "ACTOR";
 
     private final DSLContext dsl;
     private final Clock clock;
@@ -70,35 +78,28 @@ public final class JooqCatalogEnrichmentRepository implements CatalogEnrichmentR
             DSLContext tx = DSL.using(configuration);
             UUID mediaUuid = mediaId.value();
 
-            Long collectionId = null;
-            Integer collectionPosition = null;
-            if (enrichment.collection() != null) {
-                CollectionRef col = enrichment.collection();
-                collectionId = col.tmdbCollectionId();
-                collectionPosition = col.position();
-                tx.insertInto(MEDIA_COLLECTIONS)
-                        .set(MEDIA_COLLECTIONS.TMDB_COLLECTION_ID, col.tmdbCollectionId())
-                        .set(MEDIA_COLLECTIONS.NAME, col.name())
-                        .set(MEDIA_COLLECTIONS.POSTER_PATH, col.posterPath())
-                        .set(MEDIA_COLLECTIONS.TOTAL_PARTS, col.totalParts())
-                        .set(MEDIA_COLLECTIONS.FETCHED_AT, now)
-                        .set(MEDIA_COLLECTIONS.EXPIRES_AT, now.plusDays(MAX_TTL_DAYS))
-                        .onConflict(MEDIA_COLLECTIONS.TMDB_COLLECTION_ID)
-                        .doUpdate()
-                        .set(MEDIA_COLLECTIONS.NAME, col.name())
-                        .set(MEDIA_COLLECTIONS.POSTER_PATH, DSL.coalesce(DSL.val(col.posterPath()), MEDIA_COLLECTIONS.POSTER_PATH))
-                        .set(MEDIA_COLLECTIONS.TOTAL_PARTS, DSL.coalesce(DSL.val(col.totalParts()), MEDIA_COLLECTIONS.TOTAL_PARTS))
-                        .execute();
+            if (enrichment.franchise() != null) {
+                upsertFranchise(tx, enrichment.franchise(), nowInstant);
             }
+
+            FranchisePlacement placement = enrichment.franchisePlacement();
+            Long collectionId = placement != null ? placement.franchiseTmdbId() : null;
+            Integer collectionPosition = placement != null ? placement.partNumber() : null;
+
+            SeriesRun seriesRun = enrichment.seriesRun();
+            Integer seasons = seriesRun != null ? seriesRun.seasons() : null;
+            Integer episodes = seriesRun != null ? seriesRun.episodes() : null;
+            String seriesStatus = seriesRun != null ? seriesRun.status() : null;
+            String trailerKey = enrichment.trailer() != null ? enrichment.trailer().value() : null;
 
             tx.update(MEDIA_ITEMS)
                     .set(MEDIA_ITEMS.BACKDROP_PATH, DSL.coalesce(DSL.val(enrichment.backdropPath()), MEDIA_ITEMS.BACKDROP_PATH))
                     .set(MEDIA_ITEMS.TAGLINE, DSL.coalesce(DSL.val(enrichment.tagline()), MEDIA_ITEMS.TAGLINE))
-                    .set(MEDIA_ITEMS.TRAILER_YOUTUBE_KEY, DSL.coalesce(DSL.val(enrichment.trailerYoutubeKey()), MEDIA_ITEMS.TRAILER_YOUTUBE_KEY))
-                    .set(MEDIA_ITEMS.TMDB_POPULARITY, enrichment.tmdbPopularity())
-                    .set(MEDIA_ITEMS.NUMBER_OF_SEASONS, DSL.coalesce(DSL.val(enrichment.numberOfSeasons()), MEDIA_ITEMS.NUMBER_OF_SEASONS))
-                    .set(MEDIA_ITEMS.NUMBER_OF_EPISODES, DSL.coalesce(DSL.val(enrichment.numberOfEpisodes()), MEDIA_ITEMS.NUMBER_OF_EPISODES))
-                    .set(MEDIA_ITEMS.SERIES_STATUS, DSL.coalesce(DSL.val(enrichment.seriesStatus()), MEDIA_ITEMS.SERIES_STATUS))
+                    .set(MEDIA_ITEMS.TRAILER_YOUTUBE_KEY, DSL.coalesce(DSL.val(trailerKey), MEDIA_ITEMS.TRAILER_YOUTUBE_KEY))
+                    .set(MEDIA_ITEMS.TMDB_POPULARITY, enrichment.popularity())
+                    .set(MEDIA_ITEMS.NUMBER_OF_SEASONS, DSL.coalesce(DSL.val(seasons), MEDIA_ITEMS.NUMBER_OF_SEASONS))
+                    .set(MEDIA_ITEMS.NUMBER_OF_EPISODES, DSL.coalesce(DSL.val(episodes), MEDIA_ITEMS.NUMBER_OF_EPISODES))
+                    .set(MEDIA_ITEMS.SERIES_STATUS, DSL.coalesce(DSL.val(seriesStatus), MEDIA_ITEMS.SERIES_STATUS))
                     .set(MEDIA_ITEMS.AWARDS_TEXT, DSL.coalesce(DSL.val(enrichment.awardsText()), MEDIA_ITEMS.AWARDS_TEXT))
                     .set(MEDIA_ITEMS.TMDB_COLLECTION_ID, DSL.coalesce(DSL.val(collectionId), MEDIA_ITEMS.TMDB_COLLECTION_ID))
                     .set(MEDIA_ITEMS.COLLECTION_POSITION, DSL.coalesce(DSL.val(collectionPosition), MEDIA_ITEMS.COLLECTION_POSITION))
@@ -108,10 +109,10 @@ public final class JooqCatalogEnrichmentRepository implements CatalogEnrichmentR
                     .where(MEDIA_ITEMS.ID.eq(mediaUuid))
                     .execute();
 
-            saveCredits(tx, mediaUuid, enrichment.credits());
+            saveCredits(tx, mediaUuid, enrichment.cast(), enrichment.crew());
             saveStudios(tx, mediaUuid, enrichment.studios());
-            saveWatchAvailability(tx, mediaUuid, enrichment.watchRegions(), nowInstant);
-            saveSystemTags(tx, mediaUuid, enrichment.tags());
+            saveWatchAvailability(tx, mediaUuid, enrichment.availability(), nowInstant);
+            saveSystemTags(tx, mediaUuid, enrichment.systemTags());
         });
     }
 
@@ -129,7 +130,7 @@ public final class JooqCatalogEnrichmentRepository implements CatalogEnrichmentR
     }
 
     @Override
-    public Optional<CollectionCacheEntry> findCollection(long tmdbCollectionId) {
+    public Optional<Franchise> findFranchise(long tmdbCollectionId) {
         return dsl.select(
                         MEDIA_COLLECTIONS.TMDB_COLLECTION_ID,
                         MEDIA_COLLECTIONS.NAME,
@@ -140,7 +141,7 @@ public final class JooqCatalogEnrichmentRepository implements CatalogEnrichmentR
                 )
                 .from(MEDIA_COLLECTIONS)
                 .where(MEDIA_COLLECTIONS.TMDB_COLLECTION_ID.eq(tmdbCollectionId))
-                .fetchOptional(record -> new CollectionCacheEntry(
+                .fetchOptional(record -> new Franchise(
                         record.get(MEDIA_COLLECTIONS.TMDB_COLLECTION_ID),
                         record.get(MEDIA_COLLECTIONS.NAME),
                         record.get(MEDIA_COLLECTIONS.POSTER_PATH),
@@ -151,68 +152,115 @@ public final class JooqCatalogEnrichmentRepository implements CatalogEnrichmentR
     }
 
     @Override
-    public void saveCollection(CollectionCacheEntry collection) {
-        Objects.requireNonNull(collection, "collection must not be null");
-        Instant maxExpiry = collection.fetchedAt().plus(MAX_TTL_DAYS, ChronoUnit.DAYS);
-        Instant boundedExpiry = collection.expiresAt().isAfter(maxExpiry) ? maxExpiry : collection.expiresAt();
+    public void saveFranchise(Franchise franchise) {
+        Objects.requireNonNull(franchise, "franchise must not be null");
+        Instant maxExpiry = franchise.fetchedAt().plus(MAX_TTL_DAYS, ChronoUnit.DAYS);
+        Instant boundedExpiry = franchise.expiresAt().isAfter(maxExpiry) ? maxExpiry : franchise.expiresAt();
         dsl.insertInto(MEDIA_COLLECTIONS)
-                .set(MEDIA_COLLECTIONS.TMDB_COLLECTION_ID, collection.tmdbCollectionId())
-                .set(MEDIA_COLLECTIONS.NAME, collection.name())
-                .set(MEDIA_COLLECTIONS.POSTER_PATH, collection.posterPath())
-                .set(MEDIA_COLLECTIONS.TOTAL_PARTS, collection.totalParts())
-                .set(MEDIA_COLLECTIONS.FETCHED_AT, collection.fetchedAt().atOffset(ZoneOffset.UTC))
+                .set(MEDIA_COLLECTIONS.TMDB_COLLECTION_ID, franchise.tmdbCollectionId())
+                .set(MEDIA_COLLECTIONS.NAME, franchise.name())
+                .set(MEDIA_COLLECTIONS.POSTER_PATH, franchise.posterPath())
+                .set(MEDIA_COLLECTIONS.TOTAL_PARTS, franchise.totalParts())
+                .set(MEDIA_COLLECTIONS.FETCHED_AT, franchise.fetchedAt().atOffset(ZoneOffset.UTC))
                 .set(MEDIA_COLLECTIONS.EXPIRES_AT, boundedExpiry.atOffset(ZoneOffset.UTC))
                 .onConflict(MEDIA_COLLECTIONS.TMDB_COLLECTION_ID)
                 .doUpdate()
-                .set(MEDIA_COLLECTIONS.NAME, collection.name())
-                .set(MEDIA_COLLECTIONS.POSTER_PATH, collection.posterPath())
-                .set(MEDIA_COLLECTIONS.TOTAL_PARTS, collection.totalParts())
-                .set(MEDIA_COLLECTIONS.FETCHED_AT, collection.fetchedAt().atOffset(ZoneOffset.UTC))
+                .set(MEDIA_COLLECTIONS.NAME, franchise.name())
+                .set(MEDIA_COLLECTIONS.POSTER_PATH, franchise.posterPath())
+                .set(MEDIA_COLLECTIONS.TOTAL_PARTS, franchise.totalParts())
+                .set(MEDIA_COLLECTIONS.FETCHED_AT, franchise.fetchedAt().atOffset(ZoneOffset.UTC))
                 .set(MEDIA_COLLECTIONS.EXPIRES_AT, boundedExpiry.atOffset(ZoneOffset.UTC))
                 .execute();
     }
 
-    private static void saveCredits(DSLContext tx, UUID mediaUuid, List<CreditEntry> credits) {
-        if (credits.isEmpty()) {
+    private static void upsertFranchise(DSLContext tx, Franchise franchise, Instant nowInstant) {
+        OffsetDateTime fetchedOffset = franchise.fetchedAt().atOffset(ZoneOffset.UTC);
+        Instant maxExpiry = franchise.fetchedAt().plus(MAX_TTL_DAYS, ChronoUnit.DAYS);
+        Instant boundedExpiry = franchise.expiresAt().isAfter(maxExpiry) ? maxExpiry : franchise.expiresAt();
+        OffsetDateTime expiresOffset = boundedExpiry.atOffset(ZoneOffset.UTC);
+        if (expiresOffset.isBefore(fetchedOffset)) {
+            expiresOffset = nowInstant.plus(MAX_TTL_DAYS, ChronoUnit.DAYS).atOffset(ZoneOffset.UTC);
+        }
+        tx.insertInto(MEDIA_COLLECTIONS)
+                .set(MEDIA_COLLECTIONS.TMDB_COLLECTION_ID, franchise.tmdbCollectionId())
+                .set(MEDIA_COLLECTIONS.NAME, franchise.name())
+                .set(MEDIA_COLLECTIONS.POSTER_PATH, franchise.posterPath())
+                .set(MEDIA_COLLECTIONS.TOTAL_PARTS, franchise.totalParts())
+                .set(MEDIA_COLLECTIONS.FETCHED_AT, fetchedOffset)
+                .set(MEDIA_COLLECTIONS.EXPIRES_AT, expiresOffset)
+                .onConflict(MEDIA_COLLECTIONS.TMDB_COLLECTION_ID)
+                .doUpdate()
+                .set(MEDIA_COLLECTIONS.NAME, franchise.name())
+                .set(MEDIA_COLLECTIONS.POSTER_PATH, DSL.coalesce(DSL.val(franchise.posterPath()), MEDIA_COLLECTIONS.POSTER_PATH))
+                .set(MEDIA_COLLECTIONS.TOTAL_PARTS, DSL.coalesce(DSL.val(franchise.totalParts()), MEDIA_COLLECTIONS.TOTAL_PARTS))
+                .execute();
+    }
+
+    private static void saveCredits(
+            DSLContext tx,
+            UUID mediaUuid,
+            List<CastMember> cast,
+            List<CrewMember> crew
+    ) {
+        if (cast.isEmpty() && crew.isEmpty()) {
             return;
         }
-        List<Long> personTmdbIds = new ArrayList<>(credits.size());
-        List<Query> personUpserts = new ArrayList<>(credits.size());
-        for (CreditEntry credit : credits) {
-            personTmdbIds.add(credit.tmdbPersonId());
+        Map<Long, Person> peopleByTmdbId = new LinkedHashMap<>();
+        for (CastMember member : cast) {
+            peopleByTmdbId.putIfAbsent(member.person().tmdbPersonId(), member.person());
+        }
+        for (CrewMember member : crew) {
+            peopleByTmdbId.putIfAbsent(member.person().tmdbPersonId(), member.person());
+        }
+
+        List<Query> personUpserts = new ArrayList<>(peopleByTmdbId.size());
+        for (Person person : peopleByTmdbId.values()) {
             personUpserts.add(
                     tx.insertInto(PEOPLE)
-                            .set(PEOPLE.ID, UUID.randomUUID())
-                            .set(PEOPLE.TMDB_PERSON_ID, credit.tmdbPersonId())
-                            .set(PEOPLE.NAME, credit.name())
-                            .set(PEOPLE.PROFILE_PATH, credit.profilePath())
+                            .set(PEOPLE.ID, person.id().value())
+                            .set(PEOPLE.TMDB_PERSON_ID, person.tmdbPersonId())
+                            .set(PEOPLE.NAME, person.name())
+                            .set(PEOPLE.PROFILE_PATH, person.profilePath())
                             .onConflict(PEOPLE.TMDB_PERSON_ID)
                             .doUpdate()
-                            .set(PEOPLE.NAME, credit.name())
-                            .set(PEOPLE.PROFILE_PATH, DSL.coalesce(DSL.val(credit.profilePath()), PEOPLE.PROFILE_PATH))
+                            .set(PEOPLE.NAME, person.name())
+                            .set(PEOPLE.PROFILE_PATH, DSL.coalesce(DSL.val(person.profilePath()), PEOPLE.PROFILE_PATH))
             );
         }
         tx.batch(personUpserts).execute();
 
         Map<Long, UUID> personIdsByTmdbId = tx.select(PEOPLE.TMDB_PERSON_ID, PEOPLE.ID)
                 .from(PEOPLE)
-                .where(PEOPLE.TMDB_PERSON_ID.in(personTmdbIds))
+                .where(PEOPLE.TMDB_PERSON_ID.in(peopleByTmdbId.keySet()))
                 .fetchMap(PEOPLE.TMDB_PERSON_ID, PEOPLE.ID);
 
         tx.deleteFrom(MEDIA_CREDITS)
                 .where(MEDIA_CREDITS.MEDIA_ID.eq(mediaUuid))
                 .execute();
 
-        List<Query> creditInserts = new ArrayList<>(credits.size());
-        for (CreditEntry credit : credits) {
-            UUID personId = personIdsByTmdbId.get(credit.tmdbPersonId());
+        List<Query> creditInserts = new ArrayList<>(cast.size() + crew.size());
+        for (CastMember member : cast) {
+            UUID personId = personIdsByTmdbId.get(member.person().tmdbPersonId());
             if (personId != null) {
                 creditInserts.add(
                         tx.insertInto(MEDIA_CREDITS)
                                 .set(MEDIA_CREDITS.MEDIA_ID, mediaUuid)
                                 .set(MEDIA_CREDITS.PERSON_ID, personId)
-                                .set(MEDIA_CREDITS.ROLE, credit.role().name())
-                                .set(MEDIA_CREDITS.BILLING_ORDER, credit.billingOrder())
+                                .set(MEDIA_CREDITS.ROLE, ROLE_ACTOR)
+                                .set(MEDIA_CREDITS.BILLING_ORDER, member.billingOrder())
+                                .onConflictDoNothing()
+                );
+            }
+        }
+        for (CrewMember member : crew) {
+            UUID personId = personIdsByTmdbId.get(member.person().tmdbPersonId());
+            if (personId != null) {
+                creditInserts.add(
+                        tx.insertInto(MEDIA_CREDITS)
+                                .set(MEDIA_CREDITS.MEDIA_ID, mediaUuid)
+                                .set(MEDIA_CREDITS.PERSON_ID, personId)
+                                .set(MEDIA_CREDITS.ROLE, member.job().name())
+                                .set(MEDIA_CREDITS.BILLING_ORDER, (Short) null)
                                 .onConflictDoNothing()
                 );
             }
@@ -222,17 +270,17 @@ public final class JooqCatalogEnrichmentRepository implements CatalogEnrichmentR
         }
     }
 
-    private static void saveStudios(DSLContext tx, UUID mediaUuid, List<StudioEntry> studios) {
+    private static void saveStudios(DSLContext tx, UUID mediaUuid, List<Studio> studios) {
         if (studios.isEmpty()) {
             return;
         }
         List<Long> companyIds = new ArrayList<>(studios.size());
         List<Query> studioUpserts = new ArrayList<>(studios.size());
-        for (StudioEntry studio : studios) {
+        for (Studio studio : studios) {
             companyIds.add(studio.tmdbCompanyId());
             studioUpserts.add(
                     tx.insertInto(STUDIOS)
-                            .set(STUDIOS.ID, UUID.randomUUID())
+                            .set(STUDIOS.ID, studio.id().value())
                             .set(STUDIOS.TMDB_COMPANY_ID, studio.tmdbCompanyId())
                             .set(STUDIOS.KIND, studio.kind().name())
                             .set(STUDIOS.NAME, studio.name())
@@ -259,7 +307,7 @@ public final class JooqCatalogEnrichmentRepository implements CatalogEnrichmentR
                 .execute();
 
         List<Query> linkInserts = new ArrayList<>(studios.size());
-        for (StudioEntry studio : studios) {
+        for (Studio studio : studios) {
             UUID studioId = studioIds.get(new StudioKey(studio.kind(), studio.tmdbCompanyId()));
             if (studioId != null) {
                 linkInserts.add(
@@ -278,7 +326,7 @@ public final class JooqCatalogEnrichmentRepository implements CatalogEnrichmentR
     private static void saveWatchAvailability(
             DSLContext tx,
             UUID mediaUuid,
-            List<RegionWatchAvailability> regions,
+            List<RegionalAvailability> regions,
             Instant nowInstant
     ) {
         if (regions.isEmpty()) {
@@ -288,7 +336,7 @@ public final class JooqCatalogEnrichmentRepository implements CatalogEnrichmentR
         List<Query> regionUpserts = new ArrayList<>(regions.size());
         List<Query> mediaProviderInserts = new ArrayList<>();
 
-        for (RegionWatchAvailability region : regions) {
+        for (RegionalAvailability region : regions) {
             Instant fetched = region.fetchedAt() != null ? region.fetchedAt() : nowInstant;
             Instant maxExpiry = fetched.plus(MAX_TTL_DAYS, ChronoUnit.DAYS);
             Instant boundedExpiry = region.expiresAt().isAfter(maxExpiry) ? maxExpiry : region.expiresAt();
@@ -298,34 +346,35 @@ public final class JooqCatalogEnrichmentRepository implements CatalogEnrichmentR
             regionUpserts.add(
                     tx.insertInto(MEDIA_WATCH_REGIONS)
                             .set(MEDIA_WATCH_REGIONS.MEDIA_ID, mediaUuid)
-                            .set(MEDIA_WATCH_REGIONS.REGION_CODE, region.regionCode())
-                            .set(MEDIA_WATCH_REGIONS.JUSTWATCH_LINK, region.justwatchLink())
+                            .set(MEDIA_WATCH_REGIONS.REGION_CODE, region.region().value())
+                            .set(MEDIA_WATCH_REGIONS.JUSTWATCH_LINK, region.justWatchLink())
                             .set(MEDIA_WATCH_REGIONS.FETCHED_AT, fetchedOffset)
                             .set(MEDIA_WATCH_REGIONS.EXPIRES_AT, expiresOffset)
                             .onConflict(MEDIA_WATCH_REGIONS.MEDIA_ID, MEDIA_WATCH_REGIONS.REGION_CODE)
                             .doUpdate()
-                            .set(MEDIA_WATCH_REGIONS.JUSTWATCH_LINK, region.justwatchLink())
+                            .set(MEDIA_WATCH_REGIONS.JUSTWATCH_LINK, region.justWatchLink())
                             .set(MEDIA_WATCH_REGIONS.FETCHED_AT, fetchedOffset)
                             .set(MEDIA_WATCH_REGIONS.EXPIRES_AT, expiresOffset)
             );
 
-            for (WatchProviderEntry provider : region.providers()) {
+            for (StreamingOffer offer : region.offers()) {
+                StreamingService service = offer.service();
                 providerUpserts.add(
                         tx.insertInto(WATCH_PROVIDERS)
-                                .set(WATCH_PROVIDERS.TMDB_PROVIDER_ID, provider.tmdbProviderId())
-                                .set(WATCH_PROVIDERS.NAME, provider.name())
-                                .set(WATCH_PROVIDERS.LOGO_PATH, provider.logoPath())
+                                .set(WATCH_PROVIDERS.TMDB_PROVIDER_ID, service.tmdbProviderId())
+                                .set(WATCH_PROVIDERS.NAME, service.name())
+                                .set(WATCH_PROVIDERS.LOGO_PATH, service.logoPath())
                                 .onConflict(WATCH_PROVIDERS.TMDB_PROVIDER_ID)
                                 .doUpdate()
-                                .set(WATCH_PROVIDERS.NAME, provider.name())
-                                .set(WATCH_PROVIDERS.LOGO_PATH, DSL.coalesce(DSL.val(provider.logoPath()), WATCH_PROVIDERS.LOGO_PATH))
+                                .set(WATCH_PROVIDERS.NAME, service.name())
+                                .set(WATCH_PROVIDERS.LOGO_PATH, DSL.coalesce(DSL.val(service.logoPath()), WATCH_PROVIDERS.LOGO_PATH))
                 );
                 mediaProviderInserts.add(
                         tx.insertInto(MEDIA_WATCH_PROVIDERS)
                                 .set(MEDIA_WATCH_PROVIDERS.MEDIA_ID, mediaUuid)
-                                .set(MEDIA_WATCH_PROVIDERS.REGION_CODE, region.regionCode())
-                                .set(MEDIA_WATCH_PROVIDERS.TMDB_PROVIDER_ID, provider.tmdbProviderId())
-                                .set(MEDIA_WATCH_PROVIDERS.MONETIZATION_TYPE, provider.monetizationType().name())
+                                .set(MEDIA_WATCH_PROVIDERS.REGION_CODE, region.region().value())
+                                .set(MEDIA_WATCH_PROVIDERS.TMDB_PROVIDER_ID, service.tmdbProviderId())
+                                .set(MEDIA_WATCH_PROVIDERS.MONETIZATION_TYPE, toDbMonetization(offer.type()))
                                 .onConflictDoNothing()
                 );
             }
@@ -343,21 +392,21 @@ public final class JooqCatalogEnrichmentRepository implements CatalogEnrichmentR
         }
     }
 
-    private static void saveSystemTags(DSLContext tx, UUID mediaUuid, List<SystemTagSeed> tags) {
+    private static void saveSystemTags(DSLContext tx, UUID mediaUuid, List<Tag> tags) {
         if (tags.isEmpty()) {
             return;
         }
         List<String> slugs = new ArrayList<>(tags.size());
         List<Query> tagInserts = new ArrayList<>(tags.size());
-        for (SystemTagSeed tag : tags) {
-            slugs.add(tag.slug());
+        for (Tag tag : tags) {
+            slugs.add(tag.slug().value());
             tagInserts.add(
                     tx.insertInto(TAGS)
-                            .set(TAGS.ID, UUID.randomUUID())
+                            .set(TAGS.ID, tag.id().value())
                             .set(TAGS.TMDB_KEYWORD_ID, tag.tmdbKeywordId())
-                            .set(TAGS.SLUG, tag.slug())
+                            .set(TAGS.SLUG, tag.slug().value())
                             .set(TAGS.LABEL, tag.label())
-                            .set(TAGS.SOURCE, "SYSTEM")
+                            .set(TAGS.SOURCE, tag.origin().name())
                             .onConflictDoNothing()
             );
         }
@@ -373,8 +422,8 @@ public final class JooqCatalogEnrichmentRepository implements CatalogEnrichmentR
         }
 
         List<Query> titleTagInserts = new ArrayList<>(tags.size());
-        for (SystemTagSeed tag : tags) {
-            UUID tagId = tagIdsBySlug.get(tag.slug());
+        for (Tag tag : tags) {
+            UUID tagId = tagIdsBySlug.get(tag.slug().value());
             if (tagId != null) {
                 titleTagInserts.add(
                         tx.insertInto(TITLE_TAGS)
@@ -388,6 +437,27 @@ public final class JooqCatalogEnrichmentRepository implements CatalogEnrichmentR
         if (!titleTagInserts.isEmpty()) {
             tx.batch(titleTagInserts).execute();
         }
+    }
+
+    static String toDbMonetization(OfferType type) {
+        return switch (type) {
+            case SUBSCRIPTION -> "FLATRATE";
+            case FREE -> "FREE";
+            case WITH_ADS -> "ADS";
+            case RENT -> "RENT";
+            case BUY -> "BUY";
+        };
+    }
+
+    static OfferType fromDbMonetization(String raw) {
+        return switch (raw) {
+            case "FLATRATE" -> OfferType.SUBSCRIPTION;
+            case "FREE" -> OfferType.FREE;
+            case "ADS" -> OfferType.WITH_ADS;
+            case "RENT" -> OfferType.RENT;
+            case "BUY" -> OfferType.BUY;
+            default -> throw new IllegalArgumentException("Unknown monetization type: " + raw);
+        };
     }
 
     private record StudioKey(StudioKind kind, long companyId) {

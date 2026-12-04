@@ -88,6 +88,7 @@ import com.imdbselector.infrastructure.adapter.out.csv.ClasspathOfficialCatalogS
 import com.imdbselector.infrastructure.adapter.out.csv.OpenCsvWatchlistParser;
 import com.imdbselector.infrastructure.adapter.out.csv.OpenCsvWatchlistWriter;
 import com.imdbselector.infrastructure.adapter.out.persistence.DatabaseConfig;
+import com.imdbselector.infrastructure.adapter.out.persistence.JooqCatalogEnrichmentReadAdapter;
 import com.imdbselector.infrastructure.adapter.out.persistence.JooqCatalogEnrichmentRepository;
 import com.imdbselector.infrastructure.adapter.out.persistence.JooqCatalogSyncStateRepository;
 import com.imdbselector.infrastructure.adapter.out.persistence.JooqMediaItemRepository;
@@ -203,6 +204,7 @@ public final class AppAssembler implements AutoCloseable {
     ) {
         JooqMediaItemRepository mediaRepo = new JooqMediaItemRepository(dsl, clock);
         JooqCatalogEnrichmentRepository enrichmentRepo = new JooqCatalogEnrichmentRepository(dsl, clock);
+        JooqCatalogEnrichmentReadAdapter enrichmentReadAdapter = new JooqCatalogEnrichmentReadAdapter(dsl, mediaRepo);
         JooqCatalogSyncStateRepository syncStateRepo = new JooqCatalogSyncStateRepository(dsl);
         JooqUserRepository userRepo = new JooqUserRepository(dsl, clock);
         JooqWatchlistRepository watchlistRepo = new JooqWatchlistRepository(dsl);

@@ -2,15 +2,24 @@ package com.imdbselector.infrastructure.adapter.out.catalog;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.imdbselector.domain.model.CatalogEnrichment;
-import com.imdbselector.domain.model.CatalogEnrichment.CollectionRef;
-import com.imdbselector.domain.model.CatalogEnrichment.CreditEntry;
-import com.imdbselector.domain.model.CatalogEnrichment.RegionWatchAvailability;
-import com.imdbselector.domain.model.CatalogEnrichment.StudioEntry;
-import com.imdbselector.domain.model.CatalogEnrichment.SystemTagSeed;
-import com.imdbselector.domain.model.CatalogEnrichment.WatchProviderEntry;
-import com.imdbselector.domain.valueobject.CreditRole;
-import com.imdbselector.domain.valueobject.MonetizationType;
+import com.imdbselector.domain.model.Franchise;
+import com.imdbselector.domain.model.Person;
+import com.imdbselector.domain.model.StreamingService;
+import com.imdbselector.domain.model.Studio;
+import com.imdbselector.domain.model.Tag;
+import com.imdbselector.domain.valueobject.CastMember;
+import com.imdbselector.domain.valueobject.CatalogText;
+import com.imdbselector.domain.valueobject.CrewJob;
+import com.imdbselector.domain.valueobject.CrewMember;
+import com.imdbselector.domain.valueobject.FranchisePlacement;
+import com.imdbselector.domain.valueobject.OfferType;
+import com.imdbselector.domain.valueobject.RegionCode;
+import com.imdbselector.domain.valueobject.RegionalAvailability;
+import com.imdbselector.domain.valueobject.SeriesRun;
+import com.imdbselector.domain.valueobject.StreamingOffer;
 import com.imdbselector.domain.valueobject.StudioKind;
+import com.imdbselector.domain.valueobject.TagSlug;
+import com.imdbselector.domain.valueobject.YoutubeTrailerKey;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -41,26 +50,28 @@ final class TmdbPayloadExtractor {
 
     static CatalogEnrichment extractMovieEnrichment(JsonNode node, Instant now, Set<String> allowedRegions) {
         Instant expiresAt = now.plus(CACHE_TTL_DAYS, ChronoUnit.DAYS);
-        CollectionRef collection = extractCollectionRef(node.path("belongs_to_collection"));
-        List<CreditEntry> credits = extractMovieCredits(node.path("credits"));
-        List<StudioEntry> studios = extractStudios(node.path("production_companies"), null);
-        List<RegionWatchAvailability> watchRegions = extractWatchRegions(
+        Franchise franchise = extractFranchise(node.path("belongs_to_collection"), now, expiresAt);
+        FranchisePlacement placement = franchise == null
+                ? null
+                : new FranchisePlacement(franchise.tmdbCollectionId(), null);
+        ExtractedCredits credits = extractMovieCredits(node.path("credits"));
+        List<Studio> studios = extractStudios(node.path("production_companies"), null);
+        List<RegionalAvailability> availability = extractWatchRegions(
                 node.path("watch/providers").path("results"),
                 now,
                 expiresAt,
                 allowedRegions
         );
-        List<SystemTagSeed> tags = extractKeywords(node.path("keywords").path("keywords"));
+        List<Tag> systemTags = extractKeywords(node.path("keywords").path("keywords"));
         return buildEnrichment(
                 node,
                 null,
-                null,
-                null,
-                collection,
+                franchise,
+                placement,
                 credits,
                 studios,
-                watchRegions,
-                tags,
+                availability,
+                systemTags,
                 now,
                 expiresAt
         );
@@ -75,25 +86,25 @@ final class TmdbPayloadExtractor {
         Integer seasons = parseNonNegativeIntOrNull(node, "number_of_seasons");
         Integer episodes = parseNonNegativeIntOrNull(node, "number_of_episodes");
         String status = textOrNull(node, "status");
-        List<CreditEntry> credits = extractTvCredits(node.path("created_by"), node.path("aggregate_credits"));
-        List<StudioEntry> studios = extractStudios(node.path("production_companies"), node.path("networks"));
-        List<RegionWatchAvailability> watchRegions = extractWatchRegions(
+        SeriesRun seriesRun = SeriesRun.ofNullable(seasons, episodes, status);
+        ExtractedCredits credits = extractTvCredits(node.path("created_by"), node.path("aggregate_credits"));
+        List<Studio> studios = extractStudios(node.path("production_companies"), node.path("networks"));
+        List<RegionalAvailability> availability = extractWatchRegions(
                 node.path("watch/providers").path("results"),
                 now,
                 expiresAt,
                 allowedRegions
         );
-        List<SystemTagSeed> tags = extractKeywords(node.path("keywords").path("results"));
+        List<Tag> systemTags = extractKeywords(node.path("keywords").path("results"));
         return buildEnrichment(
                 node,
-                seasons,
-                episodes,
-                status,
+                seriesRun,
+                null,
                 null,
                 credits,
                 studios,
-                watchRegions,
-                tags,
+                availability,
+                systemTags,
                 now,
                 expiresAt
         );
@@ -140,37 +151,36 @@ final class TmdbPayloadExtractor {
 
     private static CatalogEnrichment buildEnrichment(
             JsonNode node,
-            Integer seasons,
-            Integer episodes,
-            String status,
-            CollectionRef collection,
-            List<CreditEntry> credits,
-            List<StudioEntry> studios,
-            List<RegionWatchAvailability> watchRegions,
-            List<SystemTagSeed> tags,
+            SeriesRun seriesRun,
+            Franchise franchise,
+            FranchisePlacement placement,
+            ExtractedCredits credits,
+            List<Studio> studios,
+            List<RegionalAvailability> availability,
+            List<Tag> systemTags,
             Instant now,
             Instant expiresAt
     ) {
         return new CatalogEnrichment(
                 textOrNull(node, "backdrop_path"),
                 textOrNull(node, "tagline"),
-                extractYoutubeTrailerKey(node.path("videos").path("results")),
+                YoutubeTrailerKey.ofNullable(extractYoutubeTrailerKey(node.path("videos").path("results"))),
                 parsePopularity(node.path("popularity")),
-                seasons,
-                episodes,
-                status,
+                seriesRun,
                 null,
-                collection,
-                credits,
+                franchise,
+                placement,
+                credits.cast(),
+                credits.crew(),
                 studios,
-                watchRegions,
-                tags,
+                availability,
+                systemTags,
                 now,
                 expiresAt
         );
     }
 
-    private static CollectionRef extractCollectionRef(JsonNode collectionNode) {
+    private static Franchise extractFranchise(JsonNode collectionNode, Instant fetchedAt, Instant expiresAt) {
         if (collectionNode == null || collectionNode.isMissingNode() || collectionNode.isNull()) {
             return null;
         }
@@ -179,50 +189,52 @@ final class TmdbPayloadExtractor {
         if (id <= 0 || name == null) {
             return null;
         }
-        return new CollectionRef(id, name, textOrNull(collectionNode, "poster_path"), null, null);
+        return new Franchise(id, name, textOrNull(collectionNode, "poster_path"), null, fetchedAt, expiresAt);
     }
 
-    private static List<CreditEntry> extractMovieCredits(JsonNode creditsNode) {
-        Map<CreditKey, CreditEntry> collected = new LinkedHashMap<>();
-        addTopCast(creditsNode.path("cast"), collected);
-        JsonNode crew = creditsNode.path("crew");
-        if (crew.isArray()) {
-            for (JsonNode member : crew) {
-                CreditRole role = mapCrewJob(textOrNull(member, "job"));
-                if (role != null) {
-                    addCreditIfValid(member, role, null, collected);
+    private static ExtractedCredits extractMovieCredits(JsonNode creditsNode) {
+        Map<Long, CastMember> cast = new LinkedHashMap<>();
+        Map<CrewKey, CrewMember> crew = new LinkedHashMap<>();
+        addTopCast(creditsNode.path("cast"), cast);
+        JsonNode crewNode = creditsNode.path("crew");
+        if (crewNode.isArray()) {
+            for (JsonNode member : crewNode) {
+                CrewJob job = mapCrewJob(textOrNull(member, "job"));
+                if (job != null) {
+                    addCrewIfValid(member, job, crew);
                 }
             }
         }
-        return List.copyOf(collected.values());
+        return new ExtractedCredits(List.copyOf(cast.values()), List.copyOf(crew.values()));
     }
 
-    private static List<CreditEntry> extractTvCredits(JsonNode createdBy, JsonNode aggregateCredits) {
-        Map<CreditKey, CreditEntry> collected = new LinkedHashMap<>();
+    private static ExtractedCredits extractTvCredits(JsonNode createdBy, JsonNode aggregateCredits) {
+        Map<Long, CastMember> cast = new LinkedHashMap<>();
+        Map<CrewKey, CrewMember> crew = new LinkedHashMap<>();
         if (createdBy.isArray()) {
             for (JsonNode creator : createdBy) {
-                addCreditIfValid(creator, CreditRole.CREATOR, null, collected);
+                addCrewIfValid(creator, CrewJob.CREATOR, crew);
             }
         }
-        addTopCast(aggregateCredits.path("cast"), collected);
-        JsonNode crew = aggregateCredits.path("crew");
-        if (crew.isArray()) {
-            for (JsonNode member : crew) {
+        addTopCast(aggregateCredits.path("cast"), cast);
+        JsonNode crewNode = aggregateCredits.path("crew");
+        if (crewNode.isArray()) {
+            for (JsonNode member : crewNode) {
                 JsonNode jobs = member.path("jobs");
                 if (jobs.isArray()) {
                     for (JsonNode jobEntry : jobs) {
-                        CreditRole role = mapCrewJob(textOrNull(jobEntry, "job"));
-                        if (role != null) {
-                            addCreditIfValid(member, role, null, collected);
+                        CrewJob job = mapCrewJob(textOrNull(jobEntry, "job"));
+                        if (job != null) {
+                            addCrewIfValid(member, job, crew);
                         }
                     }
                 }
             }
         }
-        return List.copyOf(collected.values());
+        return new ExtractedCredits(List.copyOf(cast.values()), List.copyOf(crew.values()));
     }
 
-    private static void addTopCast(JsonNode castNode, Map<CreditKey, CreditEntry> collected) {
+    private static void addTopCast(JsonNode castNode, Map<Long, CastMember> collected) {
         if (!castNode.isArray()) {
             return;
         }
@@ -231,52 +243,51 @@ final class TmdbPayloadExtractor {
             if (order >= MAX_CAST_COUNT) {
                 break;
             }
-            if (addCreditIfValid(actor, CreditRole.ACTOR, order, collected)) {
+            Person person = extractPerson(actor);
+            if (person != null && !collected.containsKey(person.tmdbPersonId())) {
+                collected.put(person.tmdbPersonId(), new CastMember(person, order));
                 order++;
             }
         }
     }
 
-    private static boolean addCreditIfValid(
+    private static void addCrewIfValid(
             JsonNode personNode,
-            CreditRole role,
-            Short billingOrder,
-            Map<CreditKey, CreditEntry> collected
+            CrewJob job,
+            Map<CrewKey, CrewMember> collected
     ) {
+        Person person = extractPerson(personNode);
+        if (person == null) {
+            return;
+        }
+        CrewKey key = new CrewKey(person.tmdbPersonId(), job);
+        collected.putIfAbsent(key, new CrewMember(person, job));
+    }
+
+    private static Person extractPerson(JsonNode personNode) {
         long personId = personNode.path("id").asLong(0);
         String name = textOrNull(personNode, "name");
         if (personId <= 0 || name == null) {
-            return false;
+            return null;
         }
-        CreditKey key = new CreditKey(personId, role);
-        if (collected.containsKey(key)) {
-            return false;
-        }
-        collected.put(key, new CreditEntry(
-                personId,
-                name,
-                textOrNull(personNode, "profile_path"),
-                role,
-                billingOrder
-        ));
-        return true;
+        return Person.discovered(personId, name, textOrNull(personNode, "profile_path"));
     }
 
-    private static CreditRole mapCrewJob(String job) {
+    private static CrewJob mapCrewJob(String job) {
         if (job == null) {
             return null;
         }
         return switch (job.trim().toLowerCase(Locale.ROOT)) {
-            case "director" -> CreditRole.DIRECTOR;
-            case "director of photography" -> CreditRole.DIRECTOR_OF_PHOTOGRAPHY;
-            case "original music composer" -> CreditRole.ORIGINAL_MUSIC_COMPOSER;
-            case "screenplay", "writer", "story" -> CreditRole.WRITER;
+            case "director" -> CrewJob.DIRECTOR;
+            case "director of photography" -> CrewJob.DIRECTOR_OF_PHOTOGRAPHY;
+            case "original music composer" -> CrewJob.ORIGINAL_MUSIC_COMPOSER;
+            case "screenplay", "writer", "story" -> CrewJob.WRITER;
             default -> null;
         };
     }
 
-    private static List<StudioEntry> extractStudios(JsonNode productionCompanies, JsonNode networks) {
-        Map<StudioKey, StudioEntry> collected = new LinkedHashMap<>();
+    private static List<Studio> extractStudios(JsonNode productionCompanies, JsonNode networks) {
+        Map<StudioKey, Studio> collected = new LinkedHashMap<>();
         addStudiosFromArray(productionCompanies, StudioKind.PRODUCTION, collected);
         addStudiosFromArray(networks, StudioKind.NETWORK, collected);
         return List.copyOf(collected.values());
@@ -285,7 +296,7 @@ final class TmdbPayloadExtractor {
     private static void addStudiosFromArray(
             JsonNode arrayNode,
             StudioKind kind,
-            Map<StudioKey, StudioEntry> collected
+            Map<StudioKey, Studio> collected
     ) {
         if (arrayNode == null || !arrayNode.isArray()) {
             return;
@@ -297,7 +308,7 @@ final class TmdbPayloadExtractor {
                 continue;
             }
             StudioKey key = new StudioKey(kind, id);
-            collected.putIfAbsent(key, new StudioEntry(
+            collected.putIfAbsent(key, Studio.discovered(
                     id,
                     kind,
                     name,
@@ -306,7 +317,7 @@ final class TmdbPayloadExtractor {
         }
     }
 
-    private static List<RegionWatchAvailability> extractWatchRegions(
+    private static List<RegionalAvailability> extractWatchRegions(
             JsonNode resultsNode,
             Instant fetchedAt,
             Instant expiresAt,
@@ -316,27 +327,27 @@ final class TmdbPayloadExtractor {
             return List.of();
         }
         boolean filterRegions = allowedRegions != null && !allowedRegions.isEmpty();
-        List<RegionWatchAvailability> regions = new ArrayList<>();
+        List<RegionalAvailability> regions = new ArrayList<>();
         Iterator<Map.Entry<String, JsonNode>> fields = resultsNode.fields();
         while (fields.hasNext()) {
             Map.Entry<String, JsonNode> entry = fields.next();
-            String regionCode = entry.getKey() == null ? "" : entry.getKey().trim().toUpperCase(Locale.ROOT);
-            if (regionCode.length() != 2) {
+            String rawCode = entry.getKey() == null ? "" : entry.getKey().trim().toUpperCase(Locale.ROOT);
+            if (!RegionCode.isValid(rawCode)) {
                 continue;
             }
-            if (filterRegions && !allowedRegions.contains(regionCode)) {
+            if (filterRegions && !allowedRegions.contains(rawCode)) {
                 continue;
             }
             JsonNode regionNode = entry.getValue();
-            List<WatchProviderEntry> providers = extractFlatrateProviders(regionNode.path("flatrate"));
-            String justwatchLink = textOrNull(regionNode, "link");
-            if (providers.isEmpty() && justwatchLink == null) {
+            List<StreamingOffer> offers = extractFlatrateOffers(regionNode.path("flatrate"));
+            String justWatchLink = textOrNull(regionNode, "link");
+            if (offers.isEmpty() && justWatchLink == null) {
                 continue;
             }
-            regions.add(new RegionWatchAvailability(
-                    regionCode,
-                    justwatchLink,
-                    providers,
+            regions.add(new RegionalAvailability(
+                    RegionCode.of(rawCode),
+                    justWatchLink,
+                    offers,
                     fetchedAt,
                     expiresAt
             ));
@@ -344,32 +355,30 @@ final class TmdbPayloadExtractor {
         return List.copyOf(regions);
     }
 
-    private static List<WatchProviderEntry> extractFlatrateProviders(JsonNode flatrateNode) {
+    private static List<StreamingOffer> extractFlatrateOffers(JsonNode flatrateNode) {
         if (flatrateNode == null || !flatrateNode.isArray()) {
             return List.of();
         }
-        Map<Integer, WatchProviderEntry> providers = new LinkedHashMap<>();
+        Map<Integer, StreamingOffer> offers = new LinkedHashMap<>();
         for (JsonNode p : flatrateNode) {
             int id = p.path("provider_id").asInt(0);
             String name = textOrNull(p, "provider_name");
             if (id <= 0 || name == null) {
                 continue;
             }
-            providers.putIfAbsent(id, new WatchProviderEntry(
-                    id,
-                    name,
-                    textOrNull(p, "logo_path"),
-                    MonetizationType.FLATRATE
+            offers.putIfAbsent(id, new StreamingOffer(
+                    new StreamingService(id, name, textOrNull(p, "logo_path")),
+                    OfferType.SUBSCRIPTION
             ));
         }
-        return List.copyOf(providers.values());
+        return List.copyOf(offers.values());
     }
 
-    private static List<SystemTagSeed> extractKeywords(JsonNode keywordsArray) {
+    private static List<Tag> extractKeywords(JsonNode keywordsArray) {
         if (keywordsArray == null || !keywordsArray.isArray()) {
             return List.of();
         }
-        List<SystemTagSeed> tags = new ArrayList<>();
+        List<Tag> tags = new ArrayList<>();
         Set<Long> seenIds = new HashSet<>();
         Set<String> seenSlugs = new HashSet<>();
         for (JsonNode kw : keywordsArray) {
@@ -385,9 +394,9 @@ final class TmdbPayloadExtractor {
             if (slug == null || !seenIds.add(id) || !seenSlugs.add(slug)) {
                 continue;
             }
-            String label = CatalogEnrichment.trimToNull(name, CatalogEnrichment.MAX_TAG_LENGTH);
+            String label = CatalogText.trimToNull(name, Tag.MAX_LABEL_LENGTH);
             if (label != null) {
-                tags.add(new SystemTagSeed(id, slug, label));
+                tags.add(Tag.systemSeed(id, TagSlug.of(slug), label));
             }
         }
         return List.copyOf(tags);
@@ -400,9 +409,9 @@ final class TmdbPayloadExtractor {
         if (stripped.isEmpty()) {
             return null;
         }
-        return stripped.length() <= CatalogEnrichment.MAX_TAG_LENGTH
+        return stripped.length() <= TagSlug.MAX_LENGTH
                 ? stripped
-                : stripped.substring(0, CatalogEnrichment.MAX_TAG_LENGTH);
+                : stripped.substring(0, TagSlug.MAX_LENGTH);
     }
 
     private static String extractYoutubeTrailerKey(JsonNode videosArray) {
@@ -458,7 +467,10 @@ final class TmdbPayloadExtractor {
         return value.isEmpty() ? null : value;
     }
 
-    private record CreditKey(long personId, CreditRole role) {
+    private record ExtractedCredits(List<CastMember> cast, List<CrewMember> crew) {
+    }
+
+    private record CrewKey(long personId, CrewJob job) {
     }
 
     private record StudioKey(StudioKind kind, long companyId) {

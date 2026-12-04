@@ -4,19 +4,26 @@ import com.imdbselector.application.port.out.TransactionPort;
 import com.imdbselector.application.port.out.WatchlistRepository;
 import com.imdbselector.application.port.out.WatchlistTagRepository;
 import com.imdbselector.domain.exception.ForbiddenException;
+import com.imdbselector.domain.model.Tag;
 import com.imdbselector.domain.model.Watchlist;
+import com.imdbselector.domain.valueobject.TagLink;
 import com.imdbselector.domain.valueobject.TagSlug;
 import com.imdbselector.domain.valueobject.UserId;
 import com.imdbselector.domain.valueobject.WatchlistId;
-import com.imdbselector.domain.valueobject.WatchlistTag;
+import com.imdbselector.domain.valueobject.WatchlistTagHierarchy;
 
-import java.util.LinkedHashSet;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
-import java.util.Set;
 
 public final class SetWatchlistTagsUseCase {
-    public static final int MAX_TAGS_PER_WATCHLIST = 10;
+    public static final int MAX_TAGS_PER_WATCHLIST = WatchlistTagHierarchy.MAX_TAGS_PER_WATCHLIST;
+
+    public record TagLinkInput(String parentSlug, String childSlug) {
+    }
+
+    public record Result(List<Tag> tags, List<TagLink> tagLinks) {
+    }
 
     private final WatchlistRepository watchlistRepository;
     private final WatchlistTagRepository tagRepository;
@@ -32,32 +39,49 @@ public final class SetWatchlistTagsUseCase {
         this.transactionPort = Objects.requireNonNull(transactionPort);
     }
 
-    public List<WatchlistTag> execute(UserId actorId, WatchlistId watchlistId, List<String> rawSlugs) {
+    public List<Tag> execute(UserId actorId, WatchlistId watchlistId, List<String> rawSlugs) {
+        return executeWithLinks(actorId, watchlistId, rawSlugs, List.of()).tags();
+    }
+
+    public Result executeWithLinks(
+            UserId actorId,
+            WatchlistId watchlistId,
+            List<String> rawSlugs,
+            List<TagLinkInput> rawLinks
+    ) {
         Objects.requireNonNull(actorId, "actorId must not be null");
         Objects.requireNonNull(watchlistId, "watchlistId must not be null");
-        Set<TagSlug> uniqueSlugs = new LinkedHashSet<>();
+        List<TagSlug> slugs = new ArrayList<>();
         if (rawSlugs != null) {
             for (String raw : rawSlugs) {
-                uniqueSlugs.add(TagSlug.of(raw));
+                slugs.add(TagSlug.of(raw));
             }
         }
-        if (uniqueSlugs.size() > MAX_TAGS_PER_WATCHLIST) {
-            throw new IllegalArgumentException("A watchlist can have at most " + MAX_TAGS_PER_WATCHLIST + " tags");
+        List<TagLink> links = new ArrayList<>();
+        if (rawLinks != null) {
+            for (TagLinkInput rawLink : rawLinks) {
+                if (rawLink != null) {
+                    links.add(new TagLink(TagSlug.of(rawLink.parentSlug()), TagSlug.of(rawLink.childSlug())));
+                }
+            }
         }
-        List<TagSlug> orderedSlugs = List.copyOf(uniqueSlugs);
+        WatchlistTagHierarchy hierarchy = new WatchlistTagHierarchy(slugs, links);
 
         return transactionPort.inTransaction(() -> {
             Watchlist watchlist = WatchlistAccess.findOwnedOrThrow(watchlistRepository, actorId, watchlistId);
             if (watchlist.official()) {
                 throw new ForbiddenException("Official watchlist tags are managed by administrators");
             }
-            tagRepository.replaceTags(watchlistId, orderedSlugs);
-            return tagRepository.findTagsByWatchlistId(watchlistId);
+            tagRepository.replaceTags(watchlistId, hierarchy.tags(), hierarchy.links());
+            return new Result(
+                    tagRepository.findTagsByWatchlistId(watchlistId),
+                    tagRepository.findTagLinksByWatchlistId(watchlistId)
+            );
         });
     }
 
-    public List<WatchlistTag> searchAvailableTags(String query, int limit) {
-        int boundedLimit = Math.max(1, Math.min(limit, 20));
+    public List<Tag> searchAvailableTags(String query, int limit) {
+        int boundedLimit = Math.max(1, Math.min(limit, 30));
         String normalized = query == null ? "" : query.trim();
         if (normalized.length() > 64) {
             throw new IllegalArgumentException("Tag search query must be at most 64 characters");

@@ -2,10 +2,10 @@ package com.imdbselector.infrastructure.adapter.out.persistence;
 
 import com.imdbselector.application.port.out.PublicWatchlistSearchPort;
 import com.imdbselector.application.port.out.WatchlistTagRepository;
+import com.imdbselector.domain.model.Tag;
 import com.imdbselector.domain.valueobject.LibrarySearchQuery;
 import com.imdbselector.domain.valueobject.UserId;
 import com.imdbselector.domain.valueobject.WatchlistId;
-import com.imdbselector.domain.valueobject.WatchlistTag;
 import com.imdbselector.domain.valueobject.WatchlistVisibility;
 import org.jooq.Condition;
 import org.jooq.DSLContext;
@@ -89,7 +89,7 @@ public final class JooqPublicWatchlistSearchAdapter implements PublicWatchlistSe
         List<WatchlistId> allIds = new ArrayList<>(officialHits.size() + communityHits.size());
         officialHits.forEach(h -> allIds.add(h.id()));
         communityHits.forEach(h -> allIds.add(h.id()));
-        Map<WatchlistId, List<WatchlistTag>> tagsById = tagRepository.findTagsByWatchlistIds(allIds);
+        Map<WatchlistId, List<Tag>> tagsById = tagRepository.findTagsByWatchlistIds(allIds);
 
         List<PublicWatchlistHit> enrichedOfficial = officialHits.stream()
                 .map(h -> withTags(h, tagsById.getOrDefault(h.id(), List.of())))
@@ -160,7 +160,7 @@ public final class JooqPublicWatchlistSearchAdapter implements PublicWatchlistSe
                 .toList();
     }
 
-    private static PublicWatchlistHit withTags(PublicWatchlistHit hit, List<WatchlistTag> tags) {
+    private static PublicWatchlistHit withTags(PublicWatchlistHit hit, List<Tag> tags) {
         return new PublicWatchlistHit(
                 hit.id(),
                 hit.name(),

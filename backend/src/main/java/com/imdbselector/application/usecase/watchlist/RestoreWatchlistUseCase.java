@@ -10,7 +10,7 @@ import com.imdbselector.domain.exception.ResourceNotFoundException;
 import com.imdbselector.domain.model.Watchlist;
 import com.imdbselector.domain.valueobject.UserId;
 import com.imdbselector.domain.valueobject.WatchlistId;
-import com.imdbselector.domain.valueobject.WatchlistTag;
+import com.imdbselector.domain.model.Tag;
 
 import java.time.Clock;
 import java.util.List;
@@ -61,7 +61,7 @@ public final class RestoreWatchlistUseCase {
             }
 
             boolean pinned = pinRepository.isPinned(actorId, watchlist.id());
-            List<WatchlistTag> tags = tagRepository.findTagsByWatchlistId(watchlist.id());
+            List<Tag> tags = tagRepository.findTagsByWatchlistId(watchlist.id());
             String ownerName = userRepository.findNamesByIds(Set.of(actorId)).getOrDefault(actorId, "You");
             return WatchlistSummary.from(watchlist, true, ownerName, pinned, tags);
         });

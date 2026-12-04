@@ -2,9 +2,10 @@ package com.imdbselector.testdoubles;
 
 import com.imdbselector.application.port.out.WatchlistTagRepository;
 import com.imdbselector.domain.exception.ResourceNotFoundException;
+import com.imdbselector.domain.model.Tag;
+import com.imdbselector.domain.valueobject.TagLink;
 import com.imdbselector.domain.valueobject.TagSlug;
 import com.imdbselector.domain.valueobject.WatchlistId;
-import com.imdbselector.domain.valueobject.WatchlistTag;
 
 import java.util.ArrayList;
 import java.util.Collection;
@@ -15,20 +16,21 @@ import java.util.Locale;
 import java.util.Map;
 
 public final class InMemoryWatchlistTagRepository implements WatchlistTagRepository {
-    private final Map<String, WatchlistTag> availableTags = new LinkedHashMap<>();
-    private final Map<WatchlistId, List<WatchlistTag>> tagsByWatchlist = new HashMap<>();
+    private final Map<String, Tag> availableTags = new LinkedHashMap<>();
+    private final Map<WatchlistId, List<Tag>> tagsByWatchlist = new HashMap<>();
+    private final Map<WatchlistId, List<TagLink>> linksByWatchlist = new HashMap<>();
 
-    public InMemoryWatchlistTagRepository(WatchlistTag... seededTags) {
-        for (WatchlistTag tag : seededTags) {
+    public InMemoryWatchlistTagRepository(Tag... seededTags) {
+        for (Tag tag : seededTags) {
             availableTags.put(tag.slug().value(), tag);
         }
     }
 
     @Override
-    public Map<WatchlistId, List<WatchlistTag>> findTagsByWatchlistIds(Collection<WatchlistId> watchlistIds) {
-        Map<WatchlistId, List<WatchlistTag>> result = new LinkedHashMap<>();
+    public Map<WatchlistId, List<Tag>> findTagsByWatchlistIds(Collection<WatchlistId> watchlistIds) {
+        Map<WatchlistId, List<Tag>> result = new LinkedHashMap<>();
         for (WatchlistId id : watchlistIds) {
-            List<WatchlistTag> tags = tagsByWatchlist.get(id);
+            List<Tag> tags = tagsByWatchlist.get(id);
             if (tags != null && !tags.isEmpty()) {
                 result.put(id, List.copyOf(tags));
             }
@@ -37,34 +39,58 @@ public final class InMemoryWatchlistTagRepository implements WatchlistTagReposit
     }
 
     @Override
-    public List<WatchlistTag> findTagsByWatchlistId(WatchlistId watchlistId) {
+    public List<Tag> findTagsByWatchlistId(WatchlistId watchlistId) {
         return List.copyOf(tagsByWatchlist.getOrDefault(watchlistId, List.of()));
     }
 
     @Override
-    public void replaceTags(WatchlistId watchlistId, List<TagSlug> tagSlugs) {
-        List<WatchlistTag> resolved = new ArrayList<>(tagSlugs.size());
+    public Map<WatchlistId, List<TagLink>> findTagLinksByWatchlistIds(Collection<WatchlistId> watchlistIds) {
+        Map<WatchlistId, List<TagLink>> result = new LinkedHashMap<>();
+        for (WatchlistId id : watchlistIds) {
+            List<TagLink> links = linksByWatchlist.get(id);
+            if (links != null && !links.isEmpty()) {
+                result.put(id, List.copyOf(links));
+            }
+        }
+        return result;
+    }
+
+    @Override
+    public List<TagLink> findTagLinksByWatchlistId(WatchlistId watchlistId) {
+        return List.copyOf(linksByWatchlist.getOrDefault(watchlistId, List.of()));
+    }
+
+    @Override
+    public void replaceTags(WatchlistId watchlistId, List<TagSlug> tagSlugs, List<TagLink> tagLinks) {
+        List<Tag> resolved = new ArrayList<>(tagSlugs.size());
         for (TagSlug slug : tagSlugs) {
-            WatchlistTag tag = availableTags.get(slug.value());
+            Tag tag = availableTags.get(slug.value());
             if (tag == null) {
                 throw new ResourceNotFoundException("Tag not found: " + slug.value());
             }
             resolved.add(tag);
         }
         tagsByWatchlist.put(watchlistId, resolved);
+        linksByWatchlist.put(watchlistId, tagLinks == null ? List.of() : List.copyOf(tagLinks));
     }
 
     @Override
     public void deleteByWatchlistId(WatchlistId watchlistId) {
         tagsByWatchlist.remove(watchlistId);
+        linksByWatchlist.remove(watchlistId);
     }
 
     @Override
-    public List<WatchlistTag> searchAvailableTags(String query, int limit) {
+    public List<Tag> searchAvailableTags(String query, int limit) {
         String normalized = query == null ? "" : query.trim().toLowerCase(Locale.ROOT);
+        if (normalized.isEmpty()) {
+            return availableTags.values().stream()
+                    .filter(Tag::curated)
+                    .limit(limit)
+                    .toList();
+        }
         return availableTags.values().stream()
-                .filter(tag -> normalized.isEmpty()
-                        || tag.label().toLowerCase(Locale.ROOT).contains(normalized)
+                .filter(tag -> tag.label().toLowerCase(Locale.ROOT).contains(normalized)
                         || tag.slug().value().contains(normalized))
                 .limit(limit)
                 .toList();

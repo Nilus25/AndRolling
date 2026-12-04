@@ -9,6 +9,7 @@ import com.imdbselector.domain.exception.ForbiddenException;
 import com.imdbselector.domain.model.Watchlist;
 import com.imdbselector.domain.valueobject.UserId;
 import com.imdbselector.domain.valueobject.WatchlistId;
+import com.imdbselector.domain.valueobject.WatchlistPin;
 
 import java.time.Clock;
 import java.util.Objects;
@@ -52,7 +53,7 @@ public final class PinWatchlistUseCase {
             if (pinRepository.countPinnedByUser(actorId) >= MAX_PINS_PER_USER) {
                 throw new DuplicateResourceException("You can pin at most " + MAX_PINS_PER_USER + " watchlists");
             }
-            pinRepository.pin(actorId, watchlistId, clock.instant());
+            pinRepository.pin(new WatchlistPin(actorId, watchlistId, clock.instant()));
         });
     }
 

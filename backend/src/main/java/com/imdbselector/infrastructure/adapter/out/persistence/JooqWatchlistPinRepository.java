@@ -3,9 +3,9 @@ package com.imdbselector.infrastructure.adapter.out.persistence;
 import com.imdbselector.application.port.out.WatchlistPinRepository;
 import com.imdbselector.domain.valueobject.UserId;
 import com.imdbselector.domain.valueobject.WatchlistId;
+import com.imdbselector.domain.valueobject.WatchlistPin;
 import org.jooq.DSLContext;
 
-import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.LinkedHashSet;
 import java.util.Objects;
@@ -47,11 +47,12 @@ public final class JooqWatchlistPinRepository implements WatchlistPinRepository 
     }
 
     @Override
-    public void pin(UserId userId, WatchlistId watchlistId, Instant pinnedAt) {
+    public void pin(WatchlistPin pin) {
+        Objects.requireNonNull(pin, "pin must not be null");
         dsl.insertInto(WATCHLIST_PINS)
-                .set(WATCHLIST_PINS.USER_ID, userId.value())
-                .set(WATCHLIST_PINS.WATCHLIST_ID, watchlistId.value())
-                .set(WATCHLIST_PINS.PINNED_AT, pinnedAt.atOffset(ZoneOffset.UTC))
+                .set(WATCHLIST_PINS.USER_ID, pin.userId().value())
+                .set(WATCHLIST_PINS.WATCHLIST_ID, pin.watchlistId().value())
+                .set(WATCHLIST_PINS.PINNED_AT, pin.pinnedAt().atOffset(ZoneOffset.UTC))
                 .onConflictDoNothing()
                 .execute();
     }

@@ -10,6 +10,7 @@ import type {
   QueryFlavor,
   ReviewResponse,
   SelectionResponse,
+  SetWatchlistTagsResponse,
   SortBy,
   SortDirection,
   TelemetryRange,
@@ -20,6 +21,7 @@ import type {
   UserRole,
   WatchlistLibraryResponse,
   WatchlistResponse,
+  WatchlistTagLinkResponse,
   WatchlistTagResponse,
   WatchlistUpdateApplyOptions,
   WatchlistUpdatePreviewResponse,
@@ -148,7 +150,11 @@ export interface ApiClient {
   cloneWatchlist(watchlistId: string): Promise<WatchlistResponse>;
   pinWatchlist(watchlistId: string): Promise<void>;
   unpinWatchlist(watchlistId: string): Promise<void>;
-  setWatchlistTags(watchlistId: string, tagSlugs: string[]): Promise<WatchlistTagResponse[]>;
+  setWatchlistTags(
+    watchlistId: string,
+    tagSlugs: string[],
+    tagLinks?: WatchlistTagLinkResponse[],
+  ): Promise<SetWatchlistTagsResponse>;
   getWatchlistItems(
     watchlistId: string,
     filter: FilterState,
@@ -387,11 +393,11 @@ export const api: ApiClient = {
   unpinWatchlist: (watchlistId) =>
     request<void>(`/api/watchlists/${encodeURIComponent(watchlistId)}/pin`, { method: 'DELETE' }),
 
-  setWatchlistTags: (watchlistId, tagSlugs) =>
-    request<WatchlistTagResponse[]>(`/api/watchlists/${encodeURIComponent(watchlistId)}/tags`, {
+  setWatchlistTags: (watchlistId, tagSlugs, tagLinks = []) =>
+    request<SetWatchlistTagsResponse>(`/api/watchlists/${encodeURIComponent(watchlistId)}/tags`, {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ tagSlugs }),
+      body: JSON.stringify({ tagSlugs, tagLinks }),
     }),
 
   getWatchlistItems: (

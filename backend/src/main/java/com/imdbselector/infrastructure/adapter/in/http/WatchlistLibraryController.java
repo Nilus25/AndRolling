@@ -11,7 +11,7 @@ import com.imdbselector.application.usecase.watchlist.SetWatchlistTagsUseCase;
 import com.imdbselector.application.usecase.watchlist.WatchlistSummary;
 import com.imdbselector.domain.valueobject.UserId;
 import com.imdbselector.domain.valueobject.WatchlistId;
-import com.imdbselector.domain.valueobject.WatchlistTag;
+import com.imdbselector.domain.model.Tag;
 import com.imdbselector.domain.valueobject.WatchlistTarget;
 import com.imdbselector.infrastructure.adapter.in.http.dto.WatchlistDtos;
 import io.javalin.Javalin;
@@ -127,8 +127,16 @@ public final class WatchlistLibraryController {
             WatchlistId watchlistId = WatchlistId.fromString(ctx.pathParam("watchlistId"));
             WatchlistDtos.SetWatchlistTagsRequest req = ctx.bodyAsClass(WatchlistDtos.SetWatchlistTagsRequest.class);
             List<String> tagSlugs = req == null ? List.of() : req.tagSlugs();
-            List<WatchlistTag> updatedTags = setTags.execute(userId, watchlistId, tagSlugs);
-            ctx.json(updatedTags.stream().map(WatchlistDtos.WatchlistTagResponse::from).toList());
+            List<SetWatchlistTagsUseCase.TagLinkInput> tagLinks = req == null || req.tagLinks() == null
+                    ? List.of()
+                    : req.tagLinks().stream()
+                            .map(link -> new SetWatchlistTagsUseCase.TagLinkInput(link.parentSlug(), link.childSlug()))
+                            .toList();
+            SetWatchlistTagsUseCase.Result result = setTags.executeWithLinks(userId, watchlistId, tagSlugs, tagLinks);
+            ctx.json(new WatchlistDtos.SetWatchlistTagsResponse(
+                    result.tags().stream().map(WatchlistDtos.WatchlistTagResponse::from).toList(),
+                    result.tagLinks().stream().map(WatchlistDtos.WatchlistTagLinkDto::from).toList()
+            ));
         });
     }
 }
