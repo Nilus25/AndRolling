@@ -648,15 +648,8 @@ export function App() {
                 roulette.setPicked(null);
               }}
               onOpenLibrary={() => setLibraryModalOpen(true)}
-              onImportWatchlist={watchlistsState.importWatchlist}
-              onUpdateWatchlistCsv={watchlistsState.previewCsvUpdate}
-              onChangeVisibility={watchlistsState.changeVisibility}
               onSubscribePublic={watchlistsState.subscribePublic}
               onUnsubscribe={(id) => watchlistsState.unsubscribe(id, () => roulette.setPicked(null))}
-              onDeleteWatchlist={(id) => {
-                const target = watchlistsState.watchlists.find((w) => w.id === id);
-                return handleDeleteWatchlistWithUndo(id, target?.name ?? 'Watchlist');
-              }}
               stats={
                 watchlistsState.selectedWatchlistId
                   ? {
@@ -735,6 +728,9 @@ export function App() {
               roulette.setPicked(null);
             }}
             onPinWatchlist={handlePinWatchlistWithUndo}
+            onImportWatchlist={watchlistsState.importWatchlist}
+            onUpdateWatchlistCsv={watchlistsState.previewCsvUpdate}
+            onChangeVisibility={watchlistsState.changeVisibility}
             onRenameWatchlist={handleRenameWatchlistWithUndo}
             onCloneWatchlist={watchlistsState.cloneWatchlist}
             onDeleteWatchlist={handleDeleteWatchlistWithUndo}
