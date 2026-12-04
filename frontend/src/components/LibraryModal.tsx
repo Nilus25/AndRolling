@@ -460,14 +460,14 @@ export function LibraryModal({
         role="treeitem"
         tabIndex={0}
         aria-selected={isSelected}
-        className={`rounded border px-2.5 py-2 text-xs transition outline-none focus:ring-1 focus:ring-[#FF2A85] ${
+        className={`rounded border px-3.5 py-3 text-xs transition outline-none focus:ring-1 focus:ring-[#FF2A85] ${
           isSelected
             ? 'border-[#FF2A85] bg-[#FF1E8A]/15'
             : 'border-[#FF1E8A]/30 bg-[#090118]/80 hover:border-[#FF5CA8]/60'
         }`}
       >
-        <div className="flex items-center justify-between gap-2">
-          <div className="min-w-0 flex-1">
+        <div className="flex flex-wrap items-center justify-between gap-2.5">
+          <div className="min-w-[180px] flex-1">
             {isRenaming ? (
               <div className="flex items-center gap-1">
                 <input
@@ -506,20 +506,20 @@ export function LibraryModal({
                   onSelectWatchlist(list.id);
                   onClose();
                 }}
-                className="flex w-full items-center gap-1.5 text-left font-semibold text-white hover:text-[#FF5CA8]"
+                className="flex w-full items-center gap-2 text-left text-sm font-semibold text-white hover:text-[#FF5CA8]"
               >
-                {list.visibility === 'PRIVATE' && <Lock className="h-3 w-3 shrink-0 text-pink-300" aria-hidden="true" />}
-                {list.visibility === 'SHARED' && <Link2 className="h-3 w-3 shrink-0 text-pink-300" aria-hidden="true" />}
-                {list.visibility === 'PUBLIC' && <Globe className="h-3 w-3 shrink-0 text-[#FF5CA8]" aria-hidden="true" />}
+                {list.visibility === 'PRIVATE' && <Lock className="h-3.5 w-3.5 shrink-0 text-pink-300" aria-hidden="true" />}
+                {list.visibility === 'SHARED' && <Link2 className="h-3.5 w-3.5 shrink-0 text-pink-300" aria-hidden="true" />}
+                {list.visibility === 'PUBLIC' && <Globe className="h-3.5 w-3.5 shrink-0 text-[#FF5CA8]" aria-hidden="true" />}
                 <span className="truncate">{translateWatchlistName(list.name, list.official)}</span>
-                <span className="shrink-0 font-mono text-[10px] text-purple-300/80">
+                <span className="shrink-0 font-mono text-xs text-purple-300/80">
                   ({formatNumber(list.itemCount)})
                 </span>
               </button>
             )}
           </div>
 
-          <div className="flex shrink-0 items-center gap-1">
+          <div className="flex flex-wrap shrink-0 items-center gap-1.5">
             {canPin && (
               <button
                 type="button"
@@ -527,13 +527,14 @@ export function LibraryModal({
                 title={isPinned ? t('library.unpinAction') : t('library.pinAction')}
                 aria-label={isPinned ? t('library.unpinAction') : t('library.pinAction')}
                 aria-pressed={isPinned}
-                className={`rounded border p-1 transition ${
+                className={`inline-flex items-center gap-1.5 rounded border px-2.5 py-1.5 text-xs font-semibold transition ${
                   isPinned
                     ? 'border-[#FF2A85] bg-[#FF1E8A]/25 text-[#FF5CA8]'
-                    : 'border-pink-500/35 text-pink-200/80 hover:border-[#FF5CA8] hover:text-white'
+                    : 'border-pink-500/35 text-pink-200/85 hover:border-[#FF5CA8] hover:text-white'
                 }`}
               >
-                <Pin className="h-3 w-3" aria-hidden="true" />
+                <Pin className="h-3.5 w-3.5" aria-hidden="true" />
+                <span className="hidden sm:inline">{isPinned ? t('library.unpinAction') : t('library.pinAction')}</span>
               </button>
             )}
             <button
@@ -541,9 +542,10 @@ export function LibraryModal({
               onClick={() => void onCloneWatchlist(list.id)}
               title={t('library.cloneAction')}
               aria-label={t('library.cloneAction')}
-              className="rounded border border-pink-500/35 p-1 text-pink-200/80 transition hover:border-[#FF5CA8] hover:text-white"
+              className="inline-flex items-center gap-1.5 rounded border border-pink-500/35 px-2.5 py-1.5 text-xs font-semibold text-pink-200/85 transition hover:border-[#FF5CA8] hover:text-white"
             >
-              <Copy className="h-3 w-3" aria-hidden="true" />
+              <Copy className="h-3.5 w-3.5" aria-hidden="true" />
+              <span className="hidden sm:inline">{t('library.cloneAction')}</span>
             </button>
             {canEdit && (
               <>
@@ -553,9 +555,10 @@ export function LibraryModal({
                     onClick={() => triggerUpdateCsv(list.id)}
                     title="Update watchlist from CSV"
                     aria-label={`Update ${list.name} from CSV`}
-                    className="rounded border border-pink-500/35 p-1 text-pink-200/80 transition hover:border-[#FF5CA8] hover:text-white"
+                    className="inline-flex items-center gap-1.5 rounded border border-pink-500/35 px-2.5 py-1.5 text-xs font-semibold text-pink-200/85 transition hover:border-[#FF5CA8] hover:text-white"
                   >
-                    <RefreshCw className="h-3 w-3" aria-hidden="true" />
+                    <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span className="hidden sm:inline">CSV</span>
                   </button>
                 )}
                 <button
@@ -563,27 +566,30 @@ export function LibraryModal({
                   onClick={() => startRename(list)}
                   title={t('library.renameAction')}
                   aria-label={t('library.renameAction')}
-                  className="rounded border border-pink-500/35 p-1 text-pink-200/80 transition hover:border-[#FF5CA8] hover:text-white"
+                  className="inline-flex items-center gap-1.5 rounded border border-pink-500/35 px-2.5 py-1.5 text-xs font-semibold text-pink-200/85 transition hover:border-[#FF5CA8] hover:text-white"
                 >
-                  <Pencil className="h-3 w-3" aria-hidden="true" />
+                  <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span className="hidden sm:inline">{t('library.renameAction')}</span>
                 </button>
                 <button
                   type="button"
                   onClick={() => startTagging(list)}
                   title={t('library.tagsAction')}
                   aria-label={t('library.tagsAction')}
-                  className="rounded border border-pink-500/35 p-1 text-pink-200/80 transition hover:border-[#FF5CA8] hover:text-white"
+                  className="inline-flex items-center gap-1.5 rounded border border-pink-500/35 px-2.5 py-1.5 text-xs font-semibold text-pink-200/85 transition hover:border-[#FF5CA8] hover:text-white"
                 >
-                  <Tag className="h-3 w-3" aria-hidden="true" />
+                  <Tag className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span className="hidden sm:inline">{t('library.tagsAction')}</span>
                 </button>
                 <button
                   type="button"
                   onClick={() => void onDeleteWatchlist(list.id, list.name)}
                   title={t('library.deleteAction')}
                   aria-label={t('library.deleteAction')}
-                  className="rounded border border-[#FF2E54]/40 p-1 text-[#FF2E54] transition hover:bg-[#FF2E54] hover:text-white"
+                  className="inline-flex items-center gap-1.5 rounded border border-[#FF2E54]/45 px-2.5 py-1.5 text-xs font-semibold text-[#FF2E54] transition hover:bg-[#FF2E54] hover:text-white"
                 >
-                  <Trash2 className="h-3 w-3" aria-hidden="true" />
+                  <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span className="hidden sm:inline">{t('library.deleteAction')}</span>
                 </button>
               </>
             )}
@@ -591,8 +597,8 @@ export function LibraryModal({
         </div>
 
         {canEdit && onChangeVisibility && !isTagging && (
-          <div className="mt-1.5 flex flex-wrap items-center justify-between gap-2 text-[10px]">
-            <div className="flex items-center gap-1">
+          <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
+            <div className="flex items-center gap-1.5">
               {(['PRIVATE', 'SHARED', 'PUBLIC'] as const).map((vis) => {
                 const active = list.visibility === vis;
                 return (
@@ -601,13 +607,13 @@ export function LibraryModal({
                     type="button"
                     aria-pressed={active}
                     onClick={() => void onChangeVisibility(list.id, vis)}
-                    className={`inline-flex items-center gap-1 rounded px-1.5 py-0.5 font-bold transition ${
-                      active ? 'bg-[#FF2A85] text-white' : 'bg-[#090118]/70 text-pink-200/70 hover:text-white'
+                    className={`inline-flex items-center gap-1.5 rounded px-2.5 py-1 font-bold transition ${
+                      active ? 'bg-[#FF2A85] text-white' : 'bg-[#090118]/70 text-pink-200/75 hover:text-white'
                     }`}
                   >
-                    {vis === 'PRIVATE' && <Lock className="h-2.5 w-2.5" aria-hidden="true" />}
-                    {vis === 'SHARED' && <Link2 className="h-2.5 w-2.5" aria-hidden="true" />}
-                    {vis === 'PUBLIC' && <Globe className="h-2.5 w-2.5" aria-hidden="true" />}
+                    {vis === 'PRIVATE' && <Lock className="h-3.5 w-3.5" aria-hidden="true" />}
+                    {vis === 'SHARED' && <Link2 className="h-3.5 w-3.5" aria-hidden="true" />}
+                    {vis === 'PUBLIC' && <Globe className="h-3.5 w-3.5" aria-hidden="true" />}
                     <span>
                       {vis === 'PRIVATE'
                         ? t('watchlist.visPrivate')
@@ -624,9 +630,9 @@ export function LibraryModal({
                 type="button"
                 onClick={() => void copyShareCode(list.id, list.shareCode ?? '')}
                 title="Copy share code"
-                className="inline-flex items-center gap-1 rounded border border-[#FF5CA8]/45 bg-[#FF1E8A]/15 px-1.5 py-0.5 font-mono text-[10px] font-bold text-[#FF8DC7] hover:bg-[#FF1E8A]/25"
+                className="inline-flex items-center gap-1.5 rounded border border-[#FF5CA8]/45 bg-[#FF1E8A]/15 px-2.5 py-1 font-mono text-xs font-bold text-[#FF8DC7] hover:bg-[#FF1E8A]/25"
               >
-                <Copy className="h-2.5 w-2.5" aria-hidden="true" />
+                <Copy className="h-3.5 w-3.5" aria-hidden="true" />
                 <span>{copiedId === list.id ? t('watchlist.copied') : list.shareCode}</span>
               </button>
             )}
