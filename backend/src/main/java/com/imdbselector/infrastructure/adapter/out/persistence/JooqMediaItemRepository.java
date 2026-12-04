@@ -16,6 +16,7 @@ import org.jooq.Record;
 import org.jooq.impl.DSL;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.Clock;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
@@ -251,7 +252,9 @@ public final class JooqMediaItemRepository implements MediaItemRepository {
                         MEDIA_ITEMS.OVERVIEW,
                         MEDIA_ITEMS.IMDB_URL,
                         MEDIA_ITEMS.SOURCE,
-                        MEDIA_ITEMS.OMDB_ENRICHED_AT
+                        MEDIA_ITEMS.OMDB_ENRICHED_AT,
+                        MEDIA_ITEMS.APP_RATING_SUM,
+                        MEDIA_ITEMS.APP_RATING_COUNT
                 )
                 .from(MEDIA_ITEMS)
                 .innerJoin(MEDIA_TYPES).on(MEDIA_ITEMS.MEDIA_TYPE_ID.eq(MEDIA_TYPES.ID))
@@ -285,7 +288,9 @@ public final class JooqMediaItemRepository implements MediaItemRepository {
                         MEDIA_ITEMS.OVERVIEW,
                         MEDIA_ITEMS.IMDB_URL,
                         MEDIA_ITEMS.SOURCE,
-                        MEDIA_ITEMS.OMDB_ENRICHED_AT
+                        MEDIA_ITEMS.OMDB_ENRICHED_AT,
+                        MEDIA_ITEMS.APP_RATING_SUM,
+                        MEDIA_ITEMS.APP_RATING_COUNT
                 )
                 .from(MEDIA_ITEMS)
                 .innerJoin(MEDIA_TYPES).on(MEDIA_ITEMS.MEDIA_TYPE_ID.eq(MEDIA_TYPES.ID))
@@ -326,6 +331,12 @@ public final class JooqMediaItemRepository implements MediaItemRepository {
         Short rtScore = r.get(MEDIA_ITEMS.RT_CRITIC_SCORE);
         Short metacriticScore = r.get(MEDIA_ITEMS.METACRITIC_SCORE);
         OffsetDateTime omdbEnrichedAt = r.get(MEDIA_ITEMS.OMDB_ENRICHED_AT);
+        BigDecimal appRatingSum = r.get(MEDIA_ITEMS.APP_RATING_SUM);
+        Integer rawAppRatingCount = r.get(MEDIA_ITEMS.APP_RATING_COUNT);
+        int appRatingCount = rawAppRatingCount == null ? 0 : rawAppRatingCount;
+        BigDecimal appRating = (appRatingCount > 0 && appRatingSum != null)
+                ? appRatingSum.divide(BigDecimal.valueOf(appRatingCount), 2, RoundingMode.HALF_UP)
+                : null;
 
         return new MediaItem(
                 new MediaId(r.get(MEDIA_ITEMS.ID)),
@@ -351,7 +362,9 @@ public final class JooqMediaItemRepository implements MediaItemRepository {
                 r.get(MEDIA_ITEMS.IMDB_URL),
                 genres,
                 MetadataSource.valueOf(r.get(MEDIA_ITEMS.SOURCE)),
-                omdbEnrichedAt == null ? null : omdbEnrichedAt.toInstant()
+                omdbEnrichedAt == null ? null : omdbEnrichedAt.toInstant(),
+                appRating,
+                appRatingCount
         );
     }
 

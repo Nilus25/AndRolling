@@ -6,6 +6,7 @@ import com.imdbselector.domain.valueobject.Rating;
 import com.imdbselector.domain.valueobject.ScoreSourcePreference;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
 
@@ -26,6 +27,10 @@ public record MediaItemResponse(
         Integer tmdbVotes,
         Integer rtCriticScore,
         Integer metacriticScore,
+        BigDecimal appRating,
+        Integer appRatingCount,
+        BigDecimal userRating,
+        LocalDate lastWatchedAt,
         String posterPath,
         String originalLanguage,
         String originCountry,
@@ -36,10 +41,19 @@ public record MediaItemResponse(
         List<String> genres
 ) {
     public static MediaItemResponse from(MediaItem item) {
-        return from(item, ScoreSourcePreference.OMDB);
+        return from(item, ScoreSourcePreference.OMDB, null, null);
     }
 
     public static MediaItemResponse from(MediaItem item, ScoreSourcePreference preference) {
+        return from(item, preference, null, null);
+    }
+
+    public static MediaItemResponse from(
+            MediaItem item,
+            ScoreSourcePreference preference,
+            BigDecimal userRating,
+            LocalDate lastWatchedAt
+    ) {
         ScoreSourcePreference effectivePreference = preference == null ? ScoreSourcePreference.OMDB : preference;
         Rating effectiveRating = item.rating(effectivePreference);
         return new MediaItemResponse(
@@ -59,6 +73,10 @@ public record MediaItemResponse(
                 item.tmdbVotes(),
                 item.rtCriticScore(),
                 item.metacriticScore(),
+                item.appRating(),
+                item.appRatingCount(),
+                userRating,
+                lastWatchedAt,
                 item.posterPath(),
                 item.originalLanguage(),
                 item.originCountry(),

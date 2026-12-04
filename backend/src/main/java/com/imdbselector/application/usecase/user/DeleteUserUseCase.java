@@ -1,5 +1,6 @@
 package com.imdbselector.application.usecase.user;
 
+import com.imdbselector.application.port.out.ReviewRepository;
 import com.imdbselector.application.port.out.TransactionPort;
 import com.imdbselector.application.port.out.UserRepository;
 import com.imdbselector.application.port.out.WatchlistRepository;
@@ -15,6 +16,7 @@ public final class DeleteUserUseCase {
     private final UserRepository userRepository;
     private final WatchlistRepository watchlistRepository;
     private final WatchlistSubscriptionRepository subscriptionRepository;
+    private final ReviewRepository reviewRepository;
     private final TransactionPort transactionPort;
 
     public DeleteUserUseCase(
@@ -23,9 +25,20 @@ public final class DeleteUserUseCase {
             WatchlistSubscriptionRepository subscriptionRepository,
             TransactionPort transactionPort
     ) {
+        this(userRepository, watchlistRepository, subscriptionRepository, null, transactionPort);
+    }
+
+    public DeleteUserUseCase(
+            UserRepository userRepository,
+            WatchlistRepository watchlistRepository,
+            WatchlistSubscriptionRepository subscriptionRepository,
+            ReviewRepository reviewRepository,
+            TransactionPort transactionPort
+    ) {
         this.userRepository = Objects.requireNonNull(userRepository);
         this.watchlistRepository = Objects.requireNonNull(watchlistRepository);
         this.subscriptionRepository = Objects.requireNonNull(subscriptionRepository);
+        this.reviewRepository = reviewRepository;
         this.transactionPort = Objects.requireNonNull(transactionPort);
     }
 
@@ -34,6 +47,9 @@ public final class DeleteUserUseCase {
             userRepository.findById(userId)
                     .orElseThrow(() -> new ResourceNotFoundException("User not found: " + userId.value()));
 
+            if (reviewRepository != null) {
+                reviewRepository.deleteAllByUserAndAdjustAggregates(userId);
+            }
             subscriptionRepository.deleteByUserId(userId);
             List<Watchlist> owned = watchlistRepository.findByOwner(userId);
             for (Watchlist watchlist : owned) {

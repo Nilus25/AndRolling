@@ -5,6 +5,7 @@ import com.imdbselector.domain.valueobject.SortBy;
 import com.imdbselector.domain.valueobject.SortDirection;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.util.Comparator;
 import java.util.List;
 
@@ -40,7 +41,7 @@ final class WatchlistItemSorter {
     private static SortDirection defaultDirection(SortBy sortBy) {
         return switch (sortBy) {
             case TITLE -> SortDirection.ASC;
-            case DEFAULT, RATING, YEAR, RUNTIME, VOTES, UNSEEN, STARTED -> SortDirection.DESC;
+            case DEFAULT, RATING, YEAR, RUNTIME, VOTES, UNSEEN, STARTED, MY_RATING, WATCHED_AT, APP_RATING -> SortDirection.DESC;
         };
     }
 
@@ -79,6 +80,18 @@ final class WatchlistItemSorter {
             case STARTED -> direction == SortDirection.DESC
                     ? Comparator.comparing(WatchlistItemView::inProgress).reversed()
                     : Comparator.comparing(WatchlistItemView::inProgress);
+            case MY_RATING -> Comparator.comparing(
+                    WatchlistItemView::userRating,
+                    nullsLastComparator(BigDecimal::compareTo, direction)
+            );
+            case WATCHED_AT -> Comparator.comparing(
+                    WatchlistItemView::lastWatchedAt,
+                    nullsLastComparator(LocalDate::compareTo, direction)
+            );
+            case APP_RATING -> Comparator.comparing(
+                    v -> v.item().appRating(),
+                    nullsLastComparator(BigDecimal::compareTo, direction)
+            );
         };
         return primary.thenComparing(tieBreaker);
     }

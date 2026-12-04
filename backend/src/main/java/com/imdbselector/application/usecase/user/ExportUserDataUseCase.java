@@ -1,13 +1,16 @@
 package com.imdbselector.application.usecase.user;
 
 import com.imdbselector.application.port.out.MediaItemRepository;
+import com.imdbselector.application.port.out.ReviewRepository;
 import com.imdbselector.application.port.out.UserRepository;
 import com.imdbselector.application.port.out.WatchlistRepository;
 import com.imdbselector.application.port.out.WatchlistSubscriptionRepository;
 import com.imdbselector.application.usecase.watchlist.WatchlistAccess;
 import com.imdbselector.domain.exception.ResourceNotFoundException;
 import com.imdbselector.domain.model.MediaItem;
+import com.imdbselector.domain.model.Review;
 import com.imdbselector.domain.model.User;
+import com.imdbselector.domain.model.UserMediaRating;
 import com.imdbselector.domain.model.Watchlist;
 import com.imdbselector.domain.valueobject.MediaId;
 import com.imdbselector.domain.valueobject.UserId;
@@ -26,6 +29,7 @@ public final class ExportUserDataUseCase {
     private final WatchlistRepository watchlistRepository;
     private final WatchlistSubscriptionRepository subscriptionRepository;
     private final MediaItemRepository mediaItemRepository;
+    private final ReviewRepository reviewRepository;
     private final Clock clock;
 
     public ExportUserDataUseCase(
@@ -35,10 +39,22 @@ public final class ExportUserDataUseCase {
             MediaItemRepository mediaItemRepository,
             Clock clock
     ) {
+        this(userRepository, watchlistRepository, subscriptionRepository, mediaItemRepository, null, clock);
+    }
+
+    public ExportUserDataUseCase(
+            UserRepository userRepository,
+            WatchlistRepository watchlistRepository,
+            WatchlistSubscriptionRepository subscriptionRepository,
+            MediaItemRepository mediaItemRepository,
+            ReviewRepository reviewRepository,
+            Clock clock
+    ) {
         this.userRepository = Objects.requireNonNull(userRepository);
         this.watchlistRepository = Objects.requireNonNull(watchlistRepository);
         this.subscriptionRepository = Objects.requireNonNull(subscriptionRepository);
         this.mediaItemRepository = Objects.requireNonNull(mediaItemRepository);
+        this.reviewRepository = reviewRepository;
         this.clock = Objects.requireNonNull(clock);
     }
 
@@ -90,13 +106,22 @@ public final class ExportUserDataUseCase {
                 ))
                 .toList();
 
+        List<Review> reviews = reviewRepository == null
+                ? List.of()
+                : reviewRepository.findReviewsByUser(userId, ListUserReviewsUseCase.MAX_LIMIT, 0);
+        List<UserMediaRating> ratings = reviewRepository == null
+                ? List.of()
+                : reviewRepository.findAllUserRatings(userId);
+
         return new UserExportData(
                 clock.instant(),
                 user,
                 seenMovies,
                 inProgressItems,
                 ownedExports,
-                subscriptionSummaries
+                subscriptionSummaries,
+                reviews,
+                ratings
         );
     }
 }

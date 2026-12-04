@@ -10,6 +10,8 @@ import com.imdbselector.domain.valueobject.Rating;
 import com.imdbselector.domain.valueobject.ReleaseYear;
 import com.imdbselector.domain.valueobject.ScoreSourcePreference;
 
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.net.URI;
 import java.time.Instant;
 import java.util.Collections;
@@ -42,7 +44,9 @@ public record MediaItem(
         String imdbUrl,
         Set<Genre> genres,
         MetadataSource source,
-        Instant omdbEnrichedAt
+        Instant omdbEnrichedAt,
+        BigDecimal appRating,
+        int appRatingCount
 ) {
     public static final int MAX_TITLE_LENGTH = 512;
     public static final int MAX_DIRECTOR_LENGTH = 1000;
@@ -89,6 +93,70 @@ public record MediaItem(
                 ? Set.of()
                 : Collections.unmodifiableSet(EnumSet.copyOf(genres));
         source = source == null ? MetadataSource.CSV : source;
+        if (appRatingCount < 0) {
+            throw new IllegalArgumentException("appRatingCount must not be negative");
+        }
+        if (appRatingCount == 0) {
+            appRating = null;
+        } else if (appRating != null) {
+            appRating = appRating.setScale(2, RoundingMode.HALF_UP);
+        }
+    }
+
+    public MediaItem(
+            MediaId id,
+            ImdbId imdbId,
+            Long tmdbId,
+            String title,
+            String originalTitle,
+            String director,
+            ReleaseYear releaseYear,
+            Rating imdbRating,
+            Integer imdbVotes,
+            Rating tmdbRating,
+            Integer tmdbVotes,
+            Integer rtCriticScore,
+            Integer metacriticScore,
+            Integer runtimeMinutes,
+            MediaType mediaType,
+            String posterPath,
+            String originalLanguage,
+            String originCountry,
+            String rated,
+            String overview,
+            String imdbUrl,
+            Set<Genre> genres,
+            MetadataSource source,
+            Instant omdbEnrichedAt
+    ) {
+        this(
+                id,
+                imdbId,
+                tmdbId,
+                title,
+                originalTitle,
+                director,
+                releaseYear,
+                imdbRating,
+                imdbVotes,
+                tmdbRating,
+                tmdbVotes,
+                rtCriticScore,
+                metacriticScore,
+                runtimeMinutes,
+                mediaType,
+                posterPath,
+                originalLanguage,
+                originCountry,
+                rated,
+                overview,
+                imdbUrl,
+                genres,
+                source,
+                omdbEnrichedAt,
+                null,
+                0
+        );
     }
 
     public MediaItem(
@@ -218,6 +286,12 @@ public record MediaItem(
     }
 
     public Rating rating(ScoreSourcePreference preference) {
+        if (preference == ScoreSourcePreference.ANDROLLING) {
+            if (appRatingCount > 0 && appRating != null) {
+                return new Rating(appRating);
+            }
+            return tmdbRating != null ? tmdbRating : imdbRating;
+        }
         if (preference == ScoreSourcePreference.TMDB) {
             return tmdbRating != null ? tmdbRating : imdbRating;
         }
@@ -229,6 +303,12 @@ public record MediaItem(
     }
 
     public Integer numVotes(ScoreSourcePreference preference) {
+        if (preference == ScoreSourcePreference.ANDROLLING) {
+            if (appRatingCount > 0) {
+                return appRatingCount;
+            }
+            return tmdbVotes != null ? tmdbVotes : imdbVotes;
+        }
         if (preference == ScoreSourcePreference.TMDB) {
             return tmdbVotes != null ? tmdbVotes : imdbVotes;
         }

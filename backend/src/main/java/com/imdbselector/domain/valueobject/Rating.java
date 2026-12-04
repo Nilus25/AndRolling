@@ -22,6 +22,15 @@ public record Rating(BigDecimal value) implements Comparable<Rating> {
         return new Rating(new BigDecimal(raw.trim()));
     }
 
+    public static Rating ofOneDecimal(BigDecimal raw) {
+        Objects.requireNonNull(raw, "Rating must not be null");
+        BigDecimal normalized = raw.stripTrailingZeros();
+        if (normalized.scale() > 1) {
+            throw new IllegalArgumentException("Rating must use at most 1 decimal place (0.1 step), got: " + raw);
+        }
+        return new Rating(raw.setScale(1));
+    }
+
     @Override
     public int compareTo(Rating other) {
         return this.value.compareTo(other.value);

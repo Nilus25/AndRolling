@@ -1,6 +1,7 @@
 package com.imdbselector.application.usecase.watchlist;
 
 import com.imdbselector.application.port.out.MediaItemRepository;
+import com.imdbselector.application.port.out.ReviewRepository;
 import com.imdbselector.application.port.out.UserRepository;
 import com.imdbselector.application.port.out.WatchlistRepository;
 import com.imdbselector.application.port.out.WatchlistSubscriptionRepository;
@@ -9,13 +10,16 @@ import com.imdbselector.domain.model.User;
 import com.imdbselector.domain.model.Watchlist;
 import com.imdbselector.domain.valueobject.FilterCriteria;
 import com.imdbselector.domain.valueobject.MediaId;
+import com.imdbselector.domain.valueobject.Rating;
 import com.imdbselector.domain.valueobject.ScoreSourcePreference;
 import com.imdbselector.domain.valueobject.SortBy;
 import com.imdbselector.domain.valueobject.SortDirection;
 import com.imdbselector.domain.valueobject.UserId;
 import com.imdbselector.domain.valueobject.WatchlistId;
 
+import java.time.LocalDate;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 
@@ -27,6 +31,7 @@ public final class GetWatchlistItemsUseCase {
     private final WatchlistSubscriptionRepository subscriptionRepository;
     private final MediaItemRepository mediaItemRepository;
     private final UserRepository userRepository;
+    private final ReviewRepository reviewRepository;
     private final ScoreSourcePreference scoreSourcePreference;
 
     public GetWatchlistItemsUseCase(
@@ -35,7 +40,7 @@ public final class GetWatchlistItemsUseCase {
             MediaItemRepository mediaItemRepository,
             UserRepository userRepository
     ) {
-        this(watchlistRepository, subscriptionRepository, mediaItemRepository, userRepository, ScoreSourcePreference.OMDB);
+        this(watchlistRepository, subscriptionRepository, mediaItemRepository, userRepository, null, ScoreSourcePreference.OMDB);
     }
 
     public GetWatchlistItemsUseCase(
@@ -45,10 +50,22 @@ public final class GetWatchlistItemsUseCase {
             UserRepository userRepository,
             ScoreSourcePreference scoreSourcePreference
     ) {
+        this(watchlistRepository, subscriptionRepository, mediaItemRepository, userRepository, null, scoreSourcePreference);
+    }
+
+    public GetWatchlistItemsUseCase(
+            WatchlistRepository watchlistRepository,
+            WatchlistSubscriptionRepository subscriptionRepository,
+            MediaItemRepository mediaItemRepository,
+            UserRepository userRepository,
+            ReviewRepository reviewRepository,
+            ScoreSourcePreference scoreSourcePreference
+    ) {
         this.watchlistRepository = Objects.requireNonNull(watchlistRepository);
         this.subscriptionRepository = Objects.requireNonNull(subscriptionRepository);
         this.mediaItemRepository = Objects.requireNonNull(mediaItemRepository);
         this.userRepository = Objects.requireNonNull(userRepository);
+        this.reviewRepository = reviewRepository;
         this.scoreSourcePreference = Objects.requireNonNull(scoreSourcePreference);
     }
 
@@ -71,6 +88,12 @@ public final class GetWatchlistItemsUseCase {
                 : userRepository.findById(actorId);
         Set<MediaId> seenIds = actor.map(User::seenMediaIds).orElse(Set.of());
         Set<MediaId> inProgressIds = actor.map(User::inProgressMediaIds).orElse(Set.of());
+        Map<MediaId, Rating> userRatings = (actorId != null && reviewRepository != null)
+                ? reviewRepository.findUserRatingsByUser(actorId)
+                : Map.of();
+        Map<MediaId, LocalDate> lastWatchedDates = (actorId != null && reviewRepository != null)
+                ? reviewRepository.findLastWatchedDatesByUser(actorId)
+                : Map.of();
         FilterCriteria effectiveCriteria = actorId == null && criteria != null ? criteria.forGuest() : criteria;
 
         List<MediaItem> filtered = Watchlist.filterItems(
@@ -78,10 +101,21 @@ public final class GetWatchlistItemsUseCase {
 
         List<WatchlistItemView> views = filtered.stream()
                 .filter(item -> effectiveCriteria == null || !effectiveCriteria.excludeSeen() || !seenIds.contains(item.id()))
-                .map(item -> new WatchlistItemView(item, seenIds.contains(item.id()), inProgressIds.contains(item.id())))
+                .map(item -> {
+                    Rating userRating = userRatings.get(item.id());
+                    return new WatchlistItemView(
+                            item,
+                            seenIds.contains(item.id()),
+                            inProgressIds.contains(item.id()),
+                            userRating == null ? null : userRating.value(),
+                            lastWatchedDates.get(item.id())
+                    );
+                })
                 .toList();
 
-        SortBy effectiveSort = actorId == null && sortBy == SortBy.STARTED ? SortBy.DEFAULT : sortBy;
+        SortBy effectiveSort = actorId == null && (sortBy == SortBy.STARTED || sortBy == SortBy.MY_RATING || sortBy == SortBy.WATCHED_AT)
+                ? SortBy.DEFAULT
+                : sortBy;
         return WatchlistItemSorter.sort(views, effectiveSort, sortDirection, scoreSourcePreference);
     }
 
