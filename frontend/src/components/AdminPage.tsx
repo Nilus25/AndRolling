@@ -1,5 +1,5 @@
 import { Suspense, lazy, useCallback, useEffect, useState, type FormEvent } from 'react';
-import { Tag, X } from 'lucide-react';
+import { ChevronDown, ChevronRight, Tag, X } from 'lucide-react';
 import { api, type ApiClient } from '../api/client';
 import { useDebouncedValue } from '../hooks/useDebouncedValue';
 import { useI18n } from '../i18n/I18nContext';
@@ -22,6 +22,36 @@ const AdminTelemetryPanel = lazy(() =>
 
 export type AdminTab = 'operations' | 'telemetry';
 
+type AdminPanelKey = 'overview' | 'officials' | 'curatedTags' | 'users';
+
+const ADMIN_PANELS_STORAGE_KEY = 'androlling:admin-panels';
+
+const DEFAULT_OPEN_PANELS: Record<AdminPanelKey, boolean> = {
+  overview: false,
+  officials: false,
+  curatedTags: false,
+  users: false,
+};
+
+function loadSavedOpenPanels(): Record<AdminPanelKey, boolean> {
+  if (typeof window === 'undefined') {
+    return DEFAULT_OPEN_PANELS;
+  }
+  try {
+    const raw = window.localStorage.getItem(ADMIN_PANELS_STORAGE_KEY);
+    if (!raw) return DEFAULT_OPEN_PANELS;
+    const parsed = JSON.parse(raw) as Partial<Record<AdminPanelKey, unknown>>;
+    return {
+      overview: typeof parsed.overview === 'boolean' ? parsed.overview : false,
+      officials: typeof parsed.officials === 'boolean' ? parsed.officials : false,
+      curatedTags: typeof parsed.curatedTags === 'boolean' ? parsed.curatedTags : false,
+      users: typeof parsed.users === 'boolean' ? parsed.users : false,
+    };
+  } catch {
+    return DEFAULT_OPEN_PANELS;
+  }
+}
+
 interface AdminPageProps {
   userDetails: UserDetailsResponse | null;
   authLoading: boolean;
@@ -41,6 +71,19 @@ export function AdminPage({
 }: AdminPageProps) {
   const { t } = useI18n();
   const [activeTab, setActiveTab] = useState<AdminTab>(initialTab);
+  const [openPanels, setOpenPanels] = useState<Record<AdminPanelKey, boolean>>(loadSavedOpenPanels);
+
+  const togglePanel = (key: AdminPanelKey) => {
+    setOpenPanels((prev) => {
+      const next = { ...prev, [key]: !prev[key] };
+      try {
+        window.localStorage.setItem(ADMIN_PANELS_STORAGE_KEY, JSON.stringify(next));
+      } catch {
+        // Ignore storage quota / privacy mode errors
+      }
+      return next;
+    });
+  };
   const [overview, setOverview] = useState<AdminOverviewResponse | null>(null);
   const [users, setUsers] = useState<AdminUserResponse[]>([]);
   const [officials, setOfficials] = useState<WatchlistResponse[]>([]);
@@ -471,11 +514,21 @@ export function AdminPage({
 
         {isAdmin && activeTab === 'operations' && (
           <>
-            <section className="space-y-2">
+            <section className="space-y-3 rounded border border-slate-700 bg-slate-900/50 p-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <h2 className="text-sm font-semibold uppercase tracking-wider text-slate-300">
-                  System Overview
-                </h2>
+                <button
+                  type="button"
+                  aria-expanded={openPanels.overview}
+                  onClick={() => togglePanel('overview')}
+                  className="inline-flex items-center gap-1.5 text-left text-sm font-semibold uppercase tracking-wider text-slate-300 hover:text-white"
+                >
+                  {openPanels.overview ? (
+                    <ChevronDown className="h-4 w-4 shrink-0 text-slate-400" aria-hidden="true" />
+                  ) : (
+                    <ChevronRight className="h-4 w-4 shrink-0 text-slate-400" aria-hidden="true" />
+                  )}
+                  <span>System Overview</span>
+                </button>
                 <button
                   type="button"
                   onClick={() => void handleRunSync()}
@@ -485,32 +538,44 @@ export function AdminPage({
                   Run Sync Batch
                 </button>
               </div>
-              <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
-                {[
-                  ['Users', overview?.totalUsers],
-                  ['Admins', overview?.totalAdmins],
-                  ['Watchlists', overview?.totalWatchlists],
-                  ['Official', overview?.officialWatchlists],
-                  ['Media Items', overview?.totalMediaItems],
-                ].map(([label, value]) => (
-                  <div
-                    key={String(label)}
-                    className="rounded border border-slate-700 bg-slate-900/70 p-3"
-                  >
-                    <div className="text-[11px] uppercase text-slate-400">{label}</div>
-                    <div className="mt-1 text-lg font-bold text-white">
-                      {value === undefined ? '—' : value}
+              {openPanels.overview && (
+                <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
+                  {[
+                    ['Users', overview?.totalUsers],
+                    ['Admins', overview?.totalAdmins],
+                    ['Watchlists', overview?.totalWatchlists],
+                    ['Official', overview?.officialWatchlists],
+                    ['Media Items', overview?.totalMediaItems],
+                  ].map(([label, value]) => (
+                    <div
+                      key={String(label)}
+                      className="rounded border border-slate-700 bg-slate-900/70 p-3"
+                    >
+                      <div className="text-[11px] uppercase text-slate-400">{label}</div>
+                      <div className="mt-1 text-lg font-bold text-white">
+                        {value === undefined ? '—' : value}
+                      </div>
                     </div>
-                  </div>
-                ))}
-              </div>
+                  ))}
+                </div>
+              )}
             </section>
 
             <section className="space-y-3 rounded border border-slate-700 bg-slate-900/50 p-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <h2 className="text-sm font-semibold uppercase tracking-wider text-slate-300">
-                  Official Watchlists ({officials.length})
-                </h2>
+                <button
+                  type="button"
+                  aria-expanded={openPanels.officials}
+                  onClick={() => togglePanel('officials')}
+                  className="inline-flex items-center gap-1.5 text-left text-sm font-semibold uppercase tracking-wider text-slate-300 hover:text-white"
+                >
+                  {openPanels.officials ? (
+                    <ChevronDown className="h-4 w-4 shrink-0 text-slate-400" aria-hidden="true" />
+                  ) : (
+                    <ChevronRight className="h-4 w-4 shrink-0 text-slate-400" aria-hidden="true" />
+                  )}
+                  <span>Official Watchlists ({officials.length})</span>
+                </button>
                 <button
                   type="button"
                   onClick={() => void handleReseed()}
@@ -520,6 +585,9 @@ export function AdminPage({
                   Re-seed from Repo
                 </button>
               </div>
+
+              {openPanels.officials && (
+                <>
 
               <form onSubmit={handleCreateOfficial} className="flex flex-wrap items-center gap-2 border-b border-slate-800 pb-3">
                 <input
@@ -686,19 +754,36 @@ export function AdminPage({
                   </tbody>
                 </table>
               </div>
+                </>
+              )}
             </section>
 
             <section className="space-y-3 rounded border border-slate-700 bg-slate-900/50 p-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
-                  <h2 className="text-sm font-semibold uppercase tracking-wider text-slate-300">
-                    Curated Tags ({curatedTags.length})
-                  </h2>
-                  <p className="text-xs text-slate-400">
-                    Shown by default in the watchlist tag picker before searching.
-                  </p>
+                  <button
+                    type="button"
+                    aria-expanded={openPanels.curatedTags}
+                    onClick={() => togglePanel('curatedTags')}
+                    className="inline-flex items-center gap-1.5 text-left text-sm font-semibold uppercase tracking-wider text-slate-300 hover:text-white"
+                  >
+                    {openPanels.curatedTags ? (
+                      <ChevronDown className="h-4 w-4 shrink-0 text-slate-400" aria-hidden="true" />
+                    ) : (
+                      <ChevronRight className="h-4 w-4 shrink-0 text-slate-400" aria-hidden="true" />
+                    )}
+                    <span>Curated Tags ({curatedTags.length})</span>
+                  </button>
+                  {openPanels.curatedTags && (
+                    <p className="mt-0.5 text-xs text-slate-400">
+                      Shown by default in the watchlist tag picker before searching.
+                    </p>
+                  )}
                 </div>
               </div>
+
+              {openPanels.curatedTags && (
+                <>
 
               <div className="flex flex-wrap gap-1.5">
                 {curatedTags.length === 0 ? (
@@ -776,13 +861,26 @@ export function AdminPage({
                   )}
                 </div>
               </div>
+                </>
+              )}
             </section>
 
             <section className="space-y-3 rounded border border-slate-700 bg-slate-900/50 p-4">
-              <h2 className="text-sm font-semibold uppercase tracking-wider text-slate-300">
-                Users ({users.length})
-              </h2>
-              <div className="overflow-x-auto">
+              <button
+                type="button"
+                aria-expanded={openPanels.users}
+                onClick={() => togglePanel('users')}
+                className="inline-flex items-center gap-1.5 text-left text-sm font-semibold uppercase tracking-wider text-slate-300 hover:text-white"
+              >
+                {openPanels.users ? (
+                  <ChevronDown className="h-4 w-4 shrink-0 text-slate-400" aria-hidden="true" />
+                ) : (
+                  <ChevronRight className="h-4 w-4 shrink-0 text-slate-400" aria-hidden="true" />
+                )}
+                <span>Users ({users.length})</span>
+              </button>
+              {openPanels.users && (
+                <div className="overflow-x-auto">
                 <table className="w-full text-left text-xs">
                   <thead className="border-b border-slate-700 text-slate-400">
                     <tr>
@@ -887,6 +985,7 @@ export function AdminPage({
                   </tbody>
                 </table>
               </div>
+              )}
             </section>
           </>
         )}
