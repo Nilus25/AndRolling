@@ -42,6 +42,7 @@ interface WatchlistBrowserProps {
   onToggleSeen: (imdbId: string, currentlySeen: boolean) => Promise<void>;
   onToggleProgress?: (mediaId: string, currentlyInProgress: boolean) => Promise<void>;
   onOpenReview?: (item: MediaItemResponse) => void;
+  onOpenDetails?: (item: MediaItemResponse) => void;
 }
 
 const SORT_OPTIONS: { value: SortBy; labelKey: TranslationKey; defaultDir: SortDirection; authOnly?: boolean }[] = [
@@ -79,6 +80,7 @@ export function WatchlistBrowser({
   onToggleSeen,
   onToggleProgress,
   onOpenReview,
+  onOpenDetails,
 }: WatchlistBrowserProps) {
   const { t } = useI18n();
   const [sortMenuOpen, setSortMenuOpen] = useState(false);
@@ -338,6 +340,7 @@ export function WatchlistBrowser({
                         onToggleSeen={onToggleSeen}
                         onToggleProgress={onToggleProgress}
                         onOpenReview={onOpenReview}
+                        onOpenDetails={onOpenDetails}
                       />
                     </div>
                   );

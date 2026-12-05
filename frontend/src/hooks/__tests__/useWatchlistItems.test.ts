@@ -43,6 +43,7 @@ function makePage(
 
 function createMockApiClient(overrides: Partial<ApiClient> = {}): ApiClient {
   return {
+    getMediaDetails: vi.fn(),
     getFilterMetadata: vi.fn(),
     me: vi.fn(),
     login: vi.fn(),

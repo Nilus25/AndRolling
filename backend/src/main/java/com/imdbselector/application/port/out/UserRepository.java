@@ -2,6 +2,7 @@ package com.imdbselector.application.port.out;
 
 import com.imdbselector.domain.model.User;
 import com.imdbselector.domain.valueobject.MediaId;
+import com.imdbselector.domain.valueobject.ProgressStatus;
 import com.imdbselector.domain.valueobject.QueryFlavor;
 import com.imdbselector.domain.valueobject.UserId;
 import com.imdbselector.domain.valueobject.UserRole;
@@ -46,6 +47,8 @@ public interface UserRepository {
     void addInProgressMedia(UserId userId, MediaId mediaId, Instant updatedAt);
 
     void removeInProgressMedia(UserId userId, MediaId mediaId);
+
+    Optional<ProgressStatus> findMediaProgress(UserId userId, MediaId mediaId);
 
     void updateLastGenerated(UserId userId, MediaId mediaId, Instant generatedAt);
 

@@ -1,0 +1,284 @@
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { api } from '../../api/client';
+import { clearMediaDetailsCache } from '../../hooks/useMediaDetails';
+import { I18nProvider } from '../../i18n';
+import type { MediaDetailsResponse, MediaItemResponse } from '../../types/api';
+import { buildTmdbPersonUrl, buildYoutubeWatchUrl } from '../../utils/tmdb';
+import { PickCard } from '../PickCard';
+import { TitleViewerModal } from '../TitleViewerModal';
+import { WatchlistRow } from '../WatchlistRow';
+
+const sampleItem: MediaItemResponse = {
+  id: '22222222-2222-2222-2222-222222222222',
+  imdbId: 'tt1856101',
+  tmdbId: 335984,
+  title: 'Blade Runner 2049',
+  originalTitle: null,
+  director: 'Denis Villeneuve',
+  releaseYear: 2017,
+  rating: 8.0,
+  runtimeMinutes: 164,
+  numVotes: 680000,
+  imdbRating: 8.0,
+  imdbVotes: 680000,
+  tmdbRating: 7.6,
+  tmdbVotes: 13500,
+  rtCriticScore: 88,
+  metacriticScore: 81,
+  appRating: 8.5,
+  appRatingCount: 4,
+  posterPath: '/gajva2L0rPYkEWjzgFlBXCAVBE5.jpg',
+  backdropPath: '/ilRyazdMJwN05exqhwK4tMKBYZs.jpg',
+  originCountry: 'US',
+  rated: 'R',
+  overview: 'A young blade runner discovers a long-buried secret.',
+  mediaType: 'Movie',
+  imdbUrl: 'https://www.imdb.com/title/tt1856101/',
+  genres: ['Sci-Fi', 'Drama'],
+};
+
+const sampleDetails: MediaDetailsResponse = {
+  item: sampleItem,
+  tagline: 'More human than human.',
+  trailerYoutubeKey: 'gCcx85zbxz4',
+  popularity: 95.4,
+  awardsText: 'Won 2 Oscars.',
+  seriesRun: null,
+  franchise: {
+    tmdbCollectionId: 422837,
+    name: 'Blade Runner Collection',
+    posterPath: '/br.jpg',
+    partNumber: 2,
+    totalParts: 2,
+  },
+  cast: [
+    {
+      tmdbPersonId: 30614,
+      name: 'Ryan Gosling',
+      profilePath: '/rg.jpg',
+      billingOrder: 0,
+    },
+  ],
+  crew: [
+    {
+      tmdbPersonId: 137427,
+      name: 'Denis Villeneuve',
+      profilePath: null,
+      job: 'DIRECTOR',
+    },
+    {
+      tmdbPersonId: 153,
+      name: 'Roger Deakins',
+      profilePath: null,
+      job: 'DIRECTOR_OF_PHOTOGRAPHY',
+    },
+  ],
+  studios: [
+    {
+      tmdbCompanyId: 12,
+      kind: 'PRODUCTION',
+      name: 'Alcon Entertainment',
+      logoPath: null,
+    },
+  ],
+  availability: {
+    region: 'ES',
+    justWatchLink: 'https://www.justwatch.com/es/pelicula/blade-runner-2049',
+    offers: [
+      {
+        tmdbProviderId: 8,
+        name: 'Netflix',
+        logoPath: '/nf.png',
+        offerType: 'SUBSCRIPTION',
+      },
+      {
+        tmdbProviderId: 2,
+        name: 'Apple TV',
+        logoPath: '/atv.png',
+        offerType: 'RENT',
+      },
+    ],
+  },
+  userState: null,
+};
+
+describe('F-19: In-App Title Viewer & Golden Ticket streaming badges', () => {
+  beforeEach(() => {
+    clearMediaDetailsCache();
+    vi.restoreAllMocks();
+  });
+
+  it('validates TMDB person and YouTube trailer URLs safely', () => {
+    expect(buildTmdbPersonUrl(30614)).toBe('https://www.themoviedb.org/person/30614');
+    expect(buildTmdbPersonUrl(-1)).toBeNull();
+    expect(buildYoutubeWatchUrl('gCcx85zbxz4')).toBe('https://www.youtube.com/watch?v=gCcx85zbxz4');
+    expect(buildYoutubeWatchUrl('javascript:alert(1)')).toBeNull();
+  });
+
+  it('renders rich details, TMDB person links, JustWatch attribution, and hides personal actions in Guest Mode', async () => {
+    vi.spyOn(api, 'getMediaDetails').mockResolvedValue(sampleDetails);
+    const onClose = vi.fn();
+
+    render(
+      <I18nProvider>
+        <TitleViewerModal
+          item={sampleItem}
+          seen={false}
+          inProgress={false}
+          isGuest
+          onClose={onClose}
+          onToggleSeen={vi.fn()}
+        />
+      </I18nProvider>,
+    );
+
+    expect(await screen.findByText('More human than human.')).toBeInTheDocument();
+    expect(screen.getByText(/Blade Runner Collection/)).toBeInTheDocument();
+    expect(screen.getByText('Won 2 Oscars.')).toBeInTheDocument();
+    expect(screen.getByText('IMDb 8.0')).toBeInTheDocument();
+    expect(screen.getByText('TMDB 7.6')).toBeInTheDocument();
+    expect(screen.getByText('RT 88%')).toBeInTheDocument();
+    expect(screen.getByText('MC 81')).toBeInTheDocument();
+    expect(screen.getByText('Netflix')).toBeInTheDocument();
+    expect(screen.getByText('Apple TV')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /Streaming data by JustWatch/i })).toHaveAttribute(
+      'href',
+      'https://www.justwatch.com/es/pelicula/blade-runner-2049',
+    );
+    expect(screen.getByRole('link', { name: 'Ryan Gosling' })).toHaveAttribute(
+      'href',
+      'https://www.themoviedb.org/person/30614',
+    );
+    expect(screen.getByRole('link', { name: /Watch trailer/i })).toHaveAttribute(
+      'href',
+      'https://www.youtube.com/watch?v=gCcx85zbxz4',
+    );
+    expect(screen.queryByRole('button', { name: /Mark as Seen/i })).not.toBeInTheDocument();
+
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it('opens Title Viewer when clicking a WatchlistRow', () => {
+    const onOpenDetails = vi.fn();
+    const openSpy = vi.spyOn(window, 'open').mockImplementation(() => null);
+
+    render(
+      <I18nProvider>
+        <WatchlistRow
+          item={sampleItem}
+          seen={false}
+          onToggleSeen={vi.fn()}
+          onOpenDetails={onOpenDetails}
+        />
+      </I18nProvider>,
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Blade Runner 2049' }));
+    expect(onOpenDetails).toHaveBeenCalledWith(sampleItem);
+    expect(openSpy).not.toHaveBeenCalled();
+  });
+
+  it('prefetches winner details during spin and shows compact subscription badges + Details button on Golden Ticket', async () => {
+    const detailsSpy = vi.spyOn(api, 'getMediaDetails').mockResolvedValue(sampleDetails);
+    const onOpenDetails = vi.fn();
+
+    const { rerender } = render(
+      <I18nProvider>
+        <PickCard
+          hasWatchlist
+          queryValid
+          candidates={[sampleItem]}
+          candidateCount={1}
+          loading={false}
+          spinning
+          spinKey={1}
+          reelWinner={sampleItem}
+          picked={null}
+          pickedIsSeen={false}
+          spinHistory={[]}
+          onPick={vi.fn()}
+          onSpinComplete={vi.fn()}
+          onSelectFromHistory={vi.fn()}
+          onToggleSeen={vi.fn()}
+          onOpenDetails={onOpenDetails}
+        />
+      </I18nProvider>,
+    );
+
+    await waitFor(() => {
+      expect(detailsSpy).toHaveBeenCalledWith(sampleItem.id, undefined);
+    });
+
+    rerender(
+      <I18nProvider>
+        <PickCard
+          hasWatchlist
+          queryValid
+          candidates={[sampleItem]}
+          candidateCount={1}
+          loading={false}
+          spinning={false}
+          spinKey={1}
+          reelWinner={null}
+          picked={sampleItem}
+          pickedIsSeen={false}
+          spinHistory={[]}
+          onPick={vi.fn()}
+          onSpinComplete={vi.fn()}
+          onSelectFromHistory={vi.fn()}
+          onToggleSeen={vi.fn()}
+          onOpenDetails={onOpenDetails}
+        />
+      </I18nProvider>,
+    );
+
+    expect(await screen.findByText('Netflix')).toBeInTheDocument();
+    expect(screen.queryByText('Apple TV')).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /Streaming data by JustWatch/i })).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Details' }));
+    expect(onOpenDetails).toHaveBeenCalledWith(sampleItem);
+  });
+
+  it('renders projector cone, neon traversal arrows, and prefetches neighbor watchlist items', async () => {
+    const detailsSpy = vi.spyOn(api, 'getMediaDetails').mockResolvedValue(sampleDetails);
+    const onPrev = vi.fn();
+    const onNext = vi.fn();
+
+    const { container } = render(
+      <I18nProvider>
+        <TitleViewerModal
+          item={sampleItem}
+          seen={false}
+          inProgress={false}
+          isGuest
+          onClose={vi.fn()}
+          onToggleSeen={vi.fn()}
+          hasPrev
+          hasNext
+          onPrev={onPrev}
+          onNext={onNext}
+          prefetchIds={['prev-1', 'prev-2', 'next-1', 'next-2']}
+        />
+      </I18nProvider>,
+    );
+
+    expect(container.querySelector('.projector-cone')).toBeInTheDocument();
+    expect(container.querySelector('.neo-panel-projector')).toBeInTheDocument();
+
+    await waitFor(() => {
+      expect(detailsSpy).toHaveBeenCalledWith('prev-1', undefined);
+      expect(detailsSpy).toHaveBeenCalledWith('next-2', undefined);
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: /Previous title in watchlist/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Next title in watchlist/i }));
+    fireEvent.keyDown(document, { key: 'ArrowLeft' });
+    fireEvent.keyDown(document, { key: 'ArrowRight' });
+
+    expect(onPrev).toHaveBeenCalledTimes(2);
+    expect(onNext).toHaveBeenCalledTimes(2);
+  });
+});

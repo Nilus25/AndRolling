@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { Check, Clock, ExternalLink, Eye, Film, History, Play, Star, Ticket, Tv, Users } from 'lucide-react';
+import { Check, Clock, ExternalLink, Eye, Film, History, Info, Play, Star, Ticket, Tv, Users } from 'lucide-react';
+import { prefetchMediaDetails, useMediaDetails } from '../hooks/useMediaDetails';
 import { useI18n } from '../i18n';
 import { telemetry } from '../telemetry';
 import type { SpinHistoryEntry } from '../hooks/useRoulette';
@@ -99,6 +100,7 @@ interface PickCardProps {
   onToggleSeen: (imdbId: string, currentlySeen: boolean) => Promise<void>;
   onToggleProgress?: (mediaId: string, currentlyInProgress: boolean) => Promise<void>;
   onOpenReview?: (item: MediaItemResponse) => void;
+  onOpenDetails?: (item: MediaItemResponse) => void;
 }
 
 interface GoldenTicketStubProps {
@@ -109,6 +111,7 @@ interface GoldenTicketStubProps {
   onToggleSeen: (imdbId: string, currentlySeen: boolean) => Promise<void>;
   onToggleProgress?: (mediaId: string, currentlyInProgress: boolean) => Promise<void>;
   onOpenReview?: (item: MediaItemResponse) => void;
+  onOpenDetails?: (item: MediaItemResponse) => void;
 }
 
 function GoldenTicketStub({
@@ -119,14 +122,20 @@ function GoldenTicketStub({
   onToggleSeen,
   onToggleProgress,
   onOpenReview,
+  onOpenDetails,
 }: GoldenTicketStubProps) {
   const { t, translateGenre, translateMediaType } = useI18n();
   const [posterFailed, setPosterFailed] = useState(false);
+  const { details } = useMediaDetails(picked.id);
 
   const isSeries = picked.mediaType.toLowerCase().includes('tv');
   const isEpisodic = isEpisodicMediaType(picked.mediaType);
   const pickedHref = sanitizeExternalUrl(picked.imdbUrl);
   const posterUrl = buildTmdbImageUrl(picked.posterPath, 'w342');
+  const justWatchHref = sanitizeExternalUrl(details?.availability?.justWatchLink);
+  const compactOffers = (details?.availability?.offers ?? [])
+    .filter((o) => o.offerType === 'SUBSCRIPTION' || o.offerType === 'FREE' || o.offerType === 'WITH_ADS')
+    .slice(0, 5);
   const scorePrefix = resolveScoreSourcePrefix(picked);
   const formattedRating =
     picked.rating !== null
@@ -152,7 +161,36 @@ function GoldenTicketStub({
 
           <div className="flex flex-col items-center gap-4 sm:flex-row sm:items-start">
             <div className="aspect-[2/3] w-28 shrink-0 overflow-hidden rounded border-2 border-[#FFE600]/45 bg-[#1B0938] shadow-[0_6px_18px_rgba(9,1,24,0.75)] sm:w-32">
-              {posterUrl && !posterFailed ? (
+              {onOpenDetails ? (
+                <button
+                  type="button"
+                  onClick={() => onOpenDetails(picked)}
+                  aria-label={`${t('pick.details')}: ${picked.title}`}
+                  className="block h-full w-full cursor-pointer text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-[#FFE600]"
+                >
+                  {posterUrl && !posterFailed ? (
+                    <img
+                      src={posterUrl}
+                      alt={t('pick.posterAlt', { title: picked.title })}
+                      loading="lazy"
+                      decoding="async"
+                      onError={() => setPosterFailed(true)}
+                      className="h-full w-full object-cover transition duration-200 hover:scale-[1.03]"
+                    />
+                  ) : (
+                    <div
+                      role="img"
+                      aria-label={t('pick.posterUnavailable')}
+                      className="flex h-full w-full flex-col items-center justify-center gap-2 bg-gradient-to-b from-[#230B47] to-[#120426] p-2.5 text-center text-[#FFE600]/65"
+                    >
+                      <Film className="h-7 w-7 opacity-80" aria-hidden="true" />
+                      <span className="font-mono text-[9px] font-bold uppercase tracking-wider leading-tight text-purple-200/70">
+                        {t('pick.posterUnavailable')}
+                      </span>
+                    </div>
+                  )}
+                </button>
+              ) : posterUrl && !posterFailed ? (
                 <img
                   src={posterUrl}
                   alt={t('pick.posterAlt', { title: picked.title })}
@@ -219,7 +257,17 @@ function GoldenTicketStub({
 
               <div className="space-y-1">
                 <h3 className="font-display text-xl font-extrabold leading-tight text-white sm:text-2xl">
-                  {picked.title}
+                  {onOpenDetails ? (
+                    <button
+                      type="button"
+                      onClick={() => onOpenDetails(picked)}
+                      className="text-left transition hover:text-[#FFE600] focus:outline-none focus-visible:text-[#FFE600]"
+                    >
+                      {picked.title}
+                    </button>
+                  ) : (
+                    picked.title
+                  )}
                 </h3>
                 {picked.originalTitle &&
                   picked.originalTitle.toLowerCase() !== picked.title.toLowerCase() && (
@@ -255,12 +303,66 @@ function GoldenTicketStub({
                   {picked.overview}
                 </p>
               )}
+
+              {compactOffers.length > 0 && (
+                <div className="flex flex-wrap items-center gap-2 pt-0.5">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {compactOffers.map((offer) => {
+                      const logoUrl = buildTmdbImageUrl(offer.logoPath, 'w45');
+                      return (
+                        <span
+                          key={`${offer.offerType}-${offer.tmdbProviderId}`}
+                          title={offer.name}
+                          className="inline-flex items-center gap-1 rounded border border-purple-400/40 bg-[#1B0938] px-1.5 py-0.5 text-[11px] font-semibold text-purple-100"
+                        >
+                          {logoUrl && (
+                            <img
+                              src={logoUrl}
+                              alt={offer.name}
+                              loading="lazy"
+                              decoding="async"
+                              className="h-4 w-4 rounded-sm object-cover"
+                            />
+                          )}
+                          <span className="max-w-[90px] truncate">{offer.name}</span>
+                        </span>
+                      );
+                    })}
+                  </div>
+                  {justWatchHref && (
+                    <a
+                      href={justWatchHref}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      onClick={() =>
+                        telemetry.trackEvent('title_action', {
+                          action: 'justwatch_click',
+                          surface: 'pick_card',
+                        })
+                      }
+                      className="text-[10px] font-semibold text-purple-300/75 underline decoration-purple-400/40 underline-offset-2 transition hover:text-[#FFE600]"
+                    >
+                      {t('titleViewer.justWatchAttribution')}
+                    </a>
+                  )}
+                </div>
+              )}
             </div>
           </div>
 
-          {(pickedHref || !isGuest) && (
+          {(pickedHref || onOpenDetails || !isGuest) && (
             <div className="ticket-perforation pt-4">
               <div className="flex flex-wrap items-end gap-3">
+                {onOpenDetails && (
+                  <button
+                    type="button"
+                    onClick={() => onOpenDetails(picked)}
+                    className="inline-flex min-w-[120px] flex-1 items-center justify-center gap-2 rounded border-2 border-[#00E5FF]/60 bg-[#14062B] px-4 py-2.5 text-xs font-extrabold text-[#00E5FF] transition hover:border-[#00E5FF] hover:bg-[#00E5FF]/15"
+                  >
+                    <Info className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>{t('pick.details')}</span>
+                  </button>
+                )}
                 {pickedHref && (
                   <a
                     href={pickedHref}
@@ -383,6 +485,7 @@ export function PickCard({
   onToggleSeen,
   onToggleProgress,
   onOpenReview,
+  onOpenDetails,
 }: PickCardProps) {
   const { t } = useI18n();
   const canPick = hasWatchlist && queryValid && candidateCount > 0;
@@ -391,6 +494,7 @@ export function PickCard({
     if (!spinning || !reelWinner) {
       return;
     }
+    void prefetchMediaDetails(reelWinner.id);
     const preloadUrl = buildTmdbImageUrl(reelWinner.posterPath, 'w342');
     if (!preloadUrl) {
       return;
@@ -438,6 +542,7 @@ export function PickCard({
           onToggleSeen={onToggleSeen}
           onToggleProgress={onToggleProgress}
           onOpenReview={onOpenReview}
+          onOpenDetails={onOpenDetails}
         />
       )}
 

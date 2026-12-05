@@ -4,6 +4,7 @@ import type {
   CatalogSyncReportResponse,
   FilterMetadata,
   FilterState,
+  MediaDetailsResponse,
   MediaReviewsResponse,
   PagedWatchlistItemsResponse,
   PublicWatchlistSearchResponse,
@@ -117,6 +118,7 @@ export interface ApiClient {
   unmarkSeen(mediaId: string): Promise<UserResponse>;
   startProgress(mediaId: string): Promise<void>;
   clearProgress(mediaId: string): Promise<void>;
+  getMediaDetails(mediaId: string, region?: string, signal?: AbortSignal): Promise<MediaDetailsResponse>;
   getMediaReviews(mediaId: string, signal?: AbortSignal): Promise<MediaReviewsResponse>;
   createReview(mediaId: string, payload: UpsertReviewRequest): Promise<ReviewResponse>;
   updateReview(reviewId: string, payload: UpsertReviewRequest): Promise<ReviewResponse>;
@@ -269,6 +271,11 @@ export const api: ApiClient = {
 
   clearProgress: (mediaId) =>
     request<void>(`/api/users/me/progress/${encodeURIComponent(mediaId)}`, { method: 'DELETE' }),
+
+  getMediaDetails: (mediaId, region, signal) => {
+    const query = region ? `?region=${encodeURIComponent(region)}` : '';
+    return request<MediaDetailsResponse>(`/api/media/${encodeURIComponent(mediaId)}/details${query}`, { signal });
+  },
 
   getMediaReviews: (mediaId, signal) =>
     request<MediaReviewsResponse>(`/api/users/me/media/${encodeURIComponent(mediaId)}/reviews`, { signal }),

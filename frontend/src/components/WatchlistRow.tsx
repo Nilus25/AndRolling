@@ -14,6 +14,7 @@ interface WatchlistRowProps {
   onToggleSeen: (imdbId: string, currentlySeen: boolean) => Promise<void>;
   onToggleProgress?: (mediaId: string, currentlyInProgress: boolean) => Promise<void>;
   onOpenReview?: (item: MediaItemResponse) => void;
+  onOpenDetails?: (item: MediaItemResponse) => void;
 }
 
 export const WatchlistRow = memo(function WatchlistRow({
@@ -24,14 +25,19 @@ export const WatchlistRow = memo(function WatchlistRow({
   onToggleSeen,
   onToggleProgress,
   onOpenReview,
+  onOpenDetails,
 }: WatchlistRowProps) {
   const { t } = useI18n();
   const isEpisodic = isEpisodicMediaType(item.mediaType);
   const safeHref = sanitizeExternalUrl(item.imdbUrl);
 
   const handleRowClick = (event: MouseEvent<HTMLDivElement>) => {
-    if (!safeHref) return;
     if ((event.target as HTMLElement | null)?.closest('a, button')) return;
+    if (onOpenDetails) {
+      onOpenDetails(item);
+      return;
+    }
+    if (!safeHref) return;
     telemetry.trackEvent('title_action', { action: 'imdb_click', surface: 'cinematheque' });
     window.open(safeHref, '_blank', 'noopener,noreferrer');
   };
@@ -47,7 +53,15 @@ export const WatchlistRow = memo(function WatchlistRow({
 
       <div className="flex min-w-0 flex-1 flex-col gap-1.5 px-3 py-2.5">
         <div className="min-w-0">
-          {safeHref ? (
+          {onOpenDetails ? (
+            <button
+              type="button"
+              onClick={() => onOpenDetails(item)}
+              className="inline-flex max-w-full items-center gap-1.5 text-left text-sm font-bold text-white transition group-hover:text-[#FFE600] hover:text-[#FFE600] focus:outline-none focus-visible:text-[#FFE600]"
+            >
+              <span className="truncate">{item.title}</span>
+            </button>
+          ) : safeHref ? (
             <a
               href={safeHref}
               target="_blank"

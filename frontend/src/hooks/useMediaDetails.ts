@@ -1,0 +1,106 @@
+import { useEffect, useState } from 'react';
+import { api } from '../api/client';
+import type { MediaDetailsResponse } from '../types/api';
+
+const detailsCache = new Map<string, MediaDetailsResponse>();
+const inflightRequests = new Map<string, Promise<MediaDetailsResponse | null>>();
+
+function cacheKey(mediaId: string, region?: string): string {
+  return `${mediaId}:${region ?? ''}`;
+}
+
+export function getCachedMediaDetails(
+  mediaId: string,
+  region?: string,
+): MediaDetailsResponse | null {
+  return detailsCache.get(cacheKey(mediaId, region)) ?? null;
+}
+
+export function clearMediaDetailsCache(): void {
+  detailsCache.clear();
+  inflightRequests.clear();
+}
+
+export async function prefetchMediaDetails(
+  mediaId: string,
+  region?: string,
+): Promise<MediaDetailsResponse | null> {
+  const key = cacheKey(mediaId, region);
+  const cached = detailsCache.get(key);
+  if (cached) {
+    return cached;
+  }
+  const existing = inflightRequests.get(key);
+  if (existing) {
+    return existing;
+  }
+  const promise = api
+    .getMediaDetails(mediaId, region)
+    .then((data) => {
+      detailsCache.set(key, data);
+      return data;
+    })
+    .catch(() => null)
+    .finally(() => {
+      inflightRequests.delete(key);
+    });
+  inflightRequests.set(key, promise);
+  return promise;
+}
+
+export function useMediaDetails(mediaId: string | null, region?: string) {
+  const key = mediaId ? cacheKey(mediaId, region) : '';
+  const cached = mediaId ? detailsCache.get(key) ?? null : null;
+  const [state, setState] = useState<{
+    key: string;
+    data: MediaDetailsResponse | null;
+    error: boolean;
+  }>(() => ({
+    key,
+    data: cached,
+    error: false,
+  }));
+
+  useEffect(() => {
+    if (!mediaId) {
+      return;
+    }
+    const existing = detailsCache.get(key);
+    if (existing) {
+      setState({ key, data: existing, error: false });
+      return;
+    }
+
+    const controller = new AbortController();
+    let cancelled = false;
+
+    setState({ key, data: null, error: false });
+
+    api
+      .getMediaDetails(mediaId, region, controller.signal)
+      .then((data) => {
+        if (cancelled) {
+          return;
+        }
+        detailsCache.set(key, data);
+        setState({ key, data, error: false });
+      })
+      .catch(() => {
+        if (cancelled || controller.signal.aborted) {
+          return;
+        }
+        setState({ key, data: null, error: true });
+      });
+
+    return () => {
+      cancelled = true;
+      controller.abort();
+    };
+  }, [key, mediaId, region]);
+
+  const resolvedData = cached ?? (state.key === key ? state.data : null);
+  const loading = Boolean(mediaId) && !resolvedData && !(state.key === key && state.error);
+  const error = state.key === key && state.error;
+
+  return { details: resolvedData, loading, error };
+}

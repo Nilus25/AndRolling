@@ -317,6 +317,21 @@ public final class JooqUserRepository implements UserRepository, LegacyMigration
     }
 
     @Override
+    public Optional<ProgressStatus> findMediaProgress(UserId userId, MediaId mediaId) {
+        String status = dsl.select(USER_SEEN_MEDIA.STATUS)
+                .from(USER_SEEN_MEDIA)
+                .where(USER_SEEN_MEDIA.USER_ID.eq(userId.value())
+                        .and(USER_SEEN_MEDIA.MEDIA_ID.eq(mediaId.value())))
+                .fetchOne(USER_SEEN_MEDIA.STATUS);
+        if (status == null) {
+            return Optional.empty();
+        }
+        return Optional.of(ProgressStatus.IN_PROGRESS.name().equals(status)
+                ? ProgressStatus.IN_PROGRESS
+                : ProgressStatus.SEEN);
+    }
+
+    @Override
     public void updateLastGenerated(UserId userId, MediaId mediaId, Instant generatedAt) {
         dsl.update(USERS)
                 .set(USERS.LAST_GENERATED_MEDIA_ID, mediaId.value())
