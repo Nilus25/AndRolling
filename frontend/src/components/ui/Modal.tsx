@@ -7,6 +7,7 @@ interface ModalProps {
   panelClassName?: string;
   backdropOverlay?: ReactNode;
   sideControls?: ReactNode;
+  onPanelElement?: (element: HTMLDivElement | null) => void;
   children: ReactNode;
 }
 
@@ -20,6 +21,7 @@ export function Modal({
   panelClassName = 'neo-panel-purple max-w-md',
   backdropOverlay,
   sideControls,
+  onPanelElement,
   children,
 }: ModalProps) {
   const panelRef = useRef<HTMLDivElement | null>(null);
@@ -92,7 +94,10 @@ export function Modal({
         {sideControls}
         {backdropOverlay}
         <div
-          ref={panelRef}
+          ref={(node) => {
+            panelRef.current = node;
+            onPanelElement?.(node);
+          }}
           tabIndex={-1}
           className={`relative z-10 flex max-h-[85vh] w-full flex-col overflow-hidden p-5 outline-none ${panelClassName}`}
         >

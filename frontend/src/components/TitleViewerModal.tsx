@@ -116,6 +116,49 @@ export function TitleViewerModal({
   const [backdropFailed, setBackdropFailed] = useState(false);
   const [posterFailed, setPosterFailed] = useState(false);
   const [projectorEnabled, setProjectorEnabled] = useState(readInitialProjectorEnabled);
+  const [panelElement, setPanelElement] = useState<HTMLDivElement | null>(null);
+  const [coneGeometry, setConeGeometry] = useState<{
+    vw: number;
+    vh: number;
+    left: number;
+    right: number;
+    bottom: number;
+  }>(() => ({
+    vw: typeof window !== 'undefined' ? window.innerWidth : 1200,
+    vh: typeof window !== 'undefined' ? window.innerHeight : 800,
+    left: typeof window !== 'undefined' ? window.innerWidth * 0.2 : 240,
+    right: typeof window !== 'undefined' ? window.innerWidth * 0.8 : 960,
+    bottom: typeof window !== 'undefined' ? window.innerHeight * 0.72 : 576,
+  }));
+
+  useEffect(() => {
+    if (!projectorEnabled || !panelElement) {
+      return;
+    }
+    const updateGeometry = () => {
+      const vw = window.innerWidth || 1200;
+      const vh = window.innerHeight || 800;
+      const rect = panelElement.getBoundingClientRect();
+      if (rect.width > 0 && rect.height > 0) {
+        setConeGeometry({
+          vw,
+          vh,
+          left: rect.left,
+          right: rect.right,
+          bottom: rect.bottom,
+        });
+      }
+    };
+    updateGeometry();
+    const observer =
+      typeof ResizeObserver !== 'undefined' ? new ResizeObserver(updateGeometry) : null;
+    observer?.observe(panelElement);
+    window.addEventListener('resize', updateGeometry);
+    return () => {
+      observer?.disconnect();
+      window.removeEventListener('resize', updateGeometry);
+    };
+  }, [projectorEnabled, panelElement, item.id, details]);
 
   const toggleProjector = () => {
     setProjectorEnabled((prev) => {
@@ -223,10 +266,18 @@ export function TitleViewerModal({
     </>
   ) : undefined;
 
+  const { vw, vh, left, right, bottom } = coneGeometry;
+  const centerX = (left + right) / 2;
+  const coneTopY = Math.min(bottom, vh - 24);
+  const apexHalfWidth = Math.max(18, (right - left) * 0.032);
+  const outerHaloPad = Math.max(24, (right - left) * 0.045);
+  const coneClipPolygon = `polygon(${left}px ${coneTopY}px, ${right}px ${coneTopY}px, ${centerX + apexHalfWidth}px ${vh}px, ${centerX - apexHalfWidth}px ${vh}px)`;
+
   return (
     <Modal
       titleId={titleId}
       onClose={onClose}
+      onPanelElement={setPanelElement}
       panelClassName={
         projectorEnabled
           ? 'neo-panel-projector max-w-3xl !max-h-[72vh] !p-0'
@@ -239,54 +290,63 @@ export function TitleViewerModal({
             className={`projector-cone ${loading ? 'projector-cone-charging' : ''}`}
           >
             <svg
-              viewBox="0 0 1000 300"
+              viewBox={`0 0 ${vw} ${vh}`}
               preserveAspectRatio="none"
-              className="h-full w-full overflow-visible"
+              className="h-full w-full"
             >
               <defs>
                 <linearGradient id="projector-outer-cone-h" x1="0%" y1="0%" x2="100%" y2="0%">
                   <stop offset="0%" stopColor="#39FF14" stopOpacity="0" />
-                  <stop offset="16%" stopColor="#39FF14" stopOpacity="0.12" />
-                  <stop offset="50%" stopColor="#39FF14" stopOpacity="0.28" />
-                  <stop offset="84%" stopColor="#39FF14" stopOpacity="0.12" />
+                  <stop offset="20%" stopColor="#39FF14" stopOpacity="0.1" />
+                  <stop offset="50%" stopColor="#39FF14" stopOpacity="0.2" />
+                  <stop offset="80%" stopColor="#39FF14" stopOpacity="0.1" />
                   <stop offset="100%" stopColor="#39FF14" stopOpacity="0" />
                 </linearGradient>
                 <linearGradient id="projector-core-beam-h" x1="0%" y1="0%" x2="100%" y2="0%">
                   <stop offset="0%" stopColor="#39FF14" stopOpacity="0" />
-                  <stop offset="25%" stopColor="#39FF14" stopOpacity="0.18" />
-                  <stop offset="50%" stopColor="#EEFFE8" stopOpacity="0.38" />
-                  <stop offset="75%" stopColor="#39FF14" stopOpacity="0.18" />
+                  <stop offset="12%" stopColor="#39FF14" stopOpacity="0.16" />
+                  <stop offset="50%" stopColor="#39FF14" stopOpacity="0.34" />
+                  <stop offset="88%" stopColor="#39FF14" stopOpacity="0.16" />
                   <stop offset="100%" stopColor="#39FF14" stopOpacity="0" />
                 </linearGradient>
                 <linearGradient id="projector-beam-fade-v" x1="0%" y1="0%" x2="0%" y2="100%">
-                  <stop offset="0%" stopColor="white" stopOpacity="0.95" />
-                  <stop offset="65%" stopColor="white" stopOpacity="0.72" />
-                  <stop offset="100%" stopColor="white" stopOpacity="0" />
+                  <stop offset="0%" stopColor="white" stopOpacity="0.88" />
+                  <stop offset="55%" stopColor="white" stopOpacity="0.95" />
+                  <stop offset="100%" stopColor="white" stopOpacity="1" />
                 </linearGradient>
                 <mask id="projector-beam-mask">
-                  <rect width="1000" height="300" fill="url(#projector-beam-fade-v)" />
+                  <rect
+                    x="0"
+                    y={coneTopY}
+                    width={vw}
+                    height={Math.max(1, vh - coneTopY)}
+                    fill="url(#projector-beam-fade-v)"
+                  />
                 </mask>
                 <filter id="projector-cone-blur-soft" x="-15%" y="-5%" width="130%" height="115%">
-                  <feGaussianBlur stdDeviation="20 4" />
+                  <feGaussianBlur stdDeviation="22 5" />
                 </filter>
                 <filter id="projector-cone-blur-core" x="-15%" y="-5%" width="130%" height="115%">
-                  <feGaussianBlur stdDeviation="10 2" />
+                  <feGaussianBlur stdDeviation="8 2" />
                 </filter>
               </defs>
               <g mask="url(#projector-beam-mask)">
                 <polygon
-                  points="0,0 1000,0 565,300 435,300"
+                  points={`${left - outerHaloPad},${coneTopY} ${right + outerHaloPad},${coneTopY} ${centerX + apexHalfWidth * 2.1},${vh} ${centerX - apexHalfWidth * 2.1},${vh}`}
                   fill="url(#projector-outer-cone-h)"
                   filter="url(#projector-cone-blur-soft)"
                 />
                 <polygon
-                  points="130,0 870,0 520,300 480,300"
+                  points={`${left},${coneTopY} ${right},${coneTopY} ${centerX + apexHalfWidth},${vh} ${centerX - apexHalfWidth},${vh}`}
                   fill="url(#projector-core-beam-h)"
                   filter="url(#projector-cone-blur-core)"
                 />
               </g>
             </svg>
-            <div className="projector-grain-layer" />
+            <div
+              className="projector-grain-layer"
+              style={{ clipPath: coneClipPolygon }}
+            />
           </div>
         ) : undefined
       }
