@@ -202,6 +202,7 @@ public final class JooqCatalogEnrichmentReadAdapter implements CatalogEnrichment
                         TAGS.LABEL,
                         TAGS.SOURCE,
                         TAGS.TMDB_KEYWORD_ID,
+                        TAGS.CURATED,
                         TITLE_TAGS.VOTE_SCORE
                 )
                 .from(TITLE_TAGS)
