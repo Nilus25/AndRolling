@@ -5,6 +5,7 @@ import { telemetry } from '../telemetry';
 import type { ApiClient } from '../api/client';
 import type { MediaItemResponse, MediaReviewsResponse, ReviewResponse } from '../types/api';
 import { TitleMetaPreview, TitleOriginalSubtitle } from './TitleMetaPreview';
+import { ConfirmDialog } from './ui/ConfirmDialog';
 
 const MAX_REVIEW_CHARS = 1000;
 const STAR_PATH =
@@ -106,6 +107,7 @@ export function ReviewModal({ item, apiClient, onClose, onUpdated }: ReviewModal
   const [ratingInput, setRatingInput] = useState('');
   const [reviewTextInput, setReviewTextInput] = useState('');
   const [watchedAtInput, setWatchedAtInput] = useState('');
+  const [deleteReviewId, setDeleteReviewId] = useState<string | null>(null);
 
   useEffect(() => {
     if (!item) return;
@@ -230,6 +232,7 @@ export function ReviewModal({ item, apiClient, onClose, onUpdated }: ReviewModal
         resetForm();
       }
       await syncAfterMutation();
+      setDeleteReviewId(null);
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'Failed to delete review');
     } finally {
@@ -428,7 +431,7 @@ export function ReviewModal({ item, apiClient, onClose, onUpdated }: ReviewModal
                         <button
                           type="button"
                           disabled={saving}
-                          onClick={() => handleDeleteReview(rev.id)}
+                          onClick={() => setDeleteReviewId(rev.id)}
                           aria-label={`${t('review.delete')} ${rev.watchedAt}`}
                           className="inline-flex items-center gap-1 rounded-full border border-[#FF2E54]/40 px-2 py-0.5 text-[10px] font-bold text-[#FF8CA0] transition hover:border-[#FF2E54] hover:bg-[#FF2E54]/15"
                         >
@@ -449,6 +452,19 @@ export function ReviewModal({ item, apiClient, onClose, onUpdated }: ReviewModal
           </div>
         </div>
       </div>
+
+      {deleteReviewId && (
+        <ConfirmDialog
+          title={t('review.confirmDeleteTitle')}
+          description={t('review.confirmDeleteDesc')}
+          confirmLabel={t('review.delete')}
+          busy={saving}
+          onConfirm={() => handleDeleteReview(deleteReviewId)}
+          onCancel={() => {
+            if (!saving) setDeleteReviewId(null);
+          }}
+        />
+      )}
     </div>
   );
 }

@@ -182,4 +182,53 @@ describe('F-11 Personal Reviews & App Ratings UI', () => {
     expect(screen.getByText('Older watch')).toBeInTheDocument();
     expect(screen.getAllByRole('button', { name: 'Edit' })).toHaveLength(1);
   });
+
+  it('requires confirmation before deleting a review', async () => {
+    const deleteReview = vi.fn().mockResolvedValue(undefined);
+    const apiClient = {
+      getMediaReviews: vi.fn().mockResolvedValue({
+        mediaId: 'tt0111161',
+        summary: { userRating: 9.0, reviewCount: 1, lastWatchedAt: '2026-04-02' },
+        reviews: [
+          {
+            id: 'rev-1',
+            mediaId: 'tt0111161',
+            rating: 9.0,
+            reviewText: 'Great film',
+            watchedAt: '2026-04-02',
+            createdAt: '2026-04-02T10:00:00Z',
+            updatedAt: '2026-04-02T10:00:00Z',
+          },
+        ],
+      }),
+      deleteReview,
+    } as unknown as ApiClient;
+
+    render(
+      <ReviewModal
+        item={makeItem({ userRating: 9.0 })}
+        apiClient={apiClient}
+        onClose={vi.fn()}
+        onUpdated={vi.fn()}
+      />,
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText('Great film')).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Delete 2026-04-02' }));
+    expect(deleteReview).not.toHaveBeenCalled();
+    expect(screen.getByText('Delete review?')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(screen.queryByText('Delete review?')).not.toBeInTheDocument();
+    expect(deleteReview).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Delete 2026-04-02' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
+    await waitFor(() => {
+      expect(deleteReview).toHaveBeenCalledWith('rev-1');
+    });
+  });
 });

@@ -368,6 +368,7 @@ describe('LibraryModal', () => {
     const apiMock = makeApiMock() as ApiClient;
     const onRenameWatchlist = vi.fn().mockResolvedValue(true);
     const onChangeVisibility = vi.fn().mockResolvedValue(true);
+    const onCloneWatchlist = vi.fn().mockResolvedValue(true);
     const onSetWatchlistTags = vi.fn().mockResolvedValue(true);
     const onDeleteWatchlist = vi.fn().mockResolvedValue(true);
 
@@ -406,7 +407,7 @@ describe('LibraryModal', () => {
           onPinWatchlist={vi.fn().mockResolvedValue(true)}
           onChangeVisibility={onChangeVisibility}
           onRenameWatchlist={onRenameWatchlist}
-          onCloneWatchlist={vi.fn().mockResolvedValue(true)}
+          onCloneWatchlist={onCloneWatchlist}
           onDeleteWatchlist={onDeleteWatchlist}
           onSetWatchlistTags={onSetWatchlistTags}
           onSubscribeByCode={vi.fn().mockResolvedValue(true)}
@@ -449,10 +450,55 @@ describe('LibraryModal', () => {
       );
     });
 
+    fireEvent.click(screen.getByRole('button', { name: 'Clone' }));
+    await waitFor(() => {
+      expect(onCloneWatchlist).toHaveBeenCalledWith('w-1');
+      expect(screen.getByRole('button', { name: 'Cloned' })).toBeInTheDocument();
+    });
+
     fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
+    expect(onDeleteWatchlist).not.toHaveBeenCalled();
+    expect(screen.getByText('Delete watchlist?')).toBeInTheDocument();
+
+    const deleteButtons = screen.getAllByRole('button', { name: 'Delete' });
+    fireEvent.click(deleteButtons[deleteButtons.length - 1]);
     await waitFor(() => {
       expect(onDeleteWatchlist).toHaveBeenCalledWith('w-1', 'Weekend Watch');
       expect(screen.queryByRole('button', { name: 'Back' })).not.toBeInTheDocument();
     });
+  });
+
+  it('hides official lists in Public search for signed-in users since they are in My library', async () => {
+    const apiMock = makeApiMock() as ApiClient;
+    render(
+      <I18nProvider>
+        <LibraryModal
+          isGuest={false}
+          library={{ mine: [], subscribed: [], official: [], virtualLists: [] }}
+          watchlists={[]}
+          publicWatchlists={[]}
+          virtualLists={[]}
+          selectedWatchlistId={null}
+          onClose={vi.fn()}
+          onSelectWatchlist={vi.fn()}
+          onSelectPublicHit={vi.fn()}
+          onPinWatchlist={vi.fn().mockResolvedValue(true)}
+          onRenameWatchlist={vi.fn().mockResolvedValue(true)}
+          onCloneWatchlist={vi.fn().mockResolvedValue(true)}
+          onDeleteWatchlist={vi.fn().mockResolvedValue(true)}
+          onSetWatchlistTags={vi.fn().mockResolvedValue(true)}
+          onSubscribeByCode={vi.fn().mockResolvedValue(true)}
+          onSubscribePublic={vi.fn().mockResolvedValue(true)}
+          onUnsubscribe={vi.fn().mockResolvedValue(true)}
+          apiClient={apiMock}
+        />
+      </I18nProvider>,
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Public search' }));
+    await waitFor(() => {
+      expect(screen.getByText('90s Sci-Fi Gems')).toBeInTheDocument();
+    });
+    expect(screen.queryByText('All-Timer Movies')).not.toBeInTheDocument();
   });
 });

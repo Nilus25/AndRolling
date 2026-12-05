@@ -26,6 +26,8 @@ interface MobileWatchlistSettingsProps {
   canEdit: boolean;
   canPin: boolean;
   copied: boolean;
+  cloning?: boolean;
+  cloned?: boolean;
   onBack: () => void;
   onPinWatchlist: (id: string, currentlyPinned: boolean) => Promise<boolean>;
   onUpdateWatchlistCsv?: (id: string) => void;
@@ -50,6 +52,8 @@ export function MobileWatchlistSettings({
   canEdit,
   canPin,
   copied,
+  cloning = false,
+  cloned = false,
   onBack,
   onPinWatchlist,
   onUpdateWatchlistCsv,
@@ -104,11 +108,8 @@ export function MobileWatchlistSettings({
     }
   };
 
-  const handleDelete = async () => {
-    const deleted = await onDeleteWatchlist(list.id, list.name);
-    if (deleted) {
-      onBack();
-    }
+  const handleDelete = () => {
+    void onDeleteWatchlist(list.id, list.name);
   };
 
   return (
@@ -256,11 +257,20 @@ export function MobileWatchlistSettings({
             )}
             <button
               type="button"
+              disabled={cloning}
               onClick={() => void onCloneWatchlist(list.id)}
-              className="flex w-full items-center gap-2.5 rounded border border-pink-500/35 bg-[#14062B]/60 px-3 py-2.5 text-sm font-semibold text-pink-200 transition hover:border-[#FF5CA8] hover:text-white"
+              className={`flex w-full items-center gap-2.5 rounded border px-3 py-2.5 text-sm font-semibold transition disabled:opacity-50 ${
+                cloned
+                  ? 'border-[#39FF14] bg-[#39FF14]/15 text-[#39FF14]'
+                  : 'border-pink-500/35 bg-[#14062B]/60 text-pink-200 hover:border-[#FF5CA8] hover:text-white'
+              }`}
             >
-              <Copy className="h-4 w-4 shrink-0" aria-hidden="true" />
-              <span>{t('library.cloneAction')}</span>
+              {cloned ? (
+                <Check className="h-4 w-4 shrink-0" aria-hidden="true" />
+              ) : (
+                <Copy className="h-4 w-4 shrink-0" aria-hidden="true" />
+              )}
+              <span>{cloned ? t('library.clonedAction') : t('library.cloneAction')}</span>
             </button>
             {canEdit && onUpdateWatchlistCsv && (
               <button
@@ -275,7 +285,7 @@ export function MobileWatchlistSettings({
             {canEdit && (
               <button
                 type="button"
-                onClick={() => void handleDelete()}
+                onClick={handleDelete}
                 className="flex w-full items-center gap-2.5 rounded border border-[#FF2E54]/50 bg-[#FF2E54]/10 px-3 py-2.5 text-sm font-semibold text-[#FF2E54] transition hover:bg-[#FF2E54] hover:text-white"
               >
                 <Trash2 className="h-4 w-4 shrink-0" aria-hidden="true" />
