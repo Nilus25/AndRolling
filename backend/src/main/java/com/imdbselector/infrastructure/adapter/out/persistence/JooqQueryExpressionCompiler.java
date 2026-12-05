@@ -188,14 +188,15 @@ final class JooqQueryExpressionCompiler {
             case RT_SCORE -> compareNumber(MEDIA_ITEMS.RT_CRITIC_SCORE, numeric.operator(), numeric.target());
             case MC_SCORE -> compareNumber(MEDIA_ITEMS.METACRITIC_SCORE, numeric.operator(), numeric.target());
             case APP_RATING -> {
-                Field<BigDecimal> appRating = DSL.round(
-                        MEDIA_ITEMS.APP_RATING_SUM.cast(BigDecimal.class)
-                                .div(MEDIA_ITEMS.APP_RATING_COUNT.cast(BigDecimal.class)),
-                        2
-                );
-                yield MEDIA_ITEMS.APP_RATING_COUNT.gt(0)
-                        .and(MEDIA_ITEMS.APP_RATING_SUM.isNotNull())
-                        .and(compareDecimal(appRating, numeric.operator(), targetDecimal));
+                Field<BigDecimal> appRating = DSL.when(
+                        MEDIA_ITEMS.APP_RATING_COUNT.gt(0).and(MEDIA_ITEMS.APP_RATING_SUM.isNotNull()),
+                        DSL.round(
+                                MEDIA_ITEMS.APP_RATING_SUM.cast(BigDecimal.class)
+                                        .div(DSL.nullif(MEDIA_ITEMS.APP_RATING_COUNT, 0).cast(BigDecimal.class)),
+                                2
+                        )
+                ).otherwise((BigDecimal) null);
+                yield compareDecimal(appRating, numeric.operator(), targetDecimal);
             }
             case POPULARITY -> compareDecimal(MEDIA_ITEMS.TMDB_POPULARITY, numeric.operator(), targetDecimal);
             case YEAR -> compareNumber(MEDIA_ITEMS.RELEASE_YEAR, numeric.operator(), numeric.target());
