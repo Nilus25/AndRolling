@@ -15,6 +15,7 @@ import {
   Plus,
   RefreshCw,
   Search,
+  Settings,
   Tag,
   Trash2,
   Upload,
@@ -36,6 +37,7 @@ import type {
 import { CLIPBOARD_RESET_MS } from '../utils/constants';
 import { buildTagTree, countNodeLists, type TagTreeNode } from '../utils/watchlistTagTree';
 import { Modal } from './ui/Modal';
+import { MobileWatchlistSettings } from './MobileWatchlistSettings';
 import { WatchlistTagEditor } from './WatchlistTagEditor';
 
 interface LibraryModalProps {
@@ -108,6 +110,11 @@ export function LibraryModal({
   const [renamingId, setRenamingId] = useState<string | null>(null);
   const [renameDraft, setRenameDraft] = useState('');
   const [taggingId, setTaggingId] = useState<string | null>(null);
+  const [mobileSettingsTarget, setMobileSettingsTarget] = useState<{
+    id: string;
+    canEdit: boolean;
+    canPin: boolean;
+  } | null>(null);
   const [shareCodeInput, setShareCodeInput] = useState('');
   const [subscribingCode, setSubscribingCode] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
@@ -213,6 +220,15 @@ export function LibraryModal({
     () => new Set(watchlists.filter((w) => !w.owned).map((w) => w.id)),
     [watchlists],
   );
+
+  const mobileSettingsList = useMemo(() => {
+    if (!mobileSettingsTarget) return null;
+    return (
+      [...mineLists, ...subscribedLists, ...officialLists].find(
+        (item) => item.id === mobileSettingsTarget.id,
+      ) ?? null
+    );
+  }, [mineLists, mobileSettingsTarget, officialLists, subscribedLists]);
 
   const virtualLabel = (kind: VirtualWatchlistKind) => {
     if (kind === 'SEEN') return t('watchlist.virtualSeen');
@@ -368,21 +384,49 @@ export function LibraryModal({
             )}
           </div>
 
+          <div className="flex shrink-0 items-center gap-1.5 sm:hidden">
+            {canPin && (
+              <button
+                type="button"
+                onClick={() => void onPinWatchlist(list.id, isPinned)}
+                title={isPinned ? t('library.unpinAction') : t('library.pinAction')}
+                aria-label={isPinned ? t('library.unpinAction') : t('library.pinAction')}
+                aria-pressed={isPinned}
+                className={`inline-flex items-center justify-center rounded border p-2 transition ${
+                  isPinned
+                    ? 'border-[#FF2A85] bg-[#FF1E8A]/25 text-[#FF5CA8]'
+                    : 'border-pink-500/35 text-pink-200/85 hover:border-[#FF5CA8] hover:text-white'
+                }`}
+              >
+                <Pin className="h-4 w-4" aria-hidden="true" />
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => setMobileSettingsTarget({ id: list.id, canEdit, canPin })}
+              title={t('library.settingsAction')}
+              aria-label={`${t('library.settingsAction')}: ${translateWatchlistName(list.name, list.official)}`}
+              className="inline-flex items-center justify-center rounded border border-pink-500/40 bg-[#14062B]/80 p-2 text-pink-200 transition hover:border-[#FF5CA8] hover:text-white"
+            >
+              <Settings className="h-4 w-4" aria-hidden="true" />
+            </button>
+          </div>
+
           {canEdit && (
             <button
               type="button"
               onClick={() => void onDeleteWatchlist(list.id, list.name)}
               title={t('library.deleteAction')}
               aria-label={t('library.deleteAction')}
-              className="ml-auto inline-flex shrink-0 items-center gap-1.5 rounded border border-[#FF2E54]/45 px-2.5 py-1.5 text-xs font-semibold text-[#FF2E54] transition hover:bg-[#FF2E54] hover:text-white"
+              className="ml-auto hidden shrink-0 items-center gap-1.5 rounded border border-[#FF2E54]/45 px-2.5 py-1.5 text-xs font-semibold text-[#FF2E54] transition hover:bg-[#FF2E54] hover:text-white sm:inline-flex"
             >
               <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-              <span className="hidden sm:inline">{t('library.deleteAction')}</span>
+              <span>{t('library.deleteAction')}</span>
             </button>
           )}
         </div>
 
-        <div className="mt-2.5 flex flex-wrap items-center gap-1.5 text-xs">
+        <div className="mt-2.5 hidden flex-wrap items-center gap-1.5 text-xs sm:flex">
           {canPin && (
             <button
               type="button"
@@ -449,7 +493,7 @@ export function LibraryModal({
         </div>
 
         {canEdit && onChangeVisibility && !isTagging && (
-          <div className="mt-2 flex flex-wrap items-center gap-1.5 text-xs">
+          <div className="mt-2 hidden flex-wrap items-center gap-1.5 text-xs sm:flex">
               <div className="flex items-center gap-1.5">
                 {(['PRIVATE', 'SHARED', 'PUBLIC'] as const).map((vis) => {
                   const active = list.visibility === vis;
@@ -505,7 +549,7 @@ export function LibraryModal({
         )}
 
         {isTagging && (
-          <div className="mt-2">
+          <div className="mt-2 hidden sm:block">
             <WatchlistTagEditor
               key={list.id}
               initialTags={list.tags ?? []}
@@ -708,7 +752,7 @@ export function LibraryModal({
         </button>
       </div>
 
-      {!isGuest && (
+      {!isGuest && !mobileSettingsList && (
         <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-b border-[#FF1E8A]/25 pb-2 text-xs font-bold">
           <div className="flex gap-2">
             <button
@@ -753,7 +797,7 @@ export function LibraryModal({
         </div>
       )}
 
-      {!isGuest && activeTab === 'tree' && importOpen && onImportWatchlist && (
+      {!isGuest && !mobileSettingsList && activeTab === 'tree' && importOpen && onImportWatchlist && (
         <form
           onSubmit={handleImport}
           className="mt-3 grid gap-2 rounded border-2 border-[#FF1E8A]/60 bg-[#090118] p-3 sm:grid-cols-[1fr_1fr_auto]"
@@ -795,7 +839,25 @@ export function LibraryModal({
         className="hidden"
       />
 
-      <div className="mt-3 max-h-[68vh] flex-1 overflow-y-auto pr-1">
+      {mobileSettingsList && mobileSettingsTarget ? (
+        <MobileWatchlistSettings
+          list={mobileSettingsList}
+          canEdit={mobileSettingsTarget.canEdit}
+          canPin={mobileSettingsTarget.canPin}
+          copied={copiedId === mobileSettingsList.id}
+          onBack={() => setMobileSettingsTarget(null)}
+          onPinWatchlist={onPinWatchlist}
+          onUpdateWatchlistCsv={onUpdateWatchlistCsv ? triggerUpdateCsv : undefined}
+          onChangeVisibility={onChangeVisibility}
+          onRenameWatchlist={onRenameWatchlist}
+          onCloneWatchlist={onCloneWatchlist}
+          onDeleteWatchlist={onDeleteWatchlist}
+          onSetWatchlistTags={onSetWatchlistTags}
+          onCopyShareCode={copyShareCode}
+          apiClient={apiClient}
+        />
+      ) : (
+        <div className="mt-3 max-h-[68vh] flex-1 overflow-y-auto pr-1">
         {activeTab === 'tree' && !isGuest ? (
           <div
             ref={treeRef}
@@ -982,6 +1044,7 @@ export function LibraryModal({
           </div>
         )}
       </div>
+      )}
     </Modal>
   );
 }
