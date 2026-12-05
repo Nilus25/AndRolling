@@ -5,6 +5,7 @@ interface ModalProps {
   onClose: () => void;
   closeDisabled?: boolean;
   panelClassName?: string;
+  backdropOverlay?: ReactNode;
   children: ReactNode;
 }
 
@@ -16,6 +17,7 @@ export function Modal({
   onClose,
   closeDisabled = false,
   panelClassName = 'neo-panel-purple max-w-md',
+  backdropOverlay,
   children,
 }: ModalProps) {
   const panelRef = useRef<HTMLDivElement | null>(null);
@@ -77,10 +79,11 @@ export function Modal({
         }
       }}
     >
+      {backdropOverlay}
       <div
         ref={panelRef}
         tabIndex={-1}
-        className={`flex max-h-[85vh] w-full flex-col overflow-hidden p-5 outline-none ${panelClassName}`}
+        className={`relative z-10 flex max-h-[85vh] w-full flex-col overflow-hidden p-5 outline-none ${panelClassName}`}
       >
         {children}
       </div>

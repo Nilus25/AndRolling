@@ -26,6 +26,7 @@ import com.imdbselector.application.usecase.auth.LoginUserUseCase;
 import com.imdbselector.application.usecase.auth.LogoutUserUseCase;
 import com.imdbselector.application.usecase.auth.RegisterUserUseCase;
 import com.imdbselector.application.usecase.catalog.GetFilterMetadataUseCase;
+import com.imdbselector.application.usecase.catalog.GetMediaDetailsUseCase;
 import com.imdbselector.application.usecase.catalog.SyncMediaCatalogUseCase;
 import com.imdbselector.application.usecase.selection.SelectRandomMediaUseCase;
 import com.imdbselector.application.usecase.telemetry.GetTelemetrySummaryUseCase;
@@ -67,11 +68,13 @@ import com.imdbselector.application.usecase.watchlist.SubscribeWatchlistUseCase;
 import com.imdbselector.application.usecase.watchlist.UnsubscribeWatchlistUseCase;
 import com.imdbselector.application.usecase.watchlist.UpdateWatchlistUseCase;
 import com.imdbselector.domain.model.CinemaRoulette;
+import com.imdbselector.domain.valueobject.RegionCode;
 import com.imdbselector.domain.valueobject.ScoreSourcePreference;
 import com.imdbselector.infrastructure.adapter.in.http.AdminController;
 import com.imdbselector.infrastructure.adapter.in.http.AuthController;
 import com.imdbselector.infrastructure.adapter.in.http.AuthRequestContext;
 import com.imdbselector.infrastructure.adapter.in.http.HttpObservability;
+import com.imdbselector.infrastructure.adapter.in.http.MediaController;
 import com.imdbselector.infrastructure.adapter.in.http.RateLimitFilter;
 import com.imdbselector.infrastructure.adapter.in.http.ReviewController;
 import com.imdbselector.infrastructure.adapter.in.http.SecurityHeaders;
@@ -277,6 +280,11 @@ public final class AppAssembler implements AutoCloseable {
                 clock
         );
 
+        RegionCode defaultWatchRegion = catalogSettings.watchRegions().stream()
+                .findFirst()
+                .map(RegionCode::of)
+                .orElseGet(() -> RegionCode.of("ES"));
+
         return new UseCases(
                 new RegisterUserUseCase(userRepo, passwordHasher, tokenPort, txManager, clock),
                 new LoginUserUseCase(userRepo, passwordHasher, tokenPort),
@@ -354,6 +362,7 @@ public final class AppAssembler implements AutoCloseable {
                 new RecordWebVitalUseCase(telemetryRepo, clock),
                 new GetTelemetrySummaryUseCase(userRepo, telemetryRepo, clock),
                 new PruneTelemetryUseCase(telemetryRepo, clock),
+                new GetMediaDetailsUseCase(enrichmentReadAdapter, userRepo, reviewRepo, defaultWatchRegion),
                 catalogSettings.scoreSource()
         );
     }
@@ -512,6 +521,11 @@ public final class AppAssembler implements AutoCloseable {
                 authContext,
                 useCases.scoreSource()
         ).registerRoutes(app);
+        new MediaController(
+                useCases.getMediaDetails(),
+                authContext,
+                useCases.scoreSource()
+        ).registerRoutes(app);
         new TelemetryController(useCases.recordTelemetryEvent(), useCases.recordWebVital()).registerRoutes(app);
         new AdminController(
                 useCases.getAdminOverview(),
@@ -629,6 +643,7 @@ public final class AppAssembler implements AutoCloseable {
             RecordWebVitalUseCase recordWebVital,
             GetTelemetrySummaryUseCase getTelemetrySummary,
             PruneTelemetryUseCase pruneTelemetry,
+            GetMediaDetailsUseCase getMediaDetails,
             ScoreSourcePreference scoreSource
     ) {
     }

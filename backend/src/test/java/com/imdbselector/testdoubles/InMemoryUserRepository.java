@@ -4,6 +4,7 @@ import com.imdbselector.application.port.out.LegacyMigrationUserReader;
 import com.imdbselector.application.port.out.UserRepository;
 import com.imdbselector.domain.model.User;
 import com.imdbselector.domain.valueobject.MediaId;
+import com.imdbselector.domain.valueobject.ProgressStatus;
 import com.imdbselector.domain.valueobject.QueryFlavor;
 import com.imdbselector.domain.valueobject.UserId;
 import com.imdbselector.domain.valueobject.UserRole;
@@ -108,6 +109,21 @@ public final class InMemoryUserRepository implements UserRepository, LegacyMigra
         if (user != null) {
             user.clearProgress(mediaId);
         }
+    }
+
+    @Override
+    public Optional<ProgressStatus> findMediaProgress(UserId userId, MediaId mediaId) {
+        User user = store.get(userId);
+        if (user == null) {
+            return Optional.empty();
+        }
+        if (user.hasSeen(mediaId)) {
+            return Optional.of(ProgressStatus.SEEN);
+        }
+        if (user.isInProgress(mediaId)) {
+            return Optional.of(ProgressStatus.IN_PROGRESS);
+        }
+        return Optional.empty();
     }
 
     @Override

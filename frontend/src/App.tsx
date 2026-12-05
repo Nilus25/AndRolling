@@ -39,6 +39,9 @@ const UpdateDiffModal = lazy(() =>
 const ReviewModal = lazy(() =>
   import('./components/ReviewModal').then((m) => ({ default: m.ReviewModal })),
 );
+const TitleViewerModal = lazy(() =>
+  import('./components/TitleViewerModal').then((m) => ({ default: m.TitleViewerModal })),
+);
 const LibraryModal = lazy(() =>
   import('./components/LibraryModal').then((m) => ({ default: m.LibraryModal })),
 );
@@ -55,6 +58,8 @@ export function App() {
   const [accountModalOpen, setAccountModalOpen] = useState(false);
   const [libraryModalOpen, setLibraryModalOpen] = useState(false);
   const [reviewModalItem, setReviewModalItem] = useState<MediaItemResponse | null>(null);
+  const [detailsModalItem, setDetailsModalItem] = useState<MediaItemResponse | null>(null);
+  const [detailsModalSource, setDetailsModalSource] = useState<'pick_card' | 'cinematheque' | null>(null);
   const [mobileTab, setMobileTab] = useState<MobileTab>('roulette');
   const [guestMode, setGuestMode] = useState(
     () => !window.location.pathname.startsWith('/admin') && new URLSearchParams(window.location.search).get('guest') === '1',
@@ -524,6 +529,27 @@ export function App() {
   const pickedIsSeen = roulette.picked ? seenSet.has(roulette.picked.id) : false;
   const pickedIsInProgress = roulette.picked ? inProgressSet.has(roulette.picked.id) : false;
 
+  const handleOpenDetails = useCallback((item: MediaItemResponse, surface: 'pick_card' | 'cinematheque') => {
+    telemetry.trackEvent('title_action', { action: 'open_details', surface });
+    setDetailsModalSource(surface);
+    setDetailsModalItem(item);
+  }, []);
+
+  const detailsWatchlistIndex =
+    detailsModalItem && detailsModalSource === 'cinematheque'
+      ? itemsState.items.findIndex((row) => row.item.id === detailsModalItem.id)
+      : -1;
+  const detailsHasPrev = detailsWatchlistIndex > 0;
+  const detailsHasNext =
+    detailsWatchlistIndex >= 0 && detailsWatchlistIndex < itemsState.items.length - 1;
+  const detailsPrefetchIds =
+    detailsWatchlistIndex >= 0
+      ? itemsState.items
+          .slice(Math.max(0, detailsWatchlistIndex - 3), detailsWatchlistIndex + 4)
+          .filter((row) => row.item.id !== detailsModalItem?.id)
+          .map((row) => row.item.id)
+      : [];
+
   return (
     <div className="min-h-screen touch-pan-y lg:touch-auto" {...swipeHandlers}>
       <div className="mx-auto max-w-[1680px] px-4 sm:px-6 lg:px-8 pt-6 pb-24 lg:pb-6 space-y-4">
@@ -631,6 +657,7 @@ export function App() {
                     })
                   }
                   onOpenReview={!isGuest ? setReviewModalItem : undefined}
+                  onOpenDetails={(item) => handleOpenDetails(item, 'pick_card')}
                 />
               </div>
             </section>
@@ -685,6 +712,7 @@ export function App() {
                 onToggleSeen={itemsState.toggleSeen}
                 onToggleProgress={itemsState.toggleProgress}
                 onOpenReview={!isGuest ? setReviewModalItem : undefined}
+                onOpenDetails={(item) => handleOpenDetails(item, 'cinematheque')}
               />
             )}
           </aside>
@@ -728,6 +756,55 @@ export function App() {
         </Suspense>
       )}
 
+      {detailsModalItem && (
+        <Suspense fallback={null}>
+          <TitleViewerModal
+            item={detailsModalItem}
+            seen={seenSet.has(detailsModalItem.id)}
+            inProgress={inProgressSet.has(detailsModalItem.id)}
+            isGuest={isGuest}
+            onClose={() => {
+              setDetailsModalItem(null);
+              setDetailsModalSource(null);
+            }}
+            hasPrev={detailsHasPrev}
+            hasNext={detailsHasNext}
+            onPrev={
+              detailsWatchlistIndex >= 0
+                ? () => {
+                    if (detailsHasPrev) {
+                      setDetailsModalItem(itemsState.items[detailsWatchlistIndex - 1].item);
+                    }
+                  }
+                : undefined
+            }
+            onNext={
+              detailsWatchlistIndex >= 0
+                ? () => {
+                    if (detailsHasNext) {
+                      setDetailsModalItem(itemsState.items[detailsWatchlistIndex + 1].item);
+                    }
+                  }
+                : undefined
+            }
+            prefetchIds={detailsPrefetchIds}
+            onToggleSeen={(mediaId, currentlySeen) =>
+              itemsState.toggleSeen(mediaId, currentlySeen, {
+                title: detailsModalItem.title,
+                item: detailsModalItem,
+                wasInProgress: inProgressSet.has(detailsModalItem.id),
+              })
+            }
+            onToggleProgress={(mediaId, currentlyInProgress) =>
+              itemsState.toggleProgress(mediaId, currentlyInProgress, {
+                title: detailsModalItem.title,
+              })
+            }
+            onOpenReview={!isGuest ? setReviewModalItem : undefined}
+          />
+        </Suspense>
+      )}
+
       {!isGuest && reviewModalItem && (
         <Suspense fallback={null}>
           <ReviewModal
@@ -737,6 +814,17 @@ export function App() {
             onUpdated={(mediaId, summary) => {
               itemsState.updateItemReviewSummary(mediaId, summary);
               setReviewModalItem((prev) =>
+                prev && prev.id === mediaId
+                  ? {
+                      ...prev,
+                      appRating: summary.appRating,
+                      appRatingCount: summary.appRatingCount,
+                      userRating: summary.userRating,
+                      lastWatchedAt: summary.lastWatchedAt,
+                    }
+                  : prev,
+              );
+              setDetailsModalItem((prev) =>
                 prev && prev.id === mediaId
                   ? {
                       ...prev,

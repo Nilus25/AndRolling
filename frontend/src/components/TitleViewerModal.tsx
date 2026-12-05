@@ -1,0 +1,772 @@
+import { useEffect, useState } from 'react';
+import {
+  Award,
+  Check,
+  ChevronLeft,
+  ChevronRight,
+  Clock,
+  ExternalLink,
+  Eye,
+  Film,
+  Layers,
+  Play,
+  Star,
+  Tv,
+  Users,
+  X,
+} from 'lucide-react';
+import { prefetchMediaDetails, useMediaDetails } from '../hooks/useMediaDetails';
+import { useI18n } from '../i18n';
+import type { TranslationKey } from '../i18n';
+import { telemetry } from '../telemetry';
+import type {
+  CrewMemberResponse,
+  MediaItemResponse,
+  StreamingOfferResponse,
+} from '../types/api';
+import {
+  formatRuntime,
+  formatVotes,
+  isEpisodicMediaType,
+  sanitizeExternalUrl,
+} from '../utils/formatters';
+import {
+  buildTmdbImageUrl,
+  buildTmdbPersonUrl,
+  buildYoutubeWatchUrl,
+} from '../utils/tmdb';
+import { Modal } from './ui/Modal';
+
+interface TitleViewerModalProps {
+  item: MediaItemResponse;
+  seen: boolean;
+  inProgress: boolean;
+  isGuest: boolean;
+  onClose: () => void;
+  onToggleSeen: (mediaId: string, currentlySeen: boolean) => Promise<void>;
+  onToggleProgress?: (mediaId: string, currentlyInProgress: boolean) => Promise<void>;
+  onOpenReview?: (item: MediaItemResponse) => void;
+  hasPrev?: boolean;
+  hasNext?: boolean;
+  onPrev?: () => void;
+  onNext?: () => void;
+  prefetchIds?: string[];
+}
+
+const CREW_JOB_KEYS: Record<string, TranslationKey> = {
+  CREATOR: 'titleViewer.crewJob.CREATOR',
+  DIRECTOR: 'titleViewer.crewJob.DIRECTOR',
+  DIRECTOR_OF_PHOTOGRAPHY: 'titleViewer.crewJob.DIRECTOR_OF_PHOTOGRAPHY',
+  ORIGINAL_MUSIC_COMPOSER: 'titleViewer.crewJob.ORIGINAL_MUSIC_COMPOSER',
+  WRITER: 'titleViewer.crewJob.WRITER',
+};
+
+function OfferChip({ offer }: { offer: StreamingOfferResponse }) {
+  const logoUrl = buildTmdbImageUrl(offer.logoPath, 'w92');
+  return (
+    <span
+      title={offer.name}
+      className="inline-flex items-center gap-1.5 rounded border border-purple-400/35 bg-[#120426] px-2 py-1 text-xs font-semibold text-purple-100"
+    >
+      {logoUrl && (
+        <img
+          src={logoUrl}
+          alt={offer.name}
+          loading="lazy"
+          decoding="async"
+          className="h-5 w-5 rounded object-cover"
+        />
+      )}
+      <span>{offer.name}</span>
+    </span>
+  );
+}
+
+export function TitleViewerModal({
+  item,
+  seen,
+  inProgress,
+  isGuest,
+  onClose,
+  onToggleSeen,
+  onToggleProgress,
+  onOpenReview,
+  hasPrev = false,
+  hasNext = false,
+  onPrev,
+  onNext,
+  prefetchIds,
+}: TitleViewerModalProps) {
+  const { t, translateGenre, translateMediaType } = useI18n();
+  const { details, loading, error } = useMediaDetails(item.id);
+  const [backdropFailed, setBackdropFailed] = useState(false);
+  const [posterFailed, setPosterFailed] = useState(false);
+
+  useEffect(() => {
+    setBackdropFailed(false);
+    setPosterFailed(false);
+  }, [item.id]);
+
+  useEffect(() => {
+    if (!prefetchIds || prefetchIds.length === 0) {
+      return;
+    }
+    for (const id of prefetchIds) {
+      void prefetchMediaDetails(id);
+    }
+  }, [prefetchIds]);
+
+  useEffect(() => {
+    if (!onPrev && !onNext) {
+      return;
+    }
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'ArrowLeft' && hasPrev && onPrev) {
+        event.preventDefault();
+        onPrev();
+      } else if (event.key === 'ArrowRight' && hasNext && onNext) {
+        event.preventDefault();
+        onNext();
+      }
+    };
+    document.addEventListener('keydown', handleKeyDown);
+    return () => document.removeEventListener('keydown', handleKeyDown);
+  }, [hasPrev, hasNext, onPrev, onNext]);
+
+  const titleId = `title-viewer-${item.id}`;
+  const activeItem = details?.item ?? item;
+  const isEpisodic = isEpisodicMediaType(activeItem.mediaType);
+  const isSeries = activeItem.mediaType.toLowerCase().includes('tv');
+
+  const effectiveSeen = details?.userState ? details.userState.seen : seen;
+  const effectiveInProgress = details?.userState ? details.userState.inProgress : inProgress;
+
+  const backdropUrl = buildTmdbImageUrl(activeItem.backdropPath, 'w780');
+  const posterUrl = buildTmdbImageUrl(activeItem.posterPath, 'w342');
+  const imdbHref = sanitizeExternalUrl(activeItem.imdbUrl);
+  const trailerHref = buildYoutubeWatchUrl(details?.trailerYoutubeKey);
+  const justWatchHref = sanitizeExternalUrl(details?.availability?.justWatchLink);
+
+  const offers = details?.availability?.offers ?? [];
+  const streamOffers = offers.filter((o) => o.offerType === 'SUBSCRIPTION');
+  const freeOffers = offers.filter(
+    (o) => o.offerType === 'FREE' || o.offerType === 'WITH_ADS',
+  );
+  const rentBuyOffers = offers.filter(
+    (o) => o.offerType === 'RENT' || o.offerType === 'BUY',
+  );
+
+  const productionStudios = (details?.studios ?? []).filter((s) => s.kind !== 'NETWORK');
+  const networkStudios = (details?.studios ?? []).filter((s) => s.kind === 'NETWORK');
+
+  const crewByRole = (details?.crew ?? []).reduce<Record<string, CrewMemberResponse[]>>(
+    (acc, member) => {
+      const list = acc[member.job] ?? [];
+      list.push(member);
+      acc[member.job] = list;
+      return acc;
+    },
+    {},
+  );
+
+  return (
+    <Modal
+      titleId={titleId}
+      onClose={onClose}
+      panelClassName="neo-panel-projector max-w-3xl !p-0"
+      backdropOverlay={<div aria-hidden="true" className="projector-cone" />}
+    >
+      <div className="relative overflow-y-auto">
+        <div className="relative min-h-[150px] overflow-hidden border-b border-purple-500/35 bg-gradient-to-br from-[#230B47] via-[#13052B] to-[#090118] sm:min-h-[190px]">
+          {backdropUrl && !backdropFailed && (
+            <img
+              src={backdropUrl}
+              alt={t('titleViewer.backdropAlt', { title: activeItem.title })}
+              loading="eager"
+              decoding="async"
+              onError={() => setBackdropFailed(true)}
+              className="absolute inset-0 h-full w-full object-cover opacity-45"
+            />
+          )}
+          <div
+            aria-hidden="true"
+            className="absolute inset-0 bg-gradient-to-t from-[#090118] via-[#090118]/70 to-transparent"
+          />
+
+          <div className="absolute right-3 top-3 z-20 flex items-center gap-1.5">
+            {(onPrev || onNext) && (
+              <>
+                <button
+                  type="button"
+                  disabled={!hasPrev}
+                  onClick={onPrev}
+                  aria-label={t('titleViewer.previousTitle')}
+                  className="rounded border border-[#39FF14]/55 bg-[#090118]/90 p-1.5 text-[#39FF14] shadow-[0_0_10px_rgba(57,255,20,0.22)] transition hover:border-[#39FF14] hover:bg-[#39FF14]/15 disabled:cursor-not-allowed disabled:border-purple-500/25 disabled:text-purple-400/35 disabled:shadow-none"
+                >
+                  <ChevronLeft className="h-4 w-4" aria-hidden="true" />
+                </button>
+                <button
+                  type="button"
+                  disabled={!hasNext}
+                  onClick={onNext}
+                  aria-label={t('titleViewer.nextTitle')}
+                  className="rounded border border-[#39FF14]/55 bg-[#090118]/90 p-1.5 text-[#39FF14] shadow-[0_0_10px_rgba(57,255,20,0.22)] transition hover:border-[#39FF14] hover:bg-[#39FF14]/15 disabled:cursor-not-allowed disabled:border-purple-500/25 disabled:text-purple-400/35 disabled:shadow-none"
+                >
+                  <ChevronRight className="h-4 w-4" aria-hidden="true" />
+                </button>
+              </>
+            )}
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label={t('titleViewer.close')}
+              className="rounded border border-[#39FF14]/45 bg-[#090118]/90 p-1.5 text-purple-200 transition hover:border-[#FF2E54] hover:text-[#FF2E54]"
+            >
+              <X className="h-4 w-4" aria-hidden="true" />
+            </button>
+          </div>
+
+          <div className="relative z-10 flex flex-col gap-4 p-5 pt-8 sm:flex-row sm:items-end">
+            <div className="aspect-[2/3] w-24 shrink-0 self-center overflow-hidden rounded border-2 border-[#FFE600]/50 bg-[#1B0938] shadow-[0_6px_20px_rgba(0,0,0,0.75)] sm:w-32 sm:self-end">
+              {posterUrl && !posterFailed ? (
+                <img
+                  src={posterUrl}
+                  alt={t('pick.posterAlt', { title: activeItem.title })}
+                  loading="eager"
+                  decoding="async"
+                  onError={() => setPosterFailed(true)}
+                  className="h-full w-full object-cover"
+                />
+              ) : (
+                <div
+                  role="img"
+                  aria-label={t('pick.posterUnavailable')}
+                  className="flex h-full w-full flex-col items-center justify-center gap-1.5 bg-gradient-to-b from-[#230B47] to-[#120426] p-2 text-center text-[#FFE600]/65"
+                >
+                  <Film className="h-6 w-6 opacity-80" aria-hidden="true" />
+                  <span className="font-mono text-[9px] font-bold uppercase tracking-wider leading-tight text-purple-200/70">
+                    {t('pick.posterUnavailable')}
+                  </span>
+                </div>
+              )}
+            </div>
+
+            <div className="min-w-0 flex-1 space-y-2 text-center sm:text-left">
+              <div className="flex flex-wrap items-center justify-center gap-1.5 sm:justify-start">
+                <span className="inline-flex items-center gap-1 rounded border border-[#FF1E8A] bg-[#FF1E8A]/20 px-2 py-0.5 text-xs font-bold text-[#FF72B6]">
+                  {isSeries ? (
+                    <Tv className="h-3.5 w-3.5" aria-hidden="true" />
+                  ) : (
+                    <Film className="h-3.5 w-3.5" aria-hidden="true" />
+                  )}
+                  <span>{translateMediaType(activeItem.mediaType)}</span>
+                  {activeItem.releaseYear && <span>• {activeItem.releaseYear}</span>}
+                </span>
+                {activeItem.runtimeMinutes !== null && (
+                  <span className="inline-flex items-center gap-1 rounded border border-[#00E5FF]/60 bg-[#00E5FF]/15 px-2 py-0.5 text-xs font-bold text-[#00E5FF]">
+                    <Clock className="h-3 w-3" aria-hidden="true" />
+                    {formatRuntime(activeItem.runtimeMinutes)}
+                  </span>
+                )}
+                {activeItem.rated && (
+                  <span className="rounded border border-purple-400/50 bg-[#1B0938] px-2 py-0.5 font-mono text-[11px] font-bold text-purple-100">
+                    {activeItem.rated}
+                  </span>
+                )}
+                {activeItem.originCountry && (
+                  <span className="rounded border border-purple-400/40 bg-[#1B0938]/80 px-2 py-0.5 font-mono text-[11px] font-semibold text-purple-200">
+                    {activeItem.originCountry}
+                  </span>
+                )}
+              </div>
+
+              <h2
+                id={titleId}
+                className="font-display text-xl font-extrabold leading-tight text-white sm:text-2xl"
+              >
+                {activeItem.title}
+              </h2>
+
+              {activeItem.originalTitle &&
+                activeItem.originalTitle.toLowerCase() !== activeItem.title.toLowerCase() && (
+                  <p className="text-xs italic text-purple-200/75">
+                    {activeItem.originalTitle}
+                  </p>
+                )}
+
+              {details?.tagline && (
+                <p className="text-xs italic text-[#FFE600]/85">{details.tagline}</p>
+              )}
+
+              {activeItem.director && (
+                <p className="text-xs font-semibold text-purple-200/85">
+                  {t('pick.directedBy', { director: activeItem.director })}
+                </p>
+              )}
+
+              {details?.seriesRun && (
+                <div className="flex flex-wrap items-center justify-center gap-1.5 text-[11px] font-semibold text-[#00E5FF] sm:justify-start">
+                  {details.seriesRun.seasons !== null && (
+                    <span className="rounded border border-[#00E5FF]/40 bg-[#061326] px-2 py-0.5">
+                      {t('titleViewer.seriesSeasons', { count: details.seriesRun.seasons })}
+                    </span>
+                  )}
+                  {details.seriesRun.episodes !== null && (
+                    <span className="rounded border border-[#00E5FF]/40 bg-[#061326] px-2 py-0.5">
+                      {t('titleViewer.seriesEpisodes', { count: details.seriesRun.episodes })}
+                    </span>
+                  )}
+                  {details.seriesRun.status && (
+                    <span className="rounded border border-purple-400/40 bg-[#1B0938] px-2 py-0.5 text-purple-100">
+                      {details.seriesRun.status}
+                    </span>
+                  )}
+                </div>
+              )}
+
+              {details?.franchise && (
+                <div className="inline-flex items-center gap-1.5 rounded border border-[#FFE600]/45 bg-[#1B0938]/90 px-2.5 py-0.5 text-xs font-bold text-[#FFE600]">
+                  <Layers className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>
+                    {details.franchise.name}
+                    {details.franchise.partNumber && details.franchise.totalParts
+                      ? ` · ${t('titleViewer.franchisePart', {
+                          part: details.franchise.partNumber,
+                          total: details.franchise.totalParts,
+                        })}`
+                      : ''}
+                  </span>
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+
+        <div className="space-y-4 p-5">
+          {activeItem.genres.length > 0 && (
+            <div className="flex flex-wrap gap-1.5">
+              {activeItem.genres.map((g) => (
+                <span
+                  key={g}
+                  className="rounded border border-purple-400/45 bg-[#1B0938] px-2.5 py-0.5 text-xs font-semibold text-purple-100"
+                >
+                  {translateGenre(g)}
+                </span>
+              ))}
+            </div>
+          )}
+
+          {(activeItem.imdbRating !== null ||
+            activeItem.tmdbRating !== null ||
+            activeItem.rtCriticScore !== null ||
+            activeItem.metacriticScore !== null ||
+            (activeItem.appRatingCount ?? 0) > 0) && (
+            <section className="space-y-1.5">
+              <h3 className="font-mono text-[10px] font-bold uppercase tracking-widest text-purple-300/75">
+                {t('titleViewer.scoresHeading')}
+              </h3>
+              <div className="flex flex-wrap gap-2">
+                {activeItem.imdbRating !== null && activeItem.imdbRating !== undefined && (
+                  <span className="inline-flex items-center gap-1.5 rounded border border-[#FFE600]/65 bg-[#FFE600]/15 px-2.5 py-1 text-xs font-extrabold text-[#FFE600]">
+                    <Star className="h-3.5 w-3.5 fill-[#FFE600]" aria-hidden="true" />
+                    <span>IMDb {activeItem.imdbRating.toFixed(1)}</span>
+                    {activeItem.imdbVotes ? (
+                      <span className="font-normal text-[#FFE600]/80">
+                        ({formatVotes(activeItem.imdbVotes)})
+                      </span>
+                    ) : null}
+                  </span>
+                )}
+                {activeItem.tmdbRating !== null && activeItem.tmdbRating !== undefined && (
+                  <span className="inline-flex items-center gap-1.5 rounded border border-[#00E5FF]/55 bg-[#00E5FF]/10 px-2.5 py-1 text-xs font-extrabold text-[#00E5FF]">
+                    <span>TMDB {activeItem.tmdbRating.toFixed(1)}</span>
+                    {activeItem.tmdbVotes ? (
+                      <span className="font-normal text-[#00E5FF]/80">
+                        ({formatVotes(activeItem.tmdbVotes)})
+                      </span>
+                    ) : null}
+                  </span>
+                )}
+                {activeItem.rtCriticScore !== null && activeItem.rtCriticScore !== undefined && (
+                  <span className="inline-flex items-center gap-1 rounded border border-purple-400/50 bg-[#1B0938] px-2.5 py-1 text-xs font-bold text-purple-100">
+                    <span>RT {activeItem.rtCriticScore}%</span>
+                  </span>
+                )}
+                {activeItem.metacriticScore !== null && activeItem.metacriticScore !== undefined && (
+                  <span className="inline-flex items-center gap-1 rounded border border-purple-400/50 bg-[#1B0938] px-2.5 py-1 text-xs font-bold text-purple-100">
+                    <span>MC {activeItem.metacriticScore}</span>
+                  </span>
+                )}
+                {(activeItem.appRatingCount ?? 0) > 0 &&
+                  activeItem.appRating !== null &&
+                  activeItem.appRating !== undefined && (
+                    <span className="inline-flex items-center gap-1.5 rounded border border-[#39FF14]/55 bg-[#39FF14]/15 px-2.5 py-1 text-xs font-extrabold text-[#39FF14]">
+                      <span>AndRolling {activeItem.appRating.toFixed(2)}</span>
+                      <span className="font-normal text-[#39FF14]/80">
+                        ({activeItem.appRatingCount})
+                      </span>
+                    </span>
+                  )}
+              </div>
+            </section>
+          )}
+
+          {activeItem.overview && (
+            <section className="space-y-1">
+              <h3 className="font-mono text-[10px] font-bold uppercase tracking-widest text-purple-300/75">
+                {t('titleViewer.synopsisHeading')}
+              </h3>
+              <p className="text-sm leading-relaxed text-purple-100/90">
+                {activeItem.overview}
+              </p>
+            </section>
+          )}
+
+          {details?.awardsText && (
+            <section className="flex items-start gap-2 rounded border border-[#FFE600]/35 bg-[#1B0938]/75 px-3 py-2 text-xs text-[#FFE600]/90">
+              <Award className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+              <div>
+                <span className="font-bold">{t('titleViewer.awardsHeading')}: </span>
+                <span className="text-purple-100/90">{details.awardsText}</span>
+              </div>
+            </section>
+          )}
+
+          {offers.length > 0 && details?.availability && (
+            <section className="space-y-2 rounded border border-purple-500/35 bg-[#0D0620]/90 p-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h3 className="font-mono text-[10px] font-bold uppercase tracking-widest text-purple-200/85">
+                  {t('titleViewer.whereToWatch')} ·{' '}
+                  {t('titleViewer.justWatchRegion', { region: details.availability.region })}
+                </h3>
+                {justWatchHref && (
+                  <a
+                    href={justWatchHref}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    onClick={() =>
+                      telemetry.trackEvent('title_action', {
+                        action: 'justwatch_click',
+                        surface: 'title_viewer',
+                      })
+                    }
+                    className="inline-flex items-center gap-1 text-[11px] font-semibold text-purple-300/80 underline decoration-purple-400/50 underline-offset-2 transition hover:text-[#FFE600]"
+                  >
+                    <span>{t('titleViewer.justWatchAttribution')}</span>
+                    <ExternalLink className="h-3 w-3" aria-hidden="true" />
+                  </a>
+                )}
+              </div>
+
+              {streamOffers.length > 0 && (
+                <div className="space-y-1">
+                  <div className="text-[11px] font-semibold text-purple-300/75">
+                    {t('titleViewer.streamingSubscription')}
+                  </div>
+                  <div className="flex flex-wrap gap-1.5">
+                    {streamOffers.map((offer) => (
+                      <OfferChip key={`sub-${offer.tmdbProviderId}`} offer={offer} />
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {freeOffers.length > 0 && (
+                <div className="space-y-1">
+                  <div className="text-[11px] font-semibold text-purple-300/75">
+                    {t('titleViewer.streamingFree')}
+                  </div>
+                  <div className="flex flex-wrap gap-1.5">
+                    {freeOffers.map((offer) => (
+                      <OfferChip key={`free-${offer.tmdbProviderId}`} offer={offer} />
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {rentBuyOffers.length > 0 && (
+                <div className="space-y-1">
+                  <div className="text-[11px] font-semibold text-purple-300/75">
+                    {t('titleViewer.streamingRentBuy')}
+                  </div>
+                  <div className="flex flex-wrap gap-1.5">
+                    {rentBuyOffers.map((offer) => (
+                      <OfferChip
+                        key={`rb-${offer.offerType}-${offer.tmdbProviderId}`}
+                        offer={offer}
+                      />
+                    ))}
+                  </div>
+                </div>
+              )}
+            </section>
+          )}
+
+          {details && details.cast.length > 0 && (
+            <section className="space-y-1.5">
+              <h3 className="inline-flex items-center gap-1.5 font-mono text-[10px] font-bold uppercase tracking-widest text-purple-300/75">
+                <Users className="h-3 w-3" aria-hidden="true" />
+                <span>{t('titleViewer.castHeading')}</span>
+              </h3>
+              <div className="flex flex-wrap gap-1.5">
+                {details.cast.map((member) => {
+                  const personUrl = buildTmdbPersonUrl(member.tmdbPersonId);
+                  const profileUrl = buildTmdbImageUrl(member.profilePath, 'w45');
+                  const content = (
+                    <>
+                      {profileUrl && (
+                        <img
+                          src={profileUrl}
+                          alt=""
+                          loading="lazy"
+                          decoding="async"
+                          className="h-5 w-5 rounded-full object-cover"
+                        />
+                      )}
+                      <span>{member.name}</span>
+                    </>
+                  );
+                  return personUrl ? (
+                    <a
+                      key={member.tmdbPersonId}
+                      href={personUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1.5 rounded border border-purple-400/40 bg-[#1B0938] px-2.5 py-1 text-xs font-semibold text-purple-100 transition hover:border-[#00E5FF] hover:text-[#00E5FF]"
+                    >
+                      {content}
+                    </a>
+                  ) : (
+                    <span
+                      key={member.tmdbPersonId}
+                      className="inline-flex items-center gap-1.5 rounded border border-purple-400/40 bg-[#1B0938] px-2.5 py-1 text-xs font-semibold text-purple-100"
+                    >
+                      {content}
+                    </span>
+                  );
+                })}
+              </div>
+            </section>
+          )}
+
+          {details && details.crew.length > 0 && (
+            <section className="space-y-1.5">
+              <h3 className="font-mono text-[10px] font-bold uppercase tracking-widest text-purple-300/75">
+                {t('titleViewer.crewHeading')}
+              </h3>
+              <div className="grid gap-2 sm:grid-cols-2">
+                {Object.entries(crewByRole).map(([job, members]) => {
+                  const jobKey = CREW_JOB_KEYS[job];
+                  const jobLabel = jobKey ? t(jobKey) : job;
+                  return (
+                    <div
+                      key={job}
+                      className="rounded border border-purple-500/25 bg-[#120426] px-2.5 py-2 text-xs"
+                    >
+                      <div className="font-mono text-[10px] font-bold uppercase tracking-wider text-purple-300/75">
+                        {jobLabel}
+                      </div>
+                      <div className="mt-1 flex flex-wrap gap-x-2 gap-y-1">
+                        {members.map((member) => {
+                          const personUrl = buildTmdbPersonUrl(member.tmdbPersonId);
+                          return personUrl ? (
+                            <a
+                              key={`${job}-${member.tmdbPersonId}`}
+                              href={personUrl}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="font-semibold text-purple-100 underline decoration-purple-400/40 underline-offset-2 transition hover:text-[#00E5FF]"
+                            >
+                              {member.name}
+                            </a>
+                          ) : (
+                            <span
+                              key={`${job}-${member.tmdbPersonId}`}
+                              className="font-semibold text-purple-100"
+                            >
+                              {member.name}
+                            </span>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </section>
+          )}
+
+          {(productionStudios.length > 0 || networkStudios.length > 0) && (
+            <section className="flex flex-wrap gap-4 text-xs text-purple-200/80">
+              {productionStudios.length > 0 && (
+                <div className="space-y-1">
+                  <div className="font-mono text-[10px] font-bold uppercase tracking-widest text-purple-300/70">
+                    {t('titleViewer.studiosHeading')}
+                  </div>
+                  <div className="flex flex-wrap gap-1.5">
+                    {productionStudios.map((studio) => (
+                      <span
+                        key={studio.tmdbCompanyId}
+                        className="rounded border border-purple-400/30 bg-[#120426] px-2 py-0.5 text-[11px]"
+                      >
+                        {studio.name}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              )}
+              {networkStudios.length > 0 && (
+                <div className="space-y-1">
+                  <div className="font-mono text-[10px] font-bold uppercase tracking-widest text-purple-300/70">
+                    {t('titleViewer.networksHeading')}
+                  </div>
+                  <div className="flex flex-wrap gap-1.5">
+                    {networkStudios.map((network) => (
+                      <span
+                        key={network.tmdbCompanyId}
+                        className="rounded border border-purple-400/30 bg-[#120426] px-2 py-0.5 text-[11px]"
+                      >
+                        {network.name}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </section>
+          )}
+
+          {loading && (
+            <div className="space-y-2 pt-1" aria-hidden="true">
+              <div className="h-4 w-40 animate-pulse rounded bg-purple-500/20" />
+              <div className="h-12 w-full animate-pulse rounded bg-purple-500/15" />
+            </div>
+          )}
+
+          {!loading && error && (
+            <p className="text-xs text-purple-300/75">{t('titleViewer.detailsUnavailable')}</p>
+          )}
+
+          <div className="flex flex-wrap items-center gap-2.5 border-t border-purple-500/30 pt-4">
+            {trailerHref && (
+              <a
+                href={trailerHref}
+                target="_blank"
+                rel="noopener noreferrer"
+                onClick={() =>
+                  telemetry.trackEvent('title_action', {
+                    action: 'trailer_click',
+                    surface: 'title_viewer',
+                  })
+                }
+                className="inline-flex min-w-[130px] flex-1 items-center justify-center gap-2 rounded border-2 border-[#FF1E8A]/70 bg-[#14062B] px-3.5 py-2 text-xs font-extrabold text-[#FF8DC7] transition hover:border-[#FF1E8A] hover:bg-[#FF1E8A]/15"
+              >
+                <Play className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>{t('titleViewer.watchTrailer')}</span>
+                <ExternalLink className="h-3 w-3" aria-hidden="true" />
+              </a>
+            )}
+
+            {imdbHref && (
+              <a
+                href={imdbHref}
+                target="_blank"
+                rel="noopener noreferrer"
+                onClick={() =>
+                  telemetry.trackEvent('title_action', {
+                    action: 'imdb_click',
+                    surface: 'title_viewer',
+                  })
+                }
+                className="inline-flex min-w-[130px] flex-1 items-center justify-center gap-2 rounded border-2 border-purple-400 bg-[#14062B] px-3.5 py-2 text-xs font-extrabold text-purple-100 transition hover:border-[#FFE600] hover:text-[#FFE600]"
+              >
+                <span>{t('pick.openImdb')}</span>
+                <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+              </a>
+            )}
+
+            {!isGuest && isEpisodic && !effectiveSeen && onToggleProgress && (
+              <button
+                type="button"
+                aria-pressed={effectiveInProgress}
+                onClick={() => {
+                  telemetry.trackEvent('title_action', {
+                    action: effectiveInProgress ? 'clear_progress' : 'start_progress',
+                    surface: 'title_viewer',
+                  });
+                  void onToggleProgress(activeItem.id, effectiveInProgress);
+                }}
+                className={`inline-flex min-w-[120px] flex-1 items-center justify-center gap-2 rounded border-2 px-3.5 py-2 text-xs font-extrabold transition ${
+                  effectiveInProgress
+                    ? 'border-[#9B6BFF] bg-[#9B6BFF] text-[#090118] shadow-[0_0_12px_rgba(155,107,255,0.45)]'
+                    : 'border-[#9B6BFF]/60 bg-[#14062B] text-[#C8B2FF] hover:border-[#9B6BFF] hover:text-white'
+                }`}
+              >
+                <Play
+                  className={`h-3.5 w-3.5 ${effectiveInProgress ? 'fill-[#090118]' : ''}`}
+                  aria-hidden="true"
+                />
+                <span>{effectiveInProgress ? t('pick.started') : t('pick.start')}</span>
+              </button>
+            )}
+
+            {!isGuest && effectiveSeen && onOpenReview && (
+              <button
+                type="button"
+                onClick={() => onOpenReview(activeItem)}
+                className={`inline-flex min-w-[120px] flex-1 items-center justify-center gap-2 rounded border-2 px-3.5 py-2 text-xs font-extrabold transition ${
+                  activeItem.userRating !== null && activeItem.userRating !== undefined
+                    ? 'border-[#9B6BFF] bg-[#9B6BFF] text-[#090118] shadow-[0_0_12px_rgba(155,107,255,0.45)]'
+                    : 'border-[#9B6BFF]/60 bg-[#14062B] text-[#C8B2FF] hover:border-[#9B6BFF] hover:text-white'
+                }`}
+              >
+                <Star
+                  className={`h-3.5 w-3.5 ${
+                    activeItem.userRating !== null && activeItem.userRating !== undefined
+                      ? 'fill-[#090118]'
+                      : ''
+                  }`}
+                  aria-hidden="true"
+                />
+                <span>
+                  {activeItem.userRating !== null && activeItem.userRating !== undefined
+                    ? activeItem.userRating.toFixed(1)
+                    : activeItem.lastWatchedAt
+                      ? t('review.badgeReviewed')
+                      : t('review.badgeAdd')}
+                </span>
+              </button>
+            )}
+
+            {!isGuest && (
+              <button
+                type="button"
+                aria-pressed={effectiveSeen}
+                onClick={() => {
+                  if (!effectiveSeen) {
+                    telemetry.trackEvent('title_action', {
+                      action: 'mark_seen',
+                      surface: 'title_viewer',
+                    });
+                  }
+                  void onToggleSeen(activeItem.id, effectiveSeen);
+                }}
+                className={`inline-flex min-w-[130px] flex-1 items-center justify-center gap-2 rounded border-2 px-3.5 py-2 text-xs font-extrabold transition ${
+                  effectiveSeen
+                    ? 'border-[#39FF14] bg-[#39FF14] text-[#090118]'
+                    : 'border-purple-400 bg-[#14062B] text-purple-100 hover:border-[#39FF14] hover:text-[#39FF14]'
+                }`}
+              >
+                {effectiveSeen ? (
+                  <Check className="h-4 w-4" aria-hidden="true" />
+                ) : (
+                  <Eye className="h-4 w-4" aria-hidden="true" />
+                )}
+                <span>{effectiveSeen ? t('pick.seen') : t('pick.markSeen')}</span>
+              </button>
+            )}
+          </div>
+        </div>
+      </div>
+    </Modal>
+  );
+}

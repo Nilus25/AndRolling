@@ -275,6 +275,76 @@ export interface UpsertReviewRequest {
   watchedAt: string | null;
 }
 
+export interface SeriesRunResponse {
+  seasons: number | null;
+  episodes: number | null;
+  status: string | null;
+}
+
+export interface FranchiseResponse {
+  tmdbCollectionId: number;
+  name: string;
+  posterPath: string | null;
+  partNumber: number | null;
+  totalParts: number | null;
+}
+
+export interface CastMemberResponse {
+  tmdbPersonId: number;
+  name: string;
+  profilePath: string | null;
+  billingOrder: number | null;
+}
+
+export interface CrewMemberResponse {
+  tmdbPersonId: number;
+  name: string;
+  profilePath: string | null;
+  job: string;
+}
+
+export interface StudioResponse {
+  tmdbCompanyId: number;
+  kind: 'PRODUCTION' | 'NETWORK' | string;
+  name: string;
+  logoPath: string | null;
+}
+
+export interface StreamingOfferResponse {
+  tmdbProviderId: number;
+  name: string;
+  logoPath: string | null;
+  offerType: 'SUBSCRIPTION' | 'FREE' | 'WITH_ADS' | 'RENT' | 'BUY' | string;
+}
+
+export interface RegionalAvailabilityResponse {
+  region: string;
+  justWatchLink: string | null;
+  offers: StreamingOfferResponse[];
+}
+
+export interface UserMediaRelationResponse {
+  seen: boolean;
+  inProgress: boolean;
+  userRating: number | null;
+  lastWatchedAt: string | null;
+}
+
+export interface MediaDetailsResponse {
+  item: MediaItemResponse;
+  tagline: string | null;
+  trailerYoutubeKey: string | null;
+  popularity: number | null;
+  awardsText: string | null;
+  seriesRun: SeriesRunResponse | null;
+  franchise: FranchiseResponse | null;
+  cast: CastMemberResponse[];
+  crew: CrewMemberResponse[];
+  studios: StudioResponse[];
+  availability: RegionalAvailabilityResponse | null;
+  userState: UserMediaRelationResponse | null;
+}
+
 export interface FilterState {
   minRating: string;
   maxRating: string;

@@ -14,6 +14,7 @@ import com.imdbselector.domain.valueobject.ImdbId;
 import com.imdbselector.domain.valueobject.MediaId;
 import com.imdbselector.domain.valueobject.MediaType;
 import com.imdbselector.domain.valueobject.MetadataSource;
+import com.imdbselector.domain.valueobject.ProgressStatus;
 import com.imdbselector.domain.valueobject.QueryFlavor;
 import com.imdbselector.domain.valueobject.Rating;
 import com.imdbselector.domain.valueobject.ReleaseYear;
@@ -177,6 +178,11 @@ class ReviewUseCasesTest {
 
         @Override
         public void removeInProgressMedia(UserId userId, MediaId mediaId) {
+        }
+
+        @Override
+        public Optional<ProgressStatus> findMediaProgress(UserId userId, MediaId mediaId) {
+            return Optional.empty();
         }
 
         @Override
