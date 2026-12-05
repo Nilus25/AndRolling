@@ -227,7 +227,6 @@ export function TitleViewerModal({
     <Modal
       titleId={titleId}
       onClose={onClose}
-      panelKey={item.id}
       panelClassName={
         projectorEnabled
           ? 'neo-panel-projector max-w-3xl !max-h-[72vh] !p-0'
@@ -235,52 +234,55 @@ export function TitleViewerModal({
       }
       backdropOverlay={
         projectorEnabled ? (
-          <div key={`cone-${item.id}`} aria-hidden="true" className="projector-cone">
+          <div
+            aria-hidden="true"
+            className={`projector-cone ${loading ? 'projector-cone-charging' : ''}`}
+          >
             <svg
               viewBox="0 0 1000 300"
               preserveAspectRatio="none"
               className="h-full w-full overflow-visible"
             >
               <defs>
-                <linearGradient id={`outer-cone-h-${item.id}`} x1="0%" y1="0%" x2="100%" y2="0%">
+                <linearGradient id="projector-outer-cone-h" x1="0%" y1="0%" x2="100%" y2="0%">
                   <stop offset="0%" stopColor="#39FF14" stopOpacity="0" />
                   <stop offset="16%" stopColor="#39FF14" stopOpacity="0.12" />
                   <stop offset="50%" stopColor="#39FF14" stopOpacity="0.28" />
                   <stop offset="84%" stopColor="#39FF14" stopOpacity="0.12" />
                   <stop offset="100%" stopColor="#39FF14" stopOpacity="0" />
                 </linearGradient>
-                <linearGradient id={`core-beam-h-${item.id}`} x1="0%" y1="0%" x2="100%" y2="0%">
+                <linearGradient id="projector-core-beam-h" x1="0%" y1="0%" x2="100%" y2="0%">
                   <stop offset="0%" stopColor="#39FF14" stopOpacity="0" />
                   <stop offset="25%" stopColor="#39FF14" stopOpacity="0.18" />
                   <stop offset="50%" stopColor="#EEFFE8" stopOpacity="0.38" />
                   <stop offset="75%" stopColor="#39FF14" stopOpacity="0.18" />
                   <stop offset="100%" stopColor="#39FF14" stopOpacity="0" />
                 </linearGradient>
-                <linearGradient id={`beam-fade-v-${item.id}`} x1="0%" y1="0%" x2="0%" y2="100%">
+                <linearGradient id="projector-beam-fade-v" x1="0%" y1="0%" x2="0%" y2="100%">
                   <stop offset="0%" stopColor="white" stopOpacity="0.95" />
                   <stop offset="65%" stopColor="white" stopOpacity="0.72" />
                   <stop offset="100%" stopColor="white" stopOpacity="0" />
                 </linearGradient>
-                <mask id={`beam-mask-${item.id}`}>
-                  <rect width="1000" height="300" fill={`url(#beam-fade-v-${item.id})`} />
+                <mask id="projector-beam-mask">
+                  <rect width="1000" height="300" fill="url(#projector-beam-fade-v)" />
                 </mask>
-                <filter id={`cone-blur-soft-${item.id}`} x="-15%" y="-5%" width="130%" height="115%">
+                <filter id="projector-cone-blur-soft" x="-15%" y="-5%" width="130%" height="115%">
                   <feGaussianBlur stdDeviation="20 4" />
                 </filter>
-                <filter id={`cone-blur-core-${item.id}`} x="-15%" y="-5%" width="130%" height="115%">
+                <filter id="projector-cone-blur-core" x="-15%" y="-5%" width="130%" height="115%">
                   <feGaussianBlur stdDeviation="10 2" />
                 </filter>
               </defs>
-              <g mask={`url(#beam-mask-${item.id})`}>
+              <g mask="url(#projector-beam-mask)">
                 <polygon
                   points="0,0 1000,0 565,300 435,300"
-                  fill={`url(#outer-cone-h-${item.id})`}
-                  filter={`url(#cone-blur-soft-${item.id})`}
+                  fill="url(#projector-outer-cone-h)"
+                  filter="url(#projector-cone-blur-soft)"
                 />
                 <polygon
                   points="130,0 870,0 520,300 480,300"
-                  fill={`url(#core-beam-h-${item.id})`}
-                  filter={`url(#cone-blur-core-${item.id})`}
+                  fill="url(#projector-core-beam-h)"
+                  filter="url(#projector-cone-blur-core)"
                 />
               </g>
             </svg>
