@@ -40,15 +40,17 @@ export async function prefetchMediaDetails(
     .then((data) => {
       detailsCache.set(key, data);
       if (typeof Image !== 'undefined') {
-        const posterUrl = buildTmdbImageUrl(data.item.posterPath, 'w342');
-        if (posterUrl) {
-          const img = new Image();
-          img.src = posterUrl;
-        }
-        const backdropUrl = buildTmdbImageUrl(data.item.backdropPath, 'w780');
-        if (backdropUrl) {
-          const img = new Image();
-          img.src = backdropUrl;
+        const urls = [
+          buildTmdbImageUrl(data.item.posterPath, 'w342'),
+          buildTmdbImageUrl(data.item.backdropPath, 'w780'),
+          ...data.cast.map((c) => buildTmdbImageUrl(c.profilePath, 'w45')),
+          ...(data.availability?.offers ?? []).map((o) => buildTmdbImageUrl(o.logoPath, 'w92')),
+        ];
+        for (const url of urls) {
+          if (url) {
+            const img = new Image();
+            img.src = url;
+          }
         }
       }
       return data;

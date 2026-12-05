@@ -117,6 +117,8 @@ export function TitleViewerModal({
   const [backdropFailed, setBackdropFailed] = useState(false);
   const [posterFailed, setPosterFailed] = useState(false);
   const [projectorEnabled, setProjectorEnabled] = useState(readInitialProjectorEnabled);
+  const [shuttering, setShuttering] = useState(false);
+  const initialMountRef = useRef(true);
   const [panelElement, setPanelElement] = useState<HTMLDivElement | null>(null);
   const scrollContainerRef = useRef<HTMLDivElement | null>(null);
   const [showScrollCue, setShowScrollCue] = useState(false);
@@ -205,6 +207,15 @@ export function TitleViewerModal({
   useEffect(() => {
     setBackdropFailed(false);
     setPosterFailed(false);
+    if (initialMountRef.current) {
+      initialMountRef.current = false;
+      return;
+    }
+    setShuttering(true);
+    const timer = window.setTimeout(() => {
+      setShuttering(false);
+    }, 150);
+    return () => window.clearTimeout(timer);
   }, [item.id]);
 
   useEffect(() => {
@@ -319,7 +330,7 @@ export function TitleViewerModal({
         projectorEnabled && bottom < vh - 8 ? (
           <div
             aria-hidden="true"
-            className={`projector-cone ${loading ? 'projector-cone-charging' : ''}`}
+            className={`projector-cone ${loading || shuttering ? 'projector-cone-charging' : ''}`}
           >
             <svg
               viewBox={`0 0 ${vw} ${vh}`}
