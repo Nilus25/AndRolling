@@ -73,6 +73,12 @@ export function App() {
   const [adminPath, setAdminPath] = useState(() => window.location.pathname);
   const isAdminRoute = adminPath.startsWith('/admin');
 
+  const handleOpenDetails = useCallback((item: MediaItemResponse, surface: 'pick_card' | 'cinematheque') => {
+    telemetry.trackEvent('title_action', { action: 'open_details', surface });
+    setDetailsModalSource(surface);
+    setDetailsModalItem(item);
+  }, []);
+
   useEffect(() => {
     initWebVitals(telemetry);
   }, []);
@@ -528,12 +534,6 @@ export function App() {
   const inProgressSet = new Set(auth.userDetails?.inProgressItems?.map((item) => item.id) ?? []);
   const pickedIsSeen = roulette.picked ? seenSet.has(roulette.picked.id) : false;
   const pickedIsInProgress = roulette.picked ? inProgressSet.has(roulette.picked.id) : false;
-
-  const handleOpenDetails = useCallback((item: MediaItemResponse, surface: 'pick_card' | 'cinematheque') => {
-    telemetry.trackEvent('title_action', { action: 'open_details', surface });
-    setDetailsModalSource(surface);
-    setDetailsModalItem(item);
-  }, []);
 
   const detailsWatchlistIndex =
     detailsModalItem && detailsModalSource === 'cinematheque'
