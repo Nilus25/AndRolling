@@ -1,11 +1,17 @@
-import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
-import { Check, ChevronDown, Download, KeyRound, Sparkles, X } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+import { Check, ChevronDown, Download, Globe, KeyRound, Search, Sparkles, Tv, X } from 'lucide-react';
 import { api, type ApiClient } from '../api/client';
-import type { QueryFlavor } from '../types/api';
+import type { QueryFlavor, WatchProviderOption } from '../types/api';
 import { MIN_PASSWORD_LENGTH } from '../utils/constants';
 import { triggerBlobDownload } from '../utils/download';
 import { getErrorMessage } from '../utils/errors';
 import { QUERY_FLAVORS } from '../utils/query';
+import {
+  SUPPORTED_WATCH_REGIONS,
+  detectBrowserWatchRegion,
+  saveGuestSubscriptions,
+  saveGuestWatchRegion,
+} from '../utils/watchPreferences';
 import { useI18n } from '../i18n';
 import { ErrorBanner } from './ui/ErrorBanner';
 import { LocaleSwitcher } from './ui/LocaleSwitcher';
@@ -15,7 +21,11 @@ interface AccountModalProps {
   username: string;
   queryFlavor: QueryFlavor;
   isAdmin?: boolean;
+  isGuest?: boolean;
+  watchRegion?: string | null;
+  subscriptionProviderIds?: number[];
   onFlavorUpdated: (next: QueryFlavor) => void;
+  onWatchPreferencesUpdated?: (watchRegion: string | null, subscriptionProviderIds: number[]) => void;
   onOpenAdmin?: () => void;
   onClose: () => void;
   apiClient?: ApiClient;
@@ -25,7 +35,11 @@ export function AccountModal({
   username,
   queryFlavor,
   isAdmin = false,
+  isGuest = false,
+  watchRegion = null,
+  subscriptionProviderIds = [],
   onFlavorUpdated,
+  onWatchPreferencesUpdated,
   onOpenAdmin,
   onClose,
   apiClient = api,
@@ -35,6 +49,97 @@ export function AccountModal({
   const [savingFlavor, setSavingFlavor] = useState(false);
   const [flavorError, setFlavorError] = useState<string | null>(null);
   const [flavorSaved, setFlavorSaved] = useState(false);
+
+  const [selectedRegion, setSelectedRegion] = useState<string | null>(watchRegion ?? null);
+  const [selectedProviderIds, setSelectedProviderIds] = useState<number[]>(subscriptionProviderIds);
+  const [providerOptions, setProviderOptions] = useState<WatchProviderOption[]>([]);
+  const [providerSearch, setProviderSearch] = useState('');
+  const [savingWatchPrefs, setSavingWatchPrefs] = useState(false);
+  const [watchPrefsSaved, setWatchPrefsSaved] = useState(false);
+  const [watchPrefsError, setWatchPrefsError] = useState<string | null>(null);
+
+  const effectiveRegion = selectedRegion ?? detectBrowserWatchRegion();
+
+  useEffect(() => {
+    const controller = new AbortController();
+    apiClient
+      .getWatchProviders(effectiveRegion, controller.signal)
+      .then((list) => {
+        if (!controller.signal.aborted) {
+          setProviderOptions(list);
+        }
+      })
+      .catch(() => {
+        // Non-blocking: provider catalog may be empty before first TMDB sync
+      });
+    return () => controller.abort();
+  }, [apiClient, effectiveRegion]);
+
+  const filteredProviders = useMemo(() => {
+    const q = providerSearch.trim().toLowerCase();
+    if (!q) return providerOptions;
+    return providerOptions.filter((p) => p.name.toLowerCase().includes(q));
+  }, [providerOptions, providerSearch]);
+
+  const featuredProviders = useMemo(
+    () => filteredProviders.filter((p) => p.featured),
+    [filteredProviders],
+  );
+  const otherProviders = useMemo(
+    () => filteredProviders.filter((p) => !p.featured),
+    [filteredProviders],
+  );
+
+  const handleChangeWatchRegion = async (nextRaw: string) => {
+    const nextRegion = nextRaw === '' ? null : nextRaw;
+    const prevRegion = selectedRegion;
+    setSelectedRegion(nextRegion);
+    setWatchPrefsError(null);
+    setWatchPrefsSaved(false);
+    if (isGuest) {
+      saveGuestWatchRegion(nextRegion);
+      onWatchPreferencesUpdated?.(nextRegion, selectedProviderIds);
+      setWatchPrefsSaved(true);
+      return;
+    }
+    setSavingWatchPrefs(true);
+    try {
+      await apiClient.updatePreferences(undefined, nextRegion);
+      onWatchPreferencesUpdated?.(nextRegion, selectedProviderIds);
+      setWatchPrefsSaved(true);
+    } catch (err: unknown) {
+      setSelectedRegion(prevRegion);
+      setWatchPrefsError(getErrorMessage(err));
+    } finally {
+      setSavingWatchPrefs(false);
+    }
+  };
+
+  const handleToggleProvider = async (providerId: number) => {
+    const prevIds = selectedProviderIds;
+    const exists = prevIds.includes(providerId);
+    const nextIds = exists ? prevIds.filter((id) => id !== providerId) : [...prevIds, providerId];
+    setSelectedProviderIds(nextIds);
+    setWatchPrefsError(null);
+    setWatchPrefsSaved(false);
+    if (isGuest) {
+      saveGuestSubscriptions(nextIds);
+      onWatchPreferencesUpdated?.(selectedRegion, nextIds);
+      setWatchPrefsSaved(true);
+      return;
+    }
+    setSavingWatchPrefs(true);
+    try {
+      await apiClient.updateSubscriptions(nextIds);
+      onWatchPreferencesUpdated?.(selectedRegion, nextIds);
+      setWatchPrefsSaved(true);
+    } catch (err: unknown) {
+      setSelectedProviderIds(prevIds);
+      setWatchPrefsError(getErrorMessage(err));
+    } finally {
+      setSavingWatchPrefs(false);
+    }
+  };
 
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
@@ -171,6 +276,7 @@ export function AccountModal({
             <LocaleSwitcher direction="down" />
           </section>
 
+        {!isGuest && (
         <div className="space-y-2.5">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider text-[#00E5FF]">
@@ -231,7 +337,150 @@ export function AccountModal({
             })}
           </div>
         </div>
+        )}
 
+        <section className="space-y-3 border-t border-purple-500/30 pt-4">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider text-[#00E5FF]">
+              <Tv className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>{t('account.watchPrefsTitle')}</span>
+            </div>
+            {!savingWatchPrefs && watchPrefsSaved && (
+              <span className="inline-flex items-center gap-1 text-[11px] font-bold text-[#39FF14]">
+                <Check className="h-3 w-3" aria-hidden="true" />
+                {t('account.saved')}
+              </span>
+            )}
+          </div>
+
+          {isGuest && (
+            <p className="text-[11px] text-purple-200/70">
+              {t('account.guestSettingsHint')}
+            </p>
+          )}
+
+          {watchPrefsError && (
+            <ErrorBanner message={watchPrefsError} onDismiss={() => setWatchPrefsError(null)} compact />
+          )}
+
+          <label className="flex items-center justify-between gap-3 rounded-lg border border-purple-500/30 bg-[#090118]/75 p-3 text-xs">
+            <span className="inline-flex items-center gap-1.5 font-bold text-purple-100">
+              <Globe className="h-3.5 w-3.5 text-[#00E5FF]" aria-hidden="true" />
+              {t('account.watchRegionLabel')}
+            </span>
+            <select
+              aria-label={t('account.watchRegionLabel')}
+              value={selectedRegion ?? ''}
+              disabled={savingWatchPrefs}
+              onChange={(e) => void handleChangeWatchRegion(e.target.value)}
+              className="rounded border border-[#00E5FF]/50 bg-[#14062B] px-2.5 py-1 font-mono text-xs font-bold text-[#00E5FF] focus:border-[#00E5FF] focus:outline-none"
+            >
+              <option value="">{t('account.watchRegionAuto')}</option>
+              {SUPPORTED_WATCH_REGIONS.map((code) => (
+                <option key={code} value={code}>
+                  {code}
+                </option>
+              ))}
+            </select>
+          </label>
+
+          <div className="space-y-2 rounded-lg border border-purple-500/30 bg-[#090118]/75 p-3">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-xs font-bold text-purple-100">
+                {t('account.subscriptionsLabel')}
+              </span>
+              <span className="font-mono text-[10px] font-bold text-[#00E5FF]">
+                {selectedProviderIds.length}
+              </span>
+            </div>
+
+            <div className="relative">
+              <Search
+                className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-purple-300/60"
+                aria-hidden="true"
+              />
+              <input
+                type="search"
+                aria-label={t('account.subscriptionsSearchPlaceholder')}
+                placeholder={t('account.subscriptionsSearchPlaceholder')}
+                value={providerSearch}
+                onChange={(e) => setProviderSearch(e.target.value)}
+                className="w-full rounded border border-purple-500/45 bg-[#14062B] py-1.5 pl-8 pr-2.5 text-xs text-white placeholder-purple-300/45 focus:border-[#00E5FF] focus:outline-none"
+              />
+            </div>
+
+            {filteredProviders.length === 0 ? (
+              <p className="py-2 text-center text-[11px] text-purple-200/60">
+                {t('account.subscriptionsEmpty')}
+              </p>
+            ) : (
+              <div className="max-h-48 space-y-2.5 overflow-y-auto pr-1">
+                {featuredProviders.length > 0 && (
+                  <div className="space-y-1.5">
+                    <p className="font-mono text-[10px] font-bold uppercase tracking-wider text-[#00E5FF]/85">
+                      {t('account.subscriptionsFeatured', { region: effectiveRegion })}
+                    </p>
+                    <div className="flex flex-wrap gap-1.5">
+                      {featuredProviders.map((provider) => {
+                        const active = selectedProviderIds.includes(provider.providerId);
+                        return (
+                          <button
+                            key={provider.providerId}
+                            type="button"
+                            aria-pressed={active}
+                            disabled={savingWatchPrefs}
+                            onClick={() => void handleToggleProvider(provider.providerId)}
+                            className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-bold transition ${
+                              active
+                                ? 'border border-[#00E5FF] bg-[#00E5FF]/20 text-[#00E5FF]'
+                                : 'border border-purple-500/40 bg-[#14062B] text-purple-100 hover:border-[#00E5FF]/60'
+                            }`}
+                          >
+                            {active && <Check className="h-3 w-3" aria-hidden="true" />}
+                            <span>{provider.name}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+
+                {otherProviders.length > 0 && (
+                  <div className="space-y-1.5">
+                    <p className="font-mono text-[10px] font-bold uppercase tracking-wider text-purple-300/70">
+                      {t('account.subscriptionsAll')}
+                    </p>
+                    <div className="flex flex-wrap gap-1.5">
+                      {otherProviders.map((provider) => {
+                        const active = selectedProviderIds.includes(provider.providerId);
+                        return (
+                          <button
+                            key={provider.providerId}
+                            type="button"
+                            aria-pressed={active}
+                            disabled={savingWatchPrefs}
+                            onClick={() => void handleToggleProvider(provider.providerId)}
+                            className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-bold transition ${
+                              active
+                                ? 'border border-[#00E5FF] bg-[#00E5FF]/20 text-[#00E5FF]'
+                                : 'border border-purple-500/40 bg-[#14062B] text-purple-200 hover:border-[#00E5FF]/60'
+                            }`}
+                          >
+                            {active && <Check className="h-3 w-3" aria-hidden="true" />}
+                            <span>{provider.name}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+        </section>
+
+        {!isGuest && (
+        <>
         <form onSubmit={handleChangePassword} className="border-t border-purple-500/30 pt-4 space-y-3">
           <div className="flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider text-[#00E5FF]">
             <KeyRound className="h-3.5 w-3.5" aria-hidden="true" />
@@ -333,6 +582,8 @@ export function AccountModal({
             <span>{t('account.exportButton')}</span>
           </button>
         </div>
+        </>
+        )}
 
         {isAdmin && onOpenAdmin && (
           <div className="border-t border-purple-500/30 pt-4">

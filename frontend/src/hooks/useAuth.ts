@@ -111,6 +111,15 @@ export function useAuth({ onError, onSessionLoaded, apiClient = api }: UseAuthOp
     setUserDetails((prev) => (prev ? { ...prev, queryFlavor: nextFlavor } : prev));
   }, []);
 
+  const updateWatchPreferencesLocal = useCallback(
+    (watchRegion: string | null, subscriptionProviderIds: number[]) => {
+      setUserDetails((prev) =>
+        prev ? { ...prev, watchRegion, subscriptionProviderIds } : prev,
+      );
+    },
+    [],
+  );
+
   const clearAuthError = useCallback(() => {
     setAuthError(null);
   }, []);
@@ -129,6 +138,7 @@ export function useAuth({ onError, onSessionLoaded, apiClient = api }: UseAuthOp
     logout,
     clearLocalSession,
     updateQueryFlavorLocal,
+    updateWatchPreferencesLocal,
     clearAuthError,
   };
 }

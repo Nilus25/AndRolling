@@ -45,11 +45,13 @@ function createMockApiClient(overrides: Partial<ApiClient> = {}): ApiClient {
   return {
     getMediaDetails: vi.fn(),
     getFilterMetadata: vi.fn(),
+    getWatchProviders: vi.fn(),
     me: vi.fn(),
     login: vi.fn(),
     register: vi.fn(),
     logout: vi.fn(),
     updatePreferences: vi.fn(),
+    updateSubscriptions: vi.fn(),
     changePassword: vi.fn(),
     fetchUserExport: vi.fn(),
     listWatchlists: vi.fn(),

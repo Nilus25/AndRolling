@@ -7,6 +7,7 @@ import {
   ChevronUp,
   Code2,
   GripVertical,
+  HelpCircle,
   Plus,
   Sparkles,
   Trash2,
@@ -37,10 +38,40 @@ interface QueryConstructorProps {
 const COMPARATORS = ['>=', '>', '<=', '<', '==', '!='] as const;
 const NUMERIC_FIELDS = [
   { value: 'rating', label: 'rating', placeholder: '8.0', step: '0.1' },
+  { value: 'imdb', label: 'imdb', placeholder: '8.0', step: '0.1' },
+  { value: 'tmdb', label: 'tmdb', placeholder: '7.5', step: '0.1' },
+  { value: 'rt', label: 'rt (%)', placeholder: '85', step: '1' },
+  { value: 'mc', label: 'mc (%)', placeholder: '75', step: '1' },
+  { value: 'app_rating', label: 'app_rating', placeholder: '8.0', step: '0.1' },
+  { value: 'popularity', label: 'popularity', placeholder: '25', step: '1' },
   { value: 'year', label: 'year', placeholder: '2000', step: '1' },
   { value: 'runtime', label: 'runtime (min)', placeholder: '110', step: '5' },
   { value: 'votes', label: 'votes', placeholder: '50000', step: '1000' },
+  { value: 'seasons', label: 'seasons', placeholder: '2', step: '1' },
+  { value: 'episodes', label: 'episodes', placeholder: '12', step: '1' },
 ] as const;
+
+const TEXT_FIELD_OPTIONS = [
+  'director',
+  'title',
+  'keyword',
+  'person',
+  'actor',
+  'writer',
+  'composer',
+  'dop',
+  'creator',
+  'studio',
+  'tag',
+  'provider',
+  'country',
+  'lang',
+  'cert',
+  'status',
+  'awards',
+] as const;
+
+type TextFieldOption = (typeof TEXT_FIELD_OPTIONS)[number];
 
 function chipClassName(chip: QueryChip): string {
   switch (chip.kind) {
@@ -55,6 +86,10 @@ function chipClassName(chip: QueryChip): string {
       return 'border-[#9B6BFF]/70 bg-[#9B6BFF]/20 text-[#C8B2FF]';
     case 'rated':
       return 'border-[#D946EF]/70 bg-[#D946EF]/20 text-[#F5D0FE]';
+    case 'sequel':
+      return 'border-[#39FF14]/60 bg-[#39FF14]/15 text-[#39FF14]';
+    case 'subscriptions':
+      return 'border-[#00E5FF]/60 bg-[#00E5FF]/15 text-[#00E5FF]';
     case 'comparison': {
       const lower = chip.raw.toLowerCase();
       if (lower.startsWith('rating')) {
@@ -81,8 +116,9 @@ export function QueryConstructor({
   isGuest = false,
   onChange,
 }: QueryConstructorProps) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const [open, setOpen] = useState(false);
+  const [guideOpen, setGuideOpen] = useState(false);
   const [textMode, setTextMode] = useState(false);
   const [dragIndex, setDragIndex] = useState<number | null>(null);
   const [dragOverIndex, setDragOverIndex] = useState<number | null>(null);
@@ -91,7 +127,7 @@ export function QueryConstructor({
   const [numOp, setNumOp] = useState<(typeof COMPARATORS)[number]>('>=');
   const [numVal, setNumVal] = useState('');
 
-  const [textField, setTextField] = useState<'title' | 'director' | 'keyword'>('director');
+  const [textField, setTextField] = useState<TextFieldOption>('director');
   const [textVal, setTextVal] = useState('');
 
   const validation = useMemo(() => validateQuerySyntax(query, metadata), [query, metadata]);
@@ -193,6 +229,20 @@ export function QueryConstructor({
             <>
               <button
                 type="button"
+                aria-pressed={guideOpen}
+                onClick={() => setGuideOpen((v) => !v)}
+                className={`inline-flex items-center gap-1 rounded border px-2 py-0.5 text-[11px] font-bold transition ${
+                  guideOpen
+                    ? 'border-[#00E5FF] bg-[#00E5FF] text-[#061326]'
+                    : 'border-[#00E5FF]/40 bg-[#091B33] text-cyan-200 hover:border-[#00E5FF] hover:text-[#00E5FF]'
+                }`}
+              >
+                <HelpCircle className="h-3 w-3" aria-hidden="true" />
+                <span>{t('query.syntaxGuide')}</span>
+              </button>
+
+              <button
+                type="button"
                 aria-pressed={textMode}
                 onClick={() => setTextMode((v) => !v)}
                 className={`inline-flex items-center gap-1 rounded border px-2 py-0.5 text-[11px] font-bold transition ${
@@ -248,6 +298,51 @@ export function QueryConstructor({
 
       {open && (
         <>
+          {guideOpen && (
+            <div className="space-y-2 rounded border border-[#00E5FF]/45 bg-[#091B33] p-3 text-xs text-cyan-100/90">
+              <div className="flex items-center justify-between gap-2">
+                <p className="font-display text-xs font-extrabold text-[#00E5FF]">
+                  {t('query.syntaxGuideTitle')}
+                </p>
+                <button
+                  type="button"
+                  onClick={() => setGuideOpen(false)}
+                  aria-label={t('query.syntaxGuideClose')}
+                  className="text-cyan-300/70 hover:text-[#00E5FF]"
+                >
+                  <X className="h-3.5 w-3.5" aria-hidden="true" />
+                </button>
+              </div>
+              <p className="text-[11px] leading-relaxed text-cyan-100/80">
+                {t('query.syntaxGuideIntro')}
+              </p>
+              <div className="grid grid-cols-1 gap-1.5 font-mono text-[10px] sm:grid-cols-2">
+                <div className="rounded bg-[#061326] p-1.5">
+                  <span className="text-[#00E5FF]">imdb &gt;= 8</span> · <span className="text-[#00E5FF]">rt &gt;= 90</span> · <span className="text-[#00E5FF]">mc &gt;= 75</span> · <span className="text-[#00E5FF]">seasons &lt;= 3</span>
+                </div>
+                <div className="rounded bg-[#061326] p-1.5">
+                  <span className="text-[#39FF14]">person:Kubrick</span> · <span className="text-[#39FF14]">studio:A24</span> · <span className="text-[#39FF14]">tag:noir</span>
+                </div>
+                <div className="rounded bg-[#061326] p-1.5">
+                  <span className="text-[#FFE600]">cert:Unrated</span> · <span className="text-[#FFE600]">country:ES</span> · <span className="text-[#FFE600]">lang:ja</span> · <span className="text-[#FFE600]">status:Ended</span>
+                </div>
+                <div className="rounded bg-[#061326] p-1.5">
+                  <span className="text-[#FF8DC7]">no_sequels</span> · <span className="text-[#00E5FF]">subscriptions</span> · <span className="text-[#9B6BFF]">started</span> · <span className="text-[#F5D0FE]">rated</span>
+                </div>
+              </div>
+              <div className="flex justify-end">
+                <a
+                  href={locale === 'ca' ? '/ca/help.html#filters' : '/help.html#filters'}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="text-[11px] font-bold text-[#00E5FF] underline hover:text-cyan-200"
+                >
+                  {t('query.syntaxGuideFullLink')}
+                </a>
+              </div>
+            </div>
+          )}
+
           <div className="flex flex-wrap items-center gap-1.5">
             <span className="text-[10px] font-bold uppercase tracking-wider text-cyan-200/65">
               Logic:
@@ -270,6 +365,20 @@ export function QueryConstructor({
               className="rounded border border-[#FF2E54]/65 bg-[#FF2E54]/15 px-2 py-0.5 font-mono text-[11px] font-extrabold text-[#FF6B8A] transition hover:bg-[#FF2E54] hover:text-white"
             >
               {formatOperatorLabel('NOT', flavor)}
+            </button>
+            <button
+              type="button"
+              onClick={() => onChange(appendClauseToQuery(query, 'no_sequels', 'AND', metadata))}
+              className="rounded border border-[#39FF14]/45 bg-[#39FF14]/10 px-2 py-0.5 font-mono text-[11px] font-bold text-[#39FF14] transition hover:bg-[#39FF14] hover:text-[#061326]"
+            >
+              no_sequels
+            </button>
+            <button
+              type="button"
+              onClick={() => onChange(appendClauseToQuery(query, 'subscriptions', 'AND', metadata))}
+              className="rounded border border-[#00E5FF]/45 bg-[#00E5FF]/10 px-2 py-0.5 font-mono text-[11px] font-bold text-[#00E5FF] transition hover:bg-[#00E5FF] hover:text-[#061326]"
+            >
+              subscriptions
             </button>
             {!isGuest && (
               <>
@@ -364,12 +473,14 @@ export function QueryConstructor({
               <select
                 aria-label="Text field"
                 value={textField}
-                onChange={(e) => setTextField(e.target.value as 'title' | 'director' | 'keyword')}
+                onChange={(e) => setTextField(e.target.value as TextFieldOption)}
                 className="rounded bg-[#061326] px-1.5 py-1 font-mono text-[11px] font-bold text-cyan-100 focus:outline-none"
               >
-                <option value="director">director:</option>
-                <option value="title">title:</option>
-                <option value="keyword">keyword:</option>
+                {TEXT_FIELD_OPTIONS.map((opt) => (
+                  <option key={opt} value={opt}>
+                    {opt}:
+                  </option>
+                ))}
               </select>
               <input
                 type="text"

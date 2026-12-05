@@ -62,11 +62,16 @@ export function chipsToPlainEnglishPreview(chips: QueryChip[]): string {
         const val = unquote(chip.raw.slice(colonIdx + 1));
         parts.push(`${field} matches "${val}"`);
       } else {
-        parts.push(chip.raw);
+        parts.push(`matches "${unquote(chip.raw)}"`);
       }
     } else if (chip.kind === 'seen') {
       parts.push(chip.raw === 'unseen' ? 'unseen' : chip.raw);
-    } else if (chip.kind === 'started' || chip.kind === 'rated') {
+    } else if (
+      chip.kind === 'started' ||
+      chip.kind === 'rated' ||
+      chip.kind === 'sequel' ||
+      chip.kind === 'subscriptions'
+    ) {
       parts.push(chip.raw);
     } else {
       parts.push(unquote(chip.raw));

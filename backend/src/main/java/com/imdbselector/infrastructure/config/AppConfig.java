@@ -78,7 +78,9 @@ public record AppConfig(
             int syncMaxItems,
             int discoveryMinVotes,
             String scoreSource,
-            String watchRegions
+            String watchRegions,
+            String defaultWatchRegion,
+            String featuredWatchProviders
     ) {
     }
 

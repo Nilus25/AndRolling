@@ -4,7 +4,7 @@ import { prefetchMediaDetails, useMediaDetails } from '../hooks/useMediaDetails'
 import { useI18n } from '../i18n';
 import { telemetry } from '../telemetry';
 import type { SpinHistoryEntry } from '../hooks/useRoulette';
-import type { MediaItemResponse } from '../types/api';
+import type { MatchedStreamingOfferResponse, MediaItemResponse } from '../types/api';
 import {
   formatRuntime,
   formatVotes,
@@ -84,6 +84,8 @@ interface PickCardProps {
   hasWatchlist: boolean;
   queryValid: boolean;
   isGuest?: boolean;
+  effectiveWatchRegion?: string;
+  matchedOffers?: MatchedStreamingOfferResponse[];
   candidates: MediaItemResponse[];
   candidateCount: number;
   loading: boolean;
@@ -106,6 +108,8 @@ interface PickCardProps {
 interface GoldenTicketStubProps {
   picked: MediaItemResponse;
   isGuest: boolean;
+  effectiveWatchRegion?: string;
+  matchedOffers?: MatchedStreamingOfferResponse[];
   pickedIsSeen: boolean;
   pickedIsInProgress: boolean;
   onToggleSeen: (imdbId: string, currentlySeen: boolean) => Promise<void>;
@@ -117,6 +121,8 @@ interface GoldenTicketStubProps {
 function GoldenTicketStub({
   picked,
   isGuest,
+  effectiveWatchRegion,
+  matchedOffers = [],
   pickedIsSeen,
   pickedIsInProgress,
   onToggleSeen,
@@ -126,7 +132,7 @@ function GoldenTicketStub({
 }: GoldenTicketStubProps) {
   const { t, translateGenre, translateMediaType } = useI18n();
   const [posterFailed, setPosterFailed] = useState(false);
-  const { details } = useMediaDetails(picked.id);
+  const { details } = useMediaDetails(picked.id, effectiveWatchRegion);
 
   const isSeries = picked.mediaType.toLowerCase().includes('tv');
   const isEpisodic = isEpisodicMediaType(picked.mediaType);
@@ -303,6 +309,20 @@ function GoldenTicketStub({
                 </p>
               )}
 
+              {matchedOffers.length > 0 && (
+                <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+                  {matchedOffers.slice(0, 4).map((offer) => (
+                    <span
+                      key={`${offer.providerId}-${offer.monetizationType}`}
+                      className="inline-flex items-center gap-1 rounded border border-[#00E5FF]/55 bg-[#00E5FF]/15 px-2 py-0.5 text-[11px] font-bold text-[#00E5FF]"
+                    >
+                      <span>{offer.providerName}</span>
+                      <span className="text-purple-200/75">· {t(`offer.${offer.monetizationType}`)}</span>
+                    </span>
+                  ))}
+                </div>
+              )}
+
               {compactOffers.length > 0 && (
                 <div className="flex flex-wrap items-center gap-2 pt-0.5">
                   <div className="flex flex-wrap items-center gap-1.5">
@@ -454,6 +474,8 @@ export function PickCard({
   hasWatchlist,
   queryValid,
   isGuest = false,
+  effectiveWatchRegion,
+  matchedOffers,
   candidates,
   candidateCount,
   loading,
@@ -522,6 +544,8 @@ export function PickCard({
           key={picked.id}
           picked={picked}
           isGuest={isGuest}
+          effectiveWatchRegion={effectiveWatchRegion}
+          matchedOffers={matchedOffers}
           pickedIsSeen={pickedIsSeen}
           pickedIsInProgress={pickedIsInProgress}
           onToggleSeen={onToggleSeen}

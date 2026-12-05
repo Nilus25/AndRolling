@@ -15,6 +15,8 @@ export const SPIN_COMPLETE_MS = 1750;
 
 export const STORAGE_FILTER_PREFIX = 'cr_filter_';
 export const STORAGE_WATCHLIST_PREFIX = 'cr_watchlist_';
+export const STORAGE_WATCH_REGION_KEY = 'cr_watch_region';
+export const STORAGE_SUBSCRIPTIONS_KEY = 'cr_subscriptions';
 
 export const EMPTY_FILTER: FilterState = {
   minRating: '',
@@ -31,4 +33,12 @@ export const EMPTY_FILTER: FilterState = {
   excludeSeen: false,
   startedOnly: false,
   query: '',
+  originCountries: [],
+  certifications: [],
+  originalLanguages: [],
+  minSeasons: '',
+  maxSeasons: '',
+  seriesStatuses: [],
+  excludeSequels: true,
+  onlyOnMySubscriptions: false,
 };

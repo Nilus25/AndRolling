@@ -5,6 +5,7 @@ import com.imdbselector.domain.valueobject.FilterCriteria;
 import com.imdbselector.domain.valueobject.FranchisePlacement;
 import com.imdbselector.domain.valueobject.Genre;
 import com.imdbselector.domain.valueobject.ImdbId;
+import com.imdbselector.domain.valueobject.MediaFilterSignals;
 import com.imdbselector.domain.valueobject.MediaId;
 import com.imdbselector.domain.valueobject.MediaType;
 import com.imdbselector.domain.valueobject.MetadataSource;
@@ -430,18 +431,37 @@ public record MediaItem(
             boolean rated,
             ScoreSourcePreference preference
     ) {
+        return matches(criteria, seen, inProgress, rated, preference, MediaFilterSignals.EMPTY);
+    }
+
+    public boolean matches(
+            FilterCriteria criteria,
+            boolean seen,
+            boolean inProgress,
+            boolean rated,
+            ScoreSourcePreference preference,
+            MediaFilterSignals signals
+    ) {
         FilterCriteria effective = criteria == null ? FilterCriteria.unfiltered() : criteria;
         ScoreSourcePreference effectivePreference = preference == null ? ScoreSourcePreference.OMDB : preference;
+        MediaFilterSignals effectiveSignals = signals == null ? MediaFilterSignals.EMPTY : signals;
         return matchesRating(effective, effectivePreference)
                 && matchesYear(effective)
                 && matchesRuntime(effective)
                 && matchesVotes(effective, effectivePreference)
                 && matchesGenres(effective)
                 && matchesMediaTypes(effective)
-                && matchesKeywords(effective)
-                && matchesQuickSearch(effective)
+                && matchesOriginCountries(effective)
+                && matchesCertifications(effective)
+                && matchesOriginalLanguages(effective)
+                && matchesSeasons(effective)
+                && matchesSeriesStatuses(effective)
+                && matchesSequels(effective)
+                && matchesSubscriptions(effective, effectiveSignals)
+                && matchesKeywords(effective, effectiveSignals)
+                && matchesQuickSearch(effective, effectiveSignals)
                 && matchesStarted(effective, inProgress)
-                && matchesQuery(effective, seen, inProgress, rated, effectivePreference);
+                && matchesQuery(effective, seen, inProgress, rated, effectivePreference, effectiveSignals);
     }
 
     private boolean matchesRating(FilterCriteria criteria, ScoreSourcePreference preference) {
@@ -506,26 +526,123 @@ public record MediaItem(
         return criteria.mediaTypes().isEmpty() || criteria.mediaTypes().contains(mediaType);
     }
 
-    private boolean matchesKeywords(FilterCriteria criteria) {
+    private boolean matchesKeywords(FilterCriteria criteria, MediaFilterSignals signals) {
         if (criteria.keywords().isEmpty()) {
             return true;
         }
         return criteria.keywords().stream()
                 .map(k -> k.toLowerCase(Locale.ROOT))
-                .anyMatch(this::containsLowerNeedle);
+                .anyMatch(needle -> containsLowerNeedle(needle, signals));
     }
 
-    private boolean matchesQuickSearch(FilterCriteria criteria) {
+    private boolean matchesQuickSearch(FilterCriteria criteria, MediaFilterSignals signals) {
         if (criteria.quickSearch() == null || criteria.quickSearch().isBlank()) {
             return true;
         }
-        return containsLowerNeedle(criteria.quickSearch().toLowerCase(Locale.ROOT));
+        return containsLowerNeedle(criteria.quickSearch().toLowerCase(Locale.ROOT), signals);
     }
 
-    private boolean containsLowerNeedle(String needleLower) {
+    private boolean containsLowerNeedle(String needleLower, MediaFilterSignals signals) {
         return title.toLowerCase(Locale.ROOT).contains(needleLower)
                 || (originalTitle != null && originalTitle.toLowerCase(Locale.ROOT).contains(needleLower))
-                || director.toLowerCase(Locale.ROOT).contains(needleLower);
+                || director.toLowerCase(Locale.ROOT).contains(needleLower)
+                || (tagline != null && tagline.toLowerCase(Locale.ROOT).contains(needleLower))
+                || (awardsText != null && awardsText.toLowerCase(Locale.ROOT).contains(needleLower))
+                || signals.matchesUnifiedKeyword(needleLower);
+    }
+
+    private boolean matchesOriginCountries(FilterCriteria criteria) {
+        if (criteria.originCountries().isEmpty()) {
+            return true;
+        }
+        if (originCountry == null || originCountry.isBlank()) {
+            return false;
+        }
+        for (String token : originCountry.split(",")) {
+            if (criteria.originCountries().contains(token.trim().toUpperCase(Locale.ROOT))) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private boolean matchesCertifications(FilterCriteria criteria) {
+        if (criteria.certifications().isEmpty()) {
+            return true;
+        }
+        boolean isUnrated = rated == null || rated.isBlank() || "unrated".equalsIgnoreCase(rated) || "n/a".equalsIgnoreCase(rated);
+        for (String target : criteria.certifications()) {
+            if ("Unrated".equalsIgnoreCase(target) && isUnrated) {
+                return true;
+            }
+            if ("Other".equalsIgnoreCase(target) && !isUnrated && !isCommonCertification(rated)) {
+                return true;
+            }
+            if (!isUnrated && rated.equalsIgnoreCase(target)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static boolean isCommonCertification(String cert) {
+        String normalized = cert.trim().toUpperCase(Locale.ROOT);
+        return normalized.equals("G")
+                || normalized.equals("PG")
+                || normalized.equals("PG-13")
+                || normalized.equals("R")
+                || normalized.equals("NC-17")
+                || normalized.equals("TV-Y")
+                || normalized.equals("TV-Y7")
+                || normalized.equals("TV-G")
+                || normalized.equals("TV-PG")
+                || normalized.equals("TV-14")
+                || normalized.equals("TV-MA");
+    }
+
+    private boolean matchesOriginalLanguages(FilterCriteria criteria) {
+        if (criteria.originalLanguages().isEmpty()) {
+            return true;
+        }
+        return originalLanguage != null
+                && criteria.originalLanguages().contains(originalLanguage.trim().toLowerCase(Locale.ROOT));
+    }
+
+    private boolean matchesSeasons(FilterCriteria criteria) {
+        if (criteria.minSeasons() == null && criteria.maxSeasons() == null) {
+            return true;
+        }
+        if (seriesRun == null || seriesRun.seasons() == null) {
+            return false;
+        }
+        int seasons = seriesRun.seasons();
+        if (criteria.minSeasons() != null && seasons < criteria.minSeasons()) {
+            return false;
+        }
+        return criteria.maxSeasons() == null || seasons <= criteria.maxSeasons();
+    }
+
+    private boolean matchesSeriesStatuses(FilterCriteria criteria) {
+        if (criteria.seriesStatuses().isEmpty()) {
+            return true;
+        }
+        return seriesRun != null
+                && seriesRun.status() != null
+                && criteria.seriesStatuses().contains(seriesRun.status().trim().toLowerCase(Locale.ROOT));
+    }
+
+    private boolean matchesSequels(FilterCriteria criteria) {
+        if (!criteria.excludeSequels()) {
+            return true;
+        }
+        return franchise == null || !franchise.isSequel();
+    }
+
+    private boolean matchesSubscriptions(FilterCriteria criteria, MediaFilterSignals signals) {
+        if (!criteria.onlyOnMySubscriptions()) {
+            return true;
+        }
+        return !signals.regionOffers().isEmpty();
     }
 
     private boolean matchesStarted(FilterCriteria criteria, boolean inProgress) {
@@ -537,10 +654,11 @@ public record MediaItem(
             boolean seen,
             boolean inProgress,
             boolean rated,
-            ScoreSourcePreference preference
+            ScoreSourcePreference preference,
+            MediaFilterSignals signals
     ) {
         return criteria.compiledQuery() == null
-                || criteria.compiledQuery().evaluate(this, seen, inProgress, rated, preference);
+                || criteria.compiledQuery().evaluate(this, seen, inProgress, rated, preference, signals);
     }
 
     private static String trimOrNull(String raw, int maxLength, String fieldName) {

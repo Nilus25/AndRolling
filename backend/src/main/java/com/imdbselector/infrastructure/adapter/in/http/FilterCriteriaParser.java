@@ -5,6 +5,7 @@ import com.imdbselector.domain.valueobject.Genre;
 import com.imdbselector.domain.valueobject.MediaId;
 import com.imdbselector.domain.valueobject.MediaType;
 import com.imdbselector.domain.valueobject.Rating;
+import com.imdbselector.domain.valueobject.RegionCode;
 import com.imdbselector.domain.valueobject.ReleaseYear;
 import io.javalin.http.Context;
 
@@ -34,7 +35,17 @@ final class FilterCriteriaParser {
                 Boolean.parseBoolean(ctx.queryParam("excludeSeen")),
                 Boolean.parseBoolean(ctx.queryParam("startedOnly")),
                 ctx.queryParam("query"),
-                ctx.queryParam("quickSearch")
+                ctx.queryParam("quickSearch"),
+                ctx.queryParam("originCountries"),
+                ctx.queryParam("certifications"),
+                ctx.queryParam("originalLanguages"),
+                ctx.queryParam("minSeasons"),
+                ctx.queryParam("maxSeasons"),
+                ctx.queryParam("seriesStatuses"),
+                Boolean.parseBoolean(ctx.queryParam("excludeSequels")),
+                Boolean.parseBoolean(ctx.queryParam("onlyOnMySubscriptions")),
+                ctx.queryParam("watchRegion"),
+                ctx.queryParam("subscriptionIds")
         );
     }
 
@@ -87,12 +98,73 @@ final class FilterCriteriaParser {
             boolean startedOnly,
             String query
     ) {
+        return fromTypedValues(
+                minRating,
+                maxRating,
+                minYear,
+                maxYear,
+                minRuntime,
+                maxRuntime,
+                minVotes,
+                maxVotes,
+                genres,
+                mediaTypes,
+                keywords,
+                excludeSeen,
+                startedOnly,
+                query,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                false,
+                false,
+                null,
+                null
+        );
+    }
+
+    static FilterCriteria fromTypedValues(
+            BigDecimal minRating,
+            BigDecimal maxRating,
+            Integer minYear,
+            Integer maxYear,
+            Integer minRuntime,
+            Integer maxRuntime,
+            Integer minVotes,
+            Integer maxVotes,
+            List<String> genres,
+            List<String> mediaTypes,
+            List<String> keywords,
+            boolean excludeSeen,
+            boolean startedOnly,
+            String query,
+            List<String> originCountries,
+            List<String> certifications,
+            List<String> originalLanguages,
+            Integer minSeasons,
+            Integer maxSeasons,
+            List<String> seriesStatuses,
+            boolean excludeSequels,
+            boolean onlyOnMySubscriptions,
+            String watchRegion,
+            List<Integer> subscriptionIds
+    ) {
         Set<Genre> genreSet = genres == null
                 ? Set.of()
                 : genres.stream().map(Genre::fromLabel).collect(Collectors.toSet());
         Set<MediaType> typeSet = mediaTypes == null
                 ? Set.of()
                 : mediaTypes.stream().map(MediaType::fromLabel).collect(Collectors.toSet());
+        Set<String> countrySet = originCountries == null ? Set.of() : Set.copyOf(originCountries);
+        Set<String> certSet = certifications == null ? Set.of() : Set.copyOf(certifications);
+        Set<String> langSet = originalLanguages == null ? Set.of() : Set.copyOf(originalLanguages);
+        Set<String> statusSet = seriesStatuses == null ? Set.of() : Set.copyOf(seriesStatuses);
+        RegionCode region = isBlank(watchRegion) ? null : RegionCode.of(watchRegion);
+        Set<Integer> subSet = parsePositiveIntSet(subscriptionIds);
+
         return new FilterCriteria(
                 minRating == null ? null : new Rating(minRating),
                 maxRating == null ? null : new Rating(maxRating),
@@ -108,7 +180,18 @@ final class FilterCriteriaParser {
                 excludeSeen,
                 startedOnly,
                 query,
-                null
+                null,
+                null,
+                countrySet,
+                certSet,
+                langSet,
+                minSeasons,
+                maxSeasons,
+                statusSet,
+                excludeSequels,
+                onlyOnMySubscriptions,
+                region,
+                subSet
         );
     }
 
@@ -164,6 +247,62 @@ final class FilterCriteriaParser {
             String query,
             String quickSearch
     ) {
+        return fromStrings(
+                minRating,
+                maxRating,
+                minYear,
+                maxYear,
+                minRuntime,
+                maxRuntime,
+                minVotes,
+                maxVotes,
+                genres,
+                mediaTypes,
+                keywords,
+                excludeSeen,
+                startedOnly,
+                query,
+                quickSearch,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                false,
+                false,
+                null,
+                null
+        );
+    }
+
+    static FilterCriteria fromStrings(
+            String minRating,
+            String maxRating,
+            String minYear,
+            String maxYear,
+            String minRuntime,
+            String maxRuntime,
+            String minVotes,
+            String maxVotes,
+            String genres,
+            String mediaTypes,
+            String keywords,
+            boolean excludeSeen,
+            boolean startedOnly,
+            String query,
+            String quickSearch,
+            String originCountries,
+            String certifications,
+            String originalLanguages,
+            String minSeasons,
+            String maxSeasons,
+            String seriesStatuses,
+            boolean excludeSequels,
+            boolean onlyOnMySubscriptions,
+            String watchRegion,
+            String subscriptionIds
+    ) {
         Rating minR = isBlank(minRating) ? null : Rating.of(minRating);
         Rating maxR = isBlank(maxRating) ? null : Rating.of(maxRating);
         ReleaseYear minY = isBlank(minYear) ? null : new ReleaseYear(parseIntParam("minYear", minYear));
@@ -176,10 +315,30 @@ final class FilterCriteriaParser {
         Set<Genre> genreSet = splitCsv(genres).stream().map(Genre::fromLabel).collect(Collectors.toSet());
         Set<MediaType> typeSet = splitCsv(mediaTypes).stream().map(MediaType::fromLabel).collect(Collectors.toSet());
         List<String> keywordList = splitCsv(keywords);
+        Set<String> countrySet = Set.copyOf(splitCsv(originCountries));
+        Set<String> certSet = Set.copyOf(splitCsv(certifications));
+        Set<String> langSet = Set.copyOf(splitCsv(originalLanguages));
+        Integer minS = parseOptionalInt("minSeasons", minSeasons);
+        Integer maxS = parseOptionalInt("maxSeasons", maxSeasons);
+        Set<String> statusSet = Set.copyOf(splitCsv(seriesStatuses));
+        RegionCode region = isBlank(watchRegion) ? null : RegionCode.of(watchRegion);
+        Set<Integer> subSet = splitCsv(subscriptionIds).stream()
+                .map(raw -> parseIntParam("subscriptionIds", raw))
+                .filter(id -> id > 0)
+                .collect(Collectors.toSet());
 
         return new FilterCriteria(
                 minR, maxR, minY, maxY, minRt, maxRt, minV, maxV,
-                genreSet, typeSet, keywordList, excludeSeen, startedOnly, query, quickSearch);
+                genreSet, typeSet, keywordList, excludeSeen, startedOnly, query, quickSearch, null,
+                countrySet, certSet, langSet, minS, maxS, statusSet,
+                excludeSequels, onlyOnMySubscriptions, region, subSet);
+    }
+
+    private static Set<Integer> parsePositiveIntSet(List<Integer> raw) {
+        if (raw == null || raw.isEmpty()) {
+            return Set.of();
+        }
+        return raw.stream().filter(id -> id != null && id > 0).collect(Collectors.toSet());
     }
 
     static Integer parseOptionalInt(String paramName, String raw) {

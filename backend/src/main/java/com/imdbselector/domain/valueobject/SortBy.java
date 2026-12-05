@@ -13,7 +13,12 @@ public enum SortBy {
     STARTED,
     MY_RATING,
     WATCHED_AT,
-    APP_RATING;
+    APP_RATING,
+    POPULARITY,
+    RT_SCORE,
+    MC_SCORE,
+    IMDB_RATING,
+    TMDB_RATING;
 
     public static SortBy fromString(String raw) {
         if (raw == null || raw.isBlank()) {

@@ -4,6 +4,7 @@ import com.imdbselector.domain.exception.DuplicateResourceException;
 import com.imdbselector.domain.exception.UnprocessableEntityException;
 import com.imdbselector.domain.valueobject.MediaId;
 import com.imdbselector.domain.valueobject.QueryFlavor;
+import com.imdbselector.domain.valueobject.RegionCode;
 import com.imdbselector.domain.valueobject.UserId;
 import com.imdbselector.domain.valueobject.UserRole;
 
@@ -25,6 +26,8 @@ public final class User {
     private QueryFlavor queryFlavor;
     private int tokenVersion;
     private UserRole role;
+    private RegionCode watchRegion;
+    private final Set<Integer> subscriptionProviderIds;
 
     public User(
             UserId id,
@@ -93,6 +96,38 @@ public final class User {
             int tokenVersion,
             UserRole role
     ) {
+        this(
+                id,
+                name,
+                passwordHash,
+                seenMediaIds,
+                inProgressMediaIds,
+                lastGeneratedMediaId,
+                lastGeneratedAt,
+                createdAt,
+                queryFlavor,
+                tokenVersion,
+                role,
+                null,
+                Set.of()
+        );
+    }
+
+    public User(
+            UserId id,
+            String name,
+            String passwordHash,
+            Set<MediaId> seenMediaIds,
+            Set<MediaId> inProgressMediaIds,
+            MediaId lastGeneratedMediaId,
+            Instant lastGeneratedAt,
+            Instant createdAt,
+            QueryFlavor queryFlavor,
+            int tokenVersion,
+            UserRole role,
+            RegionCode watchRegion,
+            Set<Integer> subscriptionProviderIds
+    ) {
         this.id = Objects.requireNonNull(id, "id must not be null");
         if (name == null || name.isBlank()) {
             throw new IllegalArgumentException("Username must not be blank");
@@ -111,6 +146,10 @@ public final class User {
         this.queryFlavor = queryFlavor == null ? QueryFlavor.NETFLIX_AND_CHILL : queryFlavor;
         this.tokenVersion = tokenVersion;
         this.role = role == null ? UserRole.USER : role;
+        this.watchRegion = watchRegion;
+        this.subscriptionProviderIds = subscriptionProviderIds == null
+                ? new LinkedHashSet<>()
+                : new LinkedHashSet<>(subscriptionProviderIds);
     }
 
     public static User create(String name) {
@@ -179,6 +218,21 @@ public final class User {
         this.role = Objects.requireNonNull(role, "role must not be null");
     }
 
+    public void changeWatchRegion(RegionCode watchRegion) {
+        this.watchRegion = watchRegion;
+    }
+
+    public void replaceSubscriptionProviderIds(Set<Integer> providerIds) {
+        this.subscriptionProviderIds.clear();
+        if (providerIds != null) {
+            for (Integer providerId : providerIds) {
+                if (providerId != null && providerId > 0) {
+                    this.subscriptionProviderIds.add(providerId);
+                }
+            }
+        }
+    }
+
     public boolean isAdmin() {
         return role == UserRole.ADMIN;
     }
@@ -237,5 +291,13 @@ public final class User {
 
     public UserRole role() {
         return role;
+    }
+
+    public RegionCode watchRegion() {
+        return watchRegion;
+    }
+
+    public Set<Integer> subscriptionProviderIds() {
+        return Collections.unmodifiableSet(subscriptionProviderIds);
     }
 }

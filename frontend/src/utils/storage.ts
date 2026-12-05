@@ -38,6 +38,14 @@ export function loadStoredFilter(userId: string): FilterState {
       excludeSeen: typeof obj.excludeSeen === 'boolean' ? obj.excludeSeen : false,
       startedOnly: typeof obj.startedOnly === 'boolean' ? obj.startedOnly : false,
       query: asString(obj.query),
+      originCountries: asStringArray(obj.originCountries),
+      certifications: asStringArray(obj.certifications),
+      originalLanguages: asStringArray(obj.originalLanguages),
+      minSeasons: asString(obj.minSeasons),
+      maxSeasons: asString(obj.maxSeasons),
+      seriesStatuses: asStringArray(obj.seriesStatuses),
+      excludeSequels: typeof obj.excludeSequels === 'boolean' ? obj.excludeSequels : true,
+      onlyOnMySubscriptions: typeof obj.onlyOnMySubscriptions === 'boolean' ? obj.onlyOnMySubscriptions : false,
     };
   } catch {
     return EMPTY_FILTER;

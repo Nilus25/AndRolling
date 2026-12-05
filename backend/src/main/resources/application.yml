@@ -45,3 +45,5 @@ catalog:
   discoveryMinVotes: ${CATALOG_DISCOVERY_MIN_VOTES:5}
   scoreSource: ${CATALOG_SCORE_SOURCE:tmdb}
   watchRegions: ${CATALOG_WATCH_REGIONS:ES,US,GB,CA,FR,DE,IT,PT,MX,AR}
+  defaultWatchRegion: ${CATALOG_DEFAULT_WATCH_REGION:ES}
+  featuredWatchProviders: ${CATALOG_FEATURED_WATCH_PROVIDERS:Netflix [],Amazon Prime Video [],Disney Plus [],HBO Max [],Apple TV [],Filmin [ES],Movistar Plus+ [],SkyShowtime [],MUBI [],Atres Player [ES],rtve [ES],3Cat [ES],Crunchyroll []}

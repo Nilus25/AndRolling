@@ -1,7 +1,7 @@
 import { useCallback, useRef, useState } from 'react';
 import { api, type ApiClient } from '../api/client';
 import { telemetry } from '../telemetry';
-import type { FilterState, MediaItemResponse } from '../types/api';
+import type { FilterState, MatchedStreamingOfferResponse, MediaItemResponse } from '../types/api';
 import { SPIN_HISTORY_LIMIT } from '../utils/constants';
 import { ApiError, getErrorMessage } from '../utils/errors';
 
@@ -50,8 +50,10 @@ export function useRoulette({
   const [reelSpinning, setReelSpinning] = useState(false);
   const [reelSpinKey, setReelSpinKey] = useState(0);
   const [reelWinner, setReelWinner] = useState<MediaItemResponse | null>(null);
+  const [reelWinnerOffers, setReelWinnerOffers] = useState<MatchedStreamingOfferResponse[]>([]);
   const [reelCandidates, setReelCandidates] = useState<MediaItemResponse[]>([]);
   const [picked, setPicked] = useState<MediaItemResponse | null>(null);
+  const [pickedMatchedOffers, setPickedMatchedOffers] = useState<MatchedStreamingOfferResponse[]>([]);
   const [spinHistory, setSpinHistory] = useState<SpinHistoryEntry[]>([]);
   const nextColorIndexRef = useRef(0);
 
@@ -67,6 +69,7 @@ export function useRoulette({
       const result = await apiClient.selectRandom(selectedWatchlistId, filter);
       setReelCandidates(result.reelCandidates);
       setReelWinner(result.picked);
+      setReelWinnerOffers(result.matchedOffers ?? []);
       setReelSpinKey((k) => k + 1);
       setReelSpinning(true);
     } catch (err: unknown) {
@@ -84,6 +87,7 @@ export function useRoulette({
     setReelSpinning(false);
     if (reelWinner) {
       setPicked(reelWinner);
+      setPickedMatchedOffers(reelWinnerOffers);
       telemetry.trackEvent('spin_completed', {
         mode: isGuest ? 'guest' : 'auth',
       });
@@ -98,17 +102,20 @@ export function useRoulette({
       });
       void fireRainbowConfetti();
     }
-  }, [isGuest, onAfterSpinComplete, reelWinner]);
+  }, [isGuest, onAfterSpinComplete, reelWinner, reelWinnerOffers]);
 
   const selectFromHistory = useCallback((item: MediaItemResponse) => {
     setReelSpinning(false);
     setPicked(item);
+    setPickedMatchedOffers([]);
   }, []);
 
   const resetRoulette = useCallback(() => {
     setPicked(null);
+    setPickedMatchedOffers([]);
     setSpinHistory([]);
     setReelWinner(null);
+    setReelWinnerOffers([]);
     setReelCandidates([]);
     setReelSpinning(false);
   }, []);
@@ -120,6 +127,7 @@ export function useRoulette({
     reelWinner,
     reelCandidates,
     picked,
+    pickedMatchedOffers,
     setPicked,
     spinHistory,
     spin,

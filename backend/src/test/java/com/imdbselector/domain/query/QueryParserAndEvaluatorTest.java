@@ -186,7 +186,7 @@ class QueryParserAndEvaluatorTest {
                 .isInstanceOf(InvalidQueryException.class)
                 .hasMessageContaining(")");
 
-        assertThatThrownBy(() -> QueryParser.parse("Movie AND UnknownGenreXYZ"))
+        assertThatThrownBy(() -> QueryParser.parse("Movie AND genre:UnknownGenreXYZ"))
                 .isInstanceOf(InvalidQueryException.class)
                 .hasMessageContaining("UnknownGenreXYZ");
 
@@ -198,6 +198,27 @@ class QueryParserAndEvaluatorTest {
         assertThatThrownBy(() -> QueryParser.parse(huge))
                 .isInstanceOf(InvalidQueryException.class)
                 .hasMessageContaining("token limit");
+
+        String tooManyPredicates = "a OR ".repeat(51) + "b";
+        assertThatThrownBy(() -> QueryParser.parse(tooManyPredicates))
+                .isInstanceOf(InvalidQueryException.class);
+    }
+
+    @Test
+    void parsesBareTermsAsUnifiedKeywordsAndSupportsF20Fields() {
+        QueryExpression bare = QueryParser.parse("Horror AND \"stanley kubrick\"");
+        assertThat(bare).isInstanceOf(QueryExpression.And.class);
+        QueryExpression.And andNode = (QueryExpression.And) bare;
+        assertThat(andNode.left()).isEqualTo(new QueryExpression.GenreMatch(Genre.HORROR));
+        assertThat(andNode.right()).isEqualTo(
+                new QueryExpression.TextMatch(com.imdbselector.domain.query.TextField.KEYWORD, "stanley kubrick"));
+
+        assertThat(QueryParser.parse("cert:Unrated")).isEqualTo(
+                new QueryExpression.TextMatch(com.imdbselector.domain.query.TextField.CERTIFICATION, "Unrated"));
+        assertThat(QueryParser.parse("rated")).isEqualTo(new QueryExpression.RatedMatch(true));
+        assertThat(QueryParser.parse("no_sequels")).isEqualTo(new QueryExpression.SequelMatch(false));
+        assertThat(QueryParser.parse("subscriptions")).isEqualTo(new QueryExpression.SubscriptionMatch(true));
+        assertThat(QueryParser.parse("rt >= 90 AND seasons >= 2")).isInstanceOf(QueryExpression.And.class);
     }
 
     @Test

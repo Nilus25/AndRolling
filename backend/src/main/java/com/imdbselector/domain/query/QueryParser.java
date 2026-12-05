@@ -12,6 +12,7 @@ import java.util.Optional;
 
 public final class QueryParser {
     static final int MAX_DEPTH = 10;
+    static final int MAX_PREDICATES = 50;
 
     private static final Map<String, Genre> GENRES_BY_KEY = buildGenreIndex();
     private static final Map<String, MediaType> MEDIA_TYPES_BY_KEY = buildMediaTypeIndex();
@@ -19,6 +20,7 @@ public final class QueryParser {
     private final List<QueryLexer.Token> tokens;
     private int cursor;
     private int depth;
+    private int predicateCount;
 
     private QueryParser(List<QueryLexer.Token> tokens) {
         this.tokens = tokens;
@@ -78,10 +80,12 @@ public final class QueryParser {
             return parseParenthesized(token.position());
         }
         if (token.type() == QueryLexer.TokenType.STRING) {
+            incrementPredicateCount(token.position());
             advance();
             return resolveBareTerm(token.text(), token.position());
         }
         if (token.type() == QueryLexer.TokenType.WORD) {
+            incrementPredicateCount(token.position());
             return parseWordOrFieldExpression(token);
         }
         if (token.type() == QueryLexer.TokenType.EOF) {
@@ -135,6 +139,16 @@ public final class QueryParser {
         }
         if (lower.equals("rated")) {
             return new QueryExpression.RatedMatch(parseBooleanFlag());
+        }
+        if (lower.equals("sequel") || lower.equals("sequels")) {
+            return new QueryExpression.SequelMatch(parseBooleanFlag());
+        }
+        if (lower.equals("no_sequels") || lower.equals("nosequels") || lower.equals("standalone")) {
+            advance();
+            return new QueryExpression.SequelMatch(false);
+        }
+        if (lower.equals("subscriptions") || lower.equals("subscription") || lower.equals("my_subscriptions")) {
+            return new QueryExpression.SubscriptionMatch(parseBooleanFlag());
         }
         int startPos = token.position();
         return resolveBareTerm(parseUnquotedPhrase(), startPos);
@@ -272,9 +286,18 @@ public final class QueryParser {
         if (mediaType != null) {
             return new QueryExpression.MediaTypeMatch(mediaType);
         }
-        throw new InvalidQueryException(
-                "Unknown genre or media type '" + rawTerm + "' at position " + position
-                        + ". Use valid genres/types (e.g. Horror, Movie, \"TV Series\") or field filters (e.g. rating >= 8, title:\"Matrix\").");
+        if (rawTerm == null || rawTerm.isBlank()) {
+            throw new InvalidQueryException("Search term must not be blank at position " + position);
+        }
+        return new QueryExpression.TextMatch(TextField.KEYWORD, rawTerm);
+    }
+
+    private void incrementPredicateCount(int position) {
+        predicateCount++;
+        if (predicateCount > MAX_PREDICATES) {
+            throw new InvalidQueryException(
+                    "Query exceeds maximum predicate count of " + MAX_PREDICATES + " at position " + position);
+        }
     }
 
     private void enterDepth(int position) {

@@ -24,6 +24,8 @@ import type { UndoCommand } from './useUndoStack';
 interface UseWatchlistItemsOptions {
   userId: string | null;
   isGuest?: boolean;
+  watchRegion?: string;
+  subscriptionIds?: number[];
   selectedWatchlistId: string | null;
   metadata: FilterMetadata | null;
   onError: (msg: string | null) => void;
@@ -57,6 +59,8 @@ export interface ToggleSeenOptions {
 export function useWatchlistItems({
   userId,
   isGuest = false,
+  watchRegion,
+  subscriptionIds,
   selectedWatchlistId,
   metadata,
   onError,
@@ -103,18 +107,24 @@ export function useWatchlistItems({
   }, [items, totalItems, unseenCount, filter.excludeSeen]);
 
   const effectiveFilter = useMemo(
-    () =>
-      isGuest && (filter.excludeSeen || filter.startedOnly)
-        ? { ...filter, excludeSeen: false, startedOnly: false }
-        : filter,
-    [filter, isGuest],
+    () => ({
+      ...filter,
+      excludeSeen: isGuest ? false : filter.excludeSeen,
+      startedOnly: isGuest ? false : filter.startedOnly,
+      watchRegion: watchRegion ?? filter.watchRegion,
+      subscriptionIds: subscriptionIds ?? filter.subscriptionIds,
+    }),
+    [filter, isGuest, watchRegion, subscriptionIds],
   );
   const effectiveDebouncedFilter = useMemo(
-    () =>
-      isGuest && (debouncedFilter.excludeSeen || debouncedFilter.startedOnly)
-        ? { ...debouncedFilter, excludeSeen: false, startedOnly: false }
-        : debouncedFilter,
-    [debouncedFilter, isGuest],
+    () => ({
+      ...debouncedFilter,
+      excludeSeen: isGuest ? false : debouncedFilter.excludeSeen,
+      startedOnly: isGuest ? false : debouncedFilter.startedOnly,
+      watchRegion: watchRegion ?? debouncedFilter.watchRegion,
+      subscriptionIds: subscriptionIds ?? debouncedFilter.subscriptionIds,
+    }),
+    [debouncedFilter, isGuest, watchRegion, subscriptionIds],
   );
   const effectiveSortBy: SortBy =
     isGuest && (sortBy === 'UNSEEN' || sortBy === 'STARTED') ? 'DEFAULT' : sortBy;

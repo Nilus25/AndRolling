@@ -15,7 +15,13 @@ public final class UserDtos {
     private UserDtos() {
     }
 
-    public record UpdatePreferencesRequest(String queryFlavor) {
+    public record UpdatePreferencesRequest(String queryFlavor, String watchRegion) {
+        public UpdatePreferencesRequest(String queryFlavor) {
+            this(queryFlavor, null);
+        }
+    }
+
+    public record UpdateSubscriptionsRequest(List<Integer> providerIds) {
     }
 
     public record UserResponse(
@@ -26,7 +32,9 @@ public final class UserDtos {
             Instant lastGeneratedAt,
             int seenCount,
             int inProgressCount,
-            String queryFlavor
+            String queryFlavor,
+            String watchRegion,
+            List<Integer> subscriptionProviderIds
     ) {
         public static UserResponse from(User user) {
             return new UserResponse(
@@ -37,7 +45,9 @@ public final class UserDtos {
                     user.lastGeneratedAt(),
                     user.seenMediaIds().size(),
                     user.inProgressMediaIds().size(),
-                    user.queryFlavor().name()
+                    user.queryFlavor().name(),
+                    user.watchRegion() == null ? null : user.watchRegion().value(),
+                    user.subscriptionProviderIds().stream().sorted().toList()
             );
         }
     }
@@ -47,6 +57,8 @@ public final class UserDtos {
             String name,
             String role,
             String queryFlavor,
+            String watchRegion,
+            List<Integer> subscriptionProviderIds,
             MediaItemResponse unseenLastGeneratedPrompt,
             List<MediaItemResponse> seenItems,
             List<MediaItemResponse> inProgressItems
@@ -57,6 +69,8 @@ public final class UserDtos {
                     details.user().name(),
                     details.user().role().name(),
                     details.user().queryFlavor().name(),
+                    details.user().watchRegion() == null ? null : details.user().watchRegion().value(),
+                    details.user().subscriptionProviderIds().stream().sorted().toList(),
                     details.unseenLastGeneratedPrompt().map(MediaItemResponse::from).orElse(null),
                     details.seenItems().stream().map(MediaItemResponse::from).toList(),
                     details.inProgressItems().stream().map(MediaItemResponse::from).toList()

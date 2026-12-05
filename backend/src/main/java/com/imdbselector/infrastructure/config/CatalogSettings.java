@@ -1,9 +1,13 @@
 package com.imdbselector.infrastructure.config;
 
 import com.imdbselector.application.usecase.catalog.SyncMediaCatalogUseCase;
+import com.imdbselector.domain.valueobject.FeaturedWatchProviderRule;
+import com.imdbselector.domain.valueobject.RegionCode;
 import com.imdbselector.domain.valueobject.ScoreSourcePreference;
 
+import java.util.ArrayList;
 import java.util.LinkedHashSet;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
@@ -24,8 +28,49 @@ public record CatalogSettings(
         int syncMaxItems,
         int discoveryMinVotes,
         ScoreSourcePreference scoreSource,
-        Set<String> watchRegions
+        Set<String> watchRegions,
+        RegionCode defaultWatchRegion,
+        List<FeaturedWatchProviderRule> featuredWatchProviders
 ) {
+    public CatalogSettings(
+            String tmdbAccessToken,
+            String tmdbBaseUrl,
+            String omdbApiKey,
+            String omdbBaseUrl,
+            boolean enableOmdb,
+            int omdbDailyBudget,
+            boolean syncEnabled,
+            boolean tmdbSyncEnabled,
+            int syncIntervalMinutes,
+            int syncIntervalSeconds,
+            int omdbSyncIntervalMinutes,
+            int tmdbBatchSize,
+            int syncMaxItems,
+            int discoveryMinVotes,
+            ScoreSourcePreference scoreSource,
+            Set<String> watchRegions
+    ) {
+        this(
+                tmdbAccessToken,
+                tmdbBaseUrl,
+                omdbApiKey,
+                omdbBaseUrl,
+                enableOmdb,
+                omdbDailyBudget,
+                syncEnabled,
+                tmdbSyncEnabled,
+                syncIntervalMinutes,
+                syncIntervalSeconds,
+                omdbSyncIntervalMinutes,
+                tmdbBatchSize,
+                syncMaxItems,
+                discoveryMinVotes,
+                scoreSource,
+                watchRegions,
+                RegionCode.of("ES"),
+                List.of()
+        );
+    }
     public int effectiveTmdbIntervalSeconds() {
         if (syncIntervalSeconds > 0) {
             return syncIntervalSeconds;
@@ -74,7 +119,9 @@ public record CatalogSettings(
                 props.syncMaxItems() > 0 ? props.syncMaxItems() : 50_000,
                 props.discoveryMinVotes() >= 0 ? props.discoveryMinVotes() : 5,
                 parseScoreSource(props.scoreSource(), ScoreSourcePreference.TMDB),
-                parseWatchRegions(props.watchRegions())
+                parseWatchRegions(props.watchRegions()),
+                parseDefaultWatchRegion(props.defaultWatchRegion()),
+                parseFeaturedProviders(props.featuredWatchProviders())
         );
     }
 
@@ -98,8 +145,30 @@ public record CatalogSettings(
                 parsePositiveInt(env.get("CATALOG_SYNC_MAX_ITEMS"), 50_000),
                 parseNonNegativeInt(env.get("CATALOG_DISCOVERY_MIN_VOTES"), 5),
                 parseScoreSource(env.get("CATALOG_SCORE_SOURCE"), ScoreSourcePreference.TMDB),
-                parseWatchRegions(env.get("CATALOG_WATCH_REGIONS"))
+                parseWatchRegions(env.get("CATALOG_WATCH_REGIONS")),
+                parseDefaultWatchRegion(env.get("CATALOG_DEFAULT_WATCH_REGION")),
+                parseFeaturedProviders(env.get("CATALOG_FEATURED_WATCH_PROVIDERS"))
         );
+    }
+
+    private static RegionCode parseDefaultWatchRegion(String raw) {
+        if (raw == null || raw.isBlank()) {
+            return RegionCode.of("ES");
+        }
+        return RegionCode.of(raw);
+    }
+
+    private static List<FeaturedWatchProviderRule> parseFeaturedProviders(String raw) {
+        if (raw == null || raw.isBlank()) {
+            return List.of();
+        }
+        List<FeaturedWatchProviderRule> rules = new ArrayList<>();
+        for (String entry : raw.split(",")) {
+            if (entry != null && !entry.isBlank()) {
+                rules.add(FeaturedWatchProviderRule.parse(entry));
+            }
+        }
+        return List.copyOf(rules);
     }
 
     private static Set<String> parseWatchRegions(String raw) {

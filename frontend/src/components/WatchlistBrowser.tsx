@@ -48,6 +48,11 @@ interface WatchlistBrowserProps {
 const SORT_OPTIONS: { value: SortBy; labelKey: TranslationKey; defaultDir: SortDirection; authOnly?: boolean }[] = [
   { value: 'DEFAULT', labelKey: 'browser.sortDefault', defaultDir: 'DESC' },
   { value: 'RATING', labelKey: 'browser.sortRatingDesc', defaultDir: 'DESC' },
+  { value: 'IMDB_RATING', labelKey: 'browser.sortImdbRatingDesc', defaultDir: 'DESC' },
+  { value: 'TMDB_RATING', labelKey: 'browser.sortTmdbRatingDesc', defaultDir: 'DESC' },
+  { value: 'RT_SCORE', labelKey: 'browser.sortRtScoreDesc', defaultDir: 'DESC' },
+  { value: 'MC_SCORE', labelKey: 'browser.sortMcScoreDesc', defaultDir: 'DESC' },
+  { value: 'POPULARITY', labelKey: 'browser.sortPopularityDesc', defaultDir: 'DESC' },
   { value: 'APP_RATING', labelKey: 'browser.sortAppRatingDesc', defaultDir: 'DESC' },
   { value: 'MY_RATING', labelKey: 'browser.sortMyRatingDesc', defaultDir: 'DESC', authOnly: true },
   { value: 'WATCHED_AT', labelKey: 'browser.sortWatchedAtDesc', defaultDir: 'DESC', authOnly: true },
@@ -336,6 +341,7 @@ export function WatchlistBrowser({
                         item={row.item}
                         seen={row.seen}
                         inProgress={Boolean(row.inProgress)}
+                        matchedOffers={row.matchedOffers}
                         isGuest={isGuest}
                         onToggleSeen={onToggleSeen}
                         onToggleProgress={onToggleProgress}

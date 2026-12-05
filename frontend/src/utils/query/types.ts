@@ -11,6 +11,8 @@ export type ChipKind =
   | 'seen'
   | 'started'
   | 'rated'
+  | 'sequel'
+  | 'subscriptions'
   | 'unknown';
 
 export interface QueryChip {
@@ -56,11 +58,29 @@ export interface FlavorDescriptor {
 export const MAX_QUERY_LENGTH = 1000;
 export const MAX_QUERY_TOKENS = 100;
 export const MAX_QUERY_DEPTH = 10;
+export const MAX_QUERY_PREDICATES = 50;
 
 export const NUMERIC_FIELDS = new Set([
   'rating',
+  'imdb',
   'imdb_rating',
   'imdbrating',
+  'tmdb',
+  'tmdb_rating',
+  'tmdbrating',
+  'rt',
+  'rt_score',
+  'rotten',
+  'rotten_tomatoes',
+  'mc',
+  'mc_score',
+  'metacritic',
+  'app',
+  'app_rating',
+  'apprating',
+  'androlling',
+  'popularity',
+  'pop',
   'year',
   'release_year',
   'releaseyear',
@@ -72,9 +92,75 @@ export const NUMERIC_FIELDS = new Set([
   'votes',
   'num_votes',
   'numvotes',
+  'imdb_votes',
+  'imdbvotes',
+  'tmdb_votes',
+  'tmdbvotes',
+  'seasons',
+  'season',
+  'episodes',
+  'episode',
+  'eps',
 ]);
 
-export const TEXT_FIELDS = new Set(['title', 'director', 'directors', 'keyword', 'keywords', 'text']);
+export const TEXT_FIELDS = new Set([
+  'title',
+  'director',
+  'directors',
+  'keyword',
+  'keywords',
+  'text',
+  'person',
+  'people',
+  'cast',
+  'crew',
+  'actor',
+  'actors',
+  'star',
+  'stars',
+  'writer',
+  'writers',
+  'composer',
+  'composers',
+  'music',
+  'dop',
+  'cinematographer',
+  'cinematography',
+  'creator',
+  'creators',
+  'showrunner',
+  'studio',
+  'studios',
+  'network',
+  'networks',
+  'company',
+  'tag',
+  'tags',
+  'topic',
+  'theme',
+  'provider',
+  'providers',
+  'streaming',
+  'platform',
+  'service',
+  'country',
+  'countries',
+  'origin',
+  'origin_country',
+  'lang',
+  'language',
+  'original_language',
+  'cert',
+  'certification',
+  'mpaa',
+  'age',
+  'status',
+  'series_status',
+  'awards',
+  'award',
+  'oscar',
+  'oscars',
+]);
 
 export const MEDIA_TYPE_FIELD_NAMES = new Set(['type', 'mediatype', 'media_type']);
 

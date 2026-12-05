@@ -1,11 +1,13 @@
-import { Check, LogIn, Ticket, UserPlus } from 'lucide-react';
+import { Check, LogIn, Ticket, Tv, UserPlus } from 'lucide-react';
 import { useI18n } from '../i18n';
 
 interface GuestInfoPanelProps {
   onOpenAuth: (mode: 'login' | 'register') => void;
+  onOpenWatchSettings?: () => void;
+  watchRegion?: string;
 }
 
-export function GuestInfoPanel({ onOpenAuth }: GuestInfoPanelProps) {
+export function GuestInfoPanel({ onOpenAuth, onOpenWatchSettings, watchRegion }: GuestInfoPanelProps) {
   const { t } = useI18n();
   return (
     <div className="neo-panel-green p-4 space-y-3">
@@ -49,6 +51,19 @@ export function GuestInfoPanel({ onOpenAuth }: GuestInfoPanelProps) {
           <LogIn className="h-3.5 w-3.5" aria-hidden="true" />
           <span>{t('auth.loginTab')}</span>
         </button>
+        {onOpenWatchSettings && (
+          <button
+            type="button"
+            onClick={onOpenWatchSettings}
+            className="inline-flex w-full items-center justify-center gap-1.5 rounded border border-[#00E5FF]/50 bg-[#090118] px-3 py-1.5 text-xs font-bold text-[#00E5FF] transition hover:border-[#00E5FF]"
+          >
+            <Tv className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>
+              {t('guest.streamingSettings')}
+              {watchRegion ? ` (${watchRegion})` : ''}
+            </span>
+          </button>
+        )}
       </div>
     </div>
   );

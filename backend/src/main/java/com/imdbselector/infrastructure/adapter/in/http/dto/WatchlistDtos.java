@@ -121,7 +121,32 @@ public final class WatchlistDtos {
         }
     }
 
-    public record WatchlistItemResponse(MediaItemResponse item, boolean seen, boolean inProgress) {
+    public record MatchedOfferResponse(
+            int providerId,
+            String providerName,
+            String logoPath,
+            String monetizationType
+    ) {
+        public static MatchedOfferResponse from(com.imdbselector.domain.valueobject.MatchedStreamingOffer offer) {
+            return new MatchedOfferResponse(
+                    offer.providerId(),
+                    offer.providerName(),
+                    offer.logoPath(),
+                    offer.monetizationType().name()
+            );
+        }
+    }
+
+    public record WatchlistItemResponse(
+            MediaItemResponse item,
+            boolean seen,
+            boolean inProgress,
+            List<MatchedOfferResponse> matchedOffers
+    ) {
+        public WatchlistItemResponse(MediaItemResponse item, boolean seen, boolean inProgress) {
+            this(item, seen, inProgress, List.of());
+        }
+
         public static WatchlistItemResponse from(WatchlistItemView view) {
             return from(view, ScoreSourcePreference.OMDB);
         }
@@ -130,7 +155,8 @@ public final class WatchlistDtos {
             return new WatchlistItemResponse(
                     MediaItemResponse.from(view.item(), preference, view.userRating(), view.lastWatchedAt()),
                     view.seen(),
-                    view.inProgress()
+                    view.inProgress(),
+                    view.matchedOffers().stream().map(MatchedOfferResponse::from).toList()
             );
         }
     }
