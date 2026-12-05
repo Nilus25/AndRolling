@@ -111,47 +111,45 @@
   z-index: 5;
   transform-origin: bottom center;
   transition:
-    opacity 220ms cubic-bezier(0.22, 1, 0.36, 1),
-    transform 240ms cubic-bezier(0.22, 1, 0.36, 1);
+    opacity 240ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 260ms cubic-bezier(0.22, 1, 0.36, 1);
   animation:
-    projector-beam-open 320ms cubic-bezier(0.16, 1, 0.3, 1),
-    projector-hum-flicker 1.5s ease-in-out 320ms infinite;
+    projector-beam-open 340ms cubic-bezier(0.16, 1, 0.3, 1),
+    projector-hum-flicker 2.6s ease-in-out 340ms infinite;
 }
 
 .projector-cone-charging {
-  opacity: 0.18;
-  transform: scaleX(0.26) scaleY(0.92);
+  opacity: 0.15;
+  transform: scaleX(0.3) scaleY(0.92);
 }
 
 .projector-grain-layer {
   position: absolute;
   inset: 0;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.82' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='120' height='120' filter='url(%23n)' opacity='0.48'/%3E%3C/svg%3E");
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='120' height='120' filter='url(%23n)' opacity='0.24'/%3E%3C/svg%3E");
   mix-blend-mode: screen;
-  animation: projector-grain-drift 0.28s steps(5) infinite;
+  filter: blur(0.4px);
+  animation: projector-grain-drift 0.32s steps(5) infinite;
 }
 
 @keyframes projector-hum-flicker {
   0%, 100% {
-    opacity: 0.96;
-  }
-  14% {
-    opacity: 0.8;
-  }
-  28% {
     opacity: 0.94;
   }
-  44% {
-    opacity: 0.76;
+  18% {
+    opacity: 0.84;
   }
-  62% {
+  36% {
+    opacity: 0.96;
+  }
+  54% {
+    opacity: 0.82;
+  }
+  74% {
     opacity: 1;
   }
-  78% {
-    opacity: 0.83;
-  }
-  90% {
-    opacity: 0.95;
+  88% {
+    opacity: 0.87;
   }
 }
 

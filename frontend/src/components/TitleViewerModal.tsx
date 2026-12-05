@@ -271,17 +271,18 @@ export function TitleViewerModal({
   const coneTopY = Math.min(bottom, vh - 24);
   const apexHalfWidth = Math.max(18, (right - left) * 0.032);
   const outerHaloPad = Math.max(24, (right - left) * 0.045);
-  const coneClipPolygon = `polygon(${left}px ${coneTopY}px, ${right}px ${coneTopY}px, ${centerX + apexHalfWidth}px ${vh}px, ${centerX - apexHalfWidth}px ${vh}px)`;
+  const coneClipPolygon = `polygon(${left - outerHaloPad * 0.6}px ${coneTopY}px, ${right + outerHaloPad * 0.6}px ${coneTopY}px, ${centerX + apexHalfWidth * 1.4}px ${vh}px, ${centerX - apexHalfWidth * 1.4}px ${vh}px)`;
 
   return (
     <Modal
       titleId={titleId}
       onClose={onClose}
       onPanelElement={setPanelElement}
+      wrapperClassName="w-full max-w-3xl"
       panelClassName={
         projectorEnabled
-          ? 'neo-panel-projector max-w-3xl !max-h-[72vh] !p-0'
-          : 'neo-panel-purple max-w-3xl !p-0'
+          ? 'neo-panel-projector w-full max-w-3xl !max-h-[72vh] !p-0'
+          : 'neo-panel-purple w-full max-w-3xl !p-0'
       }
       backdropOverlay={
         projectorEnabled ? (
@@ -297,22 +298,22 @@ export function TitleViewerModal({
               <defs>
                 <linearGradient id="projector-outer-cone-h" x1="0%" y1="0%" x2="100%" y2="0%">
                   <stop offset="0%" stopColor="#39FF14" stopOpacity="0" />
-                  <stop offset="20%" stopColor="#39FF14" stopOpacity="0.1" />
-                  <stop offset="50%" stopColor="#39FF14" stopOpacity="0.2" />
-                  <stop offset="80%" stopColor="#39FF14" stopOpacity="0.1" />
+                  <stop offset="28%" stopColor="#39FF14" stopOpacity="0.04" />
+                  <stop offset="50%" stopColor="#39FF14" stopOpacity="0.09" />
+                  <stop offset="72%" stopColor="#39FF14" stopOpacity="0.04" />
                   <stop offset="100%" stopColor="#39FF14" stopOpacity="0" />
                 </linearGradient>
                 <linearGradient id="projector-core-beam-h" x1="0%" y1="0%" x2="100%" y2="0%">
                   <stop offset="0%" stopColor="#39FF14" stopOpacity="0" />
-                  <stop offset="12%" stopColor="#39FF14" stopOpacity="0.16" />
-                  <stop offset="50%" stopColor="#39FF14" stopOpacity="0.34" />
-                  <stop offset="88%" stopColor="#39FF14" stopOpacity="0.16" />
+                  <stop offset="22%" stopColor="#39FF14" stopOpacity="0.06" />
+                  <stop offset="50%" stopColor="#39FF14" stopOpacity="0.16" />
+                  <stop offset="78%" stopColor="#39FF14" stopOpacity="0.06" />
                   <stop offset="100%" stopColor="#39FF14" stopOpacity="0" />
                 </linearGradient>
                 <linearGradient id="projector-beam-fade-v" x1="0%" y1="0%" x2="0%" y2="100%">
-                  <stop offset="0%" stopColor="white" stopOpacity="0.88" />
-                  <stop offset="55%" stopColor="white" stopOpacity="0.95" />
-                  <stop offset="100%" stopColor="white" stopOpacity="1" />
+                  <stop offset="0%" stopColor="white" stopOpacity="0.58" />
+                  <stop offset="55%" stopColor="white" stopOpacity="0.72" />
+                  <stop offset="100%" stopColor="white" stopOpacity="0.88" />
                 </linearGradient>
                 <mask id="projector-beam-mask">
                   <rect
@@ -323,16 +324,16 @@ export function TitleViewerModal({
                     fill="url(#projector-beam-fade-v)"
                   />
                 </mask>
-                <filter id="projector-cone-blur-soft" x="-15%" y="-5%" width="130%" height="115%">
-                  <feGaussianBlur stdDeviation="22 5" />
+                <filter id="projector-cone-blur-soft" x="-25%" y="-10%" width="150%" height="120%">
+                  <feGaussianBlur stdDeviation="36 8" />
                 </filter>
-                <filter id="projector-cone-blur-core" x="-15%" y="-5%" width="130%" height="115%">
-                  <feGaussianBlur stdDeviation="8 2" />
+                <filter id="projector-cone-blur-core" x="-20%" y="-8%" width="140%" height="116%">
+                  <feGaussianBlur stdDeviation="20 5" />
                 </filter>
               </defs>
               <g mask="url(#projector-beam-mask)">
                 <polygon
-                  points={`${left - outerHaloPad},${coneTopY} ${right + outerHaloPad},${coneTopY} ${centerX + apexHalfWidth * 2.1},${vh} ${centerX - apexHalfWidth * 2.1},${vh}`}
+                  points={`${left - outerHaloPad},${coneTopY} ${right + outerHaloPad},${coneTopY} ${centerX + apexHalfWidth * 2.4},${vh} ${centerX - apexHalfWidth * 2.4},${vh}`}
                   fill="url(#projector-outer-cone-h)"
                   filter="url(#projector-cone-blur-soft)"
                 />
@@ -345,7 +346,11 @@ export function TitleViewerModal({
             </svg>
             <div
               className="projector-grain-layer"
-              style={{ clipPath: coneClipPolygon }}
+              style={{
+                clipPath: coneClipPolygon,
+                WebkitMaskImage: `radial-gradient(ellipse 52% 95% at 50% 65%, black 25%, transparent 92%)`,
+                maskImage: `radial-gradient(ellipse 52% 95% at 50% 65%, black 25%, transparent 92%)`,
+              }}
             />
           </div>
         ) : undefined

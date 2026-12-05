@@ -5,6 +5,7 @@ interface ModalProps {
   onClose: () => void;
   closeDisabled?: boolean;
   panelClassName?: string;
+  wrapperClassName?: string;
   backdropOverlay?: ReactNode;
   sideControls?: ReactNode;
   onPanelElement?: (element: HTMLDivElement | null) => void;
@@ -19,6 +20,7 @@ export function Modal({
   onClose,
   closeDisabled = false,
   panelClassName = 'neo-panel-purple max-w-md',
+  wrapperClassName = 'w-fit max-w-full',
   backdropOverlay,
   sideControls,
   onPanelElement,
@@ -90,7 +92,7 @@ export function Modal({
         }
       }}
     >
-      <div className="relative z-10 flex w-fit max-w-full items-center justify-center">
+      <div className={`relative z-10 flex items-center justify-center ${wrapperClassName}`}>
         {sideControls}
         {backdropOverlay}
         <div
