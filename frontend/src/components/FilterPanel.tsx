@@ -3,6 +3,7 @@ import { ChevronDown, ChevronUp, EyeOff, Film, Play, RotateCcw, Search, SlidersH
 import { useI18n } from '../i18n';
 import type { FilterMetadata, FilterState, QueryFlavor } from '../types/api';
 import { MIN_RELEASE_YEAR } from '../utils/constants';
+import { formatCountryName, formatLanguageName } from '../utils/formatters';
 import {
   formatOperatorLabel,
   getActiveTermsFromQuery,
@@ -96,7 +97,7 @@ export function FilterPanel({
   onChange,
   onReset,
 }: FilterPanelProps) {
-  const { t, translateGenre, translateMediaType } = useI18n();
+  const { locale, t, translateGenre, translateMediaType } = useI18n();
   const [open, setOpen] = useState(false);
   const [catalogOpen, setCatalogOpen] = useState(false);
 
@@ -454,11 +455,19 @@ export function FilterPanel({
                     <FadedScrollChips itemCount={metadata.originCountries.length}>
                       {metadata.originCountries.map((code) => {
                         const active = originCountries.includes(code);
+                        const countryName = formatCountryName(code, locale);
+                        const countryTooltip = countryName
+                          ? t('titleViewer.tooltip.originCountryNamed', {
+                              country: countryName,
+                              code,
+                            })
+                          : t('titleViewer.tooltip.originCountry');
                         return (
                           <button
                             key={code}
                             type="button"
                             aria-pressed={active}
+                            title={countryTooltip}
                             onClick={() => toggleArrayFilter('originCountries', code)}
                             className={`rounded-full px-2.5 py-0.5 font-mono text-[11px] font-bold transition ${
                               active
@@ -482,11 +491,19 @@ export function FilterPanel({
                     <FadedScrollChips itemCount={metadata.originalLanguages.length}>
                       {metadata.originalLanguages.map((lang) => {
                         const active = originalLanguages.includes(lang);
+                        const languageName = formatLanguageName(lang, locale);
+                        const languageTooltip = languageName
+                          ? t('titleViewer.tooltip.originalLanguageNamed', {
+                              language: languageName,
+                              code: lang,
+                            })
+                          : t('titleViewer.tooltip.originalLanguage');
                         return (
                           <button
                             key={lang}
                             type="button"
                             aria-pressed={active}
+                            title={languageTooltip}
                             onClick={() => toggleArrayFilter('originalLanguages', lang)}
                             className={`rounded-full px-2.5 py-0.5 font-mono text-[11px] font-bold uppercase transition ${
                               active

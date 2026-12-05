@@ -281,4 +281,47 @@ describe('F-19: In-App Title Viewer & Golden Ticket streaming badges', () => {
     expect(onPrev).toHaveBeenCalledTimes(2);
     expect(onNext).toHaveBeenCalledTimes(2);
   });
+
+  it('renders explanatory hover titles on detailed view metadata, ratings, offers, cast, crew, and studios', async () => {
+    const itemWithLanguage: MediaItemResponse = { ...sampleItem, originalLanguage: 'en' };
+    vi.spyOn(api, 'getMediaDetails').mockResolvedValue({
+      ...sampleDetails,
+      item: itemWithLanguage,
+    });
+
+    render(
+      <I18nProvider>
+        <TitleViewerModal
+          item={itemWithLanguage}
+          seen={false}
+          inProgress={false}
+          isGuest
+          onClose={vi.fn()}
+          onToggleSeen={vi.fn()}
+        />
+      </I18nProvider>,
+    );
+
+    expect(await screen.findByText('Roger Deakins')).toBeInTheDocument();
+    expect(screen.getByText('R')).toHaveAttribute('title', 'Content rating (age classification)');
+    expect(screen.getByTitle('Country of origin: United States (US)')).toHaveTextContent('US');
+    expect(screen.getByText('en')).toHaveAttribute('title', 'Original language: English (en)');
+    expect(screen.getByText('Sci-Fi')).toHaveAttribute('title', 'Genre');
+    expect(screen.getByText('IMDb 8.0').closest('span[title]')).toHaveAttribute(
+      'title',
+      'IMDb rating and vote count',
+    );
+    expect(screen.getByText('Netflix').closest('span[title]')).toHaveAttribute(
+      'title',
+      'Netflix: available to stream',
+    );
+    expect(screen.getByText('Ryan Gosling').closest('a')).toHaveAttribute(
+      'title',
+      'Cast member (opens TMDB profile)',
+    );
+    expect(screen.getByText('Alcon Entertainment')).toHaveAttribute(
+      'title',
+      'Production studio',
+    );
+  });
 });
