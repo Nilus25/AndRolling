@@ -95,6 +95,8 @@ class HttpApiTest {
                     HttpRequest.newBuilder(URI.create(base + "/api/users/me")).GET().build(),
                     HttpResponse.BodyHandlers.ofString());
             assertThat(unauth.statusCode()).isEqualTo(401);
+            assertThat(unauth.headers().firstValue("Content-Security-Policy"))
+                    .contains("default-src 'none'; img-src https://image.tmdb.org; frame-ancestors 'none'");
 
             MediaId seriesId = MediaId.random();
             MediaId movieId = MediaId.random();
@@ -144,7 +146,7 @@ class HttpApiTest {
             assertThat(me.headers().firstValue("X-Content-Type-Options")).contains("nosniff");
             assertThat(me.headers().firstValue("X-Frame-Options")).contains("DENY");
             assertThat(me.headers().firstValue("Content-Security-Policy"))
-                    .contains("default-src 'none'; frame-ancestors 'none'");
+                    .contains("default-src 'none'; img-src https://image.tmdb.org; frame-ancestors 'none'");
 
             HttpResponse<String> nonEpisodic = client.send(
                     HttpRequest.newBuilder(URI.create(base + "/api/users/me/progress/" + movieId.value()))
