@@ -177,7 +177,7 @@ export function TitleViewerModal({
           disabled={!hasPrev}
           onClick={onPrev}
           aria-label={t('titleViewer.previousTitle')}
-          className="fixed left-2 top-1/2 z-30 -translate-y-1/2 p-2 text-[#39FF14] transition hover:scale-110 focus:outline-none disabled:cursor-not-allowed disabled:opacity-20 sm:left-4 md:left-6"
+          className="absolute -left-2 top-1/2 z-30 -translate-x-full -translate-y-1/2 p-1.5 text-[#39FF14] transition hover:scale-110 focus:outline-none disabled:cursor-not-allowed disabled:opacity-20 sm:-left-3"
         >
           <ChevronLeft className="neon-arrow-left h-9 w-9 sm:h-11 sm:w-11" aria-hidden="true" />
         </button>
@@ -188,7 +188,7 @@ export function TitleViewerModal({
           disabled={!hasNext}
           onClick={onNext}
           aria-label={t('titleViewer.nextTitle')}
-          className="fixed right-2 top-1/2 z-30 -translate-y-1/2 p-2 text-[#39FF14] transition hover:scale-110 focus:outline-none disabled:cursor-not-allowed disabled:opacity-20 sm:right-4 md:right-6"
+          className="absolute -right-2 top-1/2 z-30 translate-x-full -translate-y-1/2 p-1.5 text-[#39FF14] transition hover:scale-110 focus:outline-none disabled:cursor-not-allowed disabled:opacity-20 sm:-right-3"
         >
           <ChevronRight className="neon-arrow-right h-9 w-9 sm:h-11 sm:w-11" aria-hidden="true" />
         </button>

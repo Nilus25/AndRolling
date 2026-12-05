@@ -90,15 +90,15 @@ export function Modal({
         }
       }}
     >
-      <div className="relative z-10 flex w-full items-center justify-center">
+      <div className="relative z-10 flex w-fit max-w-full items-center justify-center">
         {sideControls}
+        {backdropOverlay}
         <div
           key={panelKey}
           ref={panelRef}
           tabIndex={-1}
           className={`relative z-10 flex max-h-[85vh] w-full flex-col overflow-hidden p-5 outline-none ${panelClassName}`}
         >
-          {backdropOverlay}
           {children}
         </div>
       </div>

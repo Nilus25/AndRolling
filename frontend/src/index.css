@@ -107,10 +107,9 @@
 .projector-cone {
   position: absolute;
   top: 100%;
-  left: 50%;
-  width: min(48rem, calc(100vw - 2rem));
+  left: 0;
+  right: 0;
   height: 36vh;
-  transform: translateX(-50%);
   pointer-events: none;
   z-index: 5;
   animation: projector-beam-flicker 380ms ease-out;
@@ -147,7 +146,7 @@
 @keyframes projector-beam-flicker {
   0% {
     opacity: 0;
-    transform: translateX(-50%) scaleY(0.75);
+    transform: scaleY(0.75);
     transform-origin: bottom center;
   }
   22% {
@@ -164,7 +163,7 @@
   }
   100% {
     opacity: 1;
-    transform: translateX(-50%) scaleY(1);
+    transform: scaleY(1);
     transform-origin: bottom center;
   }
 }
