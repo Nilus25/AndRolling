@@ -97,7 +97,7 @@ describe('Guest Mode & Public Watchlists UI', () => {
     expect(screen.getByRole('button', { name: 'AND' })).toBeInTheDocument();
   });
 
-  it('PickCard hides Mark as Seen button in guest mode while keeping Open IMDb', () => {
+  it('PickCard hides Mark as Seen button in guest mode while keeping Details', () => {
     const item = makeMediaItem();
     render(
       <PickCard
@@ -117,14 +117,16 @@ describe('Guest Mode & Public Watchlists UI', () => {
         onSpinComplete={vi.fn()}
         onSelectFromHistory={vi.fn()}
         onToggleSeen={vi.fn()}
+        onOpenDetails={vi.fn()}
       />,
     );
 
-    expect(screen.getByRole('link', { name: /Open IMDb/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Details' })).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /Open IMDb/i })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Mark as Seen|Seen/i })).not.toBeInTheDocument();
   });
 
-  it('PickCard hides Open IMDb when imdbUrl is null', () => {
+  it('PickCard does not render Open IMDb even when imdbUrl is null', () => {
     const tmdbOnly = { ...makeMediaItem('tt0111161', 'TMDB Only Title'), imdbId: null, imdbUrl: null };
     render(
       <PickCard

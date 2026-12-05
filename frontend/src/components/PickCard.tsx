@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Check, Clock, ExternalLink, Eye, Film, History, Info, Play, Star, Ticket, Tv, Users } from 'lucide-react';
+import { Check, Clock, Eye, Film, History, Info, Play, Star, Ticket, Tv, Users } from 'lucide-react';
 import { prefetchMediaDetails, useMediaDetails } from '../hooks/useMediaDetails';
 import { useI18n } from '../i18n';
 import { telemetry } from '../telemetry';
@@ -130,7 +130,6 @@ function GoldenTicketStub({
 
   const isSeries = picked.mediaType.toLowerCase().includes('tv');
   const isEpisodic = isEpisodicMediaType(picked.mediaType);
-  const pickedHref = sanitizeExternalUrl(picked.imdbUrl);
   const posterUrl = buildTmdbImageUrl(picked.posterPath, 'w342');
   const justWatchHref = sanitizeExternalUrl(details?.availability?.justWatchLink);
   const compactOffers = (details?.availability?.offers ?? [])
@@ -350,7 +349,7 @@ function GoldenTicketStub({
             </div>
           </div>
 
-          {(pickedHref || onOpenDetails || !isGuest) && (
+          {(onOpenDetails || !isGuest) && (
             <div className="ticket-perforation pt-4">
               <div className="flex flex-wrap items-end gap-3">
                 {onOpenDetails && (
@@ -362,20 +361,6 @@ function GoldenTicketStub({
                     <Info className="h-3.5 w-3.5" aria-hidden="true" />
                     <span>{t('pick.details')}</span>
                   </button>
-                )}
-                {pickedHref && (
-                  <a
-                    href={pickedHref}
-                    target="_blank"
-                    rel="noreferrer"
-                    onClick={() =>
-                      telemetry.trackEvent('title_action', { action: 'imdb_click', surface: 'pick_card' })
-                    }
-                    className="inline-flex min-w-[140px] flex-1 items-center justify-center gap-2 rounded border-2 border-purple-400 bg-[#14062B] px-4 py-2.5 text-xs font-extrabold text-purple-100 transition hover:border-[#FFE600] hover:text-[#FFE600]"
-                  >
-                    <span>{t('pick.openImdb')}</span>
-                    <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
-                  </a>
                 )}
                 {!isGuest && pickedIsSeen && onOpenReview && (
                   <button
