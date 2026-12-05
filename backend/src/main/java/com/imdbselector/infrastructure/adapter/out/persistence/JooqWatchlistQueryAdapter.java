@@ -156,14 +156,13 @@ public final class JooqWatchlistQueryAdapter implements WatchlistQueryReadPort {
                 .from(DSL.table(DSL.name("filtered")))
         );
 
-        Field<Integer> genreCountField = DSL.count().as("genre_count");
         CommonTableExpression<?> topGenreCte = DSL.name("top_genre").as(
                 DSL.select(GENRES.LABEL.as("top_genre"))
                         .from(DSL.table(DSL.name("filtered")))
                         .innerJoin(MEDIA_ITEM_GENRES).on(MEDIA_ITEM_GENRES.MEDIA_ID.eq(filteredId))
                         .innerJoin(GENRES).on(GENRES.ID.eq(MEDIA_ITEM_GENRES.GENRE_ID))
                         .groupBy(GENRES.LABEL)
-                        .orderBy(genreCountField.desc(), GENRES.LABEL.asc())
+                        .orderBy(DSL.count().desc(), GENRES.LABEL.asc())
                         .limit(1)
         );
 
