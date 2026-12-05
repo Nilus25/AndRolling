@@ -324,6 +324,7 @@ class JooqWatchlistQueryAdapterIntegrationTest extends PostgresTestBase {
                 ScoreSourcePreference.OMDB
         );
 
+        assertParity(inMemoryUseCase, sqlUseCase, userId, watchlist.id(), FilterCriteria.unfiltered(), SortBy.DEFAULT, SortDirection.DESC);
         assertParity(inMemoryUseCase, sqlUseCase, userId, watchlist.id(), FilterCriteria.unfiltered(), SortBy.RATING, SortDirection.DESC);
         assertParity(inMemoryUseCase, sqlUseCase, userId, watchlist.id(),
                 new FilterCriteria(null, null, null, null, null, null, null, null,
@@ -371,6 +372,38 @@ class JooqWatchlistQueryAdapterIntegrationTest extends PostgresTestBase {
         assertThat(pageOne.items()).hasSize(2);
         assertThat(pageOne.hasMore()).isFalse();
         assertThat(pageZero.totalItems()).isEqualTo(4);
+
+        PagedWatchlistItems emptySearch = sqlUseCase.executePaged(
+                userId,
+                watchlist.id(),
+                new FilterCriteria(null, null, null, null, null, null, null, null,
+                        Set.of(), Set.of(), List.of(), false, false, null, "zzzz_nonexistent", null,
+                        Set.of(), Set.of(), Set.of(), null, null, Set.of(), false, false, null, Set.of()),
+                SortBy.DEFAULT,
+                SortDirection.DESC,
+                0,
+                100
+        );
+        assertThat(emptySearch.items()).isEmpty();
+        assertThat(emptySearch.totalItems()).isZero();
+        assertThat(emptySearch.unseenCount()).isZero();
+        assertThat(emptySearch.avgRating()).isNull();
+        assertThat(emptySearch.topGenre()).isNull();
+
+        Watchlist publicWatchlist = new Watchlist(
+                WatchlistId.random(),
+                userId,
+                "Public Parity List",
+                WatchlistVisibility.PUBLIC,
+                null,
+                List.of(item1.id(), item2.id()),
+                FIXED_NOW,
+                FIXED_NOW
+        );
+        watchlistRepo.save(publicWatchlist);
+        PagedWatchlistItems guestPage = sqlUseCase.executePaged(
+                null, publicWatchlist.id(), FilterCriteria.unfiltered(), SortBy.DEFAULT, SortDirection.DESC, 0, 100);
+        assertThat(guestPage.items()).hasSize(1);
     }
 
     private static void assertParity(
