@@ -305,8 +305,8 @@ export function TitleViewerModal({
       wrapperClassName="w-full max-w-3xl"
       panelClassName={
         projectorEnabled
-          ? 'neo-panel-projector w-full max-w-3xl !max-h-[72vh] !p-0'
-          : 'neo-panel-purple w-full max-w-3xl !p-0'
+          ? 'neo-panel-projector w-full max-w-3xl !h-[72vh] !p-0'
+          : 'neo-panel-purple w-full max-w-3xl !h-[78vh] !p-0'
       }
       backdropOverlay={
         projectorEnabled && bottom < vh - 8 ? (
@@ -386,11 +386,12 @@ export function TitleViewerModal({
       }
       sideControls={sideControls}
     >
-      <div
-        ref={scrollContainerRef}
-        onScroll={updateScrollCue}
-        className="scrollbar-none relative overflow-y-auto"
-      >
+      <div className="relative flex min-h-0 flex-1 flex-col">
+        <div
+          ref={scrollContainerRef}
+          onScroll={updateScrollCue}
+          className="scrollbar-none relative flex-1 overflow-y-auto"
+        >
         <div className="relative min-h-[150px] overflow-hidden border-b border-purple-500/35 bg-gradient-to-br from-[#230B47] via-[#13052B] to-[#090118] sm:min-h-[190px]">
           {backdropUrl && !backdropFailed && (
             <img
@@ -980,10 +981,11 @@ export function TitleViewerModal({
             )}
           </div>
         </div>
+        </div>
         {showScrollCue && (
           <div
             aria-hidden="true"
-            className="pointer-events-none sticky inset-x-0 bottom-0 z-20 flex h-9 items-end justify-center bg-gradient-to-t from-[#090118] via-[#090118]/85 to-transparent pb-1.5"
+            className="pointer-events-none absolute inset-x-0 bottom-0 z-20 flex h-9 items-end justify-center bg-gradient-to-t from-[#090118] via-[#090118]/85 to-transparent pb-1.5"
           >
             <ChevronDown className="h-4 w-4 animate-bounce text-[#9B6BFF]" />
           </div>
