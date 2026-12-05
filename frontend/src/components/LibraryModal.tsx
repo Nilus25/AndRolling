@@ -36,6 +36,7 @@ import type {
 } from '../types/api';
 import { CLIPBOARD_RESET_MS } from '../utils/constants';
 import { buildTagTree, countNodeLists, type TagTreeNode } from '../utils/watchlistTagTree';
+import { ConfirmDialog } from './ui/ConfirmDialog';
 import { Modal } from './ui/Modal';
 import { MobileWatchlistSettings } from './MobileWatchlistSettings';
 import { WatchlistTagEditor } from './WatchlistTagEditor';
@@ -123,13 +124,21 @@ export function LibraryModal({
   const [importing, setImporting] = useState(false);
   const [updatingId, setUpdatingId] = useState<string | null>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
+  const [cloningId, setCloningId] = useState<string | null>(null);
+  const [clonedId, setClonedId] = useState<string | null>(null);
+  const [deleteConfirmTarget, setDeleteConfirmTarget] = useState<{ id: string; name: string } | null>(null);
+  const [deleting, setDeleting] = useState(false);
   const updateInputRef = useRef<HTMLInputElement | null>(null);
   const copyTimerRef = useRef<number | null>(null);
+  const cloneTimerRef = useRef<number | null>(null);
 
   useEffect(() => {
     return () => {
       if (copyTimerRef.current !== null) {
         window.clearTimeout(copyTimerRef.current);
+      }
+      if (cloneTimerRef.current !== null) {
+        window.clearTimeout(cloneTimerRef.current);
       }
     };
   }, []);
@@ -174,6 +183,44 @@ export function LibraryModal({
       copyTimerRef.current = window.setTimeout(() => setCopiedId(null), CLIPBOARD_RESET_MS);
     } catch {
       setCopiedId(null);
+    }
+  };
+
+  const handleClone = async (id: string) => {
+    if (cloningId === id) return false;
+    setCloningId(id);
+    try {
+      const ok = await onCloneWatchlist(id);
+      if (ok) {
+        setClonedId(id);
+        if (cloneTimerRef.current !== null) {
+          window.clearTimeout(cloneTimerRef.current);
+        }
+        cloneTimerRef.current = window.setTimeout(() => setClonedId(null), CLIPBOARD_RESET_MS);
+      }
+      return ok;
+    } finally {
+      setCloningId((prev) => (prev === id ? null : prev));
+    }
+  };
+
+  const requestDeleteWatchlist = (id: string, name: string) => {
+    setDeleteConfirmTarget({ id, name });
+    return Promise.resolve(false);
+  };
+
+  const confirmDeleteWatchlist = async () => {
+    if (!deleteConfirmTarget || deleting) return;
+    const target = deleteConfirmTarget;
+    setDeleting(true);
+    try {
+      const ok = await onDeleteWatchlist(target.id, target.name);
+      setDeleteConfirmTarget(null);
+      if (ok && mobileSettingsTarget?.id === target.id) {
+        setMobileSettingsTarget(null);
+      }
+    } finally {
+      setDeleting(false);
     }
   };
 
@@ -415,7 +462,7 @@ export function LibraryModal({
           {canEdit && (
             <button
               type="button"
-              onClick={() => void onDeleteWatchlist(list.id, list.name)}
+              onClick={() => void requestDeleteWatchlist(list.id, list.name)}
               title={t('library.deleteAction')}
               aria-label={t('library.deleteAction')}
               className="ml-auto hidden shrink-0 items-center gap-1.5 rounded border border-[#FF2E54]/45 px-2.5 py-1.5 text-xs font-semibold text-[#FF2E54] transition hover:bg-[#FF2E54] hover:text-white sm:inline-flex"
@@ -446,13 +493,24 @@ export function LibraryModal({
           )}
           <button
             type="button"
-            onClick={() => void onCloneWatchlist(list.id)}
-            title={t('library.cloneAction')}
-            aria-label={t('library.cloneAction')}
-            className="inline-flex items-center gap-1.5 rounded border border-pink-500/35 px-2.5 py-1.5 text-xs font-semibold text-pink-200/85 transition hover:border-[#FF5CA8] hover:text-white"
+            disabled={cloningId === list.id}
+            onClick={() => void handleClone(list.id)}
+            title={clonedId === list.id ? t('library.clonedAction') : t('library.cloneAction')}
+            aria-label={clonedId === list.id ? t('library.clonedAction') : t('library.cloneAction')}
+            className={`inline-flex items-center gap-1.5 rounded border px-2.5 py-1.5 text-xs font-semibold transition disabled:opacity-50 ${
+              clonedId === list.id
+                ? 'border-[#39FF14] bg-[#39FF14]/15 text-[#39FF14]'
+                : 'border-pink-500/35 text-pink-200/85 hover:border-[#FF5CA8] hover:text-white'
+            }`}
           >
-            <Copy className="h-3.5 w-3.5" aria-hidden="true" />
-            <span className="hidden sm:inline">{t('library.cloneAction')}</span>
+            {clonedId === list.id ? (
+              <Check className="h-3.5 w-3.5" aria-hidden="true" />
+            ) : (
+              <Copy className="h-3.5 w-3.5" aria-hidden="true" />
+            )}
+            <span className="hidden sm:inline">
+              {clonedId === list.id ? t('library.clonedAction') : t('library.cloneAction')}
+            </span>
           </button>
           {canEdit && (
             <>
@@ -696,12 +754,21 @@ export function LibraryModal({
                 )}
                 <button
                   type="button"
-                  onClick={() => void onCloneWatchlist(hit.id)}
-                  title={t('library.cloneAction')}
-                  aria-label={t('library.cloneAction')}
-                  className="rounded border border-pink-500/35 p-1 text-pink-200 hover:border-[#FF5CA8] hover:text-white"
+                  disabled={cloningId === hit.id}
+                  onClick={() => void handleClone(hit.id)}
+                  title={clonedId === hit.id ? t('library.clonedAction') : t('library.cloneAction')}
+                  aria-label={clonedId === hit.id ? t('library.clonedAction') : t('library.cloneAction')}
+                  className={`rounded border p-1 transition disabled:opacity-50 ${
+                    clonedId === hit.id
+                      ? 'border-[#39FF14] bg-[#39FF14]/15 text-[#39FF14]'
+                      : 'border-pink-500/35 text-pink-200 hover:border-[#FF5CA8] hover:text-white'
+                  }`}
                 >
-                  <Copy className="h-3.5 w-3.5" aria-hidden="true" />
+                  {clonedId === hit.id ? (
+                    <Check className="h-3.5 w-3.5" aria-hidden="true" />
+                  ) : (
+                    <Copy className="h-3.5 w-3.5" aria-hidden="true" />
+                  )}
                 </button>
               </>
             )}
@@ -845,13 +912,15 @@ export function LibraryModal({
           canEdit={mobileSettingsTarget.canEdit}
           canPin={mobileSettingsTarget.canPin}
           copied={copiedId === mobileSettingsList.id}
+          cloning={cloningId === mobileSettingsList.id}
+          cloned={clonedId === mobileSettingsList.id}
           onBack={() => setMobileSettingsTarget(null)}
           onPinWatchlist={onPinWatchlist}
           onUpdateWatchlistCsv={onUpdateWatchlistCsv ? triggerUpdateCsv : undefined}
           onChangeVisibility={onChangeVisibility}
           onRenameWatchlist={onRenameWatchlist}
-          onCloneWatchlist={onCloneWatchlist}
-          onDeleteWatchlist={onDeleteWatchlist}
+          onCloneWatchlist={handleClone}
+          onDeleteWatchlist={requestDeleteWatchlist}
           onSetWatchlistTags={onSetWatchlistTags}
           onCopyShareCode={copyShareCode}
           apiClient={apiClient}
@@ -923,12 +992,21 @@ export function LibraryModal({
                         </button>
                         <button
                           type="button"
-                          onClick={() => void onCloneWatchlist(v.id)}
-                          title={t('library.cloneAction')}
-                          aria-label={t('library.cloneAction')}
-                          className="rounded border border-pink-500/35 p-1 text-pink-200/80 transition hover:border-[#FF5CA8] hover:text-white"
+                          disabled={cloningId === v.id}
+                          onClick={() => void handleClone(v.id)}
+                          title={clonedId === v.id ? t('library.clonedAction') : t('library.cloneAction')}
+                          aria-label={clonedId === v.id ? t('library.clonedAction') : t('library.cloneAction')}
+                          className={`rounded border p-1 transition disabled:opacity-50 ${
+                            clonedId === v.id
+                              ? 'border-[#39FF14] bg-[#39FF14]/15 text-[#39FF14]'
+                              : 'border-pink-500/35 text-pink-200/80 hover:border-[#FF5CA8] hover:text-white'
+                          }`}
                         >
-                          <Copy className="h-3 w-3" aria-hidden="true" />
+                          {clonedId === v.id ? (
+                            <Check className="h-3 w-3" aria-hidden="true" />
+                          ) : (
+                            <Copy className="h-3 w-3" aria-hidden="true" />
+                          )}
                         </button>
                       </div>
                     );
@@ -1007,7 +1085,7 @@ export function LibraryModal({
               </div>
             ) : (
               <>
-                {searchState.official.length > 0 && (
+                {isGuest && searchState.official.length > 0 && (
                   <div className="space-y-1.5">
                     <h3 className="text-[11px] font-bold uppercase tracking-wider text-[#FF5CA8]">
                       {t('library.officialHeading')}
@@ -1020,7 +1098,7 @@ export function LibraryModal({
                   <h3 className="text-[11px] font-bold uppercase tracking-wider text-pink-300">
                     {t('library.communityHeading')}
                   </h3>
-                  {searchState.community.length === 0 && searchState.official.length === 0 ? (
+                  {searchState.community.length === 0 && (!isGuest || searchState.official.length === 0) ? (
                     <p className="text-xs text-pink-200/75">{t('library.noSearchResults')}</p>
                   ) : (
                     <div className="space-y-1.5">{searchState.community.map(renderSearchHit)}</div>
@@ -1044,6 +1122,19 @@ export function LibraryModal({
           </div>
         )}
       </div>
+      )}
+
+      {deleteConfirmTarget && (
+        <ConfirmDialog
+          title={t('library.confirmDeleteTitle')}
+          description={t('library.confirmDeleteDesc', { name: deleteConfirmTarget.name })}
+          confirmLabel={t('library.deleteAction')}
+          busy={deleting}
+          onConfirm={confirmDeleteWatchlist}
+          onCancel={() => {
+            if (!deleting) setDeleteConfirmTarget(null);
+          }}
+        />
       )}
     </Modal>
   );
