@@ -251,10 +251,7 @@ function GoldenTicketStub({
               )}
 
               {picked.overview && (
-                <p
-                  className="line-clamp-3 text-xs leading-relaxed text-purple-100/80"
-                  title={picked.overview}
-                >
+                <p className="text-xs leading-relaxed text-purple-100/80">
                   {picked.overview}
                 </p>
               )}
@@ -263,7 +260,7 @@ function GoldenTicketStub({
 
           {(pickedHref || !isGuest) && (
             <div className="ticket-perforation pt-4">
-              <div className="flex items-end gap-3">
+              <div className="flex flex-wrap items-end gap-3">
                 {pickedHref && (
                   <a
                     href={pickedHref}
@@ -272,14 +269,43 @@ function GoldenTicketStub({
                     onClick={() =>
                       telemetry.trackEvent('title_action', { action: 'imdb_click', surface: 'pick_card' })
                     }
-                    className="inline-flex flex-1 items-center justify-center gap-2 rounded border-2 border-purple-400 bg-[#14062B] px-4 py-2.5 text-xs font-extrabold text-purple-100 transition hover:border-[#FFE600] hover:text-[#FFE600]"
+                    className="inline-flex min-w-[140px] flex-1 items-center justify-center gap-2 rounded border-2 border-purple-400 bg-[#14062B] px-4 py-2.5 text-xs font-extrabold text-purple-100 transition hover:border-[#FFE600] hover:text-[#FFE600]"
                   >
                     <span>{t('pick.openImdb')}</span>
                     <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
                   </a>
                 )}
+                {!isGuest && pickedIsSeen && onOpenReview && (
+                  <button
+                    type="button"
+                    onClick={() => onOpenReview(picked)}
+                    className={`inline-flex min-w-[140px] flex-1 items-center justify-center gap-2 rounded border-2 px-4 py-2.5 text-xs font-extrabold transition ${
+                      picked.userRating !== null && picked.userRating !== undefined
+                        ? 'border-[#9B6BFF] bg-[#9B6BFF] text-[#090118] shadow-[0_0_12px_rgba(155,107,255,0.45)]'
+                        : picked.lastWatchedAt
+                          ? 'border-[#9B6BFF] bg-[#9B6BFF]/25 text-[#E9D5FF] hover:bg-[#9B6BFF]/35'
+                          : 'border-[#9B6BFF]/60 bg-[#14062B] text-[#C8B2FF] hover:border-[#9B6BFF] hover:text-white'
+                    }`}
+                  >
+                    <Star
+                      className={`h-4 w-4 ${
+                        picked.userRating !== null && picked.userRating !== undefined
+                          ? 'fill-[#090118]'
+                          : ''
+                      }`}
+                      aria-hidden="true"
+                    />
+                    <span>
+                      {picked.userRating !== null && picked.userRating !== undefined
+                        ? picked.userRating.toFixed(1)
+                        : picked.lastWatchedAt
+                          ? t('review.badgeReviewed')
+                          : t('review.badgeAdd')}
+                    </span>
+                  </button>
+                )}
                 {!isGuest && (
-                  <div className="flex flex-1 flex-col items-end gap-1.5">
+                  <div className="flex min-w-[140px] flex-1 flex-col items-end gap-1.5">
                     {isEpisodic && !pickedIsSeen && onToggleProgress && (
                       <button
                         type="button"
@@ -302,35 +328,6 @@ function GoldenTicketStub({
                           aria-hidden="true"
                         />
                         <span>{pickedIsInProgress ? t('pick.started') : t('pick.start')}</span>
-                      </button>
-                    )}
-                    {pickedIsSeen && onOpenReview && (
-                      <button
-                        type="button"
-                        onClick={() => onOpenReview(picked)}
-                        className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0 text-[9px] font-extrabold uppercase tracking-widest leading-[16px] transition ${
-                          picked.userRating !== null && picked.userRating !== undefined
-                            ? 'border-[#9B6BFF] bg-[#9B6BFF] text-[#090118] shadow-[0_0_8px_rgba(155,107,255,0.5)]'
-                            : picked.lastWatchedAt
-                              ? 'border-[#9B6BFF] bg-[#9B6BFF]/25 text-[#E9D5FF]'
-                              : 'border-[#9B6BFF]/50 bg-[#14062B] text-[#C8B2FF]/80 hover:border-[#9B6BFF] hover:text-[#9B6BFF]'
-                        }`}
-                      >
-                        <Star
-                          className={`h-2 w-2 ${
-                            picked.userRating !== null && picked.userRating !== undefined
-                              ? 'fill-[#090118]'
-                              : ''
-                          }`}
-                          aria-hidden="true"
-                        />
-                        <span>
-                          {picked.userRating !== null && picked.userRating !== undefined
-                            ? picked.userRating.toFixed(1)
-                            : picked.lastWatchedAt
-                              ? t('review.badgeReviewed')
-                              : t('review.badgeAdd')}
-                        </span>
                       </button>
                     )}
                     <button
