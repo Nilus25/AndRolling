@@ -267,10 +267,7 @@ export interface FilterMetadata {
 export type SortBy =
   | 'DEFAULT'
   | 'RATING'
-  | 'IMDB_RATING'
   | 'TMDB_RATING'
-  | 'RT_SCORE'
-  | 'MC_SCORE'
   | 'POPULARITY'
   | 'YEAR'
   | 'RUNTIME'

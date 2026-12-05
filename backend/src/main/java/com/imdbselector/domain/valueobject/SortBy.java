@@ -15,9 +15,6 @@ public enum SortBy {
     WATCHED_AT,
     APP_RATING,
     POPULARITY,
-    RT_SCORE,
-    MC_SCORE,
-    IMDB_RATING,
     TMDB_RATING;
 
     public static SortBy fromString(String raw) {
