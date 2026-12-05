@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { formatRuntime, formatVotes, sanitizeExternalUrl } from '../formatters';
+import {
+  formatCountryName,
+  formatLanguageName,
+  formatRuntime,
+  formatVotes,
+  sanitizeExternalUrl,
+} from '../formatters';
 
 describe('formatters', () => {
   it('formats runtimes under and over an hour', () => {
@@ -27,5 +33,17 @@ describe('formatters', () => {
     expect(sanitizeExternalUrl('not a url')).toBeNull();
     expect(sanitizeExternalUrl(null)).toBeNull();
     expect(sanitizeExternalUrl('')).toBeNull();
+  });
+
+  it('resolves ISO country and language display names with safe fallback', () => {
+    expect(formatCountryName('US', 'en')).toBe('United States');
+    expect(formatCountryName('es', 'ca')).toBe('Espanya');
+    expect(formatCountryName('INVALID', 'en')).toBeNull();
+    expect(formatCountryName(null, 'en')).toBeNull();
+
+    expect(formatLanguageName('en', 'en')).toBe('English');
+    expect(formatLanguageName('ja', 'ca')).toBe('japonès');
+    expect(formatLanguageName('123', 'en')).toBeNull();
+    expect(formatLanguageName(undefined, 'en')).toBeNull();
   });
 });

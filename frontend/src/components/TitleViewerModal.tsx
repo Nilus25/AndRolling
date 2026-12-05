@@ -29,6 +29,8 @@ import type {
   UserSubscription,
 } from '../types/api';
 import {
+  formatCountryName,
+  formatLanguageName,
   formatRuntime,
   formatVotes,
   isEpisodicMediaType,
@@ -67,11 +69,19 @@ const CREW_JOB_KEYS: Record<string, TranslationKey> = {
   WRITER: 'titleViewer.crewJob.WRITER',
 };
 
-function OfferChip({ offer, subscribed = false }: { offer: StreamingOfferResponse; subscribed?: boolean }) {
+function OfferChip({
+  offer,
+  subscribed = false,
+  tooltip,
+}: {
+  offer: StreamingOfferResponse;
+  subscribed?: boolean;
+  tooltip?: string;
+}) {
   const logoUrl = buildTmdbImageUrl(offer.logoPath, 'w92');
   return (
     <span
-      title={offer.name}
+      title={tooltip ?? offer.name}
       className={`inline-flex items-center gap-1.5 rounded border px-2 py-1 text-xs font-semibold ${
         subscribed
           ? 'border-[#00E5FF] bg-[#00E5FF]/15 text-[#00E5FF] shadow-[0_0_8px_rgba(0,229,255,0.25)]'
@@ -122,7 +132,7 @@ export function TitleViewerModal({
   onNext,
   prefetchIds,
 }: TitleViewerModalProps) {
-  const { t, translateGenre, translateMediaType } = useI18n();
+  const { locale, t, translateGenre, translateMediaType } = useI18n();
   const [activeRegion, setActiveRegion] = useState<string | undefined>(watchRegion);
   const { details, loading, error } = useMediaDetails(item.id, activeRegion);
   const [backdropFailed, setBackdropFailed] = useState(false);
@@ -497,7 +507,10 @@ export function TitleViewerModal({
 
             <div className="min-w-0 flex-1 space-y-2 text-center sm:text-left">
               <div className="flex flex-wrap items-center justify-center gap-1.5 sm:justify-start">
-                <span className="inline-flex items-center gap-1 rounded border border-[#FF1E8A] bg-[#FF1E8A]/20 px-2 py-0.5 text-xs font-bold text-[#FF72B6]">
+                <span
+                  title={t('titleViewer.tooltip.formatYear')}
+                  className="inline-flex items-center gap-1 rounded border border-[#FF1E8A] bg-[#FF1E8A]/20 px-2 py-0.5 text-xs font-bold text-[#FF72B6]"
+                >
                   {isSeries ? (
                     <Tv className="h-3.5 w-3.5" aria-hidden="true" />
                   ) : (
@@ -507,26 +520,56 @@ export function TitleViewerModal({
                   {activeItem.releaseYear && <span>• {activeItem.releaseYear}</span>}
                 </span>
                 {activeItem.runtimeMinutes !== null && (
-                  <span className="inline-flex items-center gap-1 rounded border border-[#00E5FF]/60 bg-[#00E5FF]/15 px-2 py-0.5 text-xs font-bold text-[#00E5FF]">
+                  <span
+                    title={t('titleViewer.tooltip.runtime')}
+                    className="inline-flex items-center gap-1 rounded border border-[#00E5FF]/60 bg-[#00E5FF]/15 px-2 py-0.5 text-xs font-bold text-[#00E5FF]"
+                  >
                     <Clock className="h-3 w-3" aria-hidden="true" />
                     {formatRuntime(activeItem.runtimeMinutes)}
                   </span>
                 )}
                 {activeItem.rated && (
-                  <span className="rounded border border-purple-400/50 bg-[#1B0938] px-2 py-0.5 font-mono text-[11px] font-bold text-purple-100">
+                  <span
+                    title={t('titleViewer.tooltip.rated')}
+                    className="rounded border border-purple-400/50 bg-[#1B0938] px-2 py-0.5 font-mono text-[11px] font-bold text-purple-100"
+                  >
                     {activeItem.rated}
                   </span>
                 )}
-                {activeItem.originCountry && (
-                  <span className="rounded border border-purple-400/40 bg-[#1B0938]/80 px-2 py-0.5 font-mono text-[11px] font-semibold text-purple-200">
-                    {activeItem.originCountry}
-                  </span>
-                )}
-                {activeItem.originalLanguage && (
-                  <span className="rounded border border-purple-400/40 bg-[#1B0938]/80 px-2 py-0.5 font-mono text-[11px] font-semibold uppercase text-purple-200">
-                    {activeItem.originalLanguage}
-                  </span>
-                )}
+                {activeItem.originCountry && (() => {
+                  const countryName = formatCountryName(activeItem.originCountry, locale);
+                  const countryTooltip = countryName
+                    ? t('titleViewer.tooltip.originCountryNamed', {
+                        country: countryName,
+                        code: activeItem.originCountry,
+                      })
+                    : t('titleViewer.tooltip.originCountry');
+                  return (
+                    <span
+                      title={countryTooltip}
+                      className="rounded border border-purple-400/40 bg-[#1B0938]/80 px-2 py-0.5 font-mono text-[11px] font-semibold text-purple-200"
+                    >
+                      {activeItem.originCountry}
+                    </span>
+                  );
+                })()}
+                {activeItem.originalLanguage && (() => {
+                  const languageName = formatLanguageName(activeItem.originalLanguage, locale);
+                  const languageTooltip = languageName
+                    ? t('titleViewer.tooltip.originalLanguageNamed', {
+                        language: languageName,
+                        code: activeItem.originalLanguage,
+                      })
+                    : t('titleViewer.tooltip.originalLanguage');
+                  return (
+                    <span
+                      title={languageTooltip}
+                      className="rounded border border-purple-400/40 bg-[#1B0938]/80 px-2 py-0.5 font-mono text-[11px] font-semibold uppercase text-purple-200"
+                    >
+                      {activeItem.originalLanguage}
+                    </span>
+                  );
+                })()}
               </div>
 
               <h2
@@ -538,17 +581,28 @@ export function TitleViewerModal({
 
               {activeItem.originalTitle &&
                 activeItem.originalTitle.toLowerCase() !== activeItem.title.toLowerCase() && (
-                  <p className="text-xs italic text-purple-200/75">
+                  <p
+                    title={t('titleViewer.tooltip.originalTitle')}
+                    className="text-xs italic text-purple-200/75"
+                  >
                     {activeItem.originalTitle}
                   </p>
                 )}
 
               {details?.tagline && (
-                <p className="text-xs italic text-[#FFE600]/85">{details.tagline}</p>
+                <p
+                  title={t('titleViewer.tooltip.tagline')}
+                  className="text-xs italic text-[#FFE600]/85"
+                >
+                  {details.tagline}
+                </p>
               )}
 
               {activeItem.director && (
-                <p className="text-xs font-semibold text-purple-200/85">
+                <p
+                  title={t('titleViewer.tooltip.director')}
+                  className="text-xs font-semibold text-purple-200/85"
+                >
                   {t('pick.directedBy', { director: activeItem.director })}
                 </p>
               )}
@@ -556,17 +610,26 @@ export function TitleViewerModal({
               {details?.seriesRun && (
                 <div className="flex flex-wrap items-center justify-center gap-1.5 text-[11px] font-semibold text-[#00E5FF] sm:justify-start">
                   {details.seriesRun.seasons !== null && (
-                    <span className="rounded border border-[#00E5FF]/40 bg-[#061326] px-2 py-0.5">
+                    <span
+                      title={t('titleViewer.tooltip.seriesSeasons')}
+                      className="rounded border border-[#00E5FF]/40 bg-[#061326] px-2 py-0.5"
+                    >
                       {t('titleViewer.seriesSeasons', { count: details.seriesRun.seasons })}
                     </span>
                   )}
                   {details.seriesRun.episodes !== null && (
-                    <span className="rounded border border-[#00E5FF]/40 bg-[#061326] px-2 py-0.5">
+                    <span
+                      title={t('titleViewer.tooltip.seriesEpisodes')}
+                      className="rounded border border-[#00E5FF]/40 bg-[#061326] px-2 py-0.5"
+                    >
                       {t('titleViewer.seriesEpisodes', { count: details.seriesRun.episodes })}
                     </span>
                   )}
                   {details.seriesRun.status && (
-                    <span className="rounded border border-purple-400/40 bg-[#1B0938] px-2 py-0.5 text-purple-100">
+                    <span
+                      title={t('titleViewer.tooltip.seriesStatus')}
+                      className="rounded border border-purple-400/40 bg-[#1B0938] px-2 py-0.5 text-purple-100"
+                    >
                       {details.seriesRun.status}
                     </span>
                   )}
@@ -574,7 +637,10 @@ export function TitleViewerModal({
               )}
 
               {details?.franchise && (
-                <div className="inline-flex items-center gap-1.5 rounded border border-[#FFE600]/45 bg-[#1B0938]/90 px-2.5 py-0.5 text-xs font-bold text-[#FFE600]">
+                <div
+                  title={t('titleViewer.tooltip.franchise')}
+                  className="inline-flex items-center gap-1.5 rounded border border-[#FFE600]/45 bg-[#1B0938]/90 px-2.5 py-0.5 text-xs font-bold text-[#FFE600]"
+                >
                   <Layers className="h-3.5 w-3.5" aria-hidden="true" />
                   <span>
                     {details.franchise.name}
@@ -597,6 +663,7 @@ export function TitleViewerModal({
               {activeItem.genres.map((g) => (
                 <span
                   key={g}
+                  title={t('titleViewer.tooltip.genre')}
                   className="rounded border border-purple-400/45 bg-[#1B0938] px-2.5 py-0.5 text-xs font-semibold text-purple-100"
                 >
                   {translateGenre(g)}
@@ -616,7 +683,10 @@ export function TitleViewerModal({
               </h3>
               <div className="flex flex-wrap gap-2">
                 {activeItem.imdbRating !== null && activeItem.imdbRating !== undefined && (
-                  <span className="inline-flex items-center gap-1.5 rounded border border-[#FFE600]/65 bg-[#FFE600]/15 px-2.5 py-1 text-xs font-extrabold text-[#FFE600]">
+                  <span
+                    title={t('titleViewer.tooltip.imdbRating')}
+                    className="inline-flex items-center gap-1.5 rounded border border-[#FFE600]/65 bg-[#FFE600]/15 px-2.5 py-1 text-xs font-extrabold text-[#FFE600]"
+                  >
                     <Star className="h-3.5 w-3.5 fill-[#FFE600]" aria-hidden="true" />
                     <span>IMDb {activeItem.imdbRating.toFixed(1)}</span>
                     {activeItem.imdbVotes ? (
@@ -627,7 +697,10 @@ export function TitleViewerModal({
                   </span>
                 )}
                 {activeItem.tmdbRating !== null && activeItem.tmdbRating !== undefined && (
-                  <span className="inline-flex items-center gap-1.5 rounded border border-[#00E5FF]/55 bg-[#00E5FF]/10 px-2.5 py-1 text-xs font-extrabold text-[#00E5FF]">
+                  <span
+                    title={t('titleViewer.tooltip.tmdbRating')}
+                    className="inline-flex items-center gap-1.5 rounded border border-[#00E5FF]/55 bg-[#00E5FF]/10 px-2.5 py-1 text-xs font-extrabold text-[#00E5FF]"
+                  >
                     <span>TMDB {activeItem.tmdbRating.toFixed(1)}</span>
                     {activeItem.tmdbVotes ? (
                       <span className="font-normal text-[#00E5FF]/80">
@@ -637,19 +710,28 @@ export function TitleViewerModal({
                   </span>
                 )}
                 {activeItem.rtCriticScore !== null && activeItem.rtCriticScore !== undefined && (
-                  <span className="inline-flex items-center gap-1 rounded border border-purple-400/50 bg-[#1B0938] px-2.5 py-1 text-xs font-bold text-purple-100">
+                  <span
+                    title={t('titleViewer.tooltip.rtRating')}
+                    className="inline-flex items-center gap-1 rounded border border-purple-400/50 bg-[#1B0938] px-2.5 py-1 text-xs font-bold text-purple-100"
+                  >
                     <span>RT {activeItem.rtCriticScore}%</span>
                   </span>
                 )}
                 {activeItem.metacriticScore !== null && activeItem.metacriticScore !== undefined && (
-                  <span className="inline-flex items-center gap-1 rounded border border-purple-400/50 bg-[#1B0938] px-2.5 py-1 text-xs font-bold text-purple-100">
+                  <span
+                    title={t('titleViewer.tooltip.mcRating')}
+                    className="inline-flex items-center gap-1 rounded border border-purple-400/50 bg-[#1B0938] px-2.5 py-1 text-xs font-bold text-purple-100"
+                  >
                     <span>MC {activeItem.metacriticScore}</span>
                   </span>
                 )}
                 {(activeItem.appRatingCount ?? 0) > 0 &&
                   activeItem.appRating !== null &&
                   activeItem.appRating !== undefined && (
-                    <span className="inline-flex items-center gap-1.5 rounded border border-[#39FF14]/55 bg-[#39FF14]/15 px-2.5 py-1 text-xs font-extrabold text-[#39FF14]">
+                    <span
+                      title={t('titleViewer.tooltip.appRating')}
+                      className="inline-flex items-center gap-1.5 rounded border border-[#39FF14]/55 bg-[#39FF14]/15 px-2.5 py-1 text-xs font-extrabold text-[#39FF14]"
+                    >
                       <span>AndRolling {activeItem.appRating.toFixed(2)}</span>
                       <span className="font-normal text-[#39FF14]/80">
                         ({activeItem.appRatingCount})
@@ -657,7 +739,10 @@ export function TitleViewerModal({
                     </span>
                   )}
                 {details?.popularity !== null && details?.popularity !== undefined && (
-                  <span className="inline-flex items-center gap-1 rounded border border-purple-400/45 bg-[#1B0938] px-2.5 py-1 text-xs font-bold text-purple-200">
+                  <span
+                    title={t('titleViewer.tooltip.popularity')}
+                    className="inline-flex items-center gap-1 rounded border border-purple-400/45 bg-[#1B0938] px-2.5 py-1 text-xs font-bold text-purple-200"
+                  >
                     <span>{t('titleViewer.popularityLabel', { score: Math.round(details.popularity) })}</span>
                   </span>
                 )}
@@ -677,7 +762,10 @@ export function TitleViewerModal({
           )}
 
           {details?.awardsText && (
-            <section className="flex items-start gap-2 rounded border border-[#FFE600]/35 bg-[#1B0938]/75 px-3 py-2 text-xs text-[#FFE600]/90">
+            <section
+              title={t('titleViewer.tooltip.awards')}
+              className="flex items-start gap-2 rounded border border-[#FFE600]/35 bg-[#1B0938]/75 px-3 py-2 text-xs text-[#FFE600]/90"
+            >
               <Award className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
               <div>
                 <span className="font-bold">{t('titleViewer.awardsHeading')}: </span>
@@ -707,6 +795,7 @@ export function TitleViewerModal({
                     </h3>
                     <select
                       aria-label={t('account.watchRegionLabel')}
+                      title={t('titleViewer.tooltip.watchRegion')}
                       value={effectiveAvailabilityRegion}
                       onChange={(e) => setActiveRegion(e.target.value)}
                       className="rounded border border-purple-500/45 bg-[#14062B] px-1.5 py-0.5 font-mono text-[10px] font-bold text-[#00E5FF] focus:border-[#00E5FF] focus:outline-none"
@@ -722,6 +811,7 @@ export function TitleViewerModal({
                         <button
                           key={code}
                           type="button"
+                          title={t('titleViewer.tooltip.watchRegion')}
                           onClick={() => setActiveRegion(code)}
                           className={`rounded px-1.5 py-0.5 font-mono text-[10px] font-bold transition ${
                             code === effectiveAvailabilityRegion
@@ -738,6 +828,7 @@ export function TitleViewerModal({
                       href={justWatchHref}
                       target="_blank"
                       rel="noopener noreferrer"
+                      title={t('titleViewer.tooltip.justWatch')}
                       onClick={() =>
                         telemetry.trackEvent('title_action', {
                           action: 'justwatch_click',
@@ -764,13 +855,22 @@ export function TitleViewerModal({
                           {t('titleViewer.streamingSubscription')}
                         </div>
                         <div className="flex flex-wrap gap-1.5">
-                          {streamOffers.map((offer) => (
-                            <OfferChip
-                              key={`sub-${offer.tmdbProviderId}`}
-                              offer={offer}
-                              subscribed={subscribedIdsInRegion.has(offer.tmdbProviderId)}
-                            />
-                          ))}
+                          {streamOffers.map((offer) => {
+                            const isSubscribed = subscribedIdsInRegion.has(offer.tmdbProviderId);
+                            return (
+                              <OfferChip
+                                key={`sub-${offer.tmdbProviderId}`}
+                                offer={offer}
+                                subscribed={isSubscribed}
+                                tooltip={t(
+                                  isSubscribed
+                                    ? 'titleViewer.tooltip.offerSubscribed'
+                                    : 'titleViewer.tooltip.offerStream',
+                                  { provider: offer.name },
+                                )}
+                              />
+                            );
+                          })}
                         </div>
                       </div>
                     )}
@@ -781,13 +881,22 @@ export function TitleViewerModal({
                           {t('titleViewer.streamingFree')}
                         </div>
                         <div className="flex flex-wrap gap-1.5">
-                          {freeOffers.map((offer) => (
-                            <OfferChip
-                              key={`free-${offer.tmdbProviderId}`}
-                              offer={offer}
-                              subscribed={subscribedIdsInRegion.has(offer.tmdbProviderId)}
-                            />
-                          ))}
+                          {freeOffers.map((offer) => {
+                            const isSubscribed = subscribedIdsInRegion.has(offer.tmdbProviderId);
+                            return (
+                              <OfferChip
+                                key={`free-${offer.tmdbProviderId}`}
+                                offer={offer}
+                                subscribed={isSubscribed}
+                                tooltip={t(
+                                  isSubscribed
+                                    ? 'titleViewer.tooltip.offerSubscribed'
+                                    : 'titleViewer.tooltip.offerFree',
+                                  { provider: offer.name },
+                                )}
+                              />
+                            );
+                          })}
                         </div>
                       </div>
                     )}
@@ -798,13 +907,22 @@ export function TitleViewerModal({
                           {t('titleViewer.streamingRentBuy')}
                         </div>
                         <div className="flex flex-wrap gap-1.5">
-                          {rentBuyOffers.map((offer) => (
-                            <OfferChip
-                              key={`rb-${offer.offerType}-${offer.tmdbProviderId}`}
-                              offer={offer}
-                              subscribed={subscribedIdsInRegion.has(offer.tmdbProviderId)}
-                            />
-                          ))}
+                          {rentBuyOffers.map((offer) => {
+                            const isSubscribed = subscribedIdsInRegion.has(offer.tmdbProviderId);
+                            return (
+                              <OfferChip
+                                key={`rb-${offer.offerType}-${offer.tmdbProviderId}`}
+                                offer={offer}
+                                subscribed={isSubscribed}
+                                tooltip={t(
+                                  isSubscribed
+                                    ? 'titleViewer.tooltip.offerSubscribed'
+                                    : 'titleViewer.tooltip.offerRentBuy',
+                                  { provider: offer.name },
+                                )}
+                              />
+                            );
+                          })}
                         </div>
                       </div>
                     )}
@@ -844,6 +962,7 @@ export function TitleViewerModal({
                       href={personUrl}
                       target="_blank"
                       rel="noopener noreferrer"
+                      title={t('titleViewer.tooltip.castMember')}
                       className="inline-flex items-center gap-1.5 rounded border border-purple-400/40 bg-[#1B0938] px-2.5 py-1 text-xs font-semibold text-purple-100 transition hover:border-[#00E5FF] hover:text-[#00E5FF]"
                     >
                       {content}
@@ -851,6 +970,7 @@ export function TitleViewerModal({
                   ) : (
                     <span
                       key={member.tmdbPersonId}
+                      title={t('titleViewer.tooltip.castMemberStatic')}
                       className="inline-flex items-center gap-1.5 rounded border border-purple-400/40 bg-[#1B0938] px-2.5 py-1 text-xs font-semibold text-purple-100"
                     >
                       {content}
@@ -875,7 +995,10 @@ export function TitleViewerModal({
                       key={job}
                       className="rounded border border-purple-500/25 bg-[#120426] px-2.5 py-2 text-xs"
                     >
-                      <div className="font-mono text-[10px] font-bold uppercase tracking-wider text-purple-300/75">
+                      <div
+                        title={t('titleViewer.tooltip.crewRole')}
+                        className="font-mono text-[10px] font-bold uppercase tracking-wider text-purple-300/75"
+                      >
                         {jobLabel}
                       </div>
                       <div className="mt-1 flex flex-wrap gap-x-2 gap-y-1">
@@ -887,6 +1010,7 @@ export function TitleViewerModal({
                               href={personUrl}
                               target="_blank"
                               rel="noopener noreferrer"
+                              title={t('titleViewer.tooltip.crewMember')}
                               className="font-semibold text-purple-100 underline decoration-purple-400/40 underline-offset-2 transition hover:text-[#00E5FF]"
                             >
                               {member.name}
@@ -894,6 +1018,7 @@ export function TitleViewerModal({
                           ) : (
                             <span
                               key={`${job}-${member.tmdbPersonId}`}
+                              title={t('titleViewer.tooltip.crewMemberStatic')}
                               className="font-semibold text-purple-100"
                             >
                               {member.name}
@@ -919,6 +1044,7 @@ export function TitleViewerModal({
                     {productionStudios.map((studio) => (
                       <span
                         key={studio.tmdbCompanyId}
+                        title={t('titleViewer.tooltip.studio')}
                         className="rounded border border-purple-400/30 bg-[#120426] px-2 py-0.5 text-[11px]"
                       >
                         {studio.name}
@@ -936,6 +1062,7 @@ export function TitleViewerModal({
                     {networkStudios.map((network) => (
                       <span
                         key={network.tmdbCompanyId}
+                        title={t('titleViewer.tooltip.network')}
                         className="rounded border border-purple-400/30 bg-[#120426] px-2 py-0.5 text-[11px]"
                       >
                         {network.name}

@@ -42,3 +42,49 @@ export function isEpisodicMediaType(mediaType: string | null | undefined): boole
     normalized === 'tv_mini_series'
   );
 }
+
+function resolveIntlDisplayLocale(locale: string): string {
+  return locale === 'ca' ? 'ca-ES' : 'en-US';
+}
+
+export function formatCountryName(code: string | null | undefined, locale = 'en'): string | null {
+  if (!code) return null;
+  const normalized = code.trim().toUpperCase();
+  if (!/^[A-Z]{2}$/.test(normalized)) return null;
+  try {
+    if (typeof Intl === 'undefined' || typeof Intl.DisplayNames !== 'function') {
+      return null;
+    }
+    const displayNames = new Intl.DisplayNames([resolveIntlDisplayLocale(locale)], {
+      type: 'region',
+    });
+    const resolved = displayNames.of(normalized);
+    if (!resolved || resolved.toUpperCase() === normalized) {
+      return null;
+    }
+    return resolved;
+  } catch {
+    return null;
+  }
+}
+
+export function formatLanguageName(code: string | null | undefined, locale = 'en'): string | null {
+  if (!code) return null;
+  const normalized = code.trim().toLowerCase();
+  if (!/^[a-z]{2,3}$/.test(normalized)) return null;
+  try {
+    if (typeof Intl === 'undefined' || typeof Intl.DisplayNames !== 'function') {
+      return null;
+    }
+    const displayNames = new Intl.DisplayNames([resolveIntlDisplayLocale(locale)], {
+      type: 'language',
+    });
+    const resolved = displayNames.of(normalized);
+    if (!resolved || resolved.toLowerCase() === normalized) {
+      return null;
+    }
+    return resolved;
+  } catch {
+    return null;
+  }
+}
