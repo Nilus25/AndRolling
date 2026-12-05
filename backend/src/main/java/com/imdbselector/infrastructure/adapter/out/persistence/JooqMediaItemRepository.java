@@ -16,6 +16,7 @@ import org.jooq.Condition;
 import org.jooq.DSLContext;
 import org.jooq.Query;
 import org.jooq.Record;
+import org.jooq.SelectFieldOrAsterisk;
 import org.jooq.impl.DSL;
 
 import java.math.BigDecimal;
@@ -44,6 +45,46 @@ import static com.imdbselector.infrastructure.jooq.Tables.WATCHLIST_ITEMS;
 
 public final class JooqMediaItemRepository implements MediaItemRepository {
     private static final int ITEM_BATCH_SIZE = 500;
+
+    static final SelectFieldOrAsterisk[] MEDIA_ITEM_SELECT_FIELDS = new SelectFieldOrAsterisk[] {
+            MEDIA_ITEMS.ID,
+            MEDIA_ITEMS.IMDB_ID,
+            MEDIA_ITEMS.TMDB_ID,
+            MEDIA_ITEMS.TITLE,
+            MEDIA_ITEMS.ORIGINAL_TITLE,
+            MEDIA_ITEMS.DIRECTOR,
+            MEDIA_ITEMS.RELEASE_YEAR,
+            MEDIA_ITEMS.IMDB_RATING,
+            MEDIA_ITEMS.IMDB_VOTES,
+            MEDIA_ITEMS.TMDB_RATING,
+            MEDIA_ITEMS.TMDB_VOTES,
+            MEDIA_ITEMS.RT_CRITIC_SCORE,
+            MEDIA_ITEMS.METACRITIC_SCORE,
+            MEDIA_ITEMS.RUNTIME_MINS,
+            MEDIA_TYPES.CODE,
+            MEDIA_ITEMS.POSTER_PATH,
+            MEDIA_ITEMS.ORIGINAL_LANGUAGE,
+            MEDIA_ITEMS.ORIGIN_COUNTRY,
+            MEDIA_ITEMS.RATED,
+            MEDIA_ITEMS.OVERVIEW,
+            MEDIA_ITEMS.IMDB_URL,
+            MEDIA_ITEMS.SOURCE,
+            MEDIA_ITEMS.OMDB_ENRICHED_AT,
+            MEDIA_ITEMS.APP_RATING_SUM,
+            MEDIA_ITEMS.APP_RATING_COUNT,
+            MEDIA_ITEMS.BACKDROP_PATH,
+            MEDIA_ITEMS.TAGLINE,
+            MEDIA_ITEMS.TRAILER_YOUTUBE_KEY,
+            MEDIA_ITEMS.TMDB_POPULARITY,
+            MEDIA_ITEMS.NUMBER_OF_SEASONS,
+            MEDIA_ITEMS.NUMBER_OF_EPISODES,
+            MEDIA_ITEMS.SERIES_STATUS,
+            MEDIA_ITEMS.AWARDS_TEXT,
+            MEDIA_ITEMS.TMDB_COLLECTION_ID,
+            MEDIA_ITEMS.COLLECTION_POSITION,
+            MEDIA_ITEMS.TMDB_ENRICHED_AT,
+            MEDIA_ITEMS.TMDB_EXPIRES_AT
+    };
     private static final int GENRE_BATCH_SIZE = 1000;
 
     private final DSLContext dsl;
@@ -232,51 +273,13 @@ public final class JooqMediaItemRepository implements MediaItemRepository {
     }
 
     private List<MediaItem> fetchWhere(Condition condition) {
-        List<Record> rows = dsl.select(
-                        MEDIA_ITEMS.ID,
-                        MEDIA_ITEMS.IMDB_ID,
-                        MEDIA_ITEMS.TMDB_ID,
-                        MEDIA_ITEMS.TITLE,
-                        MEDIA_ITEMS.ORIGINAL_TITLE,
-                        MEDIA_ITEMS.DIRECTOR,
-                        MEDIA_ITEMS.RELEASE_YEAR,
-                        MEDIA_ITEMS.IMDB_RATING,
-                        MEDIA_ITEMS.IMDB_VOTES,
-                        MEDIA_ITEMS.TMDB_RATING,
-                        MEDIA_ITEMS.TMDB_VOTES,
-                        MEDIA_ITEMS.RT_CRITIC_SCORE,
-                        MEDIA_ITEMS.METACRITIC_SCORE,
-                        MEDIA_ITEMS.RUNTIME_MINS,
-                        MEDIA_TYPES.CODE,
-                        MEDIA_ITEMS.POSTER_PATH,
-                        MEDIA_ITEMS.ORIGINAL_LANGUAGE,
-                        MEDIA_ITEMS.ORIGIN_COUNTRY,
-                        MEDIA_ITEMS.RATED,
-                        MEDIA_ITEMS.OVERVIEW,
-                        MEDIA_ITEMS.IMDB_URL,
-                        MEDIA_ITEMS.SOURCE,
-                        MEDIA_ITEMS.OMDB_ENRICHED_AT,
-                        MEDIA_ITEMS.APP_RATING_SUM,
-                        MEDIA_ITEMS.APP_RATING_COUNT,
-                        MEDIA_ITEMS.BACKDROP_PATH,
-                        MEDIA_ITEMS.TAGLINE,
-                        MEDIA_ITEMS.TRAILER_YOUTUBE_KEY,
-                        MEDIA_ITEMS.TMDB_POPULARITY,
-                        MEDIA_ITEMS.NUMBER_OF_SEASONS,
-                        MEDIA_ITEMS.NUMBER_OF_EPISODES,
-                        MEDIA_ITEMS.SERIES_STATUS,
-                        MEDIA_ITEMS.AWARDS_TEXT,
-                        MEDIA_ITEMS.TMDB_COLLECTION_ID,
-                        MEDIA_ITEMS.COLLECTION_POSITION,
-                        MEDIA_ITEMS.TMDB_ENRICHED_AT,
-                        MEDIA_ITEMS.TMDB_EXPIRES_AT
-                )
+        List<Record> rows = dsl.select(MEDIA_ITEM_SELECT_FIELDS)
                 .from(MEDIA_ITEMS)
                 .innerJoin(MEDIA_TYPES).on(MEDIA_ITEMS.MEDIA_TYPE_ID.eq(MEDIA_TYPES.ID))
                 .where(condition)
                 .fetch()
                 .map(r -> (Record) r);
-        return mapRowsWithGenres(rows);
+        return mapRowsWithGenres(dsl, rows);
     }
 
     private List<MediaItem> fetchWhereLimited(Condition condition, int limit) {
@@ -326,10 +329,10 @@ public final class JooqMediaItemRepository implements MediaItemRepository {
                 .limit(limit)
                 .fetch()
                 .map(r -> (Record) r);
-        return mapRowsWithGenres(rows);
+        return mapRowsWithGenres(dsl, rows);
     }
 
-    private List<MediaItem> mapRowsWithGenres(List<Record> rows) {
+    static List<MediaItem> mapRowsWithGenres(DSLContext dsl, List<Record> rows) {
         if (rows.isEmpty()) {
             return List.of();
         }
@@ -350,7 +353,7 @@ public final class JooqMediaItemRepository implements MediaItemRepository {
                 .toList();
     }
 
-    private MediaItem mapRecord(Record r, Set<Genre> genres) {
+    private static MediaItem mapRecord(Record r, Set<Genre> genres) {
         String rawImdbId = r.get(MEDIA_ITEMS.IMDB_ID);
         Integer year = r.get(MEDIA_ITEMS.RELEASE_YEAR);
         BigDecimal imdbRating = r.get(MEDIA_ITEMS.IMDB_RATING);

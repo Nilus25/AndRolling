@@ -110,6 +110,7 @@ import com.imdbselector.infrastructure.adapter.out.persistence.JooqTransactionMa
 import com.imdbselector.infrastructure.adapter.out.persistence.JooqUserRepository;
 import com.imdbselector.infrastructure.adapter.out.persistence.JooqVirtualWatchlistReadAdapter;
 import com.imdbselector.infrastructure.adapter.out.persistence.JooqWatchlistPinRepository;
+import com.imdbselector.infrastructure.adapter.out.persistence.JooqWatchlistQueryAdapter;
 import com.imdbselector.infrastructure.adapter.out.persistence.JooqWatchlistRepository;
 import com.imdbselector.infrastructure.adapter.out.persistence.JooqWatchlistSubscriptionRepository;
 import com.imdbselector.infrastructure.adapter.out.persistence.JooqWatchlistTagRepository;
@@ -225,6 +226,7 @@ public final class AppAssembler implements AutoCloseable {
         JooqPublicWatchlistSearchAdapter publicSearchAdapter = new JooqPublicWatchlistSearchAdapter(dsl, tagRepo);
         JooqVirtualWatchlistReadAdapter virtualReadAdapter = new JooqVirtualWatchlistReadAdapter(dsl);
         JooqMediaFilterLookupAdapter mediaFilterLookupAdapter = new JooqMediaFilterLookupAdapter(dsl);
+        JooqWatchlistQueryAdapter watchlistQueryAdapter = new JooqWatchlistQueryAdapter(dsl, mediaFilterLookupAdapter);
         JooqTelemetryRepository telemetryRepo = new JooqTelemetryRepository(dsl);
         JooqReviewRepository reviewRepo = new JooqReviewRepository(dsl);
         OpenCsvWatchlistParser csvParser = new OpenCsvWatchlistParser();
@@ -277,6 +279,7 @@ public final class AppAssembler implements AutoCloseable {
                 reviewRepo,
                 virtualReadAdapter,
                 mediaFilterLookupAdapter,
+                watchlistQueryAdapter,
                 catalogSettings.defaultWatchRegion(),
                 catalogSettings.scoreSource());
         DeleteUserUseCase deleteUserUseCase = new DeleteUserUseCase(

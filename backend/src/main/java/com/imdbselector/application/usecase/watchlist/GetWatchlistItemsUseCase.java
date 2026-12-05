@@ -5,6 +5,7 @@ import com.imdbselector.application.port.out.MediaItemRepository;
 import com.imdbselector.application.port.out.ReviewRepository;
 import com.imdbselector.application.port.out.UserRepository;
 import com.imdbselector.application.port.out.VirtualWatchlistReadPort;
+import com.imdbselector.application.port.out.WatchlistQueryReadPort;
 import com.imdbselector.application.port.out.WatchlistRepository;
 import com.imdbselector.application.port.out.WatchlistSubscriptionRepository;
 import com.imdbselector.domain.exception.UnauthorizedException;
@@ -21,6 +22,7 @@ import com.imdbselector.domain.valueobject.ScoreSourcePreference;
 import com.imdbselector.domain.valueobject.SortBy;
 import com.imdbselector.domain.valueobject.SortDirection;
 import com.imdbselector.domain.valueobject.UserId;
+import com.imdbselector.domain.valueobject.UserSubscription;
 import com.imdbselector.domain.valueobject.WatchlistId;
 import com.imdbselector.domain.valueobject.WatchlistTarget;
 
@@ -41,6 +43,7 @@ public final class GetWatchlistItemsUseCase {
     private final ReviewRepository reviewRepository;
     private final VirtualWatchlistReadPort virtualWatchlistReadPort;
     private final MediaFilterLookupPort mediaFilterLookupPort;
+    private final WatchlistQueryReadPort watchlistQueryReadPort;
     private final RegionCode defaultWatchRegion;
     private final ScoreSourcePreference scoreSourcePreference;
 
@@ -107,6 +110,32 @@ public final class GetWatchlistItemsUseCase {
             RegionCode defaultWatchRegion,
             ScoreSourcePreference scoreSourcePreference
     ) {
+        this(
+                watchlistRepository,
+                subscriptionRepository,
+                mediaItemRepository,
+                userRepository,
+                reviewRepository,
+                virtualWatchlistReadPort,
+                mediaFilterLookupPort,
+                null,
+                defaultWatchRegion,
+                scoreSourcePreference
+        );
+    }
+
+    public GetWatchlistItemsUseCase(
+            WatchlistRepository watchlistRepository,
+            WatchlistSubscriptionRepository subscriptionRepository,
+            MediaItemRepository mediaItemRepository,
+            UserRepository userRepository,
+            ReviewRepository reviewRepository,
+            VirtualWatchlistReadPort virtualWatchlistReadPort,
+            MediaFilterLookupPort mediaFilterLookupPort,
+            WatchlistQueryReadPort watchlistQueryReadPort,
+            RegionCode defaultWatchRegion,
+            ScoreSourcePreference scoreSourcePreference
+    ) {
         this.watchlistRepository = Objects.requireNonNull(watchlistRepository);
         this.subscriptionRepository = Objects.requireNonNull(subscriptionRepository);
         this.mediaItemRepository = Objects.requireNonNull(mediaItemRepository);
@@ -114,6 +143,7 @@ public final class GetWatchlistItemsUseCase {
         this.reviewRepository = reviewRepository;
         this.virtualWatchlistReadPort = virtualWatchlistReadPort;
         this.mediaFilterLookupPort = mediaFilterLookupPort;
+        this.watchlistQueryReadPort = watchlistQueryReadPort;
         this.defaultWatchRegion = defaultWatchRegion == null ? RegionCode.of("ES") : defaultWatchRegion;
         this.scoreSourcePreference = Objects.requireNonNull(scoreSourcePreference);
     }
@@ -233,6 +263,10 @@ public final class GetWatchlistItemsUseCase {
             throw new IllegalArgumentException("size must be between 1 and " + MAX_PAGE_SIZE);
         }
 
+        if (watchlistQueryReadPort != null) {
+            return executePagedViaSql(actorId, target, criteria, sortBy, sortDirection, page, size);
+        }
+
         List<WatchlistItemView> allSorted = execute(actorId, target, criteria, sortBy, sortDirection);
         int totalItems = allSorted.size();
         int totalPages = totalItems == 0 ? 0 : (int) Math.ceil((double) totalItems / size);
@@ -254,6 +288,54 @@ public final class GetWatchlistItemsUseCase {
                 stats.unseenCount(),
                 stats.avgRating(),
                 stats.topGenre()
+        );
+    }
+
+    private PagedWatchlistItems executePagedViaSql(
+            UserId actorId,
+            WatchlistTarget target,
+            FilterCriteria criteria,
+            SortBy sortBy,
+            SortDirection sortDirection,
+            int page,
+            int size
+    ) {
+        switch (target) {
+            case WatchlistTarget.Persisted persisted -> WatchlistAccess.findViewableOrThrow(
+                    watchlistRepository, subscriptionRepository, actorId, persisted.id());
+            case WatchlistTarget.Virtual ignored -> {
+                if (actorId == null) {
+                    throw new UnauthorizedException("Authentication required for virtual watchlists");
+                }
+            }
+        }
+        java.util.Optional<User> actor = actorId == null
+                ? java.util.Optional.empty()
+                : userRepository.findById(actorId);
+        FilterCriteria effectiveCriteria = actorId == null && criteria != null
+                ? criteria.forGuest()
+                : (criteria == null ? FilterCriteria.unfiltered() : criteria);
+        RegionCode effectiveRegion = effectiveCriteria.watchRegion() != null
+                ? effectiveCriteria.watchRegion()
+                : (actor.map(User::watchRegion).orElse(defaultWatchRegion));
+        Set<UserSubscription> effectiveSubscriptions = !effectiveCriteria.subscriptions().isEmpty()
+                ? effectiveCriteria.subscriptions()
+                : actor.map(User::subscriptions).orElse(Set.of());
+        SortBy effectiveSort = actorId == null
+                && (sortBy == SortBy.STARTED || sortBy == SortBy.MY_RATING || sortBy == SortBy.WATCHED_AT)
+                ? SortBy.DEFAULT
+                : (sortBy == null ? SortBy.DEFAULT : sortBy);
+        return watchlistQueryReadPort.queryPage(
+                target,
+                actorId,
+                effectiveCriteria,
+                effectiveRegion,
+                effectiveSubscriptions,
+                effectiveSort,
+                sortDirection,
+                scoreSourcePreference,
+                page,
+                size
         );
     }
 }
