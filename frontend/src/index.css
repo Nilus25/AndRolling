@@ -112,35 +112,78 @@
   height: 36vh;
   pointer-events: none;
   z-index: 5;
-  animation: projector-beam-flicker 380ms ease-out;
+  -webkit-mask-image: linear-gradient(
+    to bottom,
+    rgba(0, 0, 0, 1) 0%,
+    rgba(0, 0, 0, 0.85) 55%,
+    rgba(0, 0, 0, 0) 100%
+  );
+  mask-image: linear-gradient(
+    to bottom,
+    rgba(0, 0, 0, 1) 0%,
+    rgba(0, 0, 0, 0.85) 55%,
+    rgba(0, 0, 0, 0) 100%
+  );
+  animation:
+    projector-beam-flicker 380ms ease-out,
+    projector-hum-flicker 2.8s ease-in-out 380ms infinite;
 }
 
 .projector-cone::before {
   content: '';
   position: absolute;
   inset: 0;
-  background: linear-gradient(
-    to top,
-    rgba(57, 255, 20, 0.34) 0%,
-    rgba(57, 255, 20, 0.14) 55%,
-    rgba(57, 255, 20, 0.05) 100%
+  background: conic-gradient(
+    from 142deg at 50% 100%,
+    rgba(57, 255, 20, 0) 0deg,
+    rgba(57, 255, 20, 0.08) 18deg,
+    rgba(57, 255, 20, 0.28) 38deg,
+    rgba(57, 255, 20, 0.08) 58deg,
+    rgba(57, 255, 20, 0) 76deg
   );
-  clip-path: polygon(0% 0%, 100% 0%, 54% 100%, 46% 100%);
-  filter: blur(2px);
+  filter: blur(10px);
 }
 
 .projector-cone::after {
   content: '';
   position: absolute;
   inset: 0;
-  background: radial-gradient(
-    ellipse 70% 90% at 50% 100%,
-    rgba(57, 255, 20, 0.22) 0%,
-    rgba(57, 255, 20, 0.07) 55%,
-    rgba(57, 255, 20, 0) 100%
-  );
-  clip-path: polygon(0% 0%, 100% 0%, 62% 100%, 38% 100%);
-  filter: blur(12px);
+  background-image:
+    radial-gradient(ellipse 55% 85% at 50% 100%, rgba(57, 255, 20, 0.22) 0%, rgba(57, 255, 20, 0) 75%),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='120' height='120' filter='url(%23n)' opacity='0.14'/%3E%3C/svg%3E");
+  mix-blend-mode: screen;
+  filter: blur(1px);
+  animation: projector-grain-drift 0.45s steps(3) infinite;
+}
+
+@keyframes projector-hum-flicker {
+  0%, 100% {
+    opacity: 0.94;
+  }
+  25% {
+    opacity: 0.82;
+  }
+  50% {
+    opacity: 1;
+  }
+  75% {
+    opacity: 0.86;
+  }
+}
+
+@keyframes projector-grain-drift {
+  0% {
+    background-position: 0 0, 0 0;
+  }
+  33% {
+    background-position: 0 0, 18px -12px;
+  }
+  66% {
+    background-position: 0 0, -14px 20px;
+  }
+  100% {
+    background-position: 0 0, 0 0;
+  }
 }
 
 @keyframes projector-beam-flicker {
@@ -216,6 +259,7 @@
 @media (prefers-reduced-motion: reduce) {
   .neo-panel-projector,
   .projector-cone,
+  .projector-cone::after,
   .neon-arrow-left,
   .neon-arrow-right {
     animation: none;
