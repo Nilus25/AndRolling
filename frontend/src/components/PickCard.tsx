@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { Check, Clock, ExternalLink, Eye, Film, History, Play, Star, Ticket, Tv, Users } from 'lucide-react';
 import { useI18n } from '../i18n';
 import { telemetry } from '../telemetry';
@@ -9,8 +10,9 @@ import {
   isEpisodicMediaType,
   sanitizeExternalUrl,
 } from '../utils/formatters';
+import { buildTmdbImageUrl } from '../utils/tmdb';
 import { FilmstripReel } from './FilmstripReel';
-import { resolveScoreTooltipKey } from './TitleMetaPreview';
+import { resolveScoreSourcePrefix, resolveScoreTooltipKey } from './TitleMetaPreview';
 
 function FilmReelIcon({ className, spinning = false }: { className?: string; spinning?: boolean }) {
   return (
@@ -99,6 +101,262 @@ interface PickCardProps {
   onOpenReview?: (item: MediaItemResponse) => void;
 }
 
+interface GoldenTicketStubProps {
+  picked: MediaItemResponse;
+  isGuest: boolean;
+  pickedIsSeen: boolean;
+  pickedIsInProgress: boolean;
+  onToggleSeen: (imdbId: string, currentlySeen: boolean) => Promise<void>;
+  onToggleProgress?: (mediaId: string, currentlyInProgress: boolean) => Promise<void>;
+  onOpenReview?: (item: MediaItemResponse) => void;
+}
+
+function GoldenTicketStub({
+  picked,
+  isGuest,
+  pickedIsSeen,
+  pickedIsInProgress,
+  onToggleSeen,
+  onToggleProgress,
+  onOpenReview,
+}: GoldenTicketStubProps) {
+  const { t, translateGenre, translateMediaType } = useI18n();
+  const [posterFailed, setPosterFailed] = useState(false);
+
+  const isSeries = picked.mediaType.toLowerCase().includes('tv');
+  const isEpisodic = isEpisodicMediaType(picked.mediaType);
+  const pickedHref = sanitizeExternalUrl(picked.imdbUrl);
+  const posterUrl = buildTmdbImageUrl(picked.posterPath, 'w342');
+  const scorePrefix = resolveScoreSourcePrefix(picked);
+  const formattedRating =
+    picked.rating !== null
+      ? (picked.appRatingCount ?? 0) > 0 &&
+        picked.appRating !== null &&
+        picked.appRating !== undefined &&
+        picked.rating === picked.appRating
+        ? picked.rating.toFixed(2)
+        : picked.rating
+      : null;
+
+  return (
+    <div className="animate-pop-card ticket-shadow">
+      <div className="golden-ticket-frame overflow-hidden">
+        <div className="ticket-stub space-y-4 p-5">
+          <div className="flex items-center justify-between border-b border-[#FFE600]/30 pb-2 font-mono text-[10px] font-bold uppercase tracking-widest text-[#FFE600]/65">
+            <span className="inline-flex items-center gap-1.5 text-[#FFE600]">
+              <Ticket className="h-3.5 w-3.5" aria-hidden="true" />
+              {t('pick.admitOneNowShowing')}
+            </span>
+            <span>{t('pick.screenLabel', { id: picked.imdbId ?? picked.id.slice(0, 8).toUpperCase() })}</span>
+          </div>
+
+          <div className="flex flex-col items-center gap-4 sm:flex-row sm:items-start">
+            <div className="aspect-[2/3] w-28 shrink-0 overflow-hidden rounded border-2 border-[#FFE600]/45 bg-[#1B0938] shadow-[0_6px_18px_rgba(9,1,24,0.75)] sm:w-32">
+              {posterUrl && !posterFailed ? (
+                <img
+                  src={posterUrl}
+                  alt={t('pick.posterAlt', { title: picked.title })}
+                  loading="lazy"
+                  decoding="async"
+                  onError={() => setPosterFailed(true)}
+                  className="h-full w-full object-cover"
+                />
+              ) : (
+                <div
+                  role="img"
+                  aria-label={t('pick.posterUnavailable')}
+                  className="flex h-full w-full flex-col items-center justify-center gap-2 bg-gradient-to-b from-[#230B47] to-[#120426] p-2.5 text-center text-[#FFE600]/65"
+                >
+                  <Film className="h-7 w-7 opacity-80" aria-hidden="true" />
+                  <span className="font-mono text-[9px] font-bold uppercase tracking-wider leading-tight text-purple-200/70">
+                    {t('pick.posterUnavailable')}
+                  </span>
+                </div>
+              )}
+            </div>
+
+            <div className="w-full min-w-0 flex-1 space-y-2.5">
+              <div className="flex flex-wrap items-start justify-between gap-2">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <div className="inline-flex items-center gap-1.5 rounded border border-[#FF1E8A] bg-[#FF1E8A]/20 px-2.5 py-0.5 text-xs font-bold text-[#FF72B6]">
+                    {isSeries ? (
+                      <Tv className="h-3.5 w-3.5" aria-hidden="true" />
+                    ) : (
+                      <Film className="h-3.5 w-3.5" aria-hidden="true" />
+                    )}
+                    <span>{translateMediaType(picked.mediaType)}</span>
+                    {picked.releaseYear && <span>• {picked.releaseYear}</span>}
+                  </div>
+                  {picked.runtimeMinutes !== null && (
+                    <span className="inline-flex items-center gap-1 rounded border border-[#00E5FF]/60 bg-[#00E5FF]/15 px-2 py-0.5 text-xs font-bold text-[#00E5FF]">
+                      <Clock className="h-3 w-3" aria-hidden="true" />
+                      {formatRuntime(picked.runtimeMinutes)}
+                    </span>
+                  )}
+                  {picked.numVotes !== null && (
+                    <span className="inline-flex items-center gap-1 rounded border border-purple-400/50 bg-[#1B0938] px-2 py-0.5 text-xs font-semibold text-purple-200">
+                      <Users className="h-3 w-3" aria-hidden="true" />
+                      {t('pick.votes', { count: formatVotes(picked.numVotes) })}
+                    </span>
+                  )}
+                </div>
+
+                {formattedRating !== null && (
+                  <div
+                    title={t(resolveScoreTooltipKey(picked))}
+                    className="flex shrink-0 items-center gap-1.5 rounded border-2 border-[#FFE600] bg-[#FFE600] px-2.5 py-1 text-sm font-extrabold text-[#090118] shadow-[3px_3px_0px_rgba(255,230,0,0.35)]"
+                  >
+                    <Star className="h-3.5 w-3.5 fill-[#090118]" aria-hidden="true" />
+                    {scorePrefix && (
+                      <span className="text-[10px] font-bold tracking-wide text-[#090118]/80">
+                        {scorePrefix}
+                      </span>
+                    )}
+                    <span>{formattedRating}</span>
+                  </div>
+                )}
+              </div>
+
+              <div className="space-y-1">
+                <h3 className="font-display text-xl font-extrabold leading-tight text-white sm:text-2xl">
+                  {picked.title}
+                </h3>
+                {picked.originalTitle &&
+                  picked.originalTitle.toLowerCase() !== picked.title.toLowerCase() && (
+                    <p
+                      className="text-xs italic text-purple-200/70"
+                      title={`${t('preview.originalTitle')}: ${picked.originalTitle}`}
+                    >
+                      {picked.originalTitle}
+                    </p>
+                  )}
+                {picked.director && (
+                  <p className="text-xs font-semibold text-purple-200/85">
+                    {t('pick.directedBy', { director: picked.director })}
+                  </p>
+                )}
+              </div>
+
+              {picked.genres.length > 0 && (
+                <div className="flex flex-wrap gap-1.5">
+                  {picked.genres.map((g) => (
+                    <span
+                      key={g}
+                      className="rounded border border-purple-400/50 bg-[#1B0938] px-2.5 py-0.5 text-xs font-semibold text-purple-100"
+                    >
+                      {translateGenre(g)}
+                    </span>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+
+          {(pickedHref || !isGuest) && (
+            <div className="ticket-perforation pt-4">
+              <div className="flex items-end gap-3">
+                {pickedHref && (
+                  <a
+                    href={pickedHref}
+                    target="_blank"
+                    rel="noreferrer"
+                    onClick={() =>
+                      telemetry.trackEvent('title_action', { action: 'imdb_click', surface: 'pick_card' })
+                    }
+                    className="inline-flex flex-1 items-center justify-center gap-2 rounded border-2 border-purple-400 bg-[#14062B] px-4 py-2.5 text-xs font-extrabold text-purple-100 transition hover:border-[#FFE600] hover:text-[#FFE600]"
+                  >
+                    <span>{t('pick.openImdb')}</span>
+                    <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+                  </a>
+                )}
+                {!isGuest && (
+                  <div className="flex flex-1 flex-col items-end gap-1.5">
+                    {isEpisodic && !pickedIsSeen && onToggleProgress && (
+                      <button
+                        type="button"
+                        aria-pressed={pickedIsInProgress}
+                        onClick={() => {
+                          telemetry.trackEvent('title_action', {
+                            action: pickedIsInProgress ? 'clear_progress' : 'start_progress',
+                            surface: 'pick_card',
+                          });
+                          void onToggleProgress(picked.id, pickedIsInProgress);
+                        }}
+                        className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0 text-[9px] font-extrabold uppercase tracking-widest leading-[16px] transition ${
+                          pickedIsInProgress
+                            ? 'border-[#9B6BFF] bg-[#9B6BFF] text-[#090118] shadow-[0_0_8px_rgba(155,107,255,0.5)]'
+                            : 'border-[#9B6BFF]/50 bg-[#14062B] text-[#C8B2FF]/80 hover:border-[#9B6BFF] hover:text-[#9B6BFF]'
+                        }`}
+                      >
+                        <Play
+                          className={`h-2 w-2 ${pickedIsInProgress ? 'fill-[#090118]' : ''}`}
+                          aria-hidden="true"
+                        />
+                        <span>{pickedIsInProgress ? t('pick.started') : t('pick.start')}</span>
+                      </button>
+                    )}
+                    {pickedIsSeen && onOpenReview && (
+                      <button
+                        type="button"
+                        onClick={() => onOpenReview(picked)}
+                        className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0 text-[9px] font-extrabold uppercase tracking-widest leading-[16px] transition ${
+                          picked.userRating !== null && picked.userRating !== undefined
+                            ? 'border-[#9B6BFF] bg-[#9B6BFF] text-[#090118] shadow-[0_0_8px_rgba(155,107,255,0.5)]'
+                            : picked.lastWatchedAt
+                              ? 'border-[#9B6BFF] bg-[#9B6BFF]/25 text-[#E9D5FF]'
+                              : 'border-[#9B6BFF]/50 bg-[#14062B] text-[#C8B2FF]/80 hover:border-[#9B6BFF] hover:text-[#9B6BFF]'
+                        }`}
+                      >
+                        <Star
+                          className={`h-2 w-2 ${
+                            picked.userRating !== null && picked.userRating !== undefined
+                              ? 'fill-[#090118]'
+                              : ''
+                          }`}
+                          aria-hidden="true"
+                        />
+                        <span>
+                          {picked.userRating !== null && picked.userRating !== undefined
+                            ? picked.userRating.toFixed(1)
+                            : picked.lastWatchedAt
+                              ? t('review.badgeReviewed')
+                              : t('review.badgeAdd')}
+                        </span>
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      aria-pressed={pickedIsSeen}
+                      onClick={() => {
+                        if (!pickedIsSeen) {
+                          telemetry.trackEvent('title_action', { action: 'mark_seen', surface: 'pick_card' });
+                        }
+                        void onToggleSeen(picked.id, pickedIsSeen);
+                      }}
+                      className={`inline-flex w-full items-center justify-center gap-2 rounded border-2 px-4 py-2.5 text-xs font-extrabold transition ${
+                        pickedIsSeen
+                          ? 'border-[#39FF14] bg-[#39FF14] text-[#090118]'
+                          : 'border-purple-400 bg-[#14062B] text-purple-100 hover:border-[#39FF14] hover:text-[#39FF14]'
+                      }`}
+                    >
+                      {pickedIsSeen ? (
+                        <Check className="h-4 w-4" aria-hidden="true" />
+                      ) : (
+                        <Eye className="h-4 w-4" aria-hidden="true" />
+                      )}
+                      <span>{pickedIsSeen ? t('pick.seen') : t('pick.markSeen')}</span>
+                    </button>
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export function PickCard({
   hasWatchlist,
   queryValid,
@@ -120,11 +378,8 @@ export function PickCard({
   onToggleProgress,
   onOpenReview,
 }: PickCardProps) {
-  const { t, translateGenre, translateMediaType } = useI18n();
+  const { t } = useI18n();
   const canPick = hasWatchlist && queryValid && candidateCount > 0;
-  const isSeries = picked?.mediaType.toLowerCase().includes('tv');
-  const isEpisodic = isEpisodicMediaType(picked?.mediaType);
-  const pickedHref = sanitizeExternalUrl(picked?.imdbUrl);
 
   const buttonLabel = (() => {
     if (loading || spinning) return t('reel.spinning');
@@ -156,194 +411,16 @@ export function PickCard({
       )}
 
       {!spinning && picked && (
-        <div key={picked.id} className="animate-pop-card ticket-shadow">
-          <div className="golden-ticket-frame overflow-hidden">
-            <div className="ticket-stub p-5 space-y-4">
-            <div className="flex items-center justify-between border-b border-[#FFE600]/30 pb-2 font-mono text-[10px] font-bold uppercase tracking-widest text-[#FFE600]/65">
-              <span className="inline-flex items-center gap-1.5 text-[#FFE600]">
-                <Ticket className="h-3.5 w-3.5" aria-hidden="true" />
-                {t('pick.admitOneNowShowing')}
-              </span>
-              <span>{t('pick.screenLabel', { id: picked.imdbId ?? picked.id.slice(0, 8).toUpperCase() })}</span>
-            </div>
-
-            <div className="flex items-start justify-between gap-3">
-              <div className="space-y-1.5">
-                <div className="flex flex-wrap items-center gap-1.5">
-                  <div className="inline-flex items-center gap-1.5 rounded border border-[#FF1E8A] bg-[#FF1E8A]/20 px-2.5 py-0.5 text-xs font-bold text-[#FF72B6]">
-                    {isSeries ? (
-                      <Tv className="h-3.5 w-3.5" aria-hidden="true" />
-                    ) : (
-                      <Film className="h-3.5 w-3.5" aria-hidden="true" />
-                    )}
-                    <span>{translateMediaType(picked.mediaType)}</span>
-                    {picked.releaseYear && <span>• {picked.releaseYear}</span>}
-                  </div>
-                  {picked.runtimeMinutes !== null && (
-                    <span className="inline-flex items-center gap-1 rounded border border-[#00E5FF]/60 bg-[#00E5FF]/15 px-2 py-0.5 text-xs font-bold text-[#00E5FF]">
-                      <Clock className="h-3 w-3" aria-hidden="true" />
-                      {formatRuntime(picked.runtimeMinutes)}
-                    </span>
-                  )}
-                  {picked.numVotes !== null && (
-                    <span className="inline-flex items-center gap-1 rounded border border-purple-400/50 bg-[#1B0938] px-2 py-0.5 text-xs font-semibold text-purple-200">
-                      <Users className="h-3 w-3" aria-hidden="true" />
-                      {t('pick.votes', { count: formatVotes(picked.numVotes) })}
-                    </span>
-                  )}
-                </div>
-                <h3 className="font-display text-2xl font-extrabold text-white">
-                  {picked.title}
-                </h3>
-                {picked.originalTitle &&
-                  picked.originalTitle.toLowerCase() !== picked.title.toLowerCase() && (
-                    <p
-                      className="text-xs italic text-purple-200/70"
-                      title={`${t('preview.originalTitle')}: ${picked.originalTitle}`}
-                    >
-                      {picked.originalTitle}
-                    </p>
-                  )}
-                {picked.director && (
-                  <p className="text-xs font-semibold text-purple-200/85">
-                    {t('pick.directedBy', { director: picked.director })}
-                  </p>
-                )}
-              </div>
-
-              {picked.rating !== null && (
-                <div
-                  title={t(resolveScoreTooltipKey(picked))}
-                  className="flex shrink-0 items-center gap-1 rounded border-2 border-[#FFE600] bg-[#FFE600] px-3 py-1 text-sm font-extrabold text-[#090118] shadow-[3px_3px_0px_rgba(255,230,0,0.35)]"
-                >
-                  <Star className="h-4 w-4 fill-[#090118]" aria-hidden="true" />
-                  <span>
-                    {(picked.appRatingCount ?? 0) > 0 &&
-                    picked.appRating !== null &&
-                    picked.appRating !== undefined &&
-                    picked.rating === picked.appRating
-                      ? picked.rating.toFixed(2)
-                      : picked.rating}
-                  </span>
-                </div>
-              )}
-            </div>
-
-            {picked.genres.length > 0 && (
-              <div className="flex flex-wrap gap-1.5">
-                {picked.genres.map((g) => (
-                  <span
-                    key={g}
-                    className="rounded border border-purple-400/50 bg-[#1B0938] px-2.5 py-0.5 text-xs font-semibold text-purple-100"
-                  >
-                    {translateGenre(g)}
-                  </span>
-                ))}
-              </div>
-            )}
-
-            {(pickedHref || !isGuest) && (
-              <div className="ticket-perforation pt-4">
-                <div className="flex items-end gap-3">
-                  {pickedHref && (
-                    <a
-                      href={pickedHref}
-                      target="_blank"
-                      rel="noreferrer"
-                      onClick={() =>
-                        telemetry.trackEvent('title_action', { action: 'imdb_click', surface: 'pick_card' })
-                      }
-                      className="inline-flex flex-1 items-center justify-center gap-2 rounded border-2 border-purple-400 bg-[#14062B] px-4 py-2.5 text-xs font-extrabold text-purple-100 transition hover:border-[#FFE600] hover:text-[#FFE600]"
-                    >
-                      <span>{t('pick.openImdb')}</span>
-                      <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
-                    </a>
-                  )}
-                  {!isGuest && (
-                    <div className="flex flex-1 flex-col items-end gap-1.5">
-                      {isEpisodic && !pickedIsSeen && onToggleProgress && (
-                        <button
-                          type="button"
-                          aria-pressed={pickedIsInProgress}
-                          onClick={() => {
-                            telemetry.trackEvent('title_action', {
-                              action: pickedIsInProgress ? 'clear_progress' : 'start_progress',
-                              surface: 'pick_card',
-                            });
-                            void onToggleProgress(picked.id, pickedIsInProgress);
-                          }}
-                          className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0 text-[9px] font-extrabold uppercase tracking-widest leading-[16px] transition ${
-                            pickedIsInProgress
-                              ? 'border-[#9B6BFF] bg-[#9B6BFF] text-[#090118] shadow-[0_0_8px_rgba(155,107,255,0.5)]'
-                              : 'border-[#9B6BFF]/50 bg-[#14062B] text-[#C8B2FF]/80 hover:border-[#9B6BFF] hover:text-[#9B6BFF]'
-                          }`}
-                        >
-                          <Play
-                            className={`h-2 w-2 ${pickedIsInProgress ? 'fill-[#090118]' : ''}`}
-                            aria-hidden="true"
-                          />
-                          <span>{pickedIsInProgress ? t('pick.started') : t('pick.start')}</span>
-                        </button>
-                      )}
-                      {pickedIsSeen && onOpenReview && (
-                        <button
-                          type="button"
-                          onClick={() => onOpenReview(picked)}
-                          className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0 text-[9px] font-extrabold uppercase tracking-widest leading-[16px] transition ${
-                            picked.userRating !== null && picked.userRating !== undefined
-                              ? 'border-[#9B6BFF] bg-[#9B6BFF] text-[#090118] shadow-[0_0_8px_rgba(155,107,255,0.5)]'
-                              : picked.lastWatchedAt
-                                ? 'border-[#9B6BFF] bg-[#9B6BFF]/25 text-[#E9D5FF]'
-                                : 'border-[#9B6BFF]/50 bg-[#14062B] text-[#C8B2FF]/80 hover:border-[#9B6BFF] hover:text-[#9B6BFF]'
-                          }`}
-                        >
-                          <Star
-                            className={`h-2 w-2 ${
-                              picked.userRating !== null && picked.userRating !== undefined
-                                ? 'fill-[#090118]'
-                                : ''
-                            }`}
-                            aria-hidden="true"
-                          />
-                          <span>
-                            {picked.userRating !== null && picked.userRating !== undefined
-                              ? picked.userRating.toFixed(1)
-                              : picked.lastWatchedAt
-                                ? t('review.badgeReviewed')
-                                : t('review.badgeAdd')}
-                          </span>
-                        </button>
-                      )}
-                      <button
-                        type="button"
-                        aria-pressed={pickedIsSeen}
-                        onClick={() => {
-                          if (!pickedIsSeen) {
-                            telemetry.trackEvent('title_action', { action: 'mark_seen', surface: 'pick_card' });
-                          }
-                          void onToggleSeen(picked.id, pickedIsSeen);
-                        }}
-                        className={`inline-flex w-full items-center justify-center gap-2 rounded border-2 px-4 py-2.5 text-xs font-extrabold transition ${
-                          pickedIsSeen
-                            ? 'border-[#39FF14] bg-[#39FF14] text-[#090118]'
-                            : 'border-purple-400 bg-[#14062B] text-purple-100 hover:border-[#39FF14] hover:text-[#39FF14]'
-                        }`}
-                      >
-                        {pickedIsSeen ? (
-                          <Check className="h-4 w-4" aria-hidden="true" />
-                        ) : (
-                          <Eye className="h-4 w-4" aria-hidden="true" />
-                        )}
-                        <span>{pickedIsSeen ? t('pick.seen') : t('pick.markSeen')}</span>
-                      </button>
-                    </div>
-                  )}
-                </div>
-              </div>
-            )}
-          </div>
-          </div>
-        </div>
+        <GoldenTicketStub
+          key={picked.id}
+          picked={picked}
+          isGuest={isGuest}
+          pickedIsSeen={pickedIsSeen}
+          pickedIsInProgress={pickedIsInProgress}
+          onToggleSeen={onToggleSeen}
+          onToggleProgress={onToggleProgress}
+          onOpenReview={onOpenReview}
+        />
       )}
 
       {spinHistory.length > 0 && (

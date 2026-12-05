@@ -11,7 +11,7 @@ import { UndoToast } from './components/UndoToast';
 import { WatchlistBrowser } from './components/WatchlistBrowser';
 import { BrandHeader } from './components/ui/BrandHeader';
 import { ErrorBanner } from './components/ui/ErrorBanner';
-import { LocaleSwitcher } from './components/ui/LocaleSwitcher';
+import { GlobalFooter } from './components/GlobalFooter';
 import { useAuth } from './hooks/useAuth';
 import { useRoulette } from './hooks/useRoulette';
 import { useUndoShortcuts } from './hooks/useUndoShortcuts';
@@ -19,7 +19,7 @@ import { useUndoStack } from './hooks/useUndoStack';
 import { useSwipeTabs } from './hooks/useSwipeTabs';
 import { useWatchlistItems } from './hooks/useWatchlistItems';
 import { useWatchlists } from './hooks/useWatchlists';
-import { useI18n, withLangParam } from './i18n';
+import { useI18n } from './i18n';
 import { telemetry } from './telemetry';
 import { initWebVitals } from './telemetry/webVitals';
 import type {
@@ -50,7 +50,7 @@ const MOBILE_TAB_ORDER = ['profile', 'roulette', 'watchlist'] as const;
 type MobileTab = (typeof MOBILE_TAB_ORDER)[number];
 
 export function App() {
-  const { locale, t } = useI18n();
+  const { t } = useI18n();
   const [error, setError] = useState<string | null>(null);
   const [accountModalOpen, setAccountModalOpen] = useState(false);
   const [libraryModalOpen, setLibraryModalOpen] = useState(false);
@@ -690,21 +690,7 @@ export function App() {
           </aside>
         </div>
 
-        <footer className="mt-8 pb-2 text-center font-mono text-[11px] tracking-wider text-[#FF8DC7]/55">
-          <div>
-            <span>v{__APP_VERSION__}:{__GIT_COMMIT__}</span>
-            <span className="mx-2 opacity-60">&middot;</span>
-            <a
-              href={withLangParam(locale === 'ca' ? '/ca/help' : '/help', locale)}
-              className="text-[#00E5FF]/80 underline decoration-[#00E5FF]/40 underline-offset-2 transition hover:text-[#FFE600] hover:decoration-[#FFE600]"
-            >
-              {t('app.footer.helpLink')}
-            </a>
-          </div>
-          <div className="mt-2.5 flex justify-center">
-            <LocaleSwitcher />
-          </div>
-        </footer>
+        <GlobalFooter showCommitHash />
       </div>
 
       <UndoToast stack={undoStack} />

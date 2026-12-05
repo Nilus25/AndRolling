@@ -33,6 +33,7 @@ export interface MediaItemResponse {
   userRating?: number | null;
   lastWatchedAt?: string | null;
   posterPath?: string | null;
+  backdropPath?: string | null;
   originalLanguage?: string | null;
   originCountry?: string | null;
   rated?: string | null;

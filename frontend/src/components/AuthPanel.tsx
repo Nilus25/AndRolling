@@ -4,7 +4,7 @@ import { useI18n, withLangParam } from '../i18n';
 import { MIN_PASSWORD_LENGTH } from '../utils/constants';
 import { BrandHeader } from './ui/BrandHeader';
 import { ErrorBanner } from './ui/ErrorBanner';
-import { LocaleSwitcher } from './ui/LocaleSwitcher';
+import { GlobalFooter } from './GlobalFooter';
 
 interface AuthPanelProps {
   onLogin: (username: string, password: string) => Promise<void>;
@@ -175,19 +175,7 @@ export function AuthPanel({
         </a>
       </p>
 
-      <div className="relative z-10 mt-4 flex items-center gap-3">
-        <span className="font-mono text-[11px] text-purple-300/45">
-          v{typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : 'dev'}
-        </span>
-        <span className="text-purple-300/35">&middot;</span>
-        <a
-          href={withLangParam(locale === 'ca' ? '/ca/help' : '/help', locale)}
-          className="text-xs font-medium text-[#00E5FF]/85 underline decoration-[#00E5FF]/40 underline-offset-2 transition hover:text-[#FFE600] hover:decoration-[#FFE600]"
-        >
-          {t('app.footer.helpLink')}
-        </a>
-        <LocaleSwitcher />
-      </div>
+      <GlobalFooter className="relative z-10 mt-4 pb-2 text-center font-mono text-[11px] tracking-wider text-purple-300/60" />
     </div>
   );
 }

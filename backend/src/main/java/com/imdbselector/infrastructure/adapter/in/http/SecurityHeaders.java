@@ -12,7 +12,7 @@ public final class SecurityHeaders {
             ctx.header("X-Frame-Options", "DENY");
             ctx.header("Referrer-Policy", "strict-origin-when-cross-origin");
             ctx.header("Permissions-Policy", "camera=(), microphone=(), geolocation=()");
-            ctx.header("Content-Security-Policy", "default-src 'none'; frame-ancestors 'none'");
+            ctx.header("Content-Security-Policy", "default-src 'none'; img-src https://image.tmdb.org; frame-ancestors 'none'");
             if (ctx.path().startsWith("/api/auth")) {
                 ctx.header("Cache-Control", "no-store");
             }
