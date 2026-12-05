@@ -353,7 +353,7 @@ public final class JooqMediaItemRepository implements MediaItemRepository {
                 .toList();
     }
 
-    private static MediaItem mapRecord(Record r, Set<Genre> genres) {
+    static MediaItem mapRecord(Record r, Set<Genre> genres) {
         String rawImdbId = r.get(MEDIA_ITEMS.IMDB_ID);
         Integer year = r.get(MEDIA_ITEMS.RELEASE_YEAR);
         BigDecimal imdbRating = r.get(MEDIA_ITEMS.IMDB_RATING);

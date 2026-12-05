@@ -309,15 +309,19 @@ public final class GetWatchlistItemsUseCase {
                 }
             }
         }
-        java.util.Optional<User> actor = actorId == null
-                ? java.util.Optional.empty()
-                : userRepository.findById(actorId);
         FilterCriteria effectiveCriteria = actorId == null && criteria != null
                 ? criteria.forGuest()
                 : (criteria == null ? FilterCriteria.unfiltered() : criteria);
+        boolean needUserLookup = actorId != null
+                && (effectiveCriteria.watchRegion() == null
+                || (effectiveCriteria.subscriptions().isEmpty()
+                && FilterSignalRequirements.from(effectiveCriteria).needSubscriptionOffers()));
+        java.util.Optional<User> actor = needUserLookup
+                ? userRepository.findById(actorId)
+                : java.util.Optional.empty();
         RegionCode effectiveRegion = effectiveCriteria.watchRegion() != null
                 ? effectiveCriteria.watchRegion()
-                : (actor.map(User::watchRegion).orElse(defaultWatchRegion));
+                : actor.map(User::watchRegion).orElse(defaultWatchRegion);
         Set<UserSubscription> effectiveSubscriptions = !effectiveCriteria.subscriptions().isEmpty()
                 ? effectiveCriteria.subscriptions()
                 : actor.map(User::subscriptions).orElse(Set.of());

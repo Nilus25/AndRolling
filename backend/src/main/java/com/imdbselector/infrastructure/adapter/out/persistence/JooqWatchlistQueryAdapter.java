@@ -19,12 +19,14 @@ import com.imdbselector.domain.valueobject.SortDirection;
 import com.imdbselector.domain.valueobject.UserId;
 import com.imdbselector.domain.valueobject.UserSubscription;
 import com.imdbselector.domain.valueobject.WatchlistTarget;
+import org.jooq.CommonTableExpression;
 import org.jooq.Condition;
 import org.jooq.DSLContext;
 import org.jooq.Field;
 import org.jooq.OrderField;
 import org.jooq.Record;
-import org.jooq.Record3;
+import org.jooq.Result;
+import org.jooq.SelectFieldOrAsterisk;
 import org.jooq.SortField;
 import org.jooq.impl.DSL;
 
@@ -32,15 +34,12 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
-import java.util.stream.Collectors;
 
 import static com.imdbselector.infrastructure.jooq.Tables.GENRES;
 import static com.imdbselector.infrastructure.jooq.Tables.MEDIA_ITEMS;
@@ -123,78 +122,208 @@ public final class JooqWatchlistQueryAdapter implements WatchlistQueryReadPort {
                 ));
 
         Field<BigDecimal> effectiveRating = JooqQueryExpressionCompiler.effectiveRatingField(effectivePreference);
-        Field<Integer> totalCountField = DSL.count().as("total_count");
-        Field<Integer> unseenCountField = (actorId == null
-                ? DSL.count()
-                : DSL.count().filterWhere(seenCondition.not())).as("unseen_count");
-        Field<BigDecimal> ratingSumField = DSL.sum(effectiveRating).as("rating_sum");
-        Field<Integer> ratedCountField = DSL.count(effectiveRating).as("rated_count");
+        Field<Boolean> isSeenExpr = actorId == null
+                ? DSL.inline(false)
+                : DSL.when(seenCondition, true).otherwise(false);
+        Field<Boolean> isInProgressExpr = actorId == null
+                ? DSL.inline(false)
+                : DSL.when(inProgressCondition, true).otherwise(false);
 
-        Record statsRecord = dsl.select(totalCountField, unseenCountField, ratingSumField, ratedCountField)
+        CommonTableExpression<?> filteredCte = DSL.name("filtered").as(
+                DSL.select(
+                        MEDIA_ITEMS.ID.as("id"),
+                        effectiveRating.as("eff_rating"),
+                        isSeenExpr.as("is_seen"),
+                        isInProgressExpr.as("is_in_progress")
+                )
                 .from(MEDIA_ITEMS)
                 .innerJoin(MEDIA_TYPES).on(MEDIA_ITEMS.MEDIA_TYPE_ID.eq(MEDIA_TYPES.ID))
                 .where(whereCondition)
-                .fetchOne();
+        );
 
-        int totalItems = statsRecord == null || statsRecord.get(totalCountField) == null
-                ? 0
-                : statsRecord.get(totalCountField);
-        int unseenCount = statsRecord == null || statsRecord.get(unseenCountField) == null
-                ? 0
-                : statsRecord.get(unseenCountField);
-        BigDecimal ratingSum = statsRecord == null ? null : statsRecord.get(ratingSumField);
-        Integer ratedCountRaw = statsRecord == null ? null : statsRecord.get(ratedCountField);
-        int ratedCount = ratedCountRaw == null ? 0 : ratedCountRaw;
-        BigDecimal avgRating = (ratedCount == 0 || ratingSum == null)
-                ? null
-                : ratingSum.divide(BigDecimal.valueOf(ratedCount), 1, RoundingMode.HALF_UP);
+        Field<UUID> filteredId = DSL.field(DSL.name("filtered", "id"), UUID.class);
+        Field<BigDecimal> filteredEffRating = DSL.field(DSL.name("filtered", "eff_rating"), BigDecimal.class);
+        Field<Boolean> filteredIsSeen = DSL.field(DSL.name("filtered", "is_seen"), Boolean.class);
+        Field<Boolean> filteredIsInProgress = DSL.field(DSL.name("filtered", "is_in_progress"), Boolean.class);
 
-        String topGenre = fetchTopGenre(whereCondition);
-        int totalPages = totalItems == 0 ? 0 : (int) Math.ceil((double) totalItems / size);
-        long offset = (long) page * (long) size;
-        boolean hasMore = offset + size < totalItems;
+        CommonTableExpression<?> statsCte = DSL.name("stats").as(
+                DSL.select(
+                        DSL.count().as("total_count"),
+                        DSL.count().filterWhere(filteredIsSeen.isFalse()).as("unseen_count"),
+                        DSL.sum(filteredEffRating).as("rating_sum"),
+                        DSL.count(filteredEffRating).as("rated_count")
+                )
+                .from(DSL.table(DSL.name("filtered")))
+        );
 
-        if (totalItems == 0 || offset >= totalItems) {
-            return new PagedWatchlistItems(
-                    List.of(),
-                    page,
-                    size,
-                    totalItems,
-                    totalPages,
-                    false,
-                    unseenCount,
-                    avgRating,
-                    topGenre
-            );
-        }
+        Field<Integer> genreCountField = DSL.count().as("genre_count");
+        CommonTableExpression<?> topGenreCte = DSL.name("top_genre").as(
+                DSL.select(GENRES.LABEL.as("top_genre"))
+                        .from(DSL.table(DSL.name("filtered")))
+                        .innerJoin(MEDIA_ITEM_GENRES).on(MEDIA_ITEM_GENRES.MEDIA_ID.eq(filteredId))
+                        .innerJoin(GENRES).on(GENRES.ID.eq(MEDIA_ITEM_GENRES.GENRE_ID))
+                        .groupBy(GENRES.LABEL)
+                        .orderBy(genreCountField.desc(), GENRES.LABEL.asc())
+                        .limit(1)
+        );
 
         List<OrderField<?>> orderFields = buildOrderFields(
                 sortBy,
                 sortDirection,
                 effectivePreference,
                 actorId,
-                seenCondition,
-                inProgressCondition
+                filteredIsSeen,
+                filteredIsInProgress
         );
+        long offset = (long) page * (long) size;
+        Field<Integer> rowOrdExpr = DSL.rowNumber().over(DSL.orderBy(orderFields)).as("row_ord");
 
-        List<Record> pageRows = dsl.select(JooqMediaItemRepository.MEDIA_ITEM_SELECT_FIELDS)
-                .from(MEDIA_ITEMS)
+        CommonTableExpression<?> pagedCte = DSL.name("paged").as(
+                DSL.select(
+                        filteredId.as("id"),
+                        filteredIsSeen.as("is_seen"),
+                        filteredIsInProgress.as("is_in_progress"),
+                        rowOrdExpr
+                )
+                .from(DSL.table(DSL.name("filtered")))
+                .innerJoin(MEDIA_ITEMS).on(MEDIA_ITEMS.ID.eq(filteredId))
                 .innerJoin(MEDIA_TYPES).on(MEDIA_ITEMS.MEDIA_TYPE_ID.eq(MEDIA_TYPES.ID))
-                .where(whereCondition)
                 .orderBy(orderFields)
                 .limit(size)
                 .offset((int) offset)
-                .fetch()
-                .map(r -> (Record) r);
-
-        List<MediaItem> pageItems = JooqMediaItemRepository.mapRowsWithGenres(dsl, pageRows);
-        List<WatchlistItemView> views = hydratePageViews(
-                pageItems,
-                actorId,
-                effectiveCriteria,
-                effectiveWatchRegion,
-                effectiveSubscriptions
         );
+
+        Field<Integer> statsTotalCount = DSL.field(DSL.name("stats", "total_count"), Integer.class);
+        Field<Integer> statsUnseenCount = DSL.field(DSL.name("stats", "unseen_count"), Integer.class);
+        Field<BigDecimal> statsRatingSum = DSL.field(DSL.name("stats", "rating_sum"), BigDecimal.class);
+        Field<Integer> statsRatedCount = DSL.field(DSL.name("stats", "rated_count"), Integer.class);
+        Field<String> topGenreField = DSL.field(DSL.name("top_genre", "top_genre"), String.class);
+        Field<UUID> pagedId = DSL.field(DSL.name("paged", "id"), UUID.class);
+        Field<Boolean> pagedIsSeen = DSL.field(DSL.name("paged", "is_seen"), Boolean.class);
+        Field<Boolean> pagedIsInProgress = DSL.field(DSL.name("paged", "is_in_progress"), Boolean.class);
+        Field<Integer> pagedRowOrd = DSL.field(DSL.name("paged", "row_ord"), Integer.class);
+
+        Field<String[]> genreCodesField = DSL.field(
+                DSL.select(DSL.arrayAgg(GENRES.CODE))
+                        .from(MEDIA_ITEM_GENRES)
+                        .innerJoin(GENRES).on(GENRES.ID.eq(MEDIA_ITEM_GENRES.GENRE_ID))
+                        .where(MEDIA_ITEM_GENRES.MEDIA_ID.eq(pagedId))
+        ).as("genre_codes");
+
+        Field<BigDecimal> userRatingField = (actorId == null
+                ? DSL.inline((BigDecimal) null, BigDecimal.class)
+                : DSL.field(
+                        DSL.select(USER_MEDIA_RATINGS.RATING)
+                                .from(USER_MEDIA_RATINGS)
+                                .where(USER_MEDIA_RATINGS.USER_ID.eq(actorId.value()))
+                                .and(USER_MEDIA_RATINGS.MEDIA_ID.eq(pagedId))
+                                .limit(1)
+                )).as("user_rating");
+
+        Field<LocalDate> lastWatchedAtField = (actorId == null
+                ? DSL.inline((LocalDate) null, LocalDate.class)
+                : DSL.field(
+                        DSL.select(DSL.max(USER_REVIEWS.WATCHED_AT))
+                                .from(USER_REVIEWS)
+                                .where(USER_REVIEWS.USER_ID.eq(actorId.value()))
+                                .and(USER_REVIEWS.MEDIA_ID.eq(pagedId))
+                )).as("last_watched_at");
+
+        List<SelectFieldOrAsterisk> selectFields = new ArrayList<>();
+        selectFields.add(statsTotalCount);
+        selectFields.add(statsUnseenCount);
+        selectFields.add(statsRatingSum);
+        selectFields.add(statsRatedCount);
+        selectFields.add(topGenreField);
+        selectFields.add(pagedIsSeen);
+        selectFields.add(pagedIsInProgress);
+        selectFields.add(genreCodesField);
+        selectFields.add(userRatingField);
+        selectFields.add(lastWatchedAtField);
+        for (SelectFieldOrAsterisk itemField : JooqMediaItemRepository.MEDIA_ITEM_SELECT_FIELDS) {
+            selectFields.add(itemField);
+        }
+
+        Result<Record> rows = dsl.with(filteredCte, statsCte, topGenreCte, pagedCte)
+                .select(selectFields)
+                .from(DSL.table(DSL.name("stats")))
+                .leftJoin(DSL.table(DSL.name("top_genre"))).on(DSL.trueCondition())
+                .leftJoin(DSL.table(DSL.name("paged"))).on(DSL.trueCondition())
+                .leftJoin(MEDIA_ITEMS).on(MEDIA_ITEMS.ID.eq(pagedId))
+                .leftJoin(MEDIA_TYPES).on(MEDIA_ITEMS.MEDIA_TYPE_ID.eq(MEDIA_TYPES.ID))
+                .orderBy(pagedRowOrd.asc().nullsLast())
+                .fetch();
+
+        if (rows.isEmpty()) {
+            return new PagedWatchlistItems(List.of(), page, size, 0, 0, false, 0, null, null);
+        }
+
+        Record first = rows.getFirst();
+        int totalItems = first.get(statsTotalCount) == null ? 0 : first.get(statsTotalCount);
+        int unseenCount = first.get(statsUnseenCount) == null ? 0 : first.get(statsUnseenCount);
+        BigDecimal ratingSum = first.get(statsRatingSum);
+        int ratedCount = first.get(statsRatedCount) == null ? 0 : first.get(statsRatedCount);
+        BigDecimal avgRating = (ratedCount == 0 || ratingSum == null)
+                ? null
+                : ratingSum.divide(BigDecimal.valueOf(ratedCount), 1, RoundingMode.HALF_UP);
+        String topGenre = first.get(topGenreField);
+        int totalPages = totalItems == 0 ? 0 : (int) Math.ceil((double) totalItems / size);
+        boolean hasMore = offset + size < totalItems;
+
+        List<MediaItem> pageItems = new ArrayList<>();
+        List<Boolean> seenFlags = new ArrayList<>();
+        List<Boolean> inProgressFlags = new ArrayList<>();
+        List<BigDecimal> userRatings = new ArrayList<>();
+        List<LocalDate> lastWatchedDates = new ArrayList<>();
+
+        for (Record row : rows) {
+            if (row.get(MEDIA_ITEMS.ID) == null) {
+                continue;
+            }
+            Set<Genre> genres = parseGenreCodes(row.get(genreCodesField));
+            pageItems.add(JooqMediaItemRepository.mapRecord(row, genres));
+            seenFlags.add(Boolean.TRUE.equals(row.get(pagedIsSeen)));
+            inProgressFlags.add(Boolean.TRUE.equals(row.get(pagedIsInProgress)));
+            userRatings.add(row.get(userRatingField));
+            lastWatchedDates.add(row.get(lastWatchedAtField));
+        }
+
+        Map<MediaId, MediaFilterSignals> offerSignals = Map.of();
+        if (!pageItems.isEmpty()
+                && mediaFilterLookupPort != null
+                && effectiveCriteria.onlyOnMySubscriptions()
+                && effectiveSubscriptions != null
+                && !effectiveSubscriptions.isEmpty()) {
+            Set<MediaId> pageMediaIds = new HashSet<>(pageItems.size());
+            for (MediaItem item : pageItems) {
+                pageMediaIds.add(item.id());
+            }
+            offerSignals = mediaFilterLookupPort.loadSignals(
+                    pageMediaIds,
+                    effectiveWatchRegion,
+                    false,
+                    false,
+                    false,
+                    false,
+                    effectiveSubscriptions
+            );
+        }
+
+        List<WatchlistItemView> views = new ArrayList<>(pageItems.size());
+        for (int i = 0; i < pageItems.size(); i++) {
+            MediaItem item = pageItems.get(i);
+            List<MatchedStreamingOffer> offers = offerSignals
+                    .getOrDefault(item.id(), MediaFilterSignals.EMPTY)
+                    .regionOffers();
+            views.add(new WatchlistItemView(
+                    item,
+                    seenFlags.get(i),
+                    inProgressFlags.get(i),
+                    userRatings.get(i),
+                    lastWatchedDates.get(i),
+                    offers
+            ));
+        }
 
         return new PagedWatchlistItems(
                 views,
@@ -209,109 +338,17 @@ public final class JooqWatchlistQueryAdapter implements WatchlistQueryReadPort {
         );
     }
 
-    private String fetchTopGenre(Condition whereCondition) {
-        Field<Integer> genreCountField = DSL.count().as("genre_count");
-        Record topGenreRecord = dsl.select(GENRES.LABEL, genreCountField)
-                .from(MEDIA_ITEMS)
-                .innerJoin(MEDIA_TYPES).on(MEDIA_ITEMS.MEDIA_TYPE_ID.eq(MEDIA_TYPES.ID))
-                .innerJoin(MEDIA_ITEM_GENRES).on(MEDIA_ITEM_GENRES.MEDIA_ID.eq(MEDIA_ITEMS.ID))
-                .innerJoin(GENRES).on(GENRES.ID.eq(MEDIA_ITEM_GENRES.GENRE_ID))
-                .where(whereCondition)
-                .groupBy(GENRES.LABEL)
-                .orderBy(genreCountField.desc(), GENRES.LABEL.asc())
-                .limit(1)
-                .fetchOne();
-        return topGenreRecord == null ? null : topGenreRecord.get(GENRES.LABEL);
-    }
-
-    private List<WatchlistItemView> hydratePageViews(
-            List<MediaItem> pageItems,
-            UserId actorId,
-            FilterCriteria criteria,
-            RegionCode effectiveRegion,
-            Set<UserSubscription> effectiveSubscriptions
-    ) {
-        if (pageItems.isEmpty()) {
-            return List.of();
+    private static Set<Genre> parseGenreCodes(String[] codes) {
+        if (codes == null || codes.length == 0) {
+            return Set.of();
         }
-        List<UUID> pageUuids = pageItems.stream().map(item -> item.id().value()).toList();
-        Set<MediaId> seenIds = new HashSet<>();
-        Set<MediaId> inProgressIds = new HashSet<>();
-        Map<MediaId, BigDecimal> userRatings = new HashMap<>();
-        Map<MediaId, LocalDate> lastWatchedDates = new HashMap<>();
-
-        if (actorId != null) {
-            dsl.select(USER_SEEN_MEDIA.MEDIA_ID, USER_SEEN_MEDIA.STATUS)
-                    .from(USER_SEEN_MEDIA)
-                    .where(USER_SEEN_MEDIA.USER_ID.eq(actorId.value()))
-                    .and(USER_SEEN_MEDIA.MEDIA_ID.in(pageUuids))
-                    .fetch()
-                    .forEach(r -> {
-                        MediaId mediaId = new MediaId(r.get(USER_SEEN_MEDIA.MEDIA_ID));
-                        String status = r.get(USER_SEEN_MEDIA.STATUS);
-                        if (ProgressStatus.SEEN.name().equals(status)) {
-                            seenIds.add(mediaId);
-                        } else if (ProgressStatus.IN_PROGRESS.name().equals(status)) {
-                            inProgressIds.add(mediaId);
-                        }
-                    });
-
-            dsl.select(USER_MEDIA_RATINGS.MEDIA_ID, USER_MEDIA_RATINGS.RATING)
-                    .from(USER_MEDIA_RATINGS)
-                    .where(USER_MEDIA_RATINGS.USER_ID.eq(actorId.value()))
-                    .and(USER_MEDIA_RATINGS.MEDIA_ID.in(pageUuids))
-                    .fetch()
-                    .forEach(r -> userRatings.put(
-                            new MediaId(r.get(USER_MEDIA_RATINGS.MEDIA_ID)),
-                            r.get(USER_MEDIA_RATINGS.RATING)
-                    ));
-
-            dsl.select(USER_REVIEWS.MEDIA_ID, DSL.max(USER_REVIEWS.WATCHED_AT))
-                    .from(USER_REVIEWS)
-                    .where(USER_REVIEWS.USER_ID.eq(actorId.value()))
-                    .and(USER_REVIEWS.MEDIA_ID.in(pageUuids))
-                    .groupBy(USER_REVIEWS.MEDIA_ID)
-                    .fetch()
-                    .forEach(r -> {
-                        LocalDate watchedAt = r.value2();
-                        if (watchedAt != null) {
-                            lastWatchedDates.put(new MediaId(r.value1()), watchedAt);
-                        }
-                    });
+        Set<Genre> genres = new HashSet<>(codes.length);
+        for (String code : codes) {
+            if (code != null && !code.isBlank()) {
+                genres.add(Genre.valueOf(code));
+            }
         }
-
-        Map<MediaId, MediaFilterSignals> offerSignals = Map.of();
-        if (mediaFilterLookupPort != null
-                && criteria.onlyOnMySubscriptions()
-                && effectiveSubscriptions != null
-                && !effectiveSubscriptions.isEmpty()) {
-            Set<MediaId> pageMediaIds = pageItems.stream().map(MediaItem::id).collect(Collectors.toSet());
-            offerSignals = mediaFilterLookupPort.loadSignals(
-                    pageMediaIds,
-                    effectiveRegion,
-                    false,
-                    false,
-                    false,
-                    false,
-                    effectiveSubscriptions
-            );
-        }
-
-        List<WatchlistItemView> views = new ArrayList<>(pageItems.size());
-        for (MediaItem item : pageItems) {
-            List<MatchedStreamingOffer> offers = offerSignals
-                    .getOrDefault(item.id(), MediaFilterSignals.EMPTY)
-                    .regionOffers();
-            views.add(new WatchlistItemView(
-                    item,
-                    seenIds.contains(item.id()),
-                    inProgressIds.contains(item.id()),
-                    userRatings.get(item.id()),
-                    lastWatchedDates.get(item.id()),
-                    offers
-            ));
-        }
-        return views;
+        return genres;
     }
 
     private static Condition buildTargetCondition(WatchlistTarget target, UserId actorId) {
@@ -534,8 +571,8 @@ public final class JooqWatchlistQueryAdapter implements WatchlistQueryReadPort {
             SortDirection sortDirection,
             ScoreSourcePreference preference,
             UserId actorId,
-            Condition seenCondition,
-            Condition inProgressCondition
+            Field<Boolean> filteredIsSeen,
+            Field<Boolean> filteredIsInProgress
     ) {
         SortBy effectiveSort = sortBy == null ? SortBy.DEFAULT : sortBy;
         if (effectiveSort == SortBy.DEFAULT) {
@@ -556,14 +593,8 @@ public final class JooqWatchlistQueryAdapter implements WatchlistQueryReadPort {
             case TITLE -> asc
                     ? DSL.lower(MEDIA_ITEMS.TITLE).asc()
                     : DSL.lower(MEDIA_ITEMS.TITLE).desc();
-            case UNSEEN -> {
-                Field<Boolean> seenField = DSL.when(seenCondition, true).otherwise(false);
-                yield asc ? seenField.desc() : seenField.asc();
-            }
-            case STARTED -> {
-                Field<Boolean> startedField = DSL.when(inProgressCondition, true).otherwise(false);
-                yield asc ? startedField.asc() : startedField.desc();
-            }
+            case UNSEEN -> asc ? filteredIsSeen.desc() : filteredIsSeen.asc();
+            case STARTED -> asc ? filteredIsInProgress.asc() : filteredIsInProgress.desc();
             case MY_RATING -> {
                 Field<BigDecimal> myRatingSubquery = actorId == null
                         ? DSL.inline((BigDecimal) null, BigDecimal.class)
