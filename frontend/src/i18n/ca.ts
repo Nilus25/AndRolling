@@ -371,6 +371,8 @@ export const CA_TRANSLATIONS: Record<TranslationKey, string> = {
   'titleViewer.streamingFree': 'Gratuït',
   'titleViewer.streamingRentBuy': 'Lloguer o compra',
   'titleViewer.justWatchAttribution': 'Dades de streaming de JustWatch',
+  'titleViewer.noOffersInRegion': 'Cap oferta de streaming disponible a {region}.',
+  'titleViewer.popularityLabel': 'Popularitat {score}',
   'titleViewer.justWatchRegion': 'Regió: {region}',
   'titleViewer.castHeading': 'Repartiment principal',
   'titleViewer.crewHeading': 'Equip tècnic',

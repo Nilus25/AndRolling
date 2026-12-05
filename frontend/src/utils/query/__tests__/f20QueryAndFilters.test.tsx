@@ -90,7 +90,7 @@ describe('F-20 query syntax and metadata/subscription UI', () => {
     expect(screen.getByRole('button', { name: 'Unrated' })).toBeInTheDocument();
   });
 
-  it('renders matched provider and monetization badges on WatchlistRow', () => {
+  it('does not render matched subscription badges on WatchlistRow', () => {
     render(
       <I18nProvider>
         <WatchlistRow
@@ -106,11 +106,7 @@ describe('F-20 query syntax and metadata/subscription UI', () => {
       </I18nProvider>,
     );
 
-    expect(screen.getByText('Netflix')).toBeInTheDocument();
-    expect(screen.getByText(/ES/)).toBeInTheDocument();
-    expect(screen.getByText(/Stream/)).toBeInTheDocument();
-    expect(screen.getByText('Amazon Prime Video')).toBeInTheDocument();
-    expect(screen.getByText(/US/)).toBeInTheDocument();
-    expect(screen.getByText(/Rent/)).toBeInTheDocument();
+    expect(screen.queryByText('Netflix')).not.toBeInTheDocument();
+    expect(screen.queryByText('Amazon Prime Video')).not.toBeInTheDocument();
   });
 });

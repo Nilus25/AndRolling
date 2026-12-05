@@ -26,6 +26,7 @@ import type {
   CrewMemberResponse,
   MediaItemResponse,
   StreamingOfferResponse,
+  UserSubscription,
 } from '../types/api';
 import {
   formatRuntime,
@@ -46,6 +47,7 @@ interface TitleViewerModalProps {
   inProgress: boolean;
   isGuest: boolean;
   watchRegion?: string;
+  subscriptions?: UserSubscription[];
   onClose: () => void;
   onToggleSeen: (mediaId: string, currentlySeen: boolean) => Promise<void>;
   onToggleProgress?: (mediaId: string, currentlyInProgress: boolean) => Promise<void>;
@@ -65,12 +67,16 @@ const CREW_JOB_KEYS: Record<string, TranslationKey> = {
   WRITER: 'titleViewer.crewJob.WRITER',
 };
 
-function OfferChip({ offer }: { offer: StreamingOfferResponse }) {
+function OfferChip({ offer, subscribed = false }: { offer: StreamingOfferResponse; subscribed?: boolean }) {
   const logoUrl = buildTmdbImageUrl(offer.logoPath, 'w92');
   return (
     <span
       title={offer.name}
-      className="inline-flex items-center gap-1.5 rounded border border-purple-400/35 bg-[#120426] px-2 py-1 text-xs font-semibold text-purple-100"
+      className={`inline-flex items-center gap-1.5 rounded border px-2 py-1 text-xs font-semibold ${
+        subscribed
+          ? 'border-[#00E5FF] bg-[#00E5FF]/15 text-[#00E5FF] shadow-[0_0_8px_rgba(0,229,255,0.25)]'
+          : 'border-purple-400/35 bg-[#120426] text-purple-100'
+      }`}
     >
       {logoUrl && (
         <img
@@ -105,6 +111,7 @@ export function TitleViewerModal({
   inProgress,
   isGuest,
   watchRegion,
+  subscriptions = [],
   onClose,
   onToggleSeen,
   onToggleProgress,
@@ -515,6 +522,11 @@ export function TitleViewerModal({
                     {activeItem.originCountry}
                   </span>
                 )}
+                {activeItem.originalLanguage && (
+                  <span className="rounded border border-purple-400/40 bg-[#1B0938]/80 px-2 py-0.5 font-mono text-[11px] font-semibold uppercase text-purple-200">
+                    {activeItem.originalLanguage}
+                  </span>
+                )}
               </div>
 
               <h2
@@ -644,6 +656,11 @@ export function TitleViewerModal({
                       </span>
                     </span>
                   )}
+                {details?.popularity !== null && details?.popularity !== undefined && (
+                  <span className="inline-flex items-center gap-1 rounded border border-purple-400/45 bg-[#1B0938] px-2.5 py-1 text-xs font-bold text-purple-200">
+                    <span>{t('titleViewer.popularityLabel', { score: Math.round(details.popularity) })}</span>
+                  </span>
+                )}
               </div>
             </section>
           )}
@@ -669,89 +686,133 @@ export function TitleViewerModal({
             </section>
           )}
 
-          {offers.length > 0 && details?.availability && (
-            <section className="space-y-2 rounded border border-purple-500/35 bg-[#0D0620]/90 p-3">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex items-center gap-2">
-                  <h3 className="font-mono text-[10px] font-bold uppercase tracking-widest text-purple-200/85">
-                    {t('titleViewer.whereToWatch')} ·{' '}
-                    {t('titleViewer.justWatchRegion', { region: details.availability.region })}
-                  </h3>
-                  <select
-                    aria-label={t('account.watchRegionLabel')}
-                    value={activeRegion ?? details.availability.region}
-                    onChange={(e) => setActiveRegion(e.target.value)}
-                    className="rounded border border-purple-500/45 bg-[#14062B] px-1.5 py-0.5 font-mono text-[10px] font-bold text-[#00E5FF] focus:border-[#00E5FF] focus:outline-none"
-                  >
-                    {SUPPORTED_WATCH_REGIONS.map((code) => (
-                      <option key={code} value={code}>
-                        {code}
-                      </option>
-                    ))}
-                  </select>
+          {details && (() => {
+            const effectiveAvailabilityRegion =
+              activeRegion ?? details.availability?.region ?? 'ES';
+            const subscribedIdsInRegion = new Set(
+              subscriptions
+                .filter((s) => s.regionCode === effectiveAvailabilityRegion)
+                .map((s) => s.providerId),
+            );
+            const subscriptionRegions = Array.from(
+              new Set(subscriptions.map((s) => s.regionCode)),
+            );
+            return (
+              <section className="space-y-2 rounded border border-purple-500/35 bg-[#0D0620]/90 p-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <h3 className="font-mono text-[10px] font-bold uppercase tracking-widest text-purple-200/85">
+                      {t('titleViewer.whereToWatch')} ·{' '}
+                      {t('titleViewer.justWatchRegion', { region: effectiveAvailabilityRegion })}
+                    </h3>
+                    <select
+                      aria-label={t('account.watchRegionLabel')}
+                      value={effectiveAvailabilityRegion}
+                      onChange={(e) => setActiveRegion(e.target.value)}
+                      className="rounded border border-purple-500/45 bg-[#14062B] px-1.5 py-0.5 font-mono text-[10px] font-bold text-[#00E5FF] focus:border-[#00E5FF] focus:outline-none"
+                    >
+                      {SUPPORTED_WATCH_REGIONS.map((code) => (
+                        <option key={code} value={code}>
+                          {code}
+                        </option>
+                      ))}
+                    </select>
+                    {subscriptionRegions.length > 1 &&
+                      subscriptionRegions.map((code) => (
+                        <button
+                          key={code}
+                          type="button"
+                          onClick={() => setActiveRegion(code)}
+                          className={`rounded px-1.5 py-0.5 font-mono text-[10px] font-bold transition ${
+                            code === effectiveAvailabilityRegion
+                              ? 'bg-[#00E5FF] text-[#090118]'
+                              : 'border border-[#00E5FF]/45 bg-[#14062B] text-[#00E5FF] hover:border-[#00E5FF]'
+                          }`}
+                        >
+                          {code}
+                        </button>
+                      ))}
+                  </div>
+                  {justWatchHref && (
+                    <a
+                      href={justWatchHref}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      onClick={() =>
+                        telemetry.trackEvent('title_action', {
+                          action: 'justwatch_click',
+                          surface: 'title_viewer',
+                        })
+                      }
+                      className="inline-flex items-center gap-1 text-[11px] font-semibold text-purple-300/80 underline decoration-purple-400/50 underline-offset-2 transition hover:text-[#FFE600]"
+                    >
+                      <span>{t('titleViewer.justWatchAttribution')}</span>
+                      <ExternalLink className="h-3 w-3" aria-hidden="true" />
+                    </a>
+                  )}
                 </div>
-                {justWatchHref && (
-                  <a
-                    href={justWatchHref}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    onClick={() =>
-                      telemetry.trackEvent('title_action', {
-                        action: 'justwatch_click',
-                        surface: 'title_viewer',
-                      })
-                    }
-                    className="inline-flex items-center gap-1 text-[11px] font-semibold text-purple-300/80 underline decoration-purple-400/50 underline-offset-2 transition hover:text-[#FFE600]"
-                  >
-                    <span>{t('titleViewer.justWatchAttribution')}</span>
-                    <ExternalLink className="h-3 w-3" aria-hidden="true" />
-                  </a>
+
+                {offers.length === 0 ? (
+                  <p className="text-xs text-purple-200/70">
+                    {t('titleViewer.noOffersInRegion', { region: effectiveAvailabilityRegion })}
+                  </p>
+                ) : (
+                  <>
+                    {streamOffers.length > 0 && (
+                      <div className="space-y-1">
+                        <div className="text-[11px] font-semibold text-purple-300/75">
+                          {t('titleViewer.streamingSubscription')}
+                        </div>
+                        <div className="flex flex-wrap gap-1.5">
+                          {streamOffers.map((offer) => (
+                            <OfferChip
+                              key={`sub-${offer.tmdbProviderId}`}
+                              offer={offer}
+                              subscribed={subscribedIdsInRegion.has(offer.tmdbProviderId)}
+                            />
+                          ))}
+                        </div>
+                      </div>
+                    )}
+
+                    {freeOffers.length > 0 && (
+                      <div className="space-y-1">
+                        <div className="text-[11px] font-semibold text-purple-300/75">
+                          {t('titleViewer.streamingFree')}
+                        </div>
+                        <div className="flex flex-wrap gap-1.5">
+                          {freeOffers.map((offer) => (
+                            <OfferChip
+                              key={`free-${offer.tmdbProviderId}`}
+                              offer={offer}
+                              subscribed={subscribedIdsInRegion.has(offer.tmdbProviderId)}
+                            />
+                          ))}
+                        </div>
+                      </div>
+                    )}
+
+                    {rentBuyOffers.length > 0 && (
+                      <div className="space-y-1">
+                        <div className="text-[11px] font-semibold text-purple-300/75">
+                          {t('titleViewer.streamingRentBuy')}
+                        </div>
+                        <div className="flex flex-wrap gap-1.5">
+                          {rentBuyOffers.map((offer) => (
+                            <OfferChip
+                              key={`rb-${offer.offerType}-${offer.tmdbProviderId}`}
+                              offer={offer}
+                              subscribed={subscribedIdsInRegion.has(offer.tmdbProviderId)}
+                            />
+                          ))}
+                        </div>
+                      </div>
+                    )}
+                  </>
                 )}
-              </div>
-
-              {streamOffers.length > 0 && (
-                <div className="space-y-1">
-                  <div className="text-[11px] font-semibold text-purple-300/75">
-                    {t('titleViewer.streamingSubscription')}
-                  </div>
-                  <div className="flex flex-wrap gap-1.5">
-                    {streamOffers.map((offer) => (
-                      <OfferChip key={`sub-${offer.tmdbProviderId}`} offer={offer} />
-                    ))}
-                  </div>
-                </div>
-              )}
-
-              {freeOffers.length > 0 && (
-                <div className="space-y-1">
-                  <div className="text-[11px] font-semibold text-purple-300/75">
-                    {t('titleViewer.streamingFree')}
-                  </div>
-                  <div className="flex flex-wrap gap-1.5">
-                    {freeOffers.map((offer) => (
-                      <OfferChip key={`free-${offer.tmdbProviderId}`} offer={offer} />
-                    ))}
-                  </div>
-                </div>
-              )}
-
-              {rentBuyOffers.length > 0 && (
-                <div className="space-y-1">
-                  <div className="text-[11px] font-semibold text-purple-300/75">
-                    {t('titleViewer.streamingRentBuy')}
-                  </div>
-                  <div className="flex flex-wrap gap-1.5">
-                    {rentBuyOffers.map((offer) => (
-                      <OfferChip
-                        key={`rb-${offer.offerType}-${offer.tmdbProviderId}`}
-                        offer={offer}
-                      />
-                    ))}
-                  </div>
-                </div>
-              )}
-            </section>
-          )}
+              </section>
+            );
+          })()}
 
           {details && details.cast.length > 0 && (
             <section className="space-y-1.5">
