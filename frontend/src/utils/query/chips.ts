@@ -167,6 +167,46 @@ export function parseQueryChips(query: string, metadata: FilterMetadata | null):
         continue;
       }
 
+      if (lower === 'sequel' || lower === 'sequels') {
+        const flagToken = tokens[i + 2];
+        const flagLower = flagToken?.text.toLowerCase();
+        if (
+          next?.type === 'COMP' &&
+          (next.text === '=' || next.text === '==' || next.text === '!=') &&
+          flagToken?.type === 'WORD' &&
+          (flagLower === 'true' || flagLower === 'false')
+        ) {
+          chips.push({ id: `c-${i}`, kind: 'sequel', raw: `${lower} ${next.raw} ${flagLower}` });
+          i += 3;
+        } else {
+          chips.push({ id: `c-${i}`, kind: 'sequel', raw: lower });
+          i++;
+        }
+        continue;
+      }
+      if (lower === 'no_sequels' || lower === 'nosequels' || lower === 'standalone') {
+        chips.push({ id: `c-${i}`, kind: 'sequel', raw: lower });
+        i++;
+        continue;
+      }
+      if (lower === 'subscriptions' || lower === 'subscription' || lower === 'my_subscriptions') {
+        const flagToken = tokens[i + 2];
+        const flagLower = flagToken?.text.toLowerCase();
+        if (
+          next?.type === 'COMP' &&
+          (next.text === '=' || next.text === '==' || next.text === '!=') &&
+          flagToken?.type === 'WORD' &&
+          (flagLower === 'true' || flagLower === 'false')
+        ) {
+          chips.push({ id: `c-${i}`, kind: 'subscriptions', raw: `${lower} ${next.raw} ${flagLower}` });
+          i += 3;
+        } else {
+          chips.push({ id: `c-${i}`, kind: 'subscriptions', raw: lower });
+          i++;
+        }
+        continue;
+      }
+
       const startIdx = i;
       const words: string[] = [tok.text];
       i++;
@@ -180,7 +220,7 @@ export function parseQueryChips(query: string, metadata: FilterMetadata | null):
         ? 'mediaType'
         : genreKeys.has(key)
           ? 'genre'
-          : 'unknown';
+          : 'text';
       chips.push({ id: `c-${startIdx}`, kind, raw: formatTerm(phrase) });
       continue;
     }
@@ -190,7 +230,7 @@ export function parseQueryChips(query: string, metadata: FilterMetadata | null):
         ? 'mediaType'
         : genreKeys.has(key)
           ? 'genre'
-          : 'unknown';
+          : 'text';
       chips.push({ id: `c-${i}`, kind, raw: tok.raw });
       i++;
       continue;

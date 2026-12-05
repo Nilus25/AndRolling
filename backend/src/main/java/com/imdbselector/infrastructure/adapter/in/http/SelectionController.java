@@ -55,7 +55,17 @@ public final class SelectionController {
                     req.keywords(),
                     req.excludeSeen(),
                     req.startedOnly(),
-                    req.query()
+                    req.query(),
+                    req.originCountries(),
+                    req.certifications(),
+                    req.originalLanguages(),
+                    req.minSeasons(),
+                    req.maxSeasons(),
+                    req.seriesStatuses(),
+                    req.excludeSequels(),
+                    req.onlyOnMySubscriptions(),
+                    req.watchRegion(),
+                    req.subscriptionIds()
             );
             SelectionResult result = selectRandomMedia.executeWithReel(target, userId, criteria);
             ctx.json(SelectionDtos.SelectionResponse.from(result, scoreSourcePreference));

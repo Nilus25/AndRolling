@@ -1,5 +1,6 @@
 package com.imdbselector.application.usecase.catalog;
 
+import com.imdbselector.application.port.out.MediaFilterLookupPort;
 import com.imdbselector.application.port.out.MediaItemRepository;
 import com.imdbselector.domain.valueobject.Genre;
 import com.imdbselector.domain.valueobject.MediaType;
@@ -9,13 +10,33 @@ import java.util.List;
 import java.util.Objects;
 
 public final class GetFilterMetadataUseCase {
-    public record FilterMetadata(List<String> genres, List<String> mediaTypes, int minYear) {
+    public record FilterMetadata(
+            List<String> genres,
+            List<String> mediaTypes,
+            int minYear,
+            List<String> originCountries,
+            List<String> originalLanguages,
+            List<String> certifications,
+            List<String> seriesStatuses
+    ) {
+        public FilterMetadata(List<String> genres, List<String> mediaTypes, int minYear) {
+            this(genres, mediaTypes, minYear, List.of(), List.of(), List.of(), List.of());
+        }
     }
 
     private final MediaItemRepository mediaItemRepository;
+    private final MediaFilterLookupPort mediaFilterLookupPort;
 
     public GetFilterMetadataUseCase(MediaItemRepository mediaItemRepository) {
+        this(mediaItemRepository, null);
+    }
+
+    public GetFilterMetadataUseCase(
+            MediaItemRepository mediaItemRepository,
+            MediaFilterLookupPort mediaFilterLookupPort
+    ) {
         this.mediaItemRepository = Objects.requireNonNull(mediaItemRepository);
+        this.mediaFilterLookupPort = mediaFilterLookupPort;
     }
 
     public FilterMetadata execute() {
@@ -26,6 +47,26 @@ public final class GetFilterMetadataUseCase {
                 .map(MediaType::label)
                 .toList();
         int minYear = mediaItemRepository.findMinReleaseYear().orElse(ReleaseYear.MIN_YEAR);
-        return new FilterMetadata(genres, mediaTypes, minYear);
+        List<String> originCountries = mediaFilterLookupPort == null
+                ? List.of()
+                : mediaFilterLookupPort.listAvailableOriginCountries().stream().sorted().toList();
+        List<String> originalLanguages = mediaFilterLookupPort == null
+                ? List.of()
+                : mediaFilterLookupPort.listAvailableOriginalLanguages().stream().sorted().toList();
+        List<String> certifications = mediaFilterLookupPort == null
+                ? List.of()
+                : mediaFilterLookupPort.listAvailableCertifications().stream().sorted().toList();
+        List<String> seriesStatuses = mediaFilterLookupPort == null
+                ? List.of()
+                : mediaFilterLookupPort.listAvailableSeriesStatuses().stream().sorted().toList();
+        return new FilterMetadata(
+                genres,
+                mediaTypes,
+                minYear,
+                originCountries,
+                originalLanguages,
+                certifications,
+                seriesStatuses
+        );
     }
 }

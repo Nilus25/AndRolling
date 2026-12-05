@@ -8,7 +8,10 @@ export interface UserResponse {
   lastGeneratedMediaId: string | null;
   lastGeneratedAt: string | null;
   seenCount: number;
+  inProgressCount?: number;
   queryFlavor: QueryFlavor;
+  watchRegion?: string | null;
+  subscriptionProviderIds?: number[];
 }
 
 export interface MediaItemResponse {
@@ -48,6 +51,8 @@ export interface UserDetailsResponse {
   name: string;
   role?: UserRole;
   queryFlavor: QueryFlavor;
+  watchRegion?: string | null;
+  subscriptionProviderIds?: number[];
   unseenLastGeneratedPrompt: MediaItemResponse | null;
   seenItems: MediaItemResponse[];
   inProgressItems?: MediaItemResponse[];
@@ -197,10 +202,27 @@ export interface PublicWatchlistSearchResponse {
   hasMore: boolean;
 }
 
+export interface MatchedStreamingOfferResponse {
+  providerId: number;
+  providerName: string;
+  logoPath: string | null;
+  monetizationType: 'FLATRATE' | 'FREE' | 'ADS' | 'RENT' | 'BUY';
+}
+
+export interface WatchProviderOption {
+  providerId: number;
+  name: string;
+  logoPath: string | null;
+  displayPriority: number;
+  availableRegions: string[];
+  featured: boolean;
+}
+
 export interface WatchlistItemResponse {
   item: MediaItemResponse;
   seen: boolean;
   inProgress?: boolean;
+  matchedOffers?: MatchedStreamingOfferResponse[];
 }
 
 export interface PagedWatchlistItemsResponse {
@@ -218,6 +240,7 @@ export interface PagedWatchlistItemsResponse {
 export interface SelectionResponse {
   picked: MediaItemResponse;
   reelCandidates: MediaItemResponse[];
+  matchedOffers?: MatchedStreamingOfferResponse[];
 }
 
 export interface WatchlistUpdatePreviewResponse {
@@ -235,11 +258,20 @@ export interface FilterMetadata {
   genres: string[];
   mediaTypes: string[];
   minYear: number;
+  originCountries?: string[];
+  originalLanguages?: string[];
+  certifications?: string[];
+  seriesStatuses?: string[];
 }
 
 export type SortBy =
   | 'DEFAULT'
   | 'RATING'
+  | 'IMDB_RATING'
+  | 'TMDB_RATING'
+  | 'RT_SCORE'
+  | 'MC_SCORE'
+  | 'POPULARITY'
   | 'YEAR'
   | 'RUNTIME'
   | 'VOTES'
@@ -360,4 +392,14 @@ export interface FilterState {
   excludeSeen: boolean;
   startedOnly: boolean;
   query: string;
+  originCountries?: string[];
+  certifications?: string[];
+  originalLanguages?: string[];
+  minSeasons?: string;
+  maxSeasons?: string;
+  seriesStatuses?: string[];
+  excludeSequels?: boolean;
+  onlyOnMySubscriptions?: boolean;
+  watchRegion?: string;
+  subscriptionIds?: number[];
 }

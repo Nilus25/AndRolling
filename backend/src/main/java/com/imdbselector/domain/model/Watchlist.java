@@ -2,6 +2,7 @@ package com.imdbselector.domain.model;
 
 import com.imdbselector.domain.exception.ForbiddenException;
 import com.imdbselector.domain.valueobject.FilterCriteria;
+import com.imdbselector.domain.valueobject.MediaFilterSignals;
 import com.imdbselector.domain.valueobject.MediaId;
 import com.imdbselector.domain.valueobject.ScoreSourcePreference;
 import com.imdbselector.domain.valueobject.UserId;
@@ -229,6 +230,18 @@ public final class Watchlist {
             Set<MediaId> ratedIds,
             ScoreSourcePreference preference
     ) {
+        return filterItems(items, criteria, seenIds, inProgressIds, ratedIds, preference, Map.of());
+    }
+
+    public static List<MediaItem> filterItems(
+            List<MediaItem> items,
+            FilterCriteria criteria,
+            Set<MediaId> seenIds,
+            Set<MediaId> inProgressIds,
+            Set<MediaId> ratedIds,
+            ScoreSourcePreference preference,
+            Map<MediaId, MediaFilterSignals> signalsByMediaId
+    ) {
         if (items == null || items.isEmpty()) {
             return List.of();
         }
@@ -237,13 +250,15 @@ public final class Watchlist {
         Set<MediaId> effectiveInProgress = inProgressIds == null ? Set.of() : inProgressIds;
         Set<MediaId> effectiveRated = ratedIds == null ? Set.of() : ratedIds;
         ScoreSourcePreference effectivePreference = preference == null ? ScoreSourcePreference.OMDB : preference;
+        Map<MediaId, MediaFilterSignals> effectiveSignals = signalsByMediaId == null ? Map.of() : signalsByMediaId;
         return items.stream()
                 .filter(item -> item.matches(
                         effective,
                         effectiveSeen.contains(item.id()),
                         effectiveInProgress.contains(item.id()),
                         effectiveRated.contains(item.id()),
-                        effectivePreference))
+                        effectivePreference,
+                        effectiveSignals.getOrDefault(item.id(), MediaFilterSignals.EMPTY)))
                 .toList();
     }
 

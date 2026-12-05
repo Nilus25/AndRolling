@@ -1,0 +1,36 @@
+package com.imdbselector.application.port.out;
+
+import com.imdbselector.domain.valueobject.FeaturedWatchProviderRule;
+import com.imdbselector.domain.valueobject.MediaFilterSignals;
+import com.imdbselector.domain.valueobject.MediaId;
+import com.imdbselector.domain.valueobject.RegionCode;
+import com.imdbselector.domain.valueobject.WatchProviderOption;
+
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+
+public interface MediaFilterLookupPort {
+    Map<MediaId, MediaFilterSignals> loadSignals(
+            Set<MediaId> mediaIds,
+            RegionCode region,
+            boolean includePeople,
+            boolean includeStudios,
+            boolean includeTags,
+            boolean includeProviderNames,
+            Set<Integer> subscriptionProviderIds
+    );
+
+    List<WatchProviderOption> listWatchProviders(
+            RegionCode optionalRegion,
+            List<FeaturedWatchProviderRule> featuredRules
+    );
+
+    Set<String> listAvailableOriginCountries();
+
+    Set<String> listAvailableOriginalLanguages();
+
+    Set<String> listAvailableCertifications();
+
+    Set<String> listAvailableSeriesStatuses();
+}

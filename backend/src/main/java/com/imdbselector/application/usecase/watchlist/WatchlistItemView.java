@@ -1,22 +1,39 @@
 package com.imdbselector.application.usecase.watchlist;
 
 import com.imdbselector.domain.model.MediaItem;
+import com.imdbselector.domain.valueobject.MatchedStreamingOffer;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.util.List;
 
 public record WatchlistItemView(
         MediaItem item,
         boolean seen,
         boolean inProgress,
         BigDecimal userRating,
-        LocalDate lastWatchedAt
+        LocalDate lastWatchedAt,
+        List<MatchedStreamingOffer> matchedOffers
 ) {
+    public WatchlistItemView {
+        matchedOffers = matchedOffers == null ? List.of() : List.copyOf(matchedOffers);
+    }
+
+    public WatchlistItemView(
+            MediaItem item,
+            boolean seen,
+            boolean inProgress,
+            BigDecimal userRating,
+            LocalDate lastWatchedAt
+    ) {
+        this(item, seen, inProgress, userRating, lastWatchedAt, List.of());
+    }
+
     public WatchlistItemView(MediaItem item, boolean seen) {
-        this(item, seen, false, null, null);
+        this(item, seen, false, null, null, List.of());
     }
 
     public WatchlistItemView(MediaItem item, boolean seen, boolean inProgress) {
-        this(item, seen, inProgress, null, null);
+        this(item, seen, inProgress, null, null, List.of());
     }
 }

@@ -27,6 +27,7 @@ import type {
   WatchlistUpdateApplyOptions,
   WatchlistUpdatePreviewResponse,
   WatchlistVisibility,
+  WatchProviderOption,
 } from '../types/api';
 import { DEFAULT_PAGE_SIZE } from '../utils/constants';
 import { ApiError } from '../utils/errors';
@@ -95,6 +96,26 @@ function buildFilterParams(
   if (filter.excludeSeen) params.set('excludeSeen', 'true');
   if (filter.startedOnly) params.set('startedOnly', 'true');
   if (filter.query.trim()) params.set('query', filter.query.trim());
+  if (filter.originCountries && filter.originCountries.length > 0) {
+    params.set('originCountries', filter.originCountries.join(','));
+  }
+  if (filter.certifications && filter.certifications.length > 0) {
+    params.set('certifications', filter.certifications.join(','));
+  }
+  if (filter.originalLanguages && filter.originalLanguages.length > 0) {
+    params.set('originalLanguages', filter.originalLanguages.join(','));
+  }
+  if (filter.minSeasons) params.set('minSeasons', filter.minSeasons);
+  if (filter.maxSeasons) params.set('maxSeasons', filter.maxSeasons);
+  if (filter.seriesStatuses && filter.seriesStatuses.length > 0) {
+    params.set('seriesStatuses', filter.seriesStatuses.join(','));
+  }
+  if (filter.excludeSequels) params.set('excludeSequels', 'true');
+  if (filter.onlyOnMySubscriptions) params.set('onlyOnMySubscriptions', 'true');
+  if (filter.watchRegion) params.set('watchRegion', filter.watchRegion);
+  if (filter.subscriptionIds && filter.subscriptionIds.length > 0) {
+    params.set('subscriptionIds', filter.subscriptionIds.join(','));
+  }
   if (quickSearch && quickSearch.trim()) params.set('quickSearch', quickSearch.trim());
   if (sortBy && sortBy !== 'DEFAULT') {
     params.set('sortBy', sortBy);
@@ -107,11 +128,13 @@ function buildFilterParams(
 
 export interface ApiClient {
   getFilterMetadata(signal?: AbortSignal): Promise<FilterMetadata>;
+  getWatchProviders(region?: string, signal?: AbortSignal): Promise<WatchProviderOption[]>;
   register(username: string, password: string): Promise<UserDetailsResponse>;
   login(username: string, password: string): Promise<UserDetailsResponse>;
   logout(): Promise<void>;
   me(signal?: AbortSignal): Promise<UserDetailsResponse>;
-  updatePreferences(queryFlavor: QueryFlavor): Promise<UserResponse>;
+  updatePreferences(queryFlavor?: QueryFlavor, watchRegion?: string | null): Promise<UserResponse>;
+  updateSubscriptions(providerIds: number[]): Promise<UserResponse>;
   changePassword(currentPassword: string, newPassword: string): Promise<void>;
   fetchUserExport(signal?: AbortSignal): Promise<{ blob: Blob; filename: string }>;
   markSeen(mediaId: string): Promise<UserResponse>;
@@ -213,6 +236,11 @@ export interface ApiClient {
 export const api: ApiClient = {
   getFilterMetadata: (signal) => request<FilterMetadata>('/api/metadata/filters', { signal }),
 
+  getWatchProviders: (region, signal) => {
+    const query = region ? `?region=${encodeURIComponent(region)}` : '';
+    return request<WatchProviderOption[]>(`/api/metadata/watch-providers${query}`, { signal });
+  },
+
   register: (username, password) =>
     request<UserDetailsResponse>('/api/auth/register', {
       method: 'POST',
@@ -231,11 +259,21 @@ export const api: ApiClient = {
 
   me: (signal) => request<UserDetailsResponse>('/api/auth/me', { signal }),
 
-  updatePreferences: (queryFlavor) =>
+  updatePreferences: (queryFlavor, watchRegion) =>
     request<UserResponse>('/api/users/me/preferences', {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ queryFlavor }),
+      body: JSON.stringify({
+        ...(queryFlavor !== undefined ? { queryFlavor } : {}),
+        ...(watchRegion !== undefined ? { watchRegion: watchRegion ?? '' } : {}),
+      }),
+    }),
+
+  updateSubscriptions: (providerIds) =>
+    request<UserResponse>('/api/users/me/subscriptions', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ providerIds }),
     }),
 
   changePassword: (currentPassword, newPassword) =>
@@ -488,6 +526,16 @@ export const api: ApiClient = {
         excludeSeen: filter.excludeSeen,
         startedOnly: filter.startedOnly,
         query: filter.query.trim() || null,
+        originCountries: filter.originCountries ?? [],
+        certifications: filter.certifications ?? [],
+        originalLanguages: filter.originalLanguages ?? [],
+        minSeasons: filter.minSeasons ? Number(filter.minSeasons) : null,
+        maxSeasons: filter.maxSeasons ? Number(filter.maxSeasons) : null,
+        seriesStatuses: filter.seriesStatuses ?? [],
+        excludeSequels: Boolean(filter.excludeSequels),
+        onlyOnMySubscriptions: Boolean(filter.onlyOnMySubscriptions),
+        watchRegion: filter.watchRegion || null,
+        subscriptionIds: filter.subscriptionIds ?? [],
       }),
     }),
 

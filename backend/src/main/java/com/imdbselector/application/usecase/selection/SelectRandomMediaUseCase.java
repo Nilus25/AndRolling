@@ -1,5 +1,6 @@
 package com.imdbselector.application.usecase.selection;
 
+import com.imdbselector.application.port.out.MediaFilterLookupPort;
 import com.imdbselector.application.port.out.MediaItemRepository;
 import com.imdbselector.application.port.out.ReviewRepository;
 import com.imdbselector.application.port.out.TransactionPort;
@@ -7,6 +8,7 @@ import com.imdbselector.application.port.out.UserRepository;
 import com.imdbselector.application.port.out.VirtualWatchlistReadPort;
 import com.imdbselector.application.port.out.WatchlistRepository;
 import com.imdbselector.application.port.out.WatchlistSubscriptionRepository;
+import com.imdbselector.application.usecase.watchlist.FilterSignalRequirements;
 import com.imdbselector.application.usecase.watchlist.WatchlistAccess;
 import com.imdbselector.domain.exception.ResourceNotFoundException;
 import com.imdbselector.domain.exception.UnauthorizedException;
@@ -15,7 +17,10 @@ import com.imdbselector.domain.model.MediaItem;
 import com.imdbselector.domain.model.User;
 import com.imdbselector.domain.model.Watchlist;
 import com.imdbselector.domain.valueobject.FilterCriteria;
+import com.imdbselector.domain.valueobject.MatchedStreamingOffer;
+import com.imdbselector.domain.valueobject.MediaFilterSignals;
 import com.imdbselector.domain.valueobject.MediaId;
+import com.imdbselector.domain.valueobject.RegionCode;
 import com.imdbselector.domain.valueobject.ScoreSourcePreference;
 import com.imdbselector.domain.valueobject.SelectionMode;
 import com.imdbselector.domain.valueobject.UserId;
@@ -25,8 +30,10 @@ import com.imdbselector.domain.valueobject.WatchlistTarget;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 public final class SelectRandomMediaUseCase {
     public static final int DEFAULT_REEL_SAMPLE_SIZE = 24;
@@ -37,6 +44,8 @@ public final class SelectRandomMediaUseCase {
     private final UserRepository userRepository;
     private final ReviewRepository reviewRepository;
     private final VirtualWatchlistReadPort virtualWatchlistReadPort;
+    private final MediaFilterLookupPort mediaFilterLookupPort;
+    private final RegionCode defaultWatchRegion;
     private final TransactionPort transactionPort;
     private final CinemaRoulette roulette;
     private final Clock clock;
@@ -126,12 +135,44 @@ public final class SelectRandomMediaUseCase {
             Clock clock,
             ScoreSourcePreference scoreSourcePreference
     ) {
+        this(
+                watchlistRepository,
+                subscriptionRepository,
+                mediaItemRepository,
+                userRepository,
+                reviewRepository,
+                virtualWatchlistReadPort,
+                null,
+                RegionCode.of("ES"),
+                transactionPort,
+                roulette,
+                clock,
+                scoreSourcePreference
+        );
+    }
+
+    public SelectRandomMediaUseCase(
+            WatchlistRepository watchlistRepository,
+            WatchlistSubscriptionRepository subscriptionRepository,
+            MediaItemRepository mediaItemRepository,
+            UserRepository userRepository,
+            ReviewRepository reviewRepository,
+            VirtualWatchlistReadPort virtualWatchlistReadPort,
+            MediaFilterLookupPort mediaFilterLookupPort,
+            RegionCode defaultWatchRegion,
+            TransactionPort transactionPort,
+            CinemaRoulette roulette,
+            Clock clock,
+            ScoreSourcePreference scoreSourcePreference
+    ) {
         this.watchlistRepository = Objects.requireNonNull(watchlistRepository);
         this.subscriptionRepository = Objects.requireNonNull(subscriptionRepository);
         this.mediaItemRepository = Objects.requireNonNull(mediaItemRepository);
         this.userRepository = Objects.requireNonNull(userRepository);
         this.reviewRepository = reviewRepository;
         this.virtualWatchlistReadPort = virtualWatchlistReadPort;
+        this.mediaFilterLookupPort = mediaFilterLookupPort;
+        this.defaultWatchRegion = defaultWatchRegion == null ? RegionCode.of("ES") : defaultWatchRegion;
         this.transactionPort = Objects.requireNonNull(transactionPort);
         this.roulette = Objects.requireNonNull(roulette);
         this.clock = Objects.requireNonNull(clock);
@@ -172,13 +213,16 @@ public final class SelectRandomMediaUseCase {
             Set<MediaId> ratedIds = reviewRepository == null
                     ? Set.of()
                     : reviewRepository.findUserRatingsByUser(actorId).keySet();
+            Map<MediaId, MediaFilterSignals> signalsByMediaId = FilterSignalRequirements.loadSignalsIfNeeded(
+                    mediaFilterLookupPort, allItems, criteria, user, defaultWatchRegion);
             List<MediaItem> filtered = Watchlist.filterItems(
                     allItems,
                     criteria,
                     user.seenMediaIds(),
                     user.inProgressMediaIds(),
                     ratedIds,
-                    scoreSourcePreference);
+                    scoreSourcePreference,
+                    signalsByMediaId);
 
             SelectionMode mode = (criteria != null && criteria.excludeSeen())
                     ? new SelectionMode.NotSeen(user.seenMediaIds())
@@ -190,7 +234,10 @@ public final class SelectRandomMediaUseCase {
             Instant now = clock.instant();
             user.recordGenerated(picked.id(), now);
             userRepository.updateLastGenerated(actorId, picked.id(), now);
-            return new SelectionResult(picked, reelCandidates);
+            List<MatchedStreamingOffer> offers = signalsByMediaId
+                    .getOrDefault(picked.id(), MediaFilterSignals.EMPTY)
+                    .regionOffers();
+            return new SelectionResult(picked, reelCandidates, offers);
         });
     }
 
@@ -200,12 +247,18 @@ public final class SelectRandomMediaUseCase {
 
         List<MediaItem> allItems = mediaItemRepository.findByIds(watchlist.mediaItemIds());
         FilterCriteria guestCriteria = criteria == null ? null : criteria.forGuest();
-        List<MediaItem> filtered = Watchlist.filterItems(allItems, guestCriteria, Set.of(), Set.of(), scoreSourcePreference);
+        Map<MediaId, MediaFilterSignals> signalsByMediaId = FilterSignalRequirements.loadSignalsIfNeeded(
+                mediaFilterLookupPort, allItems, guestCriteria, null, defaultWatchRegion);
+        List<MediaItem> filtered = Watchlist.filterItems(
+                allItems, guestCriteria, Set.of(), Set.of(), Set.of(), scoreSourcePreference, signalsByMediaId);
 
         SelectionMode mode = new SelectionMode.Random();
         MediaItem picked = roulette.spin(filtered, mode);
         List<MediaItem> reelCandidates = roulette.sampleReelCandidates(
                 filtered, mode, picked.id(), DEFAULT_REEL_SAMPLE_SIZE);
-        return new SelectionResult(picked, reelCandidates);
+        List<MatchedStreamingOffer> offers = signalsByMediaId
+                .getOrDefault(picked.id(), MediaFilterSignals.EMPTY)
+                .regionOffers();
+        return new SelectionResult(picked, reelCandidates, offers);
     }
 }

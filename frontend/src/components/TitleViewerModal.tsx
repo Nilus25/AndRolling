@@ -18,6 +18,7 @@ import {
   X,
 } from 'lucide-react';
 import { prefetchMediaDetails, useMediaDetails } from '../hooks/useMediaDetails';
+import { SUPPORTED_WATCH_REGIONS } from '../utils/watchPreferences';
 import { useI18n } from '../i18n';
 import type { TranslationKey } from '../i18n';
 import { telemetry } from '../telemetry';
@@ -44,6 +45,7 @@ interface TitleViewerModalProps {
   seen: boolean;
   inProgress: boolean;
   isGuest: boolean;
+  watchRegion?: string;
   onClose: () => void;
   onToggleSeen: (mediaId: string, currentlySeen: boolean) => Promise<void>;
   onToggleProgress?: (mediaId: string, currentlyInProgress: boolean) => Promise<void>;
@@ -102,6 +104,7 @@ export function TitleViewerModal({
   seen,
   inProgress,
   isGuest,
+  watchRegion,
   onClose,
   onToggleSeen,
   onToggleProgress,
@@ -113,7 +116,8 @@ export function TitleViewerModal({
   prefetchIds,
 }: TitleViewerModalProps) {
   const { t, translateGenre, translateMediaType } = useI18n();
-  const { details, loading, error } = useMediaDetails(item.id);
+  const [activeRegion, setActiveRegion] = useState<string | undefined>(watchRegion);
+  const { details, loading, error } = useMediaDetails(item.id, activeRegion);
   const [backdropFailed, setBackdropFailed] = useState(false);
   const [posterFailed, setPosterFailed] = useState(false);
   const [projectorEnabled, setProjectorEnabled] = useState(readInitialProjectorEnabled);
@@ -668,10 +672,24 @@ export function TitleViewerModal({
           {offers.length > 0 && details?.availability && (
             <section className="space-y-2 rounded border border-purple-500/35 bg-[#0D0620]/90 p-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <h3 className="font-mono text-[10px] font-bold uppercase tracking-widest text-purple-200/85">
-                  {t('titleViewer.whereToWatch')} ·{' '}
-                  {t('titleViewer.justWatchRegion', { region: details.availability.region })}
-                </h3>
+                <div className="flex items-center gap-2">
+                  <h3 className="font-mono text-[10px] font-bold uppercase tracking-widest text-purple-200/85">
+                    {t('titleViewer.whereToWatch')} ·{' '}
+                    {t('titleViewer.justWatchRegion', { region: details.availability.region })}
+                  </h3>
+                  <select
+                    aria-label={t('account.watchRegionLabel')}
+                    value={activeRegion ?? details.availability.region}
+                    onChange={(e) => setActiveRegion(e.target.value)}
+                    className="rounded border border-purple-500/45 bg-[#14062B] px-1.5 py-0.5 font-mono text-[10px] font-bold text-[#00E5FF] focus:border-[#00E5FF] focus:outline-none"
+                  >
+                    {SUPPORTED_WATCH_REGIONS.map((code) => (
+                      <option key={code} value={code}>
+                        {code}
+                      </option>
+                    ))}
+                  </select>
+                </div>
                 {justWatchHref && (
                   <a
                     href={justWatchHref}

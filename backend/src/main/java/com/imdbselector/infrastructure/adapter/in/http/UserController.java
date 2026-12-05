@@ -8,10 +8,13 @@ import com.imdbselector.application.usecase.user.MarkMediaSeenUseCase;
 import com.imdbselector.application.usecase.user.StartMediaProgressUseCase;
 import com.imdbselector.application.usecase.user.UnmarkMediaSeenUseCase;
 import com.imdbselector.application.usecase.user.UpdateQueryFlavorUseCase;
+import com.imdbselector.application.usecase.user.UpdateUserPreferencesUseCase;
+import com.imdbselector.application.usecase.user.UpdateUserSubscriptionsUseCase;
 import com.imdbselector.application.usecase.user.UserExportData;
 import com.imdbselector.domain.model.User;
 import com.imdbselector.domain.valueobject.MediaId;
 import com.imdbselector.domain.valueobject.QueryFlavor;
+import com.imdbselector.domain.valueobject.RegionCode;
 import com.imdbselector.domain.valueobject.UserId;
 import com.imdbselector.infrastructure.adapter.in.http.dto.UserDtos;
 import io.javalin.Javalin;
@@ -30,6 +33,8 @@ public final class UserController {
     private final UnmarkMediaSeenUseCase unmarkMediaSeen;
     private final StartMediaProgressUseCase startMediaProgress;
     private final ClearMediaProgressUseCase clearMediaProgress;
+    private final UpdateUserPreferencesUseCase updateUserPreferences;
+    private final UpdateUserSubscriptionsUseCase updateUserSubscriptions;
     private final AuthRequestContext authContext;
     private final Clock clock;
 
@@ -69,6 +74,36 @@ public final class UserController {
             AuthRequestContext authContext,
             Clock clock
     ) {
+        this(
+                getUserDetails,
+                exportUserData,
+                updateQueryFlavor,
+                deleteUser,
+                markMediaSeen,
+                unmarkMediaSeen,
+                startMediaProgress,
+                clearMediaProgress,
+                null,
+                null,
+                authContext,
+                clock
+        );
+    }
+
+    public UserController(
+            GetUserDetailsUseCase getUserDetails,
+            ExportUserDataUseCase exportUserData,
+            UpdateQueryFlavorUseCase updateQueryFlavor,
+            DeleteUserUseCase deleteUser,
+            MarkMediaSeenUseCase markMediaSeen,
+            UnmarkMediaSeenUseCase unmarkMediaSeen,
+            StartMediaProgressUseCase startMediaProgress,
+            ClearMediaProgressUseCase clearMediaProgress,
+            UpdateUserPreferencesUseCase updateUserPreferences,
+            UpdateUserSubscriptionsUseCase updateUserSubscriptions,
+            AuthRequestContext authContext,
+            Clock clock
+    ) {
         this.getUserDetails = Objects.requireNonNull(getUserDetails);
         this.exportUserData = Objects.requireNonNull(exportUserData);
         this.updateQueryFlavor = Objects.requireNonNull(updateQueryFlavor);
@@ -77,6 +112,8 @@ public final class UserController {
         this.unmarkMediaSeen = Objects.requireNonNull(unmarkMediaSeen);
         this.startMediaProgress = startMediaProgress;
         this.clearMediaProgress = clearMediaProgress;
+        this.updateUserPreferences = updateUserPreferences;
+        this.updateUserSubscriptions = updateUserSubscriptions;
         this.authContext = Objects.requireNonNull(authContext);
         this.clock = Objects.requireNonNull(clock);
     }
@@ -90,11 +127,51 @@ public final class UserController {
         app.patch("/api/users/me/preferences", ctx -> {
             UserId userId = authContext.requireAuthenticatedUser(ctx);
             UserDtos.UpdatePreferencesRequest req = ctx.bodyAsClass(UserDtos.UpdatePreferencesRequest.class);
-            if (req == null || req.queryFlavor() == null || req.queryFlavor().isBlank()) {
-                throw new IllegalArgumentException("queryFlavor must not be blank");
+            if (req == null) {
+                throw new IllegalArgumentException("Request body must not be empty");
             }
-            QueryFlavor flavor = QueryFlavor.fromString(req.queryFlavor());
-            User updated = updateQueryFlavor.execute(userId, flavor);
+            boolean hasFlavor = req.queryFlavor() != null && !req.queryFlavor().isBlank();
+            boolean hasRegion = req.watchRegion() != null;
+            if (!hasFlavor && !hasRegion) {
+                throw new IllegalArgumentException("queryFlavor or watchRegion must be provided");
+            }
+            QueryFlavor flavor = hasFlavor ? QueryFlavor.fromString(req.queryFlavor()) : null;
+            RegionCode region = null;
+            if (hasRegion && !req.watchRegion().isBlank()) {
+                region = RegionCode.of(req.watchRegion());
+            }
+            User updated;
+            if (updateUserPreferences != null) {
+                updated = updateUserPreferences.execute(userId, flavor, region, hasRegion);
+            } else {
+                if (!hasFlavor) {
+                    throw new IllegalArgumentException("queryFlavor must not be blank");
+                }
+                updated = updateQueryFlavor.execute(userId, flavor);
+            }
+            ctx.json(UserDtos.UserResponse.from(updated));
+        });
+
+        app.put("/api/users/me/subscriptions", ctx -> {
+            UserId userId = authContext.requireAuthenticatedUser(ctx);
+            if (updateUserSubscriptions == null) {
+                throw new IllegalStateException("UpdateUserSubscriptionsUseCase is not configured");
+            }
+            UserDtos.UpdateSubscriptionsRequest req = ctx.bodyAsClass(UserDtos.UpdateSubscriptionsRequest.class);
+            java.util.List<Integer> rawIds = req == null || req.providerIds() == null
+                    ? java.util.List.of()
+                    : req.providerIds();
+            if (rawIds.size() > 100) {
+                throw new IllegalArgumentException("At most 100 streaming subscriptions are allowed");
+            }
+            java.util.Set<Integer> validIds = new java.util.LinkedHashSet<>();
+            for (Integer id : rawIds) {
+                if (id == null || id <= 0) {
+                    throw new IllegalArgumentException("providerIds must contain positive integers");
+                }
+                validIds.add(id);
+            }
+            User updated = updateUserSubscriptions.execute(userId, validIds);
             ctx.json(UserDtos.UserResponse.from(updated));
         });
 

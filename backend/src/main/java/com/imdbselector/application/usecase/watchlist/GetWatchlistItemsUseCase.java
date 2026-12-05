@@ -1,5 +1,6 @@
 package com.imdbselector.application.usecase.watchlist;
 
+import com.imdbselector.application.port.out.MediaFilterLookupPort;
 import com.imdbselector.application.port.out.MediaItemRepository;
 import com.imdbselector.application.port.out.ReviewRepository;
 import com.imdbselector.application.port.out.UserRepository;
@@ -11,8 +12,11 @@ import com.imdbselector.domain.model.MediaItem;
 import com.imdbselector.domain.model.User;
 import com.imdbselector.domain.model.Watchlist;
 import com.imdbselector.domain.valueobject.FilterCriteria;
+import com.imdbselector.domain.valueobject.MatchedStreamingOffer;
+import com.imdbselector.domain.valueobject.MediaFilterSignals;
 import com.imdbselector.domain.valueobject.MediaId;
 import com.imdbselector.domain.valueobject.Rating;
+import com.imdbselector.domain.valueobject.RegionCode;
 import com.imdbselector.domain.valueobject.ScoreSourcePreference;
 import com.imdbselector.domain.valueobject.SortBy;
 import com.imdbselector.domain.valueobject.SortDirection;
@@ -36,6 +40,8 @@ public final class GetWatchlistItemsUseCase {
     private final UserRepository userRepository;
     private final ReviewRepository reviewRepository;
     private final VirtualWatchlistReadPort virtualWatchlistReadPort;
+    private final MediaFilterLookupPort mediaFilterLookupPort;
+    private final RegionCode defaultWatchRegion;
     private final ScoreSourcePreference scoreSourcePreference;
 
     public GetWatchlistItemsUseCase(
@@ -77,12 +83,38 @@ public final class GetWatchlistItemsUseCase {
             VirtualWatchlistReadPort virtualWatchlistReadPort,
             ScoreSourcePreference scoreSourcePreference
     ) {
+        this(
+                watchlistRepository,
+                subscriptionRepository,
+                mediaItemRepository,
+                userRepository,
+                reviewRepository,
+                virtualWatchlistReadPort,
+                null,
+                RegionCode.of("ES"),
+                scoreSourcePreference
+        );
+    }
+
+    public GetWatchlistItemsUseCase(
+            WatchlistRepository watchlistRepository,
+            WatchlistSubscriptionRepository subscriptionRepository,
+            MediaItemRepository mediaItemRepository,
+            UserRepository userRepository,
+            ReviewRepository reviewRepository,
+            VirtualWatchlistReadPort virtualWatchlistReadPort,
+            MediaFilterLookupPort mediaFilterLookupPort,
+            RegionCode defaultWatchRegion,
+            ScoreSourcePreference scoreSourcePreference
+    ) {
         this.watchlistRepository = Objects.requireNonNull(watchlistRepository);
         this.subscriptionRepository = Objects.requireNonNull(subscriptionRepository);
         this.mediaItemRepository = Objects.requireNonNull(mediaItemRepository);
         this.userRepository = Objects.requireNonNull(userRepository);
         this.reviewRepository = reviewRepository;
         this.virtualWatchlistReadPort = virtualWatchlistReadPort;
+        this.mediaFilterLookupPort = mediaFilterLookupPort;
+        this.defaultWatchRegion = defaultWatchRegion == null ? RegionCode.of("ES") : defaultWatchRegion;
         this.scoreSourcePreference = Objects.requireNonNull(scoreSourcePreference);
     }
 
@@ -137,20 +169,32 @@ public final class GetWatchlistItemsUseCase {
                 ? reviewRepository.findLastWatchedDatesByUser(actorId)
                 : Map.of();
         FilterCriteria effectiveCriteria = actorId == null && criteria != null ? criteria.forGuest() : criteria;
+        Map<MediaId, MediaFilterSignals> signalsByMediaId = FilterSignalRequirements.loadSignalsIfNeeded(
+                mediaFilterLookupPort, items, effectiveCriteria, actor.orElse(null), defaultWatchRegion);
 
         List<MediaItem> filtered = Watchlist.filterItems(
-                items, effectiveCriteria, seenIds, inProgressIds, userRatings.keySet(), scoreSourcePreference);
+                items,
+                effectiveCriteria,
+                seenIds,
+                inProgressIds,
+                userRatings.keySet(),
+                scoreSourcePreference,
+                signalsByMediaId);
 
         List<WatchlistItemView> views = filtered.stream()
                 .filter(item -> effectiveCriteria == null || !effectiveCriteria.excludeSeen() || !seenIds.contains(item.id()))
                 .map(item -> {
                     Rating userRating = userRatings.get(item.id());
+                    List<MatchedStreamingOffer> offers = signalsByMediaId
+                            .getOrDefault(item.id(), MediaFilterSignals.EMPTY)
+                            .regionOffers();
                     return new WatchlistItemView(
                             item,
                             seenIds.contains(item.id()),
                             inProgressIds.contains(item.id()),
                             userRating == null ? null : userRating.value(),
-                            lastWatchedDates.get(item.id())
+                            lastWatchedDates.get(item.id()),
+                            offers
                     );
                 })
                 .toList();

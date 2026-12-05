@@ -1,4 +1,4 @@
-import { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Film, ListVideo, User } from 'lucide-react';
 import { api } from './api/client';
 import { AuthPanel } from './components/AuthPanel';
@@ -29,6 +29,11 @@ import type {
 } from './types/api';
 import { triggerBlobDownload } from './utils/download';
 import { ApiError, getErrorMessage, isAbortError } from './utils/errors';
+import {
+  detectBrowserWatchRegion,
+  loadGuestSubscriptions,
+  loadGuestWatchRegion,
+} from './utils/watchPreferences';
 
 const AccountModal = lazy(() =>
   import('./components/AccountModal').then((m) => ({ default: m.AccountModal })),
@@ -61,6 +66,8 @@ export function App() {
   const [detailsModalItem, setDetailsModalItem] = useState<MediaItemResponse | null>(null);
   const [detailsModalSource, setDetailsModalSource] = useState<'pick_card' | 'cinematheque' | null>(null);
   const [mobileTab, setMobileTab] = useState<MobileTab>('roulette');
+  const [guestWatchRegion, setGuestWatchRegion] = useState<string | null>(() => loadGuestWatchRegion());
+  const [guestSubscriptionIds, setGuestSubscriptionIds] = useState<number[]>(() => loadGuestSubscriptions());
   const [guestMode, setGuestMode] = useState(
     () => !window.location.pathname.startsWith('/admin') && new URLSearchParams(window.location.search).get('guest') === '1',
   );
@@ -169,9 +176,18 @@ export function App() {
     [t],
   );
 
+  const effectiveWatchRegion = isGuest
+    ? (guestWatchRegion ?? detectBrowserWatchRegion())
+    : (auth.userDetails?.watchRegion ?? detectBrowserWatchRegion());
+  const effectiveSubscriptionIds = isGuest
+    ? guestSubscriptionIds
+    : (auth.userDetails?.subscriptionProviderIds ?? []);
+
   const itemsState = useWatchlistItems({
     userId: auth.userId,
     isGuest,
+    watchRegion: effectiveWatchRegion,
+    subscriptionIds: effectiveSubscriptionIds,
     selectedWatchlistId: watchlistsState.selectedWatchlistId,
     metadata: auth.metadata,
     onError: setError,
@@ -183,9 +199,18 @@ export function App() {
     buildReviewAction,
   });
 
+  const rouletteFilter = useMemo(
+    () => ({
+      ...itemsState.filter,
+      watchRegion: effectiveWatchRegion,
+      subscriptionIds: effectiveSubscriptionIds,
+    }),
+    [effectiveSubscriptionIds, effectiveWatchRegion, itemsState.filter],
+  );
+
   const roulette = useRoulette({
     selectedWatchlistId: watchlistsState.selectedWatchlistId,
-    filter: itemsState.filter,
+    filter: rouletteFilter,
     isGuest,
     onError: setError,
     onUnauthorized: handleUnauthorized,
@@ -589,7 +614,11 @@ export function App() {
         <div className="grid grid-cols-1 lg:grid-cols-[270px_1fr_310px] gap-6 items-start">
           <aside className={`${mobileTab === 'profile' ? 'block' : 'hidden'} lg:block order-2 lg:order-1`}>
             {isGuest || !auth.userDetails ? (
-              <GuestInfoPanel onOpenAuth={handleExitGuestToAuth} />
+              <GuestInfoPanel
+                onOpenAuth={handleExitGuestToAuth}
+                onOpenWatchSettings={() => setAccountModalOpen(true)}
+                watchRegion={effectiveWatchRegion}
+              />
             ) : (
               <ProfileBar
                 username={auth.userDetails.name}
@@ -618,6 +647,9 @@ export function App() {
                 filter={itemsState.filter}
                 flavor={auth.userDetails?.queryFlavor ?? 'NETFLIX_AND_CHILL'}
                 isGuest={isGuest}
+                effectiveWatchRegion={effectiveWatchRegion}
+                subscriptionCount={effectiveSubscriptionIds.length}
+                onOpenWatchSettings={() => setAccountModalOpen(true)}
                 onChange={itemsState.setFilter}
                 onReset={itemsState.resetFilter}
               />
@@ -627,6 +659,8 @@ export function App() {
                   hasWatchlist={Boolean(watchlistsState.selectedWatchlistId)}
                   queryValid={itemsState.queryValidation.valid}
                   isGuest={isGuest}
+                  effectiveWatchRegion={effectiveWatchRegion}
+                  matchedOffers={roulette.pickedMatchedOffers}
                   candidates={
                     roulette.reelCandidates.length > 0
                       ? roulette.reelCandidates
@@ -763,6 +797,7 @@ export function App() {
             seen={seenSet.has(detailsModalItem.id)}
             inProgress={inProgressSet.has(detailsModalItem.id)}
             isGuest={isGuest}
+            watchRegion={effectiveWatchRegion}
             onClose={() => {
               setDetailsModalItem(null);
               setDetailsModalSource(null);
@@ -884,13 +919,24 @@ export function App() {
       </nav>
 
       <Suspense fallback={null}>
-        {!isGuest && accountModalOpen && auth.userDetails && (
+        {accountModalOpen && (isGuest || auth.userDetails) && (
           <AccountModal
-            key={auth.userDetails.queryFlavor}
-            username={auth.userDetails.name}
-            queryFlavor={auth.userDetails.queryFlavor}
-            isAdmin={auth.userDetails.role === 'ADMIN'}
+            key={`${auth.userDetails?.queryFlavor ?? 'guest'}-${effectiveWatchRegion}`}
+            username={auth.userDetails?.name ?? t('profile.guestLabel')}
+            queryFlavor={auth.userDetails?.queryFlavor ?? 'NETFLIX_AND_CHILL'}
+            isAdmin={auth.userDetails?.role === 'ADMIN'}
+            isGuest={isGuest}
+            watchRegion={isGuest ? guestWatchRegion : (auth.userDetails?.watchRegion ?? null)}
+            subscriptionProviderIds={effectiveSubscriptionIds}
             onFlavorUpdated={auth.updateQueryFlavorLocal}
+            onWatchPreferencesUpdated={(nextRegion, nextIds) => {
+              if (isGuest) {
+                setGuestWatchRegion(nextRegion);
+                setGuestSubscriptionIds(nextIds);
+              } else {
+                auth.updateWatchPreferencesLocal(nextRegion, nextIds);
+              }
+            }}
             onOpenAdmin={navigateToAdmin}
             onClose={() => setAccountModalOpen(false)}
           />

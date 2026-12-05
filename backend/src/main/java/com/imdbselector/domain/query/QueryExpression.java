@@ -2,6 +2,7 @@ package com.imdbselector.domain.query;
 
 import com.imdbselector.domain.model.MediaItem;
 import com.imdbselector.domain.valueobject.Genre;
+import com.imdbselector.domain.valueobject.MediaFilterSignals;
 import com.imdbselector.domain.valueobject.MediaType;
 import com.imdbselector.domain.valueobject.ScoreSourcePreference;
 
@@ -18,7 +19,9 @@ public sealed interface QueryExpression
                 QueryExpression.TextMatch,
                 QueryExpression.SeenMatch,
                 QueryExpression.StartedMatch,
-                QueryExpression.RatedMatch {
+                QueryExpression.RatedMatch,
+                QueryExpression.SequelMatch,
+                QueryExpression.SubscriptionMatch {
 
     boolean evaluate(MediaItem item, boolean seen);
 
@@ -38,6 +41,17 @@ public sealed interface QueryExpression
             ScoreSourcePreference preference
     ) {
         return evaluate(item, seen, inProgress, preference);
+    }
+
+    default boolean evaluate(
+            MediaItem item,
+            boolean seen,
+            boolean inProgress,
+            boolean rated,
+            ScoreSourcePreference preference,
+            MediaFilterSignals signals
+    ) {
+        return evaluate(item, seen, inProgress, rated, preference);
     }
 
     int cost();
@@ -74,6 +88,12 @@ public sealed interface QueryExpression
         if (operand instanceof RatedMatch ratedMatch) {
             return new RatedMatch(!ratedMatch.expectedRated());
         }
+        if (operand instanceof SequelMatch sequelMatch) {
+            return new SequelMatch(!sequelMatch.expectedSequel());
+        }
+        if (operand instanceof SubscriptionMatch subscriptionMatch) {
+            return new SubscriptionMatch(!subscriptionMatch.expectedOnSubscription());
+        }
         return new Not(operand);
     }
 
@@ -109,6 +129,19 @@ public sealed interface QueryExpression
         ) {
             return left.evaluate(item, seen, inProgress, rated, preference)
                     && right.evaluate(item, seen, inProgress, rated, preference);
+        }
+
+        @Override
+        public boolean evaluate(
+                MediaItem item,
+                boolean seen,
+                boolean inProgress,
+                boolean rated,
+                ScoreSourcePreference preference,
+                MediaFilterSignals signals
+        ) {
+            return left.evaluate(item, seen, inProgress, rated, preference, signals)
+                    && right.evaluate(item, seen, inProgress, rated, preference, signals);
         }
 
         @Override
@@ -152,6 +185,19 @@ public sealed interface QueryExpression
         }
 
         @Override
+        public boolean evaluate(
+                MediaItem item,
+                boolean seen,
+                boolean inProgress,
+                boolean rated,
+                ScoreSourcePreference preference,
+                MediaFilterSignals signals
+        ) {
+            return left.evaluate(item, seen, inProgress, rated, preference, signals)
+                    || right.evaluate(item, seen, inProgress, rated, preference, signals);
+        }
+
+        @Override
         public int cost() {
             return left.cost() + right.cost();
         }
@@ -186,6 +232,18 @@ public sealed interface QueryExpression
                 ScoreSourcePreference preference
         ) {
             return !operand.evaluate(item, seen, inProgress, rated, preference);
+        }
+
+        @Override
+        public boolean evaluate(
+                MediaItem item,
+                boolean seen,
+                boolean inProgress,
+                boolean rated,
+                ScoreSourcePreference preference,
+                MediaFilterSignals signals
+        ) {
+            return !operand.evaluate(item, seen, inProgress, rated, preference, signals);
         }
 
         @Override
@@ -243,10 +301,33 @@ public sealed interface QueryExpression
             return switch (field) {
                 case RATING -> item.rating(effectivePreference) != null
                         && operator.test(item.rating(effectivePreference).value().doubleValue(), target);
+                case IMDB_RATING -> item.imdbRating() != null
+                        && operator.test(item.imdbRating().value().doubleValue(), target);
+                case TMDB_RATING -> item.tmdbRating() != null
+                        && operator.test(item.tmdbRating().value().doubleValue(), target);
+                case RT_SCORE -> item.rtCriticScore() != null
+                        && operator.test(item.rtCriticScore(), target);
+                case MC_SCORE -> item.metacriticScore() != null
+                        && operator.test(item.metacriticScore(), target);
+                case APP_RATING -> item.appRating() != null
+                        && item.appRatingCount() > 0
+                        && operator.test(item.appRating().doubleValue(), target);
+                case POPULARITY -> item.popularity() != null
+                        && operator.test(item.popularity().doubleValue(), target);
                 case YEAR -> item.releaseYear() != null && operator.test(item.releaseYear().value(), target);
                 case RUNTIME -> item.runtimeMinutes() != null && operator.test(item.runtimeMinutes(), target);
                 case VOTES -> item.numVotes(effectivePreference) != null
                         && operator.test(item.numVotes(effectivePreference), target);
+                case IMDB_VOTES -> item.imdbVotes() != null
+                        && operator.test(item.imdbVotes(), target);
+                case TMDB_VOTES -> item.tmdbVotes() != null
+                        && operator.test(item.tmdbVotes(), target);
+                case SEASONS -> item.seriesRun() != null
+                        && item.seriesRun().seasons() != null
+                        && operator.test(item.seriesRun().seasons(), target);
+                case EPISODES -> item.seriesRun() != null
+                        && item.seriesRun().episodes() != null
+                        && operator.test(item.seriesRun().episodes(), target);
             };
         }
 
@@ -267,14 +348,54 @@ public sealed interface QueryExpression
 
         @Override
         public boolean evaluate(MediaItem item, boolean seen) {
+            return evaluate(item, seen, false, false, ScoreSourcePreference.OMDB, MediaFilterSignals.EMPTY);
+        }
+
+        @Override
+        public boolean evaluate(
+                MediaItem item,
+                boolean seen,
+                boolean inProgress,
+                boolean rated,
+                ScoreSourcePreference preference,
+                MediaFilterSignals signals
+        ) {
+            MediaFilterSignals effectiveSignals = signals == null ? MediaFilterSignals.EMPTY : signals;
             return switch (field) {
                 case TITLE -> containsIgnoreCase(item.title(), lowerNeedle)
                         || containsIgnoreCase(item.originalTitle(), lowerNeedle);
-                case DIRECTOR -> containsIgnoreCase(item.director(), lowerNeedle);
+                case DIRECTOR -> containsIgnoreCase(item.director(), lowerNeedle)
+                        || MediaFilterSignals.containsSubstr(effectiveSignals.directorsLower(), lowerNeedle);
                 case KEYWORD -> containsIgnoreCase(item.title(), lowerNeedle)
                         || containsIgnoreCase(item.originalTitle(), lowerNeedle)
-                        || containsIgnoreCase(item.director(), lowerNeedle);
+                        || containsIgnoreCase(item.director(), lowerNeedle)
+                        || containsIgnoreCase(item.tagline(), lowerNeedle)
+                        || containsIgnoreCase(item.awardsText(), lowerNeedle)
+                        || effectiveSignals.matchesUnifiedKeyword(lowerNeedle);
+                case PERSON -> containsIgnoreCase(item.director(), lowerNeedle)
+                        || MediaFilterSignals.containsSubstr(effectiveSignals.creditedPeopleLower(), lowerNeedle);
+                case ACTOR -> MediaFilterSignals.containsSubstr(effectiveSignals.actorsLower(), lowerNeedle);
+                case WRITER -> MediaFilterSignals.containsSubstr(effectiveSignals.writersLower(), lowerNeedle);
+                case COMPOSER -> MediaFilterSignals.containsSubstr(effectiveSignals.composersLower(), lowerNeedle);
+                case CINEMATOGRAPHER -> MediaFilterSignals.containsSubstr(effectiveSignals.cinematographersLower(), lowerNeedle);
+                case CREATOR -> MediaFilterSignals.containsSubstr(effectiveSignals.creatorsLower(), lowerNeedle);
+                case STUDIO -> MediaFilterSignals.containsSubstr(effectiveSignals.studiosLower(), lowerNeedle);
+                case TAG -> MediaFilterSignals.containsSubstr(effectiveSignals.tagsLower(), lowerNeedle);
+                case PROVIDER -> MediaFilterSignals.containsSubstr(effectiveSignals.providerNamesLower(), lowerNeedle);
+                case COUNTRY -> containsIgnoreCase(item.originCountry(), lowerNeedle);
+                case LANGUAGE -> containsIgnoreCase(item.originalLanguage(), lowerNeedle);
+                case CERTIFICATION -> matchesCertification(item.rated(), lowerNeedle);
+                case SERIES_STATUS -> item.seriesRun() != null
+                        && containsIgnoreCase(item.seriesRun().status(), lowerNeedle);
+                case AWARDS -> containsIgnoreCase(item.awardsText(), lowerNeedle);
             };
+        }
+
+        private static boolean matchesCertification(String rated, String lowerNeedle) {
+            if ("unrated".equals(lowerNeedle)) {
+                return rated == null || rated.isBlank() || "unrated".equalsIgnoreCase(rated) || "n/a".equalsIgnoreCase(rated);
+            }
+            return containsIgnoreCase(rated, lowerNeedle);
         }
 
         @Override
@@ -336,6 +457,44 @@ public sealed interface QueryExpression
         @Override
         public int cost() {
             return 1;
+        }
+    }
+
+    record SequelMatch(boolean expectedSequel) implements QueryExpression {
+        @Override
+        public boolean evaluate(MediaItem item, boolean seen) {
+            boolean isSequel = item.franchise() != null && item.franchise().isSequel();
+            return isSequel == expectedSequel;
+        }
+
+        @Override
+        public int cost() {
+            return 1;
+        }
+    }
+
+    record SubscriptionMatch(boolean expectedOnSubscription) implements QueryExpression {
+        @Override
+        public boolean evaluate(MediaItem item, boolean seen) {
+            return !expectedOnSubscription;
+        }
+
+        @Override
+        public boolean evaluate(
+                MediaItem item,
+                boolean seen,
+                boolean inProgress,
+                boolean rated,
+                ScoreSourcePreference preference,
+                MediaFilterSignals signals
+        ) {
+            boolean onSub = signals != null && !signals.regionOffers().isEmpty();
+            return onSub == expectedOnSubscription;
+        }
+
+        @Override
+        public int cost() {
+            return 5;
         }
     }
 }

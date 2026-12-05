@@ -2,6 +2,7 @@ import type { FilterMetadata } from '../../types/api';
 import { buildLookupSets, normalizeKey, tokenizeRaw } from './lexer';
 import {
   MAX_QUERY_DEPTH,
+  MAX_QUERY_PREDICATES,
   MEDIA_TYPE_FIELD_NAMES,
   NUMERIC_FIELDS,
   TEXT_FIELDS,
@@ -28,6 +29,7 @@ export function validateQuerySyntax(query: string, metadata: FilterMetadata | nu
   const checkMetadata = genreKeys.size > 0 || typeKeys.size > 0;
   let cursor = 0;
   let depth = 0;
+  let predicateCount = 0;
 
   const cur = (): RawToken => tokens[cursor];
   const peek = (): RawToken => tokens[Math.min(cursor + 1, tokens.length - 1)];
@@ -102,15 +104,22 @@ export function validateQuerySyntax(query: string, metadata: FilterMetadata | nu
     }
 
     if (tok.type === 'STRING') {
+      predicateCount++;
+      if (predicateCount > MAX_QUERY_PREDICATES) {
+        return `Query exceeds maximum predicate count of ${MAX_QUERY_PREDICATES}`;
+      }
       adv();
-      const key = normalizeKey(tok.text);
-      if (checkMetadata && !genreKeys.has(key) && !typeKeys.has(key)) {
-        return `Unknown genre or media type "${tok.text}"`;
+      if (!tok.text.trim()) {
+        return 'Search term must not be empty';
       }
       return null;
     }
 
     if (tok.type === 'WORD') {
+      predicateCount++;
+      if (predicateCount > MAX_QUERY_PREDICATES) {
+        return `Query exceeds maximum predicate count of ${MAX_QUERY_PREDICATES}`;
+      }
       const lower = tok.text.toLowerCase();
       if (NUMERIC_FIELDS.has(lower) && peek().type === 'COMP') {
         adv();
@@ -146,7 +155,16 @@ export function validateQuerySyntax(query: string, metadata: FilterMetadata | nu
         }
         return null;
       }
-      if (lower === 'seen' || lower === 'started' || lower === 'rated') {
+      if (
+        lower === 'seen' ||
+        lower === 'started' ||
+        lower === 'rated' ||
+        lower === 'sequel' ||
+        lower === 'sequels' ||
+        lower === 'subscriptions' ||
+        lower === 'subscription' ||
+        lower === 'my_subscriptions'
+      ) {
         adv();
         if (cur().type === 'COMP' && (cur().text === '=' || cur().text === '==' || cur().text === '!=')) {
           adv();
@@ -158,17 +176,13 @@ export function validateQuerySyntax(query: string, metadata: FilterMetadata | nu
         }
         return null;
       }
-      if (lower === 'unseen') {
+      if (lower === 'unseen' || lower === 'no_sequels' || lower === 'nosequels' || lower === 'standalone') {
         adv();
         return null;
       }
 
       const phrase = readPhrase();
       if (!phrase) return `Unexpected token at position ${tok.position}`;
-      const key = normalizeKey(phrase);
-      if (checkMetadata && !genreKeys.has(key) && !typeKeys.has(key)) {
-        return `Unknown term "${phrase}" — use a genre, media type, or field (e.g. rating >= 8, title:"...")`;
-      }
       return null;
     }
 

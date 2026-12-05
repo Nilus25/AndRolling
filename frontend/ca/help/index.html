@@ -159,12 +159,12 @@
             </div>
           </section>
 
-          <section aria-labelledby="query-heading" class="space-y-5 border-t border-purple-500/35 pt-6">
+          <section id="filters" aria-labelledby="query-heading" class="space-y-5 border-t border-purple-500/35 pt-6">
             <h2 id="query-heading" class="text-2xl font-bold text-[#00E5FF]">
-              Xuleta de filtres i constructor de consultes
+              Guia completa de filtres i constructor de consultes
             </h2>
             <p class="text-sm leading-relaxed text-purple-200/90">
-              Utilitza els controls de taquilla per filtrar per puntuació (<code class="rounded bg-[#13052B] px-1.5 py-0.5 text-[#FFE600]">0.0–10.0</code>), any, durada i paraules clau, o obre el <strong class="text-[#00E5FF]">Constructor de consultes</strong> per aplicar regles booleanes:
+              Utilitza els controls de taquilla, el calaix desplegable <strong class="text-white">Catàleg i metadades</strong>, els botons ràpids (<strong class="text-[#39FF14]">Sense seqüeles</strong> actiu per defecte, <strong class="text-[#00E5FF]">Les meves subscripcions</strong> per a subscripció, gratuït, anuncis, lloguer i compra a la teva regió) o el <strong class="text-[#00E5FF]">Constructor de consultes</strong>:
             </p>
             <div class="grid gap-3 sm:grid-cols-2 text-sm">
               <div class="rounded-lg border border-[#00E5FF]/40 bg-[#061326]/90 p-4 space-y-1.5">
@@ -175,16 +175,25 @@
                 <p class="font-mono text-xs text-[#FFE600]">Action AND NOT Horror</p>
               </div>
               <div class="rounded-lg border border-[#00E5FF]/40 bg-[#061326]/90 p-4 space-y-1.5">
-                <p class="font-mono text-xs font-bold uppercase tracking-wider text-[#00E5FF]">Parèntesis i cometes</p>
+                <p class="font-mono text-xs font-bold uppercase tracking-wider text-[#00E5FF]">Paraules clau unificades</p>
                 <p class="text-purple-100/90">
-                  Fes servir parèntesis <code class="rounded bg-[#090118] px-1.5 py-0.5 text-white">( ... )</code> per agrupar i cometes per a gèneres o tipus amb espais.
+                  Escriu qualsevol text sense prefix (entre cometes si té espais) per cercar títol, repartiment, equip, direcció, estudis, etiquetes, lema i premis.
                 </p>
-                <p class="font-mono text-xs text-[#FFE600]">(Drama OR "Sci-Fi") AND type:"TV Series"</p>
+                <p class="font-mono text-xs text-[#FFE600]">"stanley kubrick" AND NOT sequel</p>
               </div>
               <div class="rounded-lg border border-[#00E5FF]/40 bg-[#061326]/90 p-4 space-y-1.5 sm:col-span-2">
-                <p class="font-mono text-xs font-bold uppercase tracking-wider text-[#00E5FF]">Prefixos i estat de vist</p>
+                <p class="font-mono text-xs font-bold uppercase tracking-wider text-[#00E5FF]">Comparacions numèriques (&gt;=, &gt;, &lt;=, &lt;, ==, !=)</p>
                 <p class="text-purple-100/90">
-                  Filtra camps concrets amb <code class="rounded bg-[#090118] px-1.5 py-0.5 text-[#00E5FF]">genre:</code>, <code class="rounded bg-[#090118] px-1.5 py-0.5 text-[#00E5FF]">type:</code>, o <code class="rounded bg-[#090118] px-1.5 py-0.5 text-[#39FF14]">seen = true</code> / <code class="rounded bg-[#090118] px-1.5 py-0.5 text-[#39FF14]">seen != false</code>.
+                  <code class="rounded bg-[#090118] px-1.5 py-0.5 text-[#FFE600]">rating</code>, <code class="rounded bg-[#090118] px-1.5 py-0.5 text-[#FFE600]">imdb</code>, <code class="rounded bg-[#090118] px-1.5 py-0.5 text-[#00E5FF]">tmdb</code>, <code class="rounded bg-[#090118] px-1.5 py-0.5 text-[#FF6B8A]">rt</code> (0–100), <code class="rounded bg-[#090118] px-1.5 py-0.5 text-[#39FF14]">mc</code> (0–100), <code class="rounded bg-[#090118] px-1.5 py-0.5 text-[#9B6BFF]">app_rating</code>, <code class="rounded bg-[#090118] px-1.5 py-0.5 text-white">popularity</code>, <code class="rounded bg-[#090118] px-1.5 py-0.5 text-white">year</code>, <code class="rounded bg-[#090118] px-1.5 py-0.5 text-white">runtime</code>, <code class="rounded bg-[#090118] px-1.5 py-0.5 text-white">votes</code>, <code class="rounded bg-[#090118] px-1.5 py-0.5 text-white">imdb_votes</code>, <code class="rounded bg-[#090118] px-1.5 py-0.5 text-white">tmdb_votes</code>, <code class="rounded bg-[#090118] px-1.5 py-0.5 text-white">seasons</code>, <code class="rounded bg-[#090118] px-1.5 py-0.5 text-white">episodes</code>.
+                </p>
+              </div>
+              <div class="rounded-lg border border-[#00E5FF]/40 bg-[#061326]/90 p-4 space-y-1.5 sm:col-span-2">
+                <p class="font-mono text-xs font-bold uppercase tracking-wider text-[#00E5FF]">Camps de text i estats booleans</p>
+                <p class="text-purple-100/90">
+                  Text: <code class="rounded bg-[#090118] px-1.5 py-0.5 text-[#00E5FF]">genre:</code>, <code class="rounded bg-[#090118] px-1.5 py-0.5 text-[#00E5FF]">type:</code>, <code class="rounded bg-[#090118] px-1.5 py-0.5 text-[#00E5FF]">title:</code>, <code class="rounded bg-[#090118] px-1.5 py-0.5 text-[#00E5FF]">person:</code>, <code class="rounded bg-[#090118] px-1.5 py-0.5 text-[#00E5FF]">actor:</code>, <code class="rounded bg-[#090118] px-1.5 py-0.5 text-[#00E5FF]">director:</code>, <code class="rounded bg-[#090118] px-1.5 py-0.5 text-[#00E5FF]">writer:</code>, <code class="rounded bg-[#090118] px-1.5 py-0.5 text-[#00E5FF]">composer:</code>, <code class="rounded bg-[#090118] px-1.5 py-0.5 text-[#00E5FF]">dop:</code>, <code class="rounded bg-[#090118] px-1.5 py-0.5 text-[#00E5FF]">creator:</code>, <code class="rounded bg-[#090118] px-1.5 py-0.5 text-[#00E5FF]">studio:</code>, <code class="rounded bg-[#090118] px-1.5 py-0.5 text-[#00E5FF]">tag:</code>, <code class="rounded bg-[#090118] px-1.5 py-0.5 text-[#00E5FF]">provider:</code>, <code class="rounded bg-[#090118] px-1.5 py-0.5 text-[#00E5FF]">country:</code>, <code class="rounded bg-[#090118] px-1.5 py-0.5 text-[#00E5FF]">lang:</code>, <code class="rounded bg-[#090118] px-1.5 py-0.5 text-[#00E5FF]">cert:</code> (o <code class="rounded bg-[#090118] px-1.5 py-0.5 text-[#00E5FF]">age:</code>), <code class="rounded bg-[#090118] px-1.5 py-0.5 text-[#00E5FF]">status:</code>, <code class="rounded bg-[#090118] px-1.5 py-0.5 text-[#00E5FF]">awards:</code>.
+                </p>
+                <p class="text-purple-100/90">
+                  Estats: <code class="rounded bg-[#090118] px-1.5 py-0.5 text-[#39FF14]">seen</code> / <code class="rounded bg-[#090118] px-1.5 py-0.5 text-[#39FF14]">unseen</code>, <code class="rounded bg-[#090118] px-1.5 py-0.5 text-[#9B6BFF]">started</code>, <code class="rounded bg-[#090118] px-1.5 py-0.5 text-[#D946EF]">rated</code> (puntuat personalment), <code class="rounded bg-[#090118] px-1.5 py-0.5 text-[#39FF14]">no_sequels</code> / <code class="rounded bg-[#090118] px-1.5 py-0.5 text-[#39FF14]">sequels</code>, <code class="rounded bg-[#090118] px-1.5 py-0.5 text-[#00E5FF]">subscriptions</code>.
                 </p>
               </div>
             </div>
