@@ -358,6 +358,8 @@ export const CA_TRANSLATIONS: Record<TranslationKey, string> = {
   'error.unauthorized': 'La sessió ha caducat. Torna a iniciar sessió.',
   'error.notFound': 'No s’ha trobat el recurs sol·licitat.',
   'titleViewer.close': 'Tanca els detalls del títol',
+  'titleViewer.toggleProjectorOn': 'Activa la llum del projector',
+  'titleViewer.toggleProjectorOff': 'Desactiva la llum del projector',
   'titleViewer.previousTitle': 'Títol anterior de la llista',
   'titleViewer.nextTitle': 'Títol següent de la llista',
   'titleViewer.backdropAlt': 'Imatge de fons de {title}',

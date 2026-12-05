@@ -358,6 +358,8 @@ export const EN_TRANSLATIONS: Record<TranslationKey, string> = {
   'error.unauthorized': 'Your session has expired. Please sign in again.',
   'error.notFound': 'The requested resource was not found.',
   'titleViewer.close': 'Close title details',
+  'titleViewer.toggleProjectorOn': 'Turn projector light on',
+  'titleViewer.toggleProjectorOff': 'Turn projector light off',
   'titleViewer.previousTitle': 'Previous title in watchlist',
   'titleViewer.nextTitle': 'Next title in watchlist',
   'titleViewer.backdropAlt': 'Backdrop for {title}',

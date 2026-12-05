@@ -10,6 +10,7 @@ import {
   Film,
   Layers,
   Play,
+  Projector,
   Star,
   Tv,
   Users,
@@ -82,6 +83,19 @@ function OfferChip({ offer }: { offer: StreamingOfferResponse }) {
   );
 }
 
+const PROJECTOR_STORAGE_KEY = 'androlling_projector_beam';
+
+function readInitialProjectorEnabled(): boolean {
+  try {
+    const stored = window.localStorage.getItem(PROJECTOR_STORAGE_KEY);
+    if (stored === '0') return false;
+    if (stored === '1') return true;
+  } catch {
+    // ignore storage errors
+  }
+  return typeof window !== 'undefined' ? window.innerWidth >= 640 : true;
+}
+
 export function TitleViewerModal({
   item,
   seen,
@@ -101,6 +115,19 @@ export function TitleViewerModal({
   const { details, loading, error } = useMediaDetails(item.id);
   const [backdropFailed, setBackdropFailed] = useState(false);
   const [posterFailed, setPosterFailed] = useState(false);
+  const [projectorEnabled, setProjectorEnabled] = useState(readInitialProjectorEnabled);
+
+  const toggleProjector = () => {
+    setProjectorEnabled((prev) => {
+      const next = !prev;
+      try {
+        window.localStorage.setItem(PROJECTOR_STORAGE_KEY, next ? '1' : '0');
+      } catch {
+        // ignore storage errors
+      }
+      return next;
+    });
+  };
 
   useEffect(() => {
     setBackdropFailed(false);
@@ -201,8 +228,12 @@ export function TitleViewerModal({
       titleId={titleId}
       onClose={onClose}
       panelKey={item.id}
-      panelClassName="neo-panel-projector max-w-3xl !p-0"
-      backdropOverlay={<div key={`cone-${item.id}`} aria-hidden="true" className="projector-cone" />}
+      panelClassName={projectorEnabled ? 'neo-panel-projector max-w-3xl !p-0' : 'neo-panel-purple max-w-3xl !p-0'}
+      backdropOverlay={
+        projectorEnabled ? (
+          <div key={`cone-${item.id}`} aria-hidden="true" className="projector-cone" />
+        ) : undefined
+      }
       sideControls={sideControls}
     >
       <div className="relative overflow-y-auto">
@@ -222,14 +253,38 @@ export function TitleViewerModal({
             className="absolute inset-0 bg-gradient-to-t from-[#090118] via-[#090118]/70 to-transparent"
           />
 
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label={t('titleViewer.close')}
-            className="absolute right-3 top-3 z-20 rounded border border-[#39FF14]/45 bg-[#090118]/90 p-1.5 text-purple-200 transition hover:border-[#FF2E54] hover:text-[#FF2E54]"
-          >
-            <X className="h-4 w-4" aria-hidden="true" />
-          </button>
+          <div className="absolute right-3 top-3 z-20 flex items-center gap-1.5">
+            <button
+              type="button"
+              aria-pressed={projectorEnabled}
+              onClick={toggleProjector}
+              aria-label={
+                projectorEnabled
+                  ? t('titleViewer.toggleProjectorOff')
+                  : t('titleViewer.toggleProjectorOn')
+              }
+              title={
+                projectorEnabled
+                  ? t('titleViewer.toggleProjectorOff')
+                  : t('titleViewer.toggleProjectorOn')
+              }
+              className={`rounded border p-1.5 transition ${
+                projectorEnabled
+                  ? 'border-[#39FF14]/65 bg-[#090118]/90 text-[#39FF14] hover:bg-[#39FF14]/15'
+                  : 'border-purple-400/40 bg-[#090118]/90 text-purple-300/70 hover:border-[#39FF14]/50 hover:text-[#39FF14]'
+              }`}
+            >
+              <Projector className="h-4 w-4" aria-hidden="true" />
+            </button>
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label={t('titleViewer.close')}
+              className="rounded border border-[#39FF14]/45 bg-[#090118]/90 p-1.5 text-purple-200 transition hover:border-[#FF2E54] hover:text-[#FF2E54]"
+            >
+              <X className="h-4 w-4" aria-hidden="true" />
+            </button>
+          </div>
 
           <div className="relative z-10 flex flex-col gap-4 p-5 pt-8 sm:flex-row sm:items-end">
             <div className="aspect-[2/3] w-24 shrink-0 self-center overflow-hidden rounded border-2 border-[#FFE600]/50 bg-[#1B0938] shadow-[0_6px_20px_rgba(0,0,0,0.75)] sm:w-32 sm:self-end">

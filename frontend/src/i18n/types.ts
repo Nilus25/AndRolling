@@ -212,6 +212,8 @@ export type TranslationKey =
   | 'pick.details'
   | 'pick.markSeen'
   | 'titleViewer.close'
+  | 'titleViewer.toggleProjectorOn'
+  | 'titleViewer.toggleProjectorOff'
   | 'titleViewer.previousTitle'
   | 'titleViewer.nextTitle'
   | 'titleViewer.backdropAlt'
