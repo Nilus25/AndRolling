@@ -20,6 +20,7 @@ import type {
   UserDetailsResponse,
   UserResponse,
   UserRole,
+  UserSubscription,
   WatchlistLibraryResponse,
   WatchlistResponse,
   WatchlistTagLinkResponse,
@@ -113,8 +114,11 @@ function buildFilterParams(
   if (filter.excludeSequels) params.set('excludeSequels', 'true');
   if (filter.onlyOnMySubscriptions) params.set('onlyOnMySubscriptions', 'true');
   if (filter.watchRegion) params.set('watchRegion', filter.watchRegion);
-  if (filter.subscriptionIds && filter.subscriptionIds.length > 0) {
-    params.set('subscriptionIds', filter.subscriptionIds.join(','));
+  if (filter.subscriptions && filter.subscriptions.length > 0) {
+    params.set(
+      'subscriptions',
+      filter.subscriptions.map((s) => `${s.providerId}:${s.regionCode}`).join(','),
+    );
   }
   if (quickSearch && quickSearch.trim()) params.set('quickSearch', quickSearch.trim());
   if (sortBy && sortBy !== 'DEFAULT') {
@@ -134,7 +138,7 @@ export interface ApiClient {
   logout(): Promise<void>;
   me(signal?: AbortSignal): Promise<UserDetailsResponse>;
   updatePreferences(queryFlavor?: QueryFlavor, watchRegion?: string | null): Promise<UserResponse>;
-  updateSubscriptions(providerIds: number[]): Promise<UserResponse>;
+  updateSubscriptions(subscriptions: UserSubscription[]): Promise<UserResponse>;
   changePassword(currentPassword: string, newPassword: string): Promise<void>;
   fetchUserExport(signal?: AbortSignal): Promise<{ blob: Blob; filename: string }>;
   markSeen(mediaId: string): Promise<UserResponse>;
@@ -269,11 +273,16 @@ export const api: ApiClient = {
       }),
     }),
 
-  updateSubscriptions: (providerIds) =>
+  updateSubscriptions: (subscriptions) =>
     request<UserResponse>('/api/users/me/subscriptions', {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ providerIds }),
+      body: JSON.stringify({
+        subscriptions: subscriptions.map((s) => ({
+          providerId: s.providerId,
+          regionCode: s.regionCode,
+        })),
+      }),
     }),
 
   changePassword: (currentPassword, newPassword) =>
@@ -535,7 +544,10 @@ export const api: ApiClient = {
         excludeSequels: Boolean(filter.excludeSequels),
         onlyOnMySubscriptions: Boolean(filter.onlyOnMySubscriptions),
         watchRegion: filter.watchRegion || null,
-        subscriptionIds: filter.subscriptionIds ?? [],
+        subscriptions: (filter.subscriptions ?? []).map((s) => ({
+          providerId: s.providerId,
+          regionCode: s.regionCode,
+        })),
       }),
     }),
 

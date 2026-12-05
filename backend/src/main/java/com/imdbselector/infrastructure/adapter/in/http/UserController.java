@@ -158,20 +158,20 @@ public final class UserController {
                 throw new IllegalStateException("UpdateUserSubscriptionsUseCase is not configured");
             }
             UserDtos.UpdateSubscriptionsRequest req = ctx.bodyAsClass(UserDtos.UpdateSubscriptionsRequest.class);
-            java.util.List<Integer> rawIds = req == null || req.providerIds() == null
+            java.util.List<UserDtos.SubscriptionDto> rawSubs = req == null || req.subscriptions() == null
                     ? java.util.List.of()
-                    : req.providerIds();
-            if (rawIds.size() > 100) {
+                    : req.subscriptions();
+            if (rawSubs.size() > 100) {
                 throw new IllegalArgumentException("At most 100 streaming subscriptions are allowed");
             }
-            java.util.Set<Integer> validIds = new java.util.LinkedHashSet<>();
-            for (Integer id : rawIds) {
-                if (id == null || id <= 0) {
-                    throw new IllegalArgumentException("providerIds must contain positive integers");
+            java.util.Set<com.imdbselector.domain.valueobject.UserSubscription> validSubs = new java.util.LinkedHashSet<>();
+            for (UserDtos.SubscriptionDto dto : rawSubs) {
+                if (dto == null || dto.providerId() <= 0 || dto.regionCode() == null || dto.regionCode().isBlank()) {
+                    throw new IllegalArgumentException("Each subscription must specify a positive providerId and a valid regionCode");
                 }
-                validIds.add(id);
+                validSubs.add(com.imdbselector.domain.valueobject.UserSubscription.of(dto.providerId(), dto.regionCode()));
             }
-            User updated = updateUserSubscriptions.execute(userId, validIds);
+            User updated = updateUserSubscriptions.execute(userId, validSubs);
             ctx.json(UserDtos.UserResponse.from(updated));
         });
 

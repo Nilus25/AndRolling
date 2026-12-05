@@ -9,6 +9,7 @@ import com.imdbselector.domain.valueobject.QueryFlavor;
 import com.imdbselector.domain.valueobject.RegionCode;
 import com.imdbselector.domain.valueobject.UserId;
 import com.imdbselector.domain.valueobject.UserRole;
+import com.imdbselector.domain.valueobject.UserSubscription;
 import com.imdbselector.infrastructure.jooq.tables.records.UsersRecord;
 import org.jooq.DSLContext;
 import org.jooq.Field;
@@ -69,13 +70,23 @@ public final class JooqUserRepository implements UserRepository, LegacyMigration
                     }
                 });
 
-        Map<UUID, Set<Integer>> subscriptionsByUser = new java.util.HashMap<>();
-        dsl.select(USER_STREAMING_SUBSCRIPTIONS.USER_ID, USER_STREAMING_SUBSCRIPTIONS.TMDB_PROVIDER_ID)
+        Map<UUID, Set<UserSubscription>> subscriptionsByUser = new java.util.HashMap<>();
+        dsl.select(
+                        USER_STREAMING_SUBSCRIPTIONS.USER_ID,
+                        USER_STREAMING_SUBSCRIPTIONS.TMDB_PROVIDER_ID,
+                        USER_STREAMING_SUBSCRIPTIONS.REGION_CODE
+                )
                 .from(USER_STREAMING_SUBSCRIPTIONS)
                 .fetch()
-                .forEach(r -> subscriptionsByUser
-                        .computeIfAbsent(r.get(USER_STREAMING_SUBSCRIPTIONS.USER_ID), k -> new LinkedHashSet<>())
-                        .add(r.get(USER_STREAMING_SUBSCRIPTIONS.TMDB_PROVIDER_ID)));
+                .forEach(r -> {
+                    Integer providerId = r.get(USER_STREAMING_SUBSCRIPTIONS.TMDB_PROVIDER_ID);
+                    String regionCode = r.get(USER_STREAMING_SUBSCRIPTIONS.REGION_CODE);
+                    if (providerId != null && providerId > 0 && regionCode != null && !regionCode.isBlank()) {
+                        subscriptionsByUser
+                                .computeIfAbsent(r.get(USER_STREAMING_SUBSCRIPTIONS.USER_ID), k -> new LinkedHashSet<>())
+                                .add(UserSubscription.of(providerId, regionCode));
+                    }
+                });
 
         return rows.map(r -> mapUser(
                 r,
@@ -182,22 +193,34 @@ public final class JooqUserRepository implements UserRepository, LegacyMigration
                     }
                 });
 
-        Set<Integer> subscriptionProviderIds = new LinkedHashSet<>(
-                dsl.select(USER_STREAMING_SUBSCRIPTIONS.TMDB_PROVIDER_ID)
-                        .from(USER_STREAMING_SUBSCRIPTIONS)
-                        .where(USER_STREAMING_SUBSCRIPTIONS.USER_ID.eq(record.getId()))
-                        .orderBy(USER_STREAMING_SUBSCRIPTIONS.TMDB_PROVIDER_ID.asc())
-                        .fetch(USER_STREAMING_SUBSCRIPTIONS.TMDB_PROVIDER_ID)
-        );
+        Set<UserSubscription> subscriptions = new LinkedHashSet<>();
+        dsl.select(
+                        USER_STREAMING_SUBSCRIPTIONS.TMDB_PROVIDER_ID,
+                        USER_STREAMING_SUBSCRIPTIONS.REGION_CODE
+                )
+                .from(USER_STREAMING_SUBSCRIPTIONS)
+                .where(USER_STREAMING_SUBSCRIPTIONS.USER_ID.eq(record.getId()))
+                .orderBy(
+                        USER_STREAMING_SUBSCRIPTIONS.REGION_CODE.asc(),
+                        USER_STREAMING_SUBSCRIPTIONS.TMDB_PROVIDER_ID.asc()
+                )
+                .fetch()
+                .forEach(row -> {
+                    Integer providerId = row.get(USER_STREAMING_SUBSCRIPTIONS.TMDB_PROVIDER_ID);
+                    String regionCode = row.get(USER_STREAMING_SUBSCRIPTIONS.REGION_CODE);
+                    if (providerId != null && providerId > 0 && regionCode != null && !regionCode.isBlank()) {
+                        subscriptions.add(UserSubscription.of(providerId, regionCode));
+                    }
+                });
 
-        return Optional.of(mapUser(record, seen, inProgress, subscriptionProviderIds));
+        return Optional.of(mapUser(record, seen, inProgress, subscriptions));
     }
 
     private User mapUser(
             UsersRecord record,
             Set<MediaId> seen,
             Set<MediaId> inProgress,
-            Set<Integer> subscriptionProviderIds
+            Set<UserSubscription> subscriptions
     ) {
         UUID lastId = record.getLastGeneratedMediaId();
         OffsetDateTime lastAt = record.getLastGeneratedAt();
@@ -216,7 +239,7 @@ public final class JooqUserRepository implements UserRepository, LegacyMigration
                 rawVersion == null ? 0 : rawVersion,
                 UserRole.fromString(record.getRole()),
                 rawWatchRegion == null || rawWatchRegion.isBlank() ? null : RegionCode.of(rawWatchRegion),
-                subscriptionProviderIds
+                subscriptions
         );
     }
 
@@ -297,24 +320,24 @@ public final class JooqUserRepository implements UserRepository, LegacyMigration
                 tx.batch(insertQueries.subList(start, end)).execute();
             }
 
-            Set<Integer> subscriptionIds = user.subscriptionProviderIds();
-            if (subscriptionIds.isEmpty()) {
-                tx.deleteFrom(USER_STREAMING_SUBSCRIPTIONS)
-                        .where(USER_STREAMING_SUBSCRIPTIONS.USER_ID.eq(user.id().value()))
-                        .execute();
-            } else {
-                tx.deleteFrom(USER_STREAMING_SUBSCRIPTIONS)
-                        .where(USER_STREAMING_SUBSCRIPTIONS.USER_ID.eq(user.id().value())
-                                .and(USER_STREAMING_SUBSCRIPTIONS.TMDB_PROVIDER_ID.notIn(subscriptionIds)))
-                        .execute();
-                List<Query> subInserts = new ArrayList<>(subscriptionIds.size());
-                for (Integer providerId : subscriptionIds) {
+            Set<UserSubscription> subscriptions = user.subscriptions();
+            tx.deleteFrom(USER_STREAMING_SUBSCRIPTIONS)
+                    .where(USER_STREAMING_SUBSCRIPTIONS.USER_ID.eq(user.id().value()))
+                    .execute();
+            if (!subscriptions.isEmpty()) {
+                List<Query> subInserts = new ArrayList<>(subscriptions.size());
+                for (UserSubscription subscription : subscriptions) {
                     subInserts.add(
                             tx.insertInto(USER_STREAMING_SUBSCRIPTIONS)
                                     .set(USER_STREAMING_SUBSCRIPTIONS.USER_ID, user.id().value())
-                                    .set(USER_STREAMING_SUBSCRIPTIONS.TMDB_PROVIDER_ID, providerId)
+                                    .set(USER_STREAMING_SUBSCRIPTIONS.TMDB_PROVIDER_ID, subscription.providerId())
+                                    .set(USER_STREAMING_SUBSCRIPTIONS.REGION_CODE, subscription.regionCode().value())
                                     .set(USER_STREAMING_SUBSCRIPTIONS.CREATED_AT, now)
-                                    .onConflict(USER_STREAMING_SUBSCRIPTIONS.USER_ID, USER_STREAMING_SUBSCRIPTIONS.TMDB_PROVIDER_ID)
+                                    .onConflict(
+                                            USER_STREAMING_SUBSCRIPTIONS.USER_ID,
+                                            USER_STREAMING_SUBSCRIPTIONS.TMDB_PROVIDER_ID,
+                                            USER_STREAMING_SUBSCRIPTIONS.REGION_CODE
+                                    )
                                     .doNothing()
                     );
                 }

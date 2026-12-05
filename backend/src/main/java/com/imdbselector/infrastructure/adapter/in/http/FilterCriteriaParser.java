@@ -7,10 +7,13 @@ import com.imdbselector.domain.valueobject.MediaType;
 import com.imdbselector.domain.valueobject.Rating;
 import com.imdbselector.domain.valueobject.RegionCode;
 import com.imdbselector.domain.valueobject.ReleaseYear;
+import com.imdbselector.domain.valueobject.UserSubscription;
+import com.imdbselector.infrastructure.adapter.in.http.dto.UserDtos;
 import io.javalin.http.Context;
 
 import java.math.BigDecimal;
 import java.util.Arrays;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.stream.Collectors;
@@ -45,7 +48,7 @@ final class FilterCriteriaParser {
                 Boolean.parseBoolean(ctx.queryParam("excludeSequels")),
                 Boolean.parseBoolean(ctx.queryParam("onlyOnMySubscriptions")),
                 ctx.queryParam("watchRegion"),
-                ctx.queryParam("subscriptionIds")
+                ctx.queryParam("subscriptions")
         );
     }
 
@@ -150,7 +153,7 @@ final class FilterCriteriaParser {
             boolean excludeSequels,
             boolean onlyOnMySubscriptions,
             String watchRegion,
-            List<Integer> subscriptionIds
+            List<UserDtos.SubscriptionDto> subscriptions
     ) {
         Set<Genre> genreSet = genres == null
                 ? Set.of()
@@ -163,7 +166,7 @@ final class FilterCriteriaParser {
         Set<String> langSet = originalLanguages == null ? Set.of() : Set.copyOf(originalLanguages);
         Set<String> statusSet = seriesStatuses == null ? Set.of() : Set.copyOf(seriesStatuses);
         RegionCode region = isBlank(watchRegion) ? null : RegionCode.of(watchRegion);
-        Set<Integer> subSet = parsePositiveIntSet(subscriptionIds);
+        Set<UserSubscription> subSet = parseSubscriptionDtos(subscriptions);
 
         return new FilterCriteria(
                 minRating == null ? null : new Rating(minRating),
@@ -301,7 +304,7 @@ final class FilterCriteriaParser {
             boolean excludeSequels,
             boolean onlyOnMySubscriptions,
             String watchRegion,
-            String subscriptionIds
+            String subscriptions
     ) {
         Rating minR = isBlank(minRating) ? null : Rating.of(minRating);
         Rating maxR = isBlank(maxRating) ? null : Rating.of(maxRating);
@@ -322,10 +325,7 @@ final class FilterCriteriaParser {
         Integer maxS = parseOptionalInt("maxSeasons", maxSeasons);
         Set<String> statusSet = Set.copyOf(splitCsv(seriesStatuses));
         RegionCode region = isBlank(watchRegion) ? null : RegionCode.of(watchRegion);
-        Set<Integer> subSet = splitCsv(subscriptionIds).stream()
-                .map(raw -> parseIntParam("subscriptionIds", raw))
-                .filter(id -> id > 0)
-                .collect(Collectors.toSet());
+        Set<UserSubscription> subSet = parseSubscriptionsParam(subscriptions);
 
         return new FilterCriteria(
                 minR, maxR, minY, maxY, minRt, maxRt, minV, maxV,
@@ -334,11 +334,41 @@ final class FilterCriteriaParser {
                 excludeSequels, onlyOnMySubscriptions, region, subSet);
     }
 
-    private static Set<Integer> parsePositiveIntSet(List<Integer> raw) {
+    private static Set<UserSubscription> parseSubscriptionDtos(List<UserDtos.SubscriptionDto> raw) {
         if (raw == null || raw.isEmpty()) {
             return Set.of();
         }
-        return raw.stream().filter(id -> id != null && id > 0).collect(Collectors.toSet());
+        if (raw.size() > 100) {
+            throw new IllegalArgumentException("At most 100 subscriptions are allowed");
+        }
+        Set<UserSubscription> out = new LinkedHashSet<>();
+        for (UserDtos.SubscriptionDto dto : raw) {
+            if (dto != null && dto.providerId() > 0 && !isBlank(dto.regionCode())) {
+                out.add(UserSubscription.of(dto.providerId(), dto.regionCode()));
+            }
+        }
+        return out;
+    }
+
+    private static Set<UserSubscription> parseSubscriptionsParam(String raw) {
+        List<String> tokens = splitCsv(raw);
+        if (tokens.isEmpty()) {
+            return Set.of();
+        }
+        if (tokens.size() > 100) {
+            throw new IllegalArgumentException("At most 100 subscriptions are allowed");
+        }
+        Set<UserSubscription> out = new LinkedHashSet<>();
+        for (String token : tokens) {
+            int colon = token.indexOf(':');
+            if (colon <= 0 || colon >= token.length() - 1) {
+                throw new IllegalArgumentException("Invalid subscription token: " + token);
+            }
+            int providerId = parseIntParam("subscriptions", token.substring(0, colon));
+            String regionCode = token.substring(colon + 1);
+            out.add(UserSubscription.of(providerId, regionCode));
+        }
+        return out;
     }
 
     static Integer parseOptionalInt(String paramName, String raw) {

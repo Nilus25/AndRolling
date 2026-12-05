@@ -20,6 +20,7 @@ import com.imdbselector.domain.valueobject.RegionCode;
 import com.imdbselector.domain.valueobject.ReleaseYear;
 import com.imdbselector.domain.valueobject.ScoreSourcePreference;
 import com.imdbselector.domain.valueobject.SeriesRun;
+import com.imdbselector.domain.valueobject.UserSubscription;
 import org.junit.jupiter.api.Test;
 
 import java.math.BigDecimal;
@@ -129,7 +130,7 @@ class F20CatalogMetadataAndSubscriptionFilterTest {
                 null, null, null, null, null, null, null, null,
                 Set.of(), Set.of(), List.of(), false, false, null, null, null,
                 Set.of("US"), Set.of("R"), Set.of("en"), null, null, Set.of(),
-                true, true, RegionCode.of("ES"), Set.of(8)
+                true, true, RegionCode.of("ES"), Set.of(UserSubscription.of(8, "ES"))
         );
 
         MediaFilterSignals rentOfferSignals = new MediaFilterSignals(
@@ -143,7 +144,7 @@ class F20CatalogMetadataAndSubscriptionFilterTest {
                 Set.of("warner bros"),
                 Set.of("hotel"),
                 Set.of("netflix"),
-                List.of(new MatchedStreamingOffer(8, "Netflix", null, MonetizationType.RENT))
+                List.of(new MatchedStreamingOffer(8, "Netflix", null, MonetizationType.RENT, RegionCode.of("ES")))
         );
 
         assertThat(standaloneMovie.matches(
@@ -178,7 +179,7 @@ class F20CatalogMetadataAndSubscriptionFilterTest {
                 Set.of(), Set.of(), List.of("kubrick"), false, false,
                 "subscriptions", null, QueryParser.parse("subscriptions"),
                 Set.of(), Set.of(), Set.of(), null, null, Set.of(),
-                false, true, RegionCode.of("ES"), Set.of(8)
+                false, true, RegionCode.of("ES"), Set.of(UserSubscription.of(8, "US"))
         );
         FilterSignalRequirements activeReq = FilterSignalRequirements.from(withPersonAndSub);
         assertThat(activeReq.anyRequired()).isTrue();

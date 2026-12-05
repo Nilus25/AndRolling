@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { Check, ChevronDown, Download, Globe, KeyRound, Search, Sparkles, Tv, X } from 'lucide-react';
 import { api, type ApiClient } from '../api/client';
-import type { QueryFlavor, WatchProviderOption } from '../types/api';
+import type { QueryFlavor, UserSubscription, WatchProviderOption } from '../types/api';
 import { MIN_PASSWORD_LENGTH } from '../utils/constants';
 import { triggerBlobDownload } from '../utils/download';
 import { getErrorMessage } from '../utils/errors';
@@ -23,9 +23,9 @@ interface AccountModalProps {
   isAdmin?: boolean;
   isGuest?: boolean;
   watchRegion?: string | null;
-  subscriptionProviderIds?: number[];
+  subscriptions?: UserSubscription[];
   onFlavorUpdated: (next: QueryFlavor) => void;
-  onWatchPreferencesUpdated?: (watchRegion: string | null, subscriptionProviderIds: number[]) => void;
+  onWatchPreferencesUpdated?: (watchRegion: string | null, subscriptions: UserSubscription[]) => void;
   onOpenAdmin?: () => void;
   onClose: () => void;
   apiClient?: ApiClient;
@@ -37,7 +37,7 @@ export function AccountModal({
   isAdmin = false,
   isGuest = false,
   watchRegion = null,
-  subscriptionProviderIds = [],
+  subscriptions = [],
   onFlavorUpdated,
   onWatchPreferencesUpdated,
   onOpenAdmin,
@@ -51,29 +51,37 @@ export function AccountModal({
   const [flavorSaved, setFlavorSaved] = useState(false);
 
   const [selectedRegion, setSelectedRegion] = useState<string | null>(watchRegion ?? null);
-  const [selectedProviderIds, setSelectedProviderIds] = useState<number[]>(subscriptionProviderIds);
+  const effectiveRegion = selectedRegion ?? detectBrowserWatchRegion();
+  const [browseRegion, setBrowseRegion] = useState<string>(effectiveRegion);
+  const [selectedSubscriptions, setSelectedSubscriptions] = useState<UserSubscription[]>(subscriptions);
   const [providerOptions, setProviderOptions] = useState<WatchProviderOption[]>([]);
+  const [providerNameById, setProviderNameById] = useState<Record<number, string>>({});
   const [providerSearch, setProviderSearch] = useState('');
   const [savingWatchPrefs, setSavingWatchPrefs] = useState(false);
   const [watchPrefsSaved, setWatchPrefsSaved] = useState(false);
   const [watchPrefsError, setWatchPrefsError] = useState<string | null>(null);
 
-  const effectiveRegion = selectedRegion ?? detectBrowserWatchRegion();
-
   useEffect(() => {
     const controller = new AbortController();
     apiClient
-      .getWatchProviders(effectiveRegion, controller.signal)
+      .getWatchProviders(browseRegion, controller.signal)
       .then((list) => {
         if (!controller.signal.aborted) {
           setProviderOptions(list);
+          setProviderNameById((prev) => {
+            const next = { ...prev };
+            for (const p of list) {
+              next[p.providerId] = p.name;
+            }
+            return next;
+          });
         }
       })
       .catch(() => {
         // Non-blocking: provider catalog may be empty before first TMDB sync
       });
     return () => controller.abort();
-  }, [apiClient, effectiveRegion]);
+  }, [apiClient, browseRegion]);
 
   const filteredProviders = useMemo(() => {
     const q = providerSearch.trim().toLowerCase();
@@ -94,18 +102,19 @@ export function AccountModal({
     const nextRegion = nextRaw === '' ? null : nextRaw;
     const prevRegion = selectedRegion;
     setSelectedRegion(nextRegion);
+    setBrowseRegion(nextRegion ?? detectBrowserWatchRegion());
     setWatchPrefsError(null);
     setWatchPrefsSaved(false);
     if (isGuest) {
       saveGuestWatchRegion(nextRegion);
-      onWatchPreferencesUpdated?.(nextRegion, selectedProviderIds);
+      onWatchPreferencesUpdated?.(nextRegion, selectedSubscriptions);
       setWatchPrefsSaved(true);
       return;
     }
     setSavingWatchPrefs(true);
     try {
       await apiClient.updatePreferences(undefined, nextRegion);
-      onWatchPreferencesUpdated?.(nextRegion, selectedProviderIds);
+      onWatchPreferencesUpdated?.(nextRegion, selectedSubscriptions);
       setWatchPrefsSaved(true);
     } catch (err: unknown) {
       setSelectedRegion(prevRegion);
@@ -115,30 +124,50 @@ export function AccountModal({
     }
   };
 
-  const handleToggleProvider = async (providerId: number) => {
-    const prevIds = selectedProviderIds;
-    const exists = prevIds.includes(providerId);
-    const nextIds = exists ? prevIds.filter((id) => id !== providerId) : [...prevIds, providerId];
-    setSelectedProviderIds(nextIds);
+  const persistSubscriptions = async (nextSubs: UserSubscription[]) => {
+    const prevSubs = selectedSubscriptions;
+    setSelectedSubscriptions(nextSubs);
     setWatchPrefsError(null);
     setWatchPrefsSaved(false);
     if (isGuest) {
-      saveGuestSubscriptions(nextIds);
-      onWatchPreferencesUpdated?.(selectedRegion, nextIds);
+      saveGuestSubscriptions(nextSubs);
+      onWatchPreferencesUpdated?.(selectedRegion, nextSubs);
       setWatchPrefsSaved(true);
       return;
     }
     setSavingWatchPrefs(true);
     try {
-      await apiClient.updateSubscriptions(nextIds);
-      onWatchPreferencesUpdated?.(selectedRegion, nextIds);
+      await apiClient.updateSubscriptions(nextSubs);
+      onWatchPreferencesUpdated?.(selectedRegion, nextSubs);
       setWatchPrefsSaved(true);
     } catch (err: unknown) {
-      setSelectedProviderIds(prevIds);
+      setSelectedSubscriptions(prevSubs);
       setWatchPrefsError(getErrorMessage(err));
     } finally {
       setSavingWatchPrefs(false);
     }
+  };
+
+  const handleToggleProvider = async (provider: WatchProviderOption, regionCode: string) => {
+    const exists = selectedSubscriptions.some(
+      (s) => s.providerId === provider.providerId && s.regionCode === regionCode,
+    );
+    const nextSubs = exists
+      ? selectedSubscriptions.filter(
+          (s) => !(s.providerId === provider.providerId && s.regionCode === regionCode),
+        )
+      : [
+          ...selectedSubscriptions,
+          { providerId: provider.providerId, regionCode, providerName: provider.name },
+        ];
+    await persistSubscriptions(nextSubs);
+  };
+
+  const handleRemoveSubscription = async (providerId: number, regionCode: string) => {
+    const nextSubs = selectedSubscriptions.filter(
+      (s) => !(s.providerId === providerId && s.regionCode === regionCode),
+    );
+    await persistSubscriptions(nextSubs);
   };
 
   const [currentPassword, setCurrentPassword] = useState('');
@@ -390,23 +419,67 @@ export function AccountModal({
                 {t('account.subscriptionsLabel')}
               </span>
               <span className="font-mono text-[10px] font-bold text-[#00E5FF]">
-                {selectedProviderIds.length}
+                {selectedSubscriptions.length}
               </span>
             </div>
 
-            <div className="relative">
-              <Search
-                className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-purple-300/60"
-                aria-hidden="true"
-              />
-              <input
-                type="search"
-                aria-label={t('account.subscriptionsSearchPlaceholder')}
-                placeholder={t('account.subscriptionsSearchPlaceholder')}
-                value={providerSearch}
-                onChange={(e) => setProviderSearch(e.target.value)}
-                className="w-full rounded border border-purple-500/45 bg-[#14062B] py-1.5 pl-8 pr-2.5 text-xs text-white placeholder-purple-300/45 focus:border-[#00E5FF] focus:outline-none"
-              />
+            {selectedSubscriptions.length > 0 && (
+              <div className="flex flex-wrap gap-1.5">
+                {selectedSubscriptions.map((sub) => {
+                  const name = sub.providerName ?? providerNameById[sub.providerId] ?? `#${sub.providerId}`;
+                  return (
+                    <button
+                      key={`${sub.providerId}-${sub.regionCode}`}
+                      type="button"
+                      disabled={savingWatchPrefs}
+                      aria-label={`${t('account.subscriptionsRemove')} ${name} ${sub.regionCode}`}
+                      onClick={() => void handleRemoveSubscription(sub.providerId, sub.regionCode)}
+                      className="inline-flex items-center gap-1 rounded-full border border-[#00E5FF] bg-[#00E5FF]/15 px-2.5 py-0.5 text-[11px] font-bold text-[#00E5FF] transition hover:border-[#FF2E54] hover:bg-[#FF2E54]/15 hover:text-[#FF6B8A]"
+                    >
+                      <span>{name}</span>
+                      <span className="rounded bg-[#00E5FF]/20 px-1 font-mono text-[9px]">
+                        {sub.regionCode}
+                      </span>
+                      <X className="h-3 w-3" aria-hidden="true" />
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+
+            <div className="flex gap-2">
+              <div className="relative flex-1">
+                <Search
+                  className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-purple-300/60"
+                  aria-hidden="true"
+                />
+                <input
+                  type="search"
+                  aria-label={t('account.subscriptionsSearchPlaceholder')}
+                  placeholder={t('account.subscriptionsSearchPlaceholder')}
+                  value={providerSearch}
+                  onChange={(e) => setProviderSearch(e.target.value)}
+                  className="w-full rounded border border-purple-500/45 bg-[#14062B] py-1.5 pl-8 pr-2.5 text-xs text-white placeholder-purple-300/45 focus:border-[#00E5FF] focus:outline-none"
+                />
+              </div>
+              <div className="relative shrink-0">
+                <select
+                  aria-label={t('account.subscriptionsBrowseRegion')}
+                  value={browseRegion}
+                  onChange={(e) => setBrowseRegion(e.target.value)}
+                  className="appearance-none rounded border border-purple-500/45 bg-[#14062B] py-1.5 pl-2.5 pr-7 font-mono text-xs font-bold text-[#00E5FF] focus:border-[#00E5FF] focus:outline-none"
+                >
+                  {SUPPORTED_WATCH_REGIONS.map((code) => (
+                    <option key={code} value={code}>
+                      {code}
+                    </option>
+                  ))}
+                </select>
+                <ChevronDown
+                  className="pointer-events-none absolute right-2 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#00E5FF]"
+                  aria-hidden="true"
+                />
+              </div>
             </div>
 
             {filteredProviders.length === 0 ? (
@@ -418,18 +491,20 @@ export function AccountModal({
                 {featuredProviders.length > 0 && (
                   <div className="space-y-1.5">
                     <p className="font-mono text-[10px] font-bold uppercase tracking-wider text-[#00E5FF]/85">
-                      {t('account.subscriptionsFeatured', { region: effectiveRegion })}
+                      {t('account.subscriptionsFeatured', { region: browseRegion })}
                     </p>
                     <div className="flex flex-wrap gap-1.5">
                       {featuredProviders.map((provider) => {
-                        const active = selectedProviderIds.includes(provider.providerId);
+                        const active = selectedSubscriptions.some(
+                          (s) => s.providerId === provider.providerId && s.regionCode === browseRegion,
+                        );
                         return (
                           <button
                             key={provider.providerId}
                             type="button"
                             aria-pressed={active}
                             disabled={savingWatchPrefs}
-                            onClick={() => void handleToggleProvider(provider.providerId)}
+                            onClick={() => void handleToggleProvider(provider, browseRegion)}
                             className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-bold transition ${
                               active
                                 ? 'border border-[#00E5FF] bg-[#00E5FF]/20 text-[#00E5FF]'
@@ -452,14 +527,16 @@ export function AccountModal({
                     </p>
                     <div className="flex flex-wrap gap-1.5">
                       {otherProviders.map((provider) => {
-                        const active = selectedProviderIds.includes(provider.providerId);
+                        const active = selectedSubscriptions.some(
+                          (s) => s.providerId === provider.providerId && s.regionCode === browseRegion,
+                        );
                         return (
                           <button
                             key={provider.providerId}
                             type="button"
                             aria-pressed={active}
                             disabled={savingWatchPrefs}
-                            onClick={() => void handleToggleProvider(provider.providerId)}
+                            onClick={() => void handleToggleProvider(provider, browseRegion)}
                             className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-bold transition ${
                               active
                                 ? 'border border-[#00E5FF] bg-[#00E5FF]/20 text-[#00E5FF]'

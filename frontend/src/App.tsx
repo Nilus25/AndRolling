@@ -67,7 +67,9 @@ export function App() {
   const [detailsModalSource, setDetailsModalSource] = useState<'pick_card' | 'cinematheque' | null>(null);
   const [mobileTab, setMobileTab] = useState<MobileTab>('roulette');
   const [guestWatchRegion, setGuestWatchRegion] = useState<string | null>(() => loadGuestWatchRegion());
-  const [guestSubscriptionIds, setGuestSubscriptionIds] = useState<number[]>(() => loadGuestSubscriptions());
+  const [guestSubscriptions, setGuestSubscriptions] = useState(() =>
+    loadGuestSubscriptions(loadGuestWatchRegion() ?? detectBrowserWatchRegion()),
+  );
   const [guestMode, setGuestMode] = useState(
     () => !window.location.pathname.startsWith('/admin') && new URLSearchParams(window.location.search).get('guest') === '1',
   );
@@ -179,15 +181,20 @@ export function App() {
   const effectiveWatchRegion = isGuest
     ? (guestWatchRegion ?? detectBrowserWatchRegion())
     : (auth.userDetails?.watchRegion ?? detectBrowserWatchRegion());
-  const effectiveSubscriptionIds = isGuest
-    ? guestSubscriptionIds
-    : (auth.userDetails?.subscriptionProviderIds ?? []);
+  const effectiveSubscriptions = isGuest
+    ? guestSubscriptions
+    : (auth.userDetails?.subscriptions ?? []);
+  const filterSubscriptionRegionLabel = useMemo(() => {
+    if (effectiveSubscriptions.length === 0) return effectiveWatchRegion;
+    const regions = Array.from(new Set(effectiveSubscriptions.map((s) => s.regionCode)));
+    return regions.join(', ');
+  }, [effectiveSubscriptions, effectiveWatchRegion]);
 
   const itemsState = useWatchlistItems({
     userId: auth.userId,
     isGuest,
     watchRegion: effectiveWatchRegion,
-    subscriptionIds: effectiveSubscriptionIds,
+    subscriptions: effectiveSubscriptions,
     selectedWatchlistId: watchlistsState.selectedWatchlistId,
     metadata: auth.metadata,
     onError: setError,
@@ -203,9 +210,9 @@ export function App() {
     () => ({
       ...itemsState.filter,
       watchRegion: effectiveWatchRegion,
-      subscriptionIds: effectiveSubscriptionIds,
+      subscriptions: effectiveSubscriptions,
     }),
-    [effectiveSubscriptionIds, effectiveWatchRegion, itemsState.filter],
+    [effectiveSubscriptions, effectiveWatchRegion, itemsState.filter],
   );
 
   const roulette = useRoulette({
@@ -647,8 +654,8 @@ export function App() {
                 filter={itemsState.filter}
                 flavor={auth.userDetails?.queryFlavor ?? 'NETFLIX_AND_CHILL'}
                 isGuest={isGuest}
-                effectiveWatchRegion={effectiveWatchRegion}
-                subscriptionCount={effectiveSubscriptionIds.length}
+                effectiveWatchRegion={filterSubscriptionRegionLabel}
+                subscriptionCount={effectiveSubscriptions.length}
                 onOpenWatchSettings={() => setAccountModalOpen(true)}
                 onChange={itemsState.setFilter}
                 onReset={itemsState.resetFilter}
@@ -927,14 +934,14 @@ export function App() {
             isAdmin={auth.userDetails?.role === 'ADMIN'}
             isGuest={isGuest}
             watchRegion={isGuest ? guestWatchRegion : (auth.userDetails?.watchRegion ?? null)}
-            subscriptionProviderIds={effectiveSubscriptionIds}
+            subscriptions={effectiveSubscriptions}
             onFlavorUpdated={auth.updateQueryFlavorLocal}
-            onWatchPreferencesUpdated={(nextRegion, nextIds) => {
+            onWatchPreferencesUpdated={(nextRegion, nextSubs) => {
               if (isGuest) {
                 setGuestWatchRegion(nextRegion);
-                setGuestSubscriptionIds(nextIds);
+                setGuestSubscriptions(nextSubs);
               } else {
-                auth.updateWatchPreferencesLocal(nextRegion, nextIds);
+                auth.updateWatchPreferencesLocal(nextRegion, nextSubs);
               }
             }}
             onOpenAdmin={navigateToAdmin}

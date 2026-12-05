@@ -313,10 +313,13 @@ function GoldenTicketStub({
                 <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
                   {matchedOffers.slice(0, 4).map((offer) => (
                     <span
-                      key={`${offer.providerId}-${offer.monetizationType}`}
+                      key={`${offer.providerId}-${offer.regionCode ?? ''}-${offer.monetizationType}`}
                       className="inline-flex items-center gap-1 rounded border border-[#00E5FF]/55 bg-[#00E5FF]/15 px-2 py-0.5 text-[11px] font-bold text-[#00E5FF]"
                     >
                       <span>{offer.providerName}</span>
+                      {offer.regionCode && (
+                        <span className="font-mono text-[10px] text-[#00E5FF]/85">· {offer.regionCode}</span>
+                      )}
                       <span className="text-purple-200/75">· {t(`offer.${offer.monetizationType}`)}</span>
                     </span>
                   ))}

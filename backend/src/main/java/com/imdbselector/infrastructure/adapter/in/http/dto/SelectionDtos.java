@@ -34,7 +34,7 @@ public final class SelectionDtos {
             boolean excludeSequels,
             boolean onlyOnMySubscriptions,
             String watchRegion,
-            List<Integer> subscriptionIds
+            List<UserDtos.SubscriptionDto> subscriptions
     ) {
         public SelectRequest(
                 BigDecimal minRating,

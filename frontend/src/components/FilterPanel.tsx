@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { ChevronDown, ChevronUp, EyeOff, Film, Play, RotateCcw, Search, SlidersHorizontal, Tv } from 'lucide-react';
 import { useI18n } from '../i18n';
 import type { FilterMetadata, FilterState, QueryFlavor } from '../types/api';
@@ -22,6 +22,67 @@ interface FilterPanelProps {
   onOpenWatchSettings?: () => void;
   onChange: (next: FilterState) => void;
   onReset: () => void;
+}
+
+function FadedScrollChips({ children, itemCount }: { children: ReactNode; itemCount: number }) {
+  const scrollRef = useRef<HTMLDivElement | null>(null);
+  const [canScrollDown, setCanScrollDown] = useState(false);
+
+  const updateScrollCue = useCallback(() => {
+    const el = scrollRef.current;
+    if (!el) return;
+    setCanScrollDown(el.scrollHeight - el.scrollTop - el.clientHeight > 4);
+  }, []);
+
+  useEffect(() => {
+    updateScrollCue();
+  }, [itemCount, updateScrollCue]);
+
+  useEffect(() => {
+    const el = scrollRef.current;
+    if (!el || typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(updateScrollCue);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [updateScrollCue]);
+
+  const handleScrollDown = () => {
+    const el = scrollRef.current;
+    if (!el) return;
+    if (typeof el.scrollBy === 'function') {
+      el.scrollBy({ top: 48, behavior: 'smooth' });
+    } else {
+      el.scrollTop += 48;
+    }
+  };
+
+  return (
+    <div className="relative">
+      <div
+        ref={scrollRef}
+        onScroll={updateScrollCue}
+        className="scrollbar-none flex max-h-24 flex-wrap gap-1 overflow-y-auto pb-2"
+      >
+        {children}
+      </div>
+      {canScrollDown && (
+        <>
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-x-0 bottom-0 h-7 bg-gradient-to-t from-[#120428] via-[#120428]/85 to-transparent"
+          />
+          <button
+            type="button"
+            aria-label="Scroll more"
+            onClick={handleScrollDown}
+            className="absolute bottom-0.5 left-1/2 -translate-x-1/2 rounded-full border border-purple-500/55 bg-[#120428]/90 p-0.5 text-purple-300 transition hover:border-[#D946EF] hover:text-[#D946EF]"
+          >
+            <ChevronDown className="h-3 w-3" aria-hidden="true" />
+          </button>
+        </>
+      )}
+    </div>
+  );
 }
 
 export function FilterPanel({
@@ -138,48 +199,6 @@ export function FilterPanel({
               <span>{t('filter.unseenOnly')}</span>
             </button>
           )}
-
-          <button
-            type="button"
-            aria-pressed={excludeSequels}
-            onClick={() => onChange({ ...filter, excludeSequels: !excludeSequels })}
-            className={`inline-flex items-center gap-1.5 rounded border-2 px-3 py-1.5 text-xs font-bold transition ${
-              excludeSequels
-                ? 'border-[#39FF14] bg-[#39FF14]/15 text-[#39FF14] shadow-[0_0_10px_rgba(57,255,20,0.3)]'
-                : 'border-purple-500/60 bg-[#090118] text-purple-200 hover:border-[#39FF14] hover:text-[#39FF14]'
-            }`}
-          >
-            <Film className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>{t('filter.excludeSequels')}</span>
-          </button>
-
-          <div className="inline-flex items-center gap-1">
-            <button
-              type="button"
-              aria-pressed={onlyOnMySubscriptions}
-              onClick={() => onChange({ ...filter, onlyOnMySubscriptions: !onlyOnMySubscriptions })}
-              className={`inline-flex items-center gap-1.5 rounded border-2 px-3 py-1.5 text-xs font-bold transition ${
-                onlyOnMySubscriptions
-                  ? 'border-[#00E5FF] bg-[#00E5FF]/15 text-[#00E5FF] shadow-[0_0_10px_rgba(0,229,255,0.3)]'
-                  : 'border-purple-500/60 bg-[#090118] text-purple-200 hover:border-[#00E5FF] hover:text-[#00E5FF]'
-              }`}
-            >
-              <Tv className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>{t('filter.mySubscriptions')}</span>
-              <span className="rounded bg-[#00E5FF]/20 px-1 font-mono text-[10px] text-[#00E5FF]">
-                {effectiveWatchRegion}
-              </span>
-            </button>
-            {onOpenWatchSettings && (onlyOnMySubscriptions || subscriptionCount === 0) && (
-              <button
-                type="button"
-                onClick={onOpenWatchSettings}
-                className="rounded border border-[#00E5FF]/45 bg-[#090118] px-2 py-1.5 text-[11px] font-bold text-[#00E5FF] hover:border-[#00E5FF]"
-              >
-                {t('filter.configureSubscriptions')}
-              </button>
-            )}
-          </div>
         </div>
 
         {hasAnyFilter && (
@@ -197,8 +216,8 @@ export function FilterPanel({
       {open && (
         <div className="px-5 pt-5">
           <div className="animate-pop-card space-y-4 rounded border-2 border-purple-500/70 bg-[#090118] p-4">
-          {!isGuest && (
-            <div>
+          <div className="flex flex-wrap items-center gap-2">
+            {!isGuest && (
               <button
                 type="button"
                 aria-pressed={filter.startedOnly}
@@ -215,8 +234,50 @@ export function FilterPanel({
                 />
                 <span>{t('filter.startedOnly')}</span>
               </button>
+            )}
+
+            <button
+              type="button"
+              aria-pressed={excludeSequels}
+              onClick={() => onChange({ ...filter, excludeSequels: !excludeSequels })}
+              className={`inline-flex items-center gap-1.5 rounded-full border-2 px-3 py-1 text-xs font-extrabold transition ${
+                excludeSequels
+                  ? 'border-[#39FF14] bg-[#39FF14]/15 text-[#39FF14] shadow-[0_0_10px_rgba(57,255,20,0.3)]'
+                  : 'border-purple-500/60 bg-[#14062B] text-purple-200 hover:border-[#39FF14] hover:text-[#39FF14]'
+              }`}
+            >
+              <Film className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>{t('filter.excludeSequels')}</span>
+            </button>
+
+            <div className="inline-flex items-center gap-1.5">
+              <button
+                type="button"
+                aria-pressed={onlyOnMySubscriptions}
+                onClick={() => onChange({ ...filter, onlyOnMySubscriptions: !onlyOnMySubscriptions })}
+                className={`inline-flex items-center gap-1.5 rounded-full border-2 px-3 py-1 text-xs font-extrabold transition ${
+                  onlyOnMySubscriptions
+                    ? 'border-[#00E5FF] bg-[#00E5FF]/15 text-[#00E5FF] shadow-[0_0_10px_rgba(0,229,255,0.3)]'
+                    : 'border-purple-500/60 bg-[#14062B] text-purple-200 hover:border-[#00E5FF] hover:text-[#00E5FF]'
+                }`}
+              >
+                <Tv className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>{t('filter.mySubscriptions')}</span>
+                <span className="rounded bg-[#00E5FF]/20 px-1 font-mono text-[10px] text-[#00E5FF]">
+                  {effectiveWatchRegion}
+                </span>
+              </button>
+              {onOpenWatchSettings && (onlyOnMySubscriptions || subscriptionCount === 0) && (
+                <button
+                  type="button"
+                  onClick={onOpenWatchSettings}
+                  className="rounded-full border border-[#00E5FF]/45 bg-[#14062B] px-2.5 py-1 text-[11px] font-bold text-[#00E5FF] hover:border-[#00E5FF]"
+                >
+                  {t('filter.configureSubscriptions')}
+                </button>
+              )}
             </div>
-          )}
+          </div>
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
             <input
               type="number"
@@ -390,7 +451,7 @@ export function FilterPanel({
                     <p className="font-display text-[11px] font-bold text-[#00E5FF]">
                       {t('filter.originCountries')}
                     </p>
-                    <div className="flex max-h-24 flex-wrap gap-1 overflow-y-auto">
+                    <FadedScrollChips itemCount={metadata.originCountries.length}>
                       {metadata.originCountries.map((code) => {
                         const active = originCountries.includes(code);
                         return (
@@ -409,7 +470,7 @@ export function FilterPanel({
                           </button>
                         );
                       })}
-                    </div>
+                    </FadedScrollChips>
                   </div>
                 )}
 
@@ -418,7 +479,7 @@ export function FilterPanel({
                     <p className="font-display text-[11px] font-bold text-[#00E5FF]">
                       {t('filter.originalLanguages')}
                     </p>
-                    <div className="flex max-h-24 flex-wrap gap-1 overflow-y-auto">
+                    <FadedScrollChips itemCount={metadata.originalLanguages.length}>
                       {metadata.originalLanguages.map((lang) => {
                         const active = originalLanguages.includes(lang);
                         return (
@@ -437,7 +498,7 @@ export function FilterPanel({
                           </button>
                         );
                       })}
-                    </div>
+                    </FadedScrollChips>
                   </div>
                 )}
 

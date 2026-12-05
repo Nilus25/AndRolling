@@ -125,14 +125,16 @@ public final class WatchlistDtos {
             int providerId,
             String providerName,
             String logoPath,
-            String monetizationType
+            String monetizationType,
+            String regionCode
     ) {
         public static MatchedOfferResponse from(com.imdbselector.domain.valueobject.MatchedStreamingOffer offer) {
             return new MatchedOfferResponse(
                     offer.providerId(),
                     offer.providerName(),
                     offer.logoPath(),
-                    offer.monetizationType().name()
+                    offer.monetizationType().name(),
+                    offer.regionCode().value()
             );
         }
     }

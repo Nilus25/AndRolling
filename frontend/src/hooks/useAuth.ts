@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { api, type ApiClient } from '../api/client';
 import { telemetry } from '../telemetry';
-import type { FilterMetadata, MediaItemResponse, QueryFlavor, UserDetailsResponse } from '../types/api';
+import type { FilterMetadata, MediaItemResponse, QueryFlavor, UserDetailsResponse, UserSubscription } from '../types/api';
 import { ApiError, getErrorMessage, isAbortError } from '../utils/errors';
 
 interface UseAuthOptions {
@@ -112,9 +112,9 @@ export function useAuth({ onError, onSessionLoaded, apiClient = api }: UseAuthOp
   }, []);
 
   const updateWatchPreferencesLocal = useCallback(
-    (watchRegion: string | null, subscriptionProviderIds: number[]) => {
+    (watchRegion: string | null, subscriptions: UserSubscription[]) => {
       setUserDetails((prev) =>
-        prev ? { ...prev, watchRegion, subscriptionProviderIds } : prev,
+        prev ? { ...prev, watchRegion, subscriptions } : prev,
       );
     },
     [],

@@ -5,6 +5,7 @@ import com.imdbselector.application.usecase.user.UserExportData;
 import com.imdbselector.domain.model.UserMediaRating;
 import com.imdbselector.domain.model.User;
 import com.imdbselector.domain.model.Watchlist;
+import com.imdbselector.domain.valueobject.UserSubscription;
 
 import java.math.BigDecimal;
 import java.time.Instant;
@@ -21,7 +22,13 @@ public final class UserDtos {
         }
     }
 
-    public record UpdateSubscriptionsRequest(List<Integer> providerIds) {
+    public record SubscriptionDto(int providerId, String regionCode) {
+        public static SubscriptionDto from(UserSubscription subscription) {
+            return new SubscriptionDto(subscription.providerId(), subscription.regionCode().value());
+        }
+    }
+
+    public record UpdateSubscriptionsRequest(List<SubscriptionDto> subscriptions) {
     }
 
     public record UserResponse(
@@ -34,7 +41,7 @@ public final class UserDtos {
             int inProgressCount,
             String queryFlavor,
             String watchRegion,
-            List<Integer> subscriptionProviderIds
+            List<SubscriptionDto> subscriptions
     ) {
         public static UserResponse from(User user) {
             return new UserResponse(
@@ -47,7 +54,11 @@ public final class UserDtos {
                     user.inProgressMediaIds().size(),
                     user.queryFlavor().name(),
                     user.watchRegion() == null ? null : user.watchRegion().value(),
-                    user.subscriptionProviderIds().stream().sorted().toList()
+                    user.subscriptions().stream()
+                            .map(SubscriptionDto::from)
+                            .sorted(java.util.Comparator.comparing((SubscriptionDto s) -> s.regionCode())
+                                    .thenComparingInt(SubscriptionDto::providerId))
+                            .toList()
             );
         }
     }
@@ -58,7 +69,7 @@ public final class UserDtos {
             String role,
             String queryFlavor,
             String watchRegion,
-            List<Integer> subscriptionProviderIds,
+            List<SubscriptionDto> subscriptions,
             MediaItemResponse unseenLastGeneratedPrompt,
             List<MediaItemResponse> seenItems,
             List<MediaItemResponse> inProgressItems
@@ -70,7 +81,11 @@ public final class UserDtos {
                     details.user().role().name(),
                     details.user().queryFlavor().name(),
                     details.user().watchRegion() == null ? null : details.user().watchRegion().value(),
-                    details.user().subscriptionProviderIds().stream().sorted().toList(),
+                    details.user().subscriptions().stream()
+                            .map(SubscriptionDto::from)
+                            .sorted(java.util.Comparator.comparing((SubscriptionDto s) -> s.regionCode())
+                                    .thenComparingInt(SubscriptionDto::providerId))
+                            .toList(),
                     details.unseenLastGeneratedPrompt().map(MediaItemResponse::from).orElse(null),
                     details.seenItems().stream().map(MediaItemResponse::from).toList(),
                     details.inProgressItems().stream().map(MediaItemResponse::from).toList()
