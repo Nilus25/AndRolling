@@ -89,8 +89,17 @@ export function useMediaDetails(mediaId: string | null, region?: string) {
 
     setState({ key, data: null, error: false });
 
-    api
-      .getMediaDetails(mediaId, region, controller.signal)
+    const inflight = inflightRequests.get(key);
+    const requestPromise = inflight
+      ? inflight.then((data) => {
+          if (!data) {
+            throw new Error('Failed to load media details');
+          }
+          return data;
+        })
+      : api.getMediaDetails(mediaId, region, controller.signal);
+
+    requestPromise
       .then((data) => {
         if (cancelled) {
           return;

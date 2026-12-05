@@ -857,13 +857,6 @@ export function TitleViewerModal({
             </section>
           )}
 
-          {loading && (
-            <div className="space-y-2 pt-1" aria-hidden="true">
-              <div className="h-4 w-40 animate-pulse rounded bg-purple-500/20" />
-              <div className="h-12 w-full animate-pulse rounded bg-purple-500/15" />
-            </div>
-          )}
-
           {!loading && error && (
             <p className="text-xs text-purple-300/75">{t('titleViewer.detailsUnavailable')}</p>
           )}
