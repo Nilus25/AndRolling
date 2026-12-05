@@ -1,7 +1,8 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Award,
   Check,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
   Clock,
@@ -117,6 +118,8 @@ export function TitleViewerModal({
   const [posterFailed, setPosterFailed] = useState(false);
   const [projectorEnabled, setProjectorEnabled] = useState(readInitialProjectorEnabled);
   const [panelElement, setPanelElement] = useState<HTMLDivElement | null>(null);
+  const scrollContainerRef = useRef<HTMLDivElement | null>(null);
+  const [showScrollCue, setShowScrollCue] = useState(false);
   const [coneGeometry, setConeGeometry] = useState<{
     vw: number;
     vh: number;
@@ -126,13 +129,32 @@ export function TitleViewerModal({
   }>(() => ({
     vw: typeof window !== 'undefined' ? window.innerWidth : 1200,
     vh: typeof window !== 'undefined' ? window.innerHeight : 800,
-    left: typeof window !== 'undefined' ? window.innerWidth * 0.2 : 240,
-    right: typeof window !== 'undefined' ? window.innerWidth * 0.8 : 960,
+    left: typeof window !== 'undefined' ? Math.max(16, (window.innerWidth - 768) / 2) : 216,
+    right: typeof window !== 'undefined' ? Math.min(window.innerWidth - 16, (window.innerWidth + 768) / 2) : 984,
     bottom: typeof window !== 'undefined' ? window.innerHeight * 0.72 : 576,
   }));
 
+  const updateScrollCue = useCallback(() => {
+    const el = scrollContainerRef.current;
+    if (!el) {
+      return;
+    }
+    const scrollable = el.scrollHeight > el.clientHeight + 8;
+    const atBottom = el.scrollTop + el.clientHeight >= el.scrollHeight - 8;
+    setShowScrollCue(scrollable && !atBottom);
+  }, []);
+
   useEffect(() => {
-    if (!projectorEnabled || !panelElement) {
+    const el = scrollContainerRef.current;
+    if (el) {
+      el.scrollTop = 0;
+    }
+    const raf = window.requestAnimationFrame(updateScrollCue);
+    return () => window.cancelAnimationFrame(raf);
+  }, [item.id, details, updateScrollCue]);
+
+  useEffect(() => {
+    if (!panelElement) {
       return;
     }
     const updateGeometry = () => {
@@ -148,6 +170,7 @@ export function TitleViewerModal({
           bottom: rect.bottom,
         });
       }
+      updateScrollCue();
     };
     updateGeometry();
     const observer =
@@ -158,7 +181,7 @@ export function TitleViewerModal({
       observer?.disconnect();
       window.removeEventListener('resize', updateGeometry);
     };
-  }, [projectorEnabled, panelElement, item.id, details]);
+  }, [panelElement, item.id, details, updateScrollCue]);
 
   const toggleProjector = () => {
     setProjectorEnabled((prev) => {
@@ -239,6 +262,12 @@ export function TitleViewerModal({
     {},
   );
 
+  const { vw, vh, left, right, bottom } = coneGeometry;
+  const centerX = (left + right) / 2;
+  const coneTopY = Math.max(0, bottom - 2);
+  const apexHalfWidth = Math.max(20, (right - left) * 0.036);
+  const coneClipPolygon = `polygon(${left}px ${coneTopY}px, ${right}px ${coneTopY}px, ${centerX + apexHalfWidth}px ${vh}px, ${centerX - apexHalfWidth}px ${vh}px)`;
+
   const sideControls = (onPrev || onNext) ? (
     <>
       {onPrev && (
@@ -247,9 +276,10 @@ export function TitleViewerModal({
           disabled={!hasPrev}
           onClick={onPrev}
           aria-label={t('titleViewer.previousTitle')}
-          className="absolute -left-2 top-1/2 z-30 -translate-x-full -translate-y-1/2 p-1.5 text-[#39FF14] transition hover:scale-110 focus:outline-none disabled:cursor-not-allowed disabled:opacity-20 sm:-left-3"
+          style={{ left: `${Math.max(4, left - 64)}px` }}
+          className="fixed top-[42vh] z-30 -translate-y-1/2 p-1.5 text-[#39FF14] transition hover:scale-110 focus:outline-none disabled:cursor-not-allowed disabled:opacity-20"
         >
-          <ChevronLeft className="neon-arrow-left h-9 w-9 sm:h-11 sm:w-11" aria-hidden="true" />
+          <ChevronLeft className="neon-arrow-left h-12 w-12 sm:h-14 sm:w-14" aria-hidden="true" />
         </button>
       )}
       {onNext && (
@@ -258,20 +288,14 @@ export function TitleViewerModal({
           disabled={!hasNext}
           onClick={onNext}
           aria-label={t('titleViewer.nextTitle')}
-          className="absolute -right-2 top-1/2 z-30 translate-x-full -translate-y-1/2 p-1.5 text-[#39FF14] transition hover:scale-110 focus:outline-none disabled:cursor-not-allowed disabled:opacity-20 sm:-right-3"
+          style={{ left: `${Math.min(vw - 56, right + 8)}px` }}
+          className="fixed top-[42vh] z-30 -translate-y-1/2 p-1.5 text-[#39FF14] transition hover:scale-110 focus:outline-none disabled:cursor-not-allowed disabled:opacity-20"
         >
-          <ChevronRight className="neon-arrow-right h-9 w-9 sm:h-11 sm:w-11" aria-hidden="true" />
+          <ChevronRight className="neon-arrow-right h-12 w-12 sm:h-14 sm:w-14" aria-hidden="true" />
         </button>
       )}
     </>
   ) : undefined;
-
-  const { vw, vh, left, right, bottom } = coneGeometry;
-  const centerX = (left + right) / 2;
-  const coneTopY = Math.min(bottom, vh - 24);
-  const apexHalfWidth = Math.max(18, (right - left) * 0.032);
-  const outerHaloPad = Math.max(24, (right - left) * 0.045);
-  const coneClipPolygon = `polygon(${left - outerHaloPad * 0.6}px ${coneTopY}px, ${right + outerHaloPad * 0.6}px ${coneTopY}px, ${centerX + apexHalfWidth * 1.4}px ${vh}px, ${centerX - apexHalfWidth * 1.4}px ${vh}px)`;
 
   return (
     <Modal
@@ -285,7 +309,7 @@ export function TitleViewerModal({
           : 'neo-panel-purple w-full max-w-3xl !p-0'
       }
       backdropOverlay={
-        projectorEnabled ? (
+        projectorEnabled && bottom < vh - 8 ? (
           <div
             aria-hidden="true"
             className={`projector-cone ${loading ? 'projector-cone-charging' : ''}`}
@@ -298,22 +322,22 @@ export function TitleViewerModal({
               <defs>
                 <linearGradient id="projector-outer-cone-h" x1="0%" y1="0%" x2="100%" y2="0%">
                   <stop offset="0%" stopColor="#39FF14" stopOpacity="0" />
-                  <stop offset="28%" stopColor="#39FF14" stopOpacity="0.04" />
-                  <stop offset="50%" stopColor="#39FF14" stopOpacity="0.09" />
-                  <stop offset="72%" stopColor="#39FF14" stopOpacity="0.04" />
+                  <stop offset="22%" stopColor="#39FF14" stopOpacity="0.05" />
+                  <stop offset="50%" stopColor="#39FF14" stopOpacity="0.11" />
+                  <stop offset="78%" stopColor="#39FF14" stopOpacity="0.05" />
                   <stop offset="100%" stopColor="#39FF14" stopOpacity="0" />
                 </linearGradient>
                 <linearGradient id="projector-core-beam-h" x1="0%" y1="0%" x2="100%" y2="0%">
                   <stop offset="0%" stopColor="#39FF14" stopOpacity="0" />
-                  <stop offset="22%" stopColor="#39FF14" stopOpacity="0.06" />
+                  <stop offset="20%" stopColor="#39FF14" stopOpacity="0.07" />
                   <stop offset="50%" stopColor="#39FF14" stopOpacity="0.16" />
-                  <stop offset="78%" stopColor="#39FF14" stopOpacity="0.06" />
+                  <stop offset="80%" stopColor="#39FF14" stopOpacity="0.07" />
                   <stop offset="100%" stopColor="#39FF14" stopOpacity="0" />
                 </linearGradient>
                 <linearGradient id="projector-beam-fade-v" x1="0%" y1="0%" x2="0%" y2="100%">
-                  <stop offset="0%" stopColor="white" stopOpacity="0.58" />
-                  <stop offset="55%" stopColor="white" stopOpacity="0.72" />
-                  <stop offset="100%" stopColor="white" stopOpacity="0.88" />
+                  <stop offset="0%" stopColor="white" stopOpacity="0.65" />
+                  <stop offset="55%" stopColor="white" stopOpacity="0.78" />
+                  <stop offset="100%" stopColor="white" stopOpacity="0.92" />
                 </linearGradient>
                 <mask id="projector-beam-mask">
                   <rect
@@ -324,21 +348,26 @@ export function TitleViewerModal({
                     fill="url(#projector-beam-fade-v)"
                   />
                 </mask>
-                <filter id="projector-cone-blur-soft" x="-25%" y="-10%" width="150%" height="120%">
-                  <feGaussianBlur stdDeviation="36 8" />
+                <clipPath id="projector-exact-cone">
+                  <polygon
+                    points={`${left},${coneTopY} ${right},${coneTopY} ${centerX + apexHalfWidth},${vh} ${centerX - apexHalfWidth},${vh}`}
+                  />
+                </clipPath>
+                <filter id="projector-cone-blur-soft" x="-20%" y="-5%" width="140%" height="115%">
+                  <feGaussianBlur stdDeviation="28 6" />
                 </filter>
-                <filter id="projector-cone-blur-core" x="-20%" y="-8%" width="140%" height="116%">
-                  <feGaussianBlur stdDeviation="20 5" />
+                <filter id="projector-cone-blur-core" x="-20%" y="-5%" width="140%" height="115%">
+                  <feGaussianBlur stdDeviation="16 4" />
                 </filter>
               </defs>
-              <g mask="url(#projector-beam-mask)">
+              <g clipPath="url(#projector-exact-cone)" mask="url(#projector-beam-mask)">
                 <polygon
-                  points={`${left - outerHaloPad},${coneTopY} ${right + outerHaloPad},${coneTopY} ${centerX + apexHalfWidth * 2.4},${vh} ${centerX - apexHalfWidth * 2.4},${vh}`}
+                  points={`${left},${coneTopY} ${right},${coneTopY} ${centerX + apexHalfWidth},${vh} ${centerX - apexHalfWidth},${vh}`}
                   fill="url(#projector-outer-cone-h)"
                   filter="url(#projector-cone-blur-soft)"
                 />
                 <polygon
-                  points={`${left},${coneTopY} ${right},${coneTopY} ${centerX + apexHalfWidth},${vh} ${centerX - apexHalfWidth},${vh}`}
+                  points={`${left + (right - left) * 0.14},${coneTopY} ${right - (right - left) * 0.14},${coneTopY} ${centerX + apexHalfWidth * 0.65},${vh} ${centerX - apexHalfWidth * 0.65},${vh}`}
                   fill="url(#projector-core-beam-h)"
                   filter="url(#projector-cone-blur-core)"
                 />
@@ -357,7 +386,11 @@ export function TitleViewerModal({
       }
       sideControls={sideControls}
     >
-      <div className="relative overflow-y-auto">
+      <div
+        ref={scrollContainerRef}
+        onScroll={updateScrollCue}
+        className="scrollbar-none relative overflow-y-auto"
+      >
         <div className="relative min-h-[150px] overflow-hidden border-b border-purple-500/35 bg-gradient-to-br from-[#230B47] via-[#13052B] to-[#090118] sm:min-h-[190px]">
           {backdropUrl && !backdropFailed && (
             <img
@@ -947,6 +980,14 @@ export function TitleViewerModal({
             )}
           </div>
         </div>
+        {showScrollCue && (
+          <div
+            aria-hidden="true"
+            className="pointer-events-none sticky inset-x-0 bottom-0 z-20 flex h-9 items-end justify-center bg-gradient-to-t from-[#090118] via-[#090118]/85 to-transparent pb-1.5"
+          >
+            <ChevronDown className="h-4 w-4 animate-bounce text-[#9B6BFF]" />
+          </div>
+        )}
       </div>
     </Modal>
   );
