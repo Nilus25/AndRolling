@@ -254,7 +254,7 @@ public final class JooqMediaFilterLookupAdapter implements MediaFilterLookupPort
                 .orderBy(WATCH_PROVIDERS.NAME.asc())
                 .fetch();
 
-        List<WatchProviderOption> options = new ArrayList<>();
+        Map<String, WatchProviderOption> deduplicatedByName = new LinkedHashMap<>();
         int index = 0;
         for (Record row : providerRows) {
             Integer providerId = row.get(WATCH_PROVIDERS.TMDB_PROVIDER_ID);
@@ -266,19 +266,42 @@ public final class JooqMediaFilterLookupAdapter implements MediaFilterLookupPort
             Set<String> availableRegions = regionsByProvider.getOrDefault(providerId, Set.of());
             boolean featured = isFeatured(name, optionalRegion, featuredRules);
             if (optionalRegion != null && !availableRegions.isEmpty()
-                    && !availableRegions.contains(optionalRegion.value()) && !featured) {
+                    && !availableRegions.contains(optionalRegion.value())) {
                 continue;
             }
-            options.add(new WatchProviderOption(
+            String normalizedKey = name.trim().toLowerCase(Locale.ROOT);
+            WatchProviderOption candidate = new WatchProviderOption(
                     providerId,
                     name,
                     logoPath,
                     index++,
                     availableRegions,
                     featured
-            ));
+            );
+            WatchProviderOption existing = deduplicatedByName.get(normalizedKey);
+            if (existing == null || shouldPreferProvider(candidate, existing, optionalRegion)) {
+                deduplicatedByName.put(normalizedKey, candidate);
+            }
         }
-        return options;
+        return new ArrayList<>(deduplicatedByName.values());
+    }
+
+    private static boolean shouldPreferProvider(
+            WatchProviderOption candidate,
+            WatchProviderOption existing,
+            RegionCode optionalRegion
+    ) {
+        if (optionalRegion != null) {
+            boolean candidateInRegion = candidate.availableRegions().contains(optionalRegion.value());
+            boolean existingInRegion = existing.availableRegions().contains(optionalRegion.value());
+            if (candidateInRegion != existingInRegion) {
+                return candidateInRegion;
+            }
+        }
+        if (candidate.availableRegions().size() != existing.availableRegions().size()) {
+            return candidate.availableRegions().size() > existing.availableRegions().size();
+        }
+        return candidate.providerId() < existing.providerId();
     }
 
     @Override

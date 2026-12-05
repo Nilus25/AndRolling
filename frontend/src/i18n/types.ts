@@ -225,6 +225,8 @@ export type TranslationKey =
   | 'titleViewer.streamingFree'
   | 'titleViewer.streamingRentBuy'
   | 'titleViewer.justWatchAttribution'
+  | 'titleViewer.noOffersInRegion'
+  | 'titleViewer.popularityLabel'
   | 'titleViewer.justWatchRegion'
   | 'titleViewer.castHeading'
   | 'titleViewer.crewHeading'

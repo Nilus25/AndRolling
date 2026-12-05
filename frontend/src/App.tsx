@@ -805,6 +805,7 @@ export function App() {
             inProgress={inProgressSet.has(detailsModalItem.id)}
             isGuest={isGuest}
             watchRegion={effectiveWatchRegion}
+            subscriptions={effectiveSubscriptions}
             onClose={() => {
               setDetailsModalItem(null);
               setDetailsModalSource(null);

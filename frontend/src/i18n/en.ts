@@ -371,6 +371,8 @@ export const EN_TRANSLATIONS: Record<TranslationKey, string> = {
   'titleViewer.streamingFree': 'Free',
   'titleViewer.streamingRentBuy': 'Rent or buy',
   'titleViewer.justWatchAttribution': 'Streaming data by JustWatch',
+  'titleViewer.noOffersInRegion': 'No streaming offers available in {region}.',
+  'titleViewer.popularityLabel': 'Popularity {score}',
   'titleViewer.justWatchRegion': 'Region: {region}',
   'titleViewer.castHeading': 'Top cast',
   'titleViewer.crewHeading': 'Crew',

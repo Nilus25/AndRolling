@@ -22,7 +22,7 @@ export const WatchlistRow = memo(function WatchlistRow({
   item,
   seen,
   inProgress = false,
-  matchedOffers,
+  matchedOffers: _matchedOffers,
   isGuest = false,
   onToggleSeen,
   onToggleProgress,
@@ -85,24 +85,8 @@ export const WatchlistRow = memo(function WatchlistRow({
         </div>
 
         <div className="flex items-end justify-between gap-2">
-          <div className="min-w-0 flex-1 space-y-1">
+          <div className="min-w-0 flex-1">
             <TitleMetaPreview item={item} />
-            {matchedOffers && matchedOffers.length > 0 && (
-              <div className="flex flex-wrap gap-1">
-                {matchedOffers.slice(0, 4).map((offer) => (
-                  <span
-                    key={`${offer.providerId}-${offer.regionCode ?? ''}-${offer.monetizationType}`}
-                    className="inline-flex items-center gap-1 rounded border border-[#00E5FF]/45 bg-[#00E5FF]/10 px-1.5 py-0.5 text-[10px] font-bold text-[#00E5FF]"
-                  >
-                    <span>{offer.providerName}</span>
-                    {offer.regionCode && (
-                      <span className="font-mono text-[9px] text-[#00E5FF]/85">· {offer.regionCode}</span>
-                    )}
-                    <span className="text-purple-200/70">· {t(`offer.${offer.monetizationType}`)}</span>
-                  </span>
-                ))}
-              </div>
-            )}
           </div>
 
           {!isGuest && (
