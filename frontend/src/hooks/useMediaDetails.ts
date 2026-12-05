@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { api } from '../api/client';
 import type { MediaDetailsResponse } from '../types/api';
+import { buildTmdbImageUrl } from '../utils/tmdb';
 
 const detailsCache = new Map<string, MediaDetailsResponse>();
 const inflightRequests = new Map<string, Promise<MediaDetailsResponse | null>>();
@@ -38,6 +39,18 @@ export async function prefetchMediaDetails(
     .getMediaDetails(mediaId, region)
     .then((data) => {
       detailsCache.set(key, data);
+      if (typeof Image !== 'undefined') {
+        const posterUrl = buildTmdbImageUrl(data.item.posterPath, 'w342');
+        if (posterUrl) {
+          const img = new Image();
+          img.src = posterUrl;
+        }
+        const backdropUrl = buildTmdbImageUrl(data.item.backdropPath, 'w780');
+        if (backdropUrl) {
+          const img = new Image();
+          img.src = backdropUrl;
+        }
+      }
       return data;
     })
     .catch(() => null)

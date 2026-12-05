@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import {
   Award,
   Check,
@@ -144,16 +144,15 @@ export function TitleViewerModal({
     setShowScrollCue(scrollable && !atBottom);
   }, []);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const el = scrollContainerRef.current;
     if (el) {
       el.scrollTop = 0;
     }
-    const raf = window.requestAnimationFrame(updateScrollCue);
-    return () => window.cancelAnimationFrame(raf);
+    updateScrollCue();
   }, [item.id, details, updateScrollCue]);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!panelElement) {
       return;
     }
@@ -162,13 +161,21 @@ export function TitleViewerModal({
       const vh = window.innerHeight || 800;
       const rect = panelElement.getBoundingClientRect();
       if (rect.width > 0 && rect.height > 0) {
-        setConeGeometry({
-          vw,
-          vh,
-          left: rect.left,
-          right: rect.right,
-          bottom: rect.bottom,
-        });
+        setConeGeometry((prev) =>
+          prev.vw === vw &&
+          prev.vh === vh &&
+          prev.left === rect.left &&
+          prev.right === rect.right &&
+          prev.bottom === rect.bottom
+            ? prev
+            : {
+                vw,
+                vh,
+                left: rect.left,
+                right: rect.right,
+                bottom: rect.bottom,
+              },
+        );
       }
       updateScrollCue();
     };
@@ -305,8 +312,8 @@ export function TitleViewerModal({
       wrapperClassName="w-full max-w-3xl"
       panelClassName={
         projectorEnabled
-          ? 'neo-panel-projector w-full max-w-3xl !h-[72vh] !p-0'
-          : 'neo-panel-purple w-full max-w-3xl !h-[78vh] !p-0'
+          ? 'neo-panel-projector w-full max-w-3xl !max-h-[72vh] !p-0'
+          : 'neo-panel-purple w-full max-w-3xl !p-0'
       }
       backdropOverlay={
         projectorEnabled && bottom < vh - 8 ? (
@@ -386,11 +393,11 @@ export function TitleViewerModal({
       }
       sideControls={sideControls}
     >
-      <div className="relative flex min-h-0 flex-1 flex-col">
+      <div className="relative flex min-h-0 flex-col">
         <div
           ref={scrollContainerRef}
           onScroll={updateScrollCue}
-          className="scrollbar-none relative flex-1 overflow-y-auto"
+          className="scrollbar-none relative overflow-y-auto"
         >
         <div className="relative min-h-[150px] overflow-hidden border-b border-purple-500/35 bg-gradient-to-br from-[#230B47] via-[#13052B] to-[#090118] sm:min-h-[190px]">
           {backdropUrl && !backdropFailed && (

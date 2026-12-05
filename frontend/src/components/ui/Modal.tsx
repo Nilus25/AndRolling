@@ -1,4 +1,4 @@
-import { useEffect, useRef, type ReactNode } from 'react';
+import { useCallback, useEffect, useRef, type ReactNode } from 'react';
 
 interface ModalProps {
   titleId: string;
@@ -28,10 +28,20 @@ export function Modal({
 }: ModalProps) {
   const panelRef = useRef<HTMLDivElement | null>(null);
   const onCloseRef = useRef(onClose);
+  const onPanelElementRef = useRef(onPanelElement);
 
   useEffect(() => {
     onCloseRef.current = onClose;
   }, [onClose]);
+
+  useEffect(() => {
+    onPanelElementRef.current = onPanelElement;
+  }, [onPanelElement]);
+
+  const setPanelRef = useCallback((node: HTMLDivElement | null) => {
+    panelRef.current = node;
+    onPanelElementRef.current?.(node);
+  }, []);
 
   useEffect(() => {
     const previousFocus = document.activeElement as HTMLElement | null;
@@ -96,10 +106,7 @@ export function Modal({
         {sideControls}
         {backdropOverlay}
         <div
-          ref={(node) => {
-            panelRef.current = node;
-            onPanelElement?.(node);
-          }}
+          ref={setPanelRef}
           tabIndex={-1}
           className={`relative z-10 flex max-h-[85vh] w-full flex-col overflow-hidden p-5 outline-none ${panelClassName}`}
         >
