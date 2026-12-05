@@ -5,7 +5,9 @@ interface ModalProps {
   onClose: () => void;
   closeDisabled?: boolean;
   panelClassName?: string;
+  panelKey?: string;
   backdropOverlay?: ReactNode;
+  sideControls?: ReactNode;
   children: ReactNode;
 }
 
@@ -17,7 +19,9 @@ export function Modal({
   onClose,
   closeDisabled = false,
   panelClassName = 'neo-panel-purple max-w-md',
+  panelKey,
   backdropOverlay,
+  sideControls,
   children,
 }: ModalProps) {
   const panelRef = useRef<HTMLDivElement | null>(null);
@@ -29,6 +33,11 @@ export function Modal({
 
   useEffect(() => {
     const previousFocus = document.activeElement as HTMLElement | null;
+    const prevBodyOverflow = document.body.style.overflow;
+    const prevHtmlOverflow = document.documentElement.style.overflow;
+    document.body.style.overflow = 'hidden';
+    document.documentElement.style.overflow = 'hidden';
+
     const panel = panelRef.current;
     if (panel) {
       const focusables = panel.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR);
@@ -63,6 +72,8 @@ export function Modal({
     document.addEventListener('keydown', handleKeyDown);
     return () => {
       document.removeEventListener('keydown', handleKeyDown);
+      document.body.style.overflow = prevBodyOverflow;
+      document.documentElement.style.overflow = prevHtmlOverflow;
       previousFocus?.focus?.();
     };
   }, [closeDisabled]);
@@ -79,13 +90,17 @@ export function Modal({
         }
       }}
     >
-      {backdropOverlay}
-      <div
-        ref={panelRef}
-        tabIndex={-1}
-        className={`relative z-10 flex max-h-[85vh] w-full flex-col overflow-hidden p-5 outline-none ${panelClassName}`}
-      >
-        {children}
+      <div className="relative z-10 flex w-full items-center justify-center">
+        {sideControls}
+        <div
+          key={panelKey}
+          ref={panelRef}
+          tabIndex={-1}
+          className={`relative z-10 flex max-h-[85vh] w-full flex-col overflow-hidden p-5 outline-none ${panelClassName}`}
+        >
+          {backdropOverlay}
+          {children}
+        </div>
       </div>
     </div>
   );

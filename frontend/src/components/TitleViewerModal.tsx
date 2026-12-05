@@ -169,12 +169,41 @@ export function TitleViewerModal({
     {},
   );
 
+  const sideControls = (onPrev || onNext) ? (
+    <>
+      {onPrev && (
+        <button
+          type="button"
+          disabled={!hasPrev}
+          onClick={onPrev}
+          aria-label={t('titleViewer.previousTitle')}
+          className="fixed left-2 top-1/2 z-30 -translate-y-1/2 p-2 text-[#39FF14] transition hover:scale-110 focus:outline-none disabled:cursor-not-allowed disabled:opacity-20 sm:left-4 md:left-6"
+        >
+          <ChevronLeft className="neon-arrow-left h-9 w-9 sm:h-11 sm:w-11" aria-hidden="true" />
+        </button>
+      )}
+      {onNext && (
+        <button
+          type="button"
+          disabled={!hasNext}
+          onClick={onNext}
+          aria-label={t('titleViewer.nextTitle')}
+          className="fixed right-2 top-1/2 z-30 -translate-y-1/2 p-2 text-[#39FF14] transition hover:scale-110 focus:outline-none disabled:cursor-not-allowed disabled:opacity-20 sm:right-4 md:right-6"
+        >
+          <ChevronRight className="neon-arrow-right h-9 w-9 sm:h-11 sm:w-11" aria-hidden="true" />
+        </button>
+      )}
+    </>
+  ) : undefined;
+
   return (
     <Modal
       titleId={titleId}
       onClose={onClose}
+      panelKey={item.id}
       panelClassName="neo-panel-projector max-w-3xl !p-0"
-      backdropOverlay={<div aria-hidden="true" className="projector-cone" />}
+      backdropOverlay={<div key={`cone-${item.id}`} aria-hidden="true" className="projector-cone" />}
+      sideControls={sideControls}
     >
       <div className="relative overflow-y-auto">
         <div className="relative min-h-[150px] overflow-hidden border-b border-purple-500/35 bg-gradient-to-br from-[#230B47] via-[#13052B] to-[#090118] sm:min-h-[190px]">
@@ -193,38 +222,14 @@ export function TitleViewerModal({
             className="absolute inset-0 bg-gradient-to-t from-[#090118] via-[#090118]/70 to-transparent"
           />
 
-          <div className="absolute right-3 top-3 z-20 flex items-center gap-1.5">
-            {(onPrev || onNext) && (
-              <>
-                <button
-                  type="button"
-                  disabled={!hasPrev}
-                  onClick={onPrev}
-                  aria-label={t('titleViewer.previousTitle')}
-                  className="rounded border border-[#39FF14]/55 bg-[#090118]/90 p-1.5 text-[#39FF14] shadow-[0_0_10px_rgba(57,255,20,0.22)] transition hover:border-[#39FF14] hover:bg-[#39FF14]/15 disabled:cursor-not-allowed disabled:border-purple-500/25 disabled:text-purple-400/35 disabled:shadow-none"
-                >
-                  <ChevronLeft className="h-4 w-4" aria-hidden="true" />
-                </button>
-                <button
-                  type="button"
-                  disabled={!hasNext}
-                  onClick={onNext}
-                  aria-label={t('titleViewer.nextTitle')}
-                  className="rounded border border-[#39FF14]/55 bg-[#090118]/90 p-1.5 text-[#39FF14] shadow-[0_0_10px_rgba(57,255,20,0.22)] transition hover:border-[#39FF14] hover:bg-[#39FF14]/15 disabled:cursor-not-allowed disabled:border-purple-500/25 disabled:text-purple-400/35 disabled:shadow-none"
-                >
-                  <ChevronRight className="h-4 w-4" aria-hidden="true" />
-                </button>
-              </>
-            )}
-            <button
-              type="button"
-              onClick={onClose}
-              aria-label={t('titleViewer.close')}
-              className="rounded border border-[#39FF14]/45 bg-[#090118]/90 p-1.5 text-purple-200 transition hover:border-[#FF2E54] hover:text-[#FF2E54]"
-            >
-              <X className="h-4 w-4" aria-hidden="true" />
-            </button>
-          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label={t('titleViewer.close')}
+            className="absolute right-3 top-3 z-20 rounded border border-[#39FF14]/45 bg-[#090118]/90 p-1.5 text-purple-200 transition hover:border-[#FF2E54] hover:text-[#FF2E54]"
+          >
+            <X className="h-4 w-4" aria-hidden="true" />
+          </button>
 
           <div className="relative z-10 flex flex-col gap-4 p-5 pt-8 sm:flex-row sm:items-end">
             <div className="aspect-[2/3] w-24 shrink-0 self-center overflow-hidden rounded border-2 border-[#FFE600]/50 bg-[#1B0938] shadow-[0_6px_20px_rgba(0,0,0,0.75)] sm:w-32 sm:self-end">
