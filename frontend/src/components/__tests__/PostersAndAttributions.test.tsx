@@ -25,6 +25,7 @@ const baseItem: MediaItemResponse = {
   appRatingCount: 0,
   posterPath: '/f89U3ADr1oiB1s9GkdPOEpXUk5H.jpg',
   backdropPath: '/icmmSD4vTTDKOq2vvdulafOGw93.jpg',
+  overview: 'A computer hacker learns from mysterious rebels about the true nature of his reality.',
   mediaType: 'Movie',
   imdbUrl: 'https://www.imdb.com/title/tt0133093/',
   genres: ['Action', 'Sci-Fi'],
@@ -68,6 +69,11 @@ describe('F-18: Posters, score prefixes, and legal attributions', () => {
     expect(img).toHaveAttribute('loading', 'lazy');
     expect(screen.getByText('IMDb')).toBeInTheDocument();
     expect(screen.getByText('8.7')).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        'A computer hacker learns from mysterious rebels about the true nature of his reality.',
+      ),
+    ).toBeInTheDocument();
 
     fireEvent.error(img);
     expect(screen.getByRole('img', { name: 'No poster available' })).toBeInTheDocument();

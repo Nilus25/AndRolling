@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Check, Clock, ExternalLink, Eye, Film, History, Play, Star, Ticket, Tv, Users } from 'lucide-react';
 import { useI18n } from '../i18n';
 import { telemetry } from '../telemetry';
@@ -249,6 +249,15 @@ function GoldenTicketStub({
                   ))}
                 </div>
               )}
+
+              {picked.overview && (
+                <p
+                  className="line-clamp-3 text-xs leading-relaxed text-purple-100/80"
+                  title={picked.overview}
+                >
+                  {picked.overview}
+                </p>
+              )}
             </div>
           </div>
 
@@ -380,6 +389,18 @@ export function PickCard({
 }: PickCardProps) {
   const { t } = useI18n();
   const canPick = hasWatchlist && queryValid && candidateCount > 0;
+
+  useEffect(() => {
+    if (!spinning || !reelWinner) {
+      return;
+    }
+    const preloadUrl = buildTmdbImageUrl(reelWinner.posterPath, 'w342');
+    if (!preloadUrl) {
+      return;
+    }
+    const preloadImage = new Image();
+    preloadImage.src = preloadUrl;
+  }, [spinning, reelWinner]);
 
   const buttonLabel = (() => {
     if (loading || spinning) return t('reel.spinning');
