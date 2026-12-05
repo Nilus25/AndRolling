@@ -142,18 +142,18 @@ export function WatchlistTagEditor({
 
     return (
       <div key={`${parentTag?.slug ?? 'root'}->${tag.slug}`} className="space-y-1">
-        <div className="flex flex-wrap items-center gap-1.5 rounded border border-[#FF1E8A]/25 bg-[#14062B]/70 px-2 py-1">
-          <FolderTree className="h-3 w-3 shrink-0 text-[#FF5CA8]" aria-hidden="true" />
-          <span className="inline-flex items-center gap-1 rounded bg-[#FF1E8A]/20 px-1.5 py-0.5 text-[10px] font-semibold lowercase text-[#FF8DC7]">
+        <div className="flex flex-wrap items-center gap-2 rounded border border-[#FF1E8A]/25 bg-[#14062B]/70 px-2.5 py-2 sm:gap-1.5 sm:px-2 sm:py-1">
+          <FolderTree className="h-3.5 w-3.5 shrink-0 text-[#FF5CA8] sm:h-3 sm:w-3" aria-hidden="true" />
+          <span className="inline-flex items-center gap-1.5 rounded bg-[#FF1E8A]/20 px-2 py-1 text-xs font-semibold lowercase text-[#FF8DC7] sm:gap-1 sm:px-1.5 sm:py-0.5 sm:text-[10px]">
             {tag.label}
             <button
               type="button"
               onClick={() => removeDraftTag(tag.slug)}
               aria-label={`Remove ${tag.label}`}
               title={`Remove ${tag.label}`}
-              className="hover:text-white"
+              className="p-0.5 hover:text-white sm:p-0"
             >
-              <X className="h-2.5 w-2.5" />
+              <X className="h-3.5 w-3.5 sm:h-2.5 sm:w-2.5" />
             </button>
           </span>
 
@@ -163,9 +163,9 @@ export function WatchlistTagEditor({
               onClick={() => removeDraftTagParent(parentTag.slug, tag.slug)}
               aria-label={`Unlink ${parentTag.label} from ${tag.label}`}
               title={`Move out from ${parentTag.label}`}
-              className="inline-flex items-center gap-0.5 rounded border border-purple-400/40 bg-purple-950/60 px-1.5 py-0.5 text-[10px] text-purple-200 hover:border-[#FF2E54] hover:text-white"
+              className="inline-flex items-center gap-1 rounded border border-purple-400/40 bg-purple-950/60 px-2 py-1 text-xs text-purple-200 hover:border-[#FF2E54] hover:text-white sm:gap-0.5 sm:px-1.5 sm:py-0.5 sm:text-[10px]"
             >
-              <Unlink className="h-2.5 w-2.5" aria-hidden="true" />
+              <Unlink className="h-3 w-3 sm:h-2.5 sm:w-2.5" aria-hidden="true" />
               <span>{parentTag.label}</span>
             </button>
           )}
@@ -179,7 +179,7 @@ export function WatchlistTagEditor({
                   addDraftTagParent(e.target.value, tag.slug);
                 }
               }}
-              className="ml-auto rounded border border-pink-500/35 bg-[#1F0722] px-1.5 py-0.5 text-[10px] text-pink-200 focus:border-[#FF2A85] focus:outline-none"
+              className="w-full rounded border border-pink-500/35 bg-[#1F0722] px-2 py-1.5 text-xs text-pink-200 focus:border-[#FF2A85] focus:outline-none sm:ml-auto sm:w-auto sm:px-1.5 sm:py-0.5 sm:text-[10px]"
             >
               <option value="">{t('library.addParentTag')}</option>
               {eligibleParents.map((parent) => (
@@ -233,13 +233,13 @@ export function WatchlistTagEditor({
   }, [availableSuggestions.length, hasMoreSuggestions, visibleCount]);
 
   return (
-    <div className="space-y-2.5 rounded border border-[#FF1E8A]/45 bg-[#090118] p-2.5">
+    <div className="space-y-3 rounded border border-[#FF1E8A]/45 bg-[#090118] p-3 sm:space-y-2.5 sm:p-2.5">
       {tagDrafts.length > 0 && (
         <div className="space-y-1.5">
-          <p className="text-[10px] font-bold uppercase tracking-wider text-pink-300/75">
+          <p className="text-[11px] font-bold uppercase tracking-wider text-pink-300/75 sm:text-[10px]">
             {t('library.tagTreePreviewHint')}
           </p>
-          <div className="max-h-48 space-y-1.5 overflow-y-auto overscroll-contain pr-1">
+          <div className="max-h-60 space-y-1.5 overflow-y-auto overscroll-contain pr-1 sm:max-h-48">
             {rootTags.map((root) => renderTreeNode(root, null, new Set()))}
           </div>
         </div>
@@ -253,19 +253,19 @@ export function WatchlistTagEditor({
           setVisibleCount(TAG_PAGE_SIZE);
         }}
         placeholder={t('library.tagSearchPlaceholder')}
-        className="w-full rounded border border-pink-500/45 bg-[#1F0722] px-2 py-1 text-xs text-white placeholder-pink-300/40 focus:border-[#FF2A85] focus:outline-none"
+        className="w-full rounded border border-pink-500/45 bg-[#1F0722] px-2.5 py-2 text-sm text-white placeholder-pink-300/40 focus:border-[#FF2A85] focus:outline-none sm:px-2 sm:py-1 sm:text-xs"
       />
 
       {visibleSuggestions.length > 0 && (
-        <div className="space-y-1">
+        <div className="space-y-1.5 sm:space-y-1">
           {!debouncedTagQuery.trim() && (
-            <p className="text-[10px] font-bold uppercase tracking-wider text-pink-300/75">
+            <p className="text-[11px] font-bold uppercase tracking-wider text-pink-300/75 sm:text-[10px]">
               {t('library.curatedTagsHint')}
             </p>
           )}
           <div
             ref={pickerScrollRef}
-            className="max-h-32 overflow-y-auto overscroll-contain pr-1"
+            className="max-h-44 overflow-y-auto overscroll-contain pr-1 sm:max-h-32"
             onScroll={(e) => {
               const el = e.currentTarget;
               if (
@@ -276,14 +276,14 @@ export function WatchlistTagEditor({
               }
             }}
           >
-            <div className="flex flex-wrap gap-1">
+            <div className="flex flex-wrap gap-1.5 sm:gap-1">
               {visibleSuggestions.map((suggestion) => (
                 <button
                   key={suggestion.slug}
                   type="button"
                   disabled={tagDrafts.length >= 10}
                   onClick={() => addDraftTag(suggestion)}
-                  className="rounded border border-pink-500/40 bg-[#1F0722] px-1.5 py-0.5 text-[10px] lowercase text-pink-200 hover:border-[#FF2A85] hover:text-white disabled:opacity-40"
+                  className="rounded border border-pink-500/40 bg-[#1F0722] px-2.5 py-1.5 text-xs lowercase text-pink-200 hover:border-[#FF2A85] hover:text-white disabled:opacity-40 sm:px-1.5 sm:py-0.5 sm:text-[10px]"
                 >
                   + {suggestion.label}
                 </button>
@@ -294,14 +294,14 @@ export function WatchlistTagEditor({
         </div>
       )}
 
-      <div className="flex items-center justify-between text-[10px] text-pink-200/75">
+      <div className="flex flex-col gap-2 text-xs text-pink-200/75 sm:flex-row sm:items-center sm:justify-between sm:text-[10px]">
         <span>{t('library.tagLimitHint')}</span>
-        <div className="flex gap-1.5">
+        <div className="flex gap-2 sm:gap-1.5">
           <button
             type="button"
             onClick={onCancel}
             disabled={saving}
-            className="rounded border border-pink-500/40 px-2 py-0.5 text-pink-200 hover:text-white disabled:opacity-50"
+            className="flex-1 rounded border border-pink-500/40 px-3 py-1.5 text-xs text-pink-200 hover:text-white disabled:opacity-50 sm:flex-initial sm:px-2 sm:py-0.5 sm:text-[10px]"
           >
             {t('common.cancel')}
           </button>
@@ -309,7 +309,7 @@ export function WatchlistTagEditor({
             type="button"
             disabled={saving}
             onClick={() => void onSave(tagDrafts, tagLinkDrafts)}
-            className="rounded bg-[#FF2A85] px-2 py-0.5 font-bold text-white disabled:opacity-50"
+            className="flex-1 rounded bg-[#FF2A85] px-3 py-1.5 text-xs font-bold text-white disabled:opacity-50 sm:flex-initial sm:px-2 sm:py-0.5 sm:text-[10px]"
           >
             {saveLabel ?? t('library.saveTags')}
           </button>

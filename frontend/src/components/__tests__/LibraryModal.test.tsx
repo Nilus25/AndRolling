@@ -363,4 +363,96 @@ describe('LibraryModal', () => {
       expect(onUpdateWatchlistCsv).toHaveBeenCalledWith('w-1', csvFile);
     });
   });
+
+  it('opens mobile watchlist settings sub-view and supports rename, visibility, tags, back, and delete', async () => {
+    const apiMock = makeApiMock() as ApiClient;
+    const onRenameWatchlist = vi.fn().mockResolvedValue(true);
+    const onChangeVisibility = vi.fn().mockResolvedValue(true);
+    const onSetWatchlistTags = vi.fn().mockResolvedValue(true);
+    const onDeleteWatchlist = vi.fn().mockResolvedValue(true);
+
+    render(
+      <I18nProvider>
+        <LibraryModal
+          isGuest={false}
+          library={{
+            mine: [
+              {
+                id: 'w-1',
+                name: 'Weekend Watch',
+                itemCount: 12,
+                updatedAt: '2026-01-01T00:00:00Z',
+                owned: true,
+                ownerName: 'You',
+                visibility: 'PRIVATE',
+                shareCode: null,
+                official: false,
+                pinned: false,
+                tags: [],
+                tagLinks: [],
+              },
+            ],
+            subscribed: [],
+            official: [],
+            virtualLists: [],
+          }}
+          watchlists={[]}
+          publicWatchlists={[]}
+          virtualLists={[]}
+          selectedWatchlistId={null}
+          onClose={vi.fn()}
+          onSelectWatchlist={vi.fn()}
+          onSelectPublicHit={vi.fn()}
+          onPinWatchlist={vi.fn().mockResolvedValue(true)}
+          onChangeVisibility={onChangeVisibility}
+          onRenameWatchlist={onRenameWatchlist}
+          onCloneWatchlist={vi.fn().mockResolvedValue(true)}
+          onDeleteWatchlist={onDeleteWatchlist}
+          onSetWatchlistTags={onSetWatchlistTags}
+          onSubscribeByCode={vi.fn().mockResolvedValue(true)}
+          onSubscribePublic={vi.fn().mockResolvedValue(true)}
+          onUnsubscribe={vi.fn().mockResolvedValue(true)}
+          apiClient={apiMock}
+        />
+      </I18nProvider>,
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Watchlist settings: Weekend Watch' }));
+
+    expect(screen.getByRole('button', { name: 'Back' })).toBeInTheDocument();
+
+    const renameInput = screen.getByLabelText('Rename') as HTMLInputElement;
+    fireEvent.change(renameInput, { target: { value: 'Friday Favorites' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save name' }));
+    await waitFor(() => {
+      expect(onRenameWatchlist).toHaveBeenCalledWith('w-1', 'Weekend Watch', 'Friday Favorites');
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: 'shared' }));
+    await waitFor(() => {
+      expect(onChangeVisibility).toHaveBeenCalledWith('w-1', 'SHARED');
+    });
+
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: '+ Cozy' })).toBeInTheDocument();
+    });
+    fireEvent.click(screen.getByRole('button', { name: '+ Cozy' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save tags' }));
+    await waitFor(() => {
+      expect(onSetWatchlistTags).toHaveBeenCalledWith(
+        'w-1',
+        'Weekend Watch',
+        [],
+        [{ slug: 'cozy', label: 'Cozy' }],
+        [],
+        [],
+      );
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
+    await waitFor(() => {
+      expect(onDeleteWatchlist).toHaveBeenCalledWith('w-1', 'Weekend Watch');
+      expect(screen.queryByRole('button', { name: 'Back' })).not.toBeInTheDocument();
+    });
+  });
 });
