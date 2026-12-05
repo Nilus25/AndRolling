@@ -41,8 +41,8 @@ final class WatchlistItemSorter {
     private static SortDirection defaultDirection(SortBy sortBy) {
         return switch (sortBy) {
             case TITLE -> SortDirection.ASC;
-            case DEFAULT, RATING, YEAR, RUNTIME, VOTES, UNSEEN, STARTED, MY_RATING, WATCHED_AT, APP_RATING,
-                    POPULARITY, TMDB_RATING -> SortDirection.DESC;
+            case DEFAULT, RATING, YEAR, RUNTIME, VOTES, UNSEEN, STARTED, MY_RATING, WATCHED_AT, APP_RATING ->
+                    SortDirection.DESC;
         };
     }
 
@@ -91,14 +91,6 @@ final class WatchlistItemSorter {
             );
             case APP_RATING -> Comparator.comparing(
                     v -> v.item().appRating(),
-                    nullsLastComparator(BigDecimal::compareTo, direction)
-            );
-            case POPULARITY -> Comparator.comparing(
-                    v -> v.item().popularity(),
-                    nullsLastComparator(BigDecimal::compareTo, direction)
-            );
-            case TMDB_RATING -> Comparator.comparing(
-                    v -> v.item().tmdbRating() == null ? null : v.item().tmdbRating().value(),
                     nullsLastComparator(BigDecimal::compareTo, direction)
             );
         };

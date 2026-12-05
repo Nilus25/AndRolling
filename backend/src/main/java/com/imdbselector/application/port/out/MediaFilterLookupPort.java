@@ -4,6 +4,7 @@ import com.imdbselector.domain.valueobject.FeaturedWatchProviderRule;
 import com.imdbselector.domain.valueobject.MediaFilterSignals;
 import com.imdbselector.domain.valueobject.MediaId;
 import com.imdbselector.domain.valueobject.RegionCode;
+import com.imdbselector.domain.valueobject.UserSubscription;
 import com.imdbselector.domain.valueobject.WatchProviderOption;
 
 import java.util.List;
@@ -18,7 +19,7 @@ public interface MediaFilterLookupPort {
             boolean includeStudios,
             boolean includeTags,
             boolean includeProviderNames,
-            Set<Integer> subscriptionProviderIds
+            Set<UserSubscription> subscriptions
     );
 
     List<WatchProviderOption> listWatchProviders(

@@ -69,6 +69,10 @@ describe('F-20 query syntax and metadata/subscription UI', () => {
       </I18nProvider>,
     );
 
+    expect(screen.queryByRole('button', { name: /No sequels/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /My subscriptions/i })).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: /Filters/i }));
     const noSequelsBtn = screen.getByRole('button', { name: /No sequels/i });
     expect(noSequelsBtn).toHaveAttribute('aria-pressed', 'true');
 
@@ -77,11 +81,12 @@ describe('F-20 query syntax and metadata/subscription UI', () => {
     fireEvent.click(mySubsBtn);
     expect(onChange).toHaveBeenCalledWith(expect.objectContaining({ onlyOnMySubscriptions: true }));
 
-    fireEvent.click(screen.getByRole('button', { name: /Filters/i }));
     const catalogBtn = screen.getByRole('button', { name: /Catalog & metadata/i });
     expect(catalogBtn).toHaveAttribute('aria-expanded', 'false');
     fireEvent.click(catalogBtn);
-    expect(screen.getByRole('button', { name: 'ES' })).toBeInTheDocument();
+    const esBtn = screen.getByRole('button', { name: 'ES' });
+    expect(esBtn).toBeInTheDocument();
+    expect(esBtn.parentElement).toHaveClass('scrollbar-none');
     expect(screen.getByRole('button', { name: 'Unrated' })).toBeInTheDocument();
   });
 
@@ -93,8 +98,8 @@ describe('F-20 query syntax and metadata/subscription UI', () => {
           seen={false}
           isGuest
           matchedOffers={[
-            { providerId: 8, providerName: 'Netflix', logoPath: null, monetizationType: 'FLATRATE' },
-            { providerId: 119, providerName: 'Amazon Prime Video', logoPath: null, monetizationType: 'RENT' },
+            { providerId: 8, providerName: 'Netflix', logoPath: null, monetizationType: 'FLATRATE', regionCode: 'ES' },
+            { providerId: 119, providerName: 'Amazon Prime Video', logoPath: null, monetizationType: 'RENT', regionCode: 'US' },
           ]}
           onToggleSeen={vi.fn()}
         />
@@ -102,8 +107,10 @@ describe('F-20 query syntax and metadata/subscription UI', () => {
     );
 
     expect(screen.getByText('Netflix')).toBeInTheDocument();
+    expect(screen.getByText(/ES/)).toBeInTheDocument();
     expect(screen.getByText(/Stream/)).toBeInTheDocument();
     expect(screen.getByText('Amazon Prime Video')).toBeInTheDocument();
+    expect(screen.getByText(/US/)).toBeInTheDocument();
     expect(screen.getByText(/Rent/)).toBeInTheDocument();
   });
 });

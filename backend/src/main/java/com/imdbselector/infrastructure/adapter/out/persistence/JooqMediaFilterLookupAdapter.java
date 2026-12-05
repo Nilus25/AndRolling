@@ -7,11 +7,13 @@ import com.imdbselector.domain.valueobject.MediaFilterSignals;
 import com.imdbselector.domain.valueobject.MediaId;
 import com.imdbselector.domain.valueobject.MonetizationType;
 import com.imdbselector.domain.valueobject.RegionCode;
+import com.imdbselector.domain.valueobject.UserSubscription;
 import com.imdbselector.domain.valueobject.WatchProviderOption;
 import org.jooq.Condition;
 import org.jooq.DSLContext;
 import org.jooq.Record;
 import org.jooq.Result;
+import org.jooq.impl.DSL;
 import org.jooq.impl.DSL;
 
 import java.util.ArrayList;
@@ -52,12 +54,12 @@ public final class JooqMediaFilterLookupAdapter implements MediaFilterLookupPort
             boolean includeStudios,
             boolean includeTags,
             boolean includeProviderNames,
-            Set<Integer> subscriptionProviderIds
+            Set<UserSubscription> subscriptions
     ) {
         if (mediaIds == null || mediaIds.isEmpty()) {
             return Map.of();
         }
-        boolean includeSubscriptionOffers = subscriptionProviderIds != null && !subscriptionProviderIds.isEmpty();
+        boolean includeSubscriptionOffers = subscriptions != null && !subscriptions.isEmpty();
         if (!includePeople && !includeStudios && !includeTags && !includeProviderNames && !includeSubscriptionOffers) {
             return Map.of();
         }
@@ -77,7 +79,7 @@ public final class JooqMediaFilterLookupAdapter implements MediaFilterLookupPort
                 loadTagsChunk(chunk, accumulators);
             }
             if (includeProviderNames || includeSubscriptionOffers) {
-                loadProvidersChunk(chunk, region, includeProviderNames, subscriptionProviderIds, accumulators);
+                loadProvidersChunk(chunk, region, includeProviderNames, subscriptions, accumulators);
             }
         }
 
@@ -159,16 +161,23 @@ public final class JooqMediaFilterLookupAdapter implements MediaFilterLookupPort
             List<UUID> chunk,
             RegionCode region,
             boolean includeProviderNames,
-            Set<Integer> subscriptionProviderIds,
+            Set<UserSubscription> subscriptions,
             Map<MediaId, SignalAccumulator> accumulators
     ) {
+        boolean collectOffers = subscriptions != null && !subscriptions.isEmpty();
         Condition condition = MEDIA_WATCH_PROVIDERS.MEDIA_ID.in(chunk);
-        if (region != null) {
+        Condition subscriptionCondition = collectOffers ? buildSubscriptionCondition(subscriptions) : DSL.falseCondition();
+        if (includeProviderNames && region != null && collectOffers) {
+            condition = condition.and(MEDIA_WATCH_PROVIDERS.REGION_CODE.eq(region.value()).or(subscriptionCondition));
+        } else if (includeProviderNames && region != null) {
             condition = condition.and(MEDIA_WATCH_PROVIDERS.REGION_CODE.eq(region.value()));
+        } else if (collectOffers) {
+            condition = condition.and(subscriptionCondition);
         }
         Result<? extends Record> rows = dsl
                 .select(
                         MEDIA_WATCH_PROVIDERS.MEDIA_ID,
+                        MEDIA_WATCH_PROVIDERS.REGION_CODE,
                         WATCH_PROVIDERS.TMDB_PROVIDER_ID,
                         WATCH_PROVIDERS.NAME,
                         WATCH_PROVIDERS.LOGO_PATH,
@@ -178,33 +187,45 @@ public final class JooqMediaFilterLookupAdapter implements MediaFilterLookupPort
                 .join(WATCH_PROVIDERS)
                 .on(WATCH_PROVIDERS.TMDB_PROVIDER_ID.eq(MEDIA_WATCH_PROVIDERS.TMDB_PROVIDER_ID))
                 .where(condition)
-                .orderBy(WATCH_PROVIDERS.NAME.asc())
+                .orderBy(WATCH_PROVIDERS.NAME.asc(), MEDIA_WATCH_PROVIDERS.REGION_CODE.asc())
                 .fetch();
 
-        boolean collectOffers = subscriptionProviderIds != null && !subscriptionProviderIds.isEmpty();
         for (Record row : rows) {
             MediaId mediaId = new MediaId(row.get(MEDIA_WATCH_PROVIDERS.MEDIA_ID));
+            String rowRegionRaw = row.get(MEDIA_WATCH_PROVIDERS.REGION_CODE);
             Integer providerId = row.get(WATCH_PROVIDERS.TMDB_PROVIDER_ID);
             String providerName = row.get(WATCH_PROVIDERS.NAME);
             String logoPath = row.get(WATCH_PROVIDERS.LOGO_PATH);
             String rawMonetization = row.get(MEDIA_WATCH_PROVIDERS.MONETIZATION_TYPE);
-            if (providerId == null || providerName == null || providerName.isBlank()) {
+            if (providerId == null || providerName == null || providerName.isBlank() || rowRegionRaw == null || rowRegionRaw.isBlank()) {
                 continue;
             }
+            RegionCode rowRegion = RegionCode.of(rowRegionRaw);
             SignalAccumulator acc = accumulators.computeIfAbsent(mediaId, ignored -> new SignalAccumulator());
-            if (includeProviderNames) {
+            if (includeProviderNames && (region == null || region.equals(rowRegion))) {
                 acc.providerNames.add(providerName.trim().toLowerCase(Locale.ROOT));
             }
-            if (collectOffers && subscriptionProviderIds.contains(providerId) && rawMonetization != null) {
+            if (collectOffers && subscriptions.contains(new UserSubscription(providerId, rowRegion)) && rawMonetization != null) {
                 MonetizationType monetizationType = parseMonetization(rawMonetization);
                 if (monetizationType != null) {
                     acc.offers.putIfAbsent(
-                            providerId + ":" + monetizationType.name(),
-                            new MatchedStreamingOffer(providerId, providerName, logoPath, monetizationType)
+                            providerId + ":" + rowRegion.value() + ":" + monetizationType.name(),
+                            new MatchedStreamingOffer(providerId, providerName, logoPath, monetizationType, rowRegion)
                     );
                 }
             }
         }
+    }
+
+    private static Condition buildSubscriptionCondition(Set<UserSubscription> subscriptions) {
+        List<Condition> pairConditions = new ArrayList<>(subscriptions.size());
+        for (UserSubscription subscription : subscriptions) {
+            pairConditions.add(
+                    MEDIA_WATCH_PROVIDERS.TMDB_PROVIDER_ID.eq(subscription.providerId())
+                            .and(MEDIA_WATCH_PROVIDERS.REGION_CODE.eq(subscription.regionCode().value()))
+            );
+        }
+        return DSL.or(pairConditions);
     }
 
     @Override

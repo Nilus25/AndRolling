@@ -8,6 +8,7 @@ import com.imdbselector.domain.valueobject.FilterCriteria;
 import com.imdbselector.domain.valueobject.MediaFilterSignals;
 import com.imdbselector.domain.valueobject.MediaId;
 import com.imdbselector.domain.valueobject.RegionCode;
+import com.imdbselector.domain.valueobject.UserSubscription;
 
 import java.util.List;
 import java.util.Map;
@@ -45,12 +46,12 @@ public record FilterSignalRequirements(
         RegionCode effectiveRegion = criteria != null && criteria.watchRegion() != null
                 ? criteria.watchRegion()
                 : (actor != null && actor.watchRegion() != null ? actor.watchRegion() : defaultWatchRegion);
-        Set<Integer> subscriptionIds = Set.of();
+        Set<UserSubscription> subscriptions = Set.of();
         if (req.needSubscriptionOffers()) {
-            if (criteria != null && !criteria.subscriptionProviderIds().isEmpty()) {
-                subscriptionIds = criteria.subscriptionProviderIds();
+            if (criteria != null && !criteria.subscriptions().isEmpty()) {
+                subscriptions = criteria.subscriptions();
             } else if (actor != null) {
-                subscriptionIds = actor.subscriptionProviderIds();
+                subscriptions = actor.subscriptions();
             }
         }
         return mediaFilterLookupPort.loadSignals(
@@ -60,7 +61,7 @@ public record FilterSignalRequirements(
                 req.needStudios(),
                 req.needTags(),
                 req.needProviderNames(),
-                subscriptionIds
+                subscriptions
         );
     }
 

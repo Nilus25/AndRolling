@@ -6,7 +6,8 @@ public record MatchedStreamingOffer(
         int providerId,
         String providerName,
         String logoPath,
-        MonetizationType monetizationType
+        MonetizationType monetizationType,
+        RegionCode regionCode
 ) {
     public MatchedStreamingOffer {
         if (providerId <= 0) {
@@ -16,6 +17,7 @@ public record MatchedStreamingOffer(
             throw new IllegalArgumentException("providerName must not be blank");
         }
         Objects.requireNonNull(monetizationType, "monetizationType must not be null");
+        Objects.requireNonNull(regionCode, "regionCode must not be null");
         providerName = providerName.trim();
         logoPath = logoPath == null || logoPath.isBlank() ? null : logoPath.trim();
     }

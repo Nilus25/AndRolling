@@ -1,3 +1,4 @@
+import type { UserSubscription } from '../types/api';
 import { STORAGE_SUBSCRIPTIONS_KEY, STORAGE_WATCH_REGION_KEY } from './constants';
 
 export const SUPPORTED_WATCH_REGIONS = [
@@ -61,21 +62,52 @@ export function saveGuestWatchRegion(region: string | null): void {
   }
 }
 
-export function loadGuestSubscriptions(): number[] {
+export function loadGuestSubscriptions(fallbackRegion = 'ES'): UserSubscription[] {
   try {
     const raw = localStorage.getItem(STORAGE_SUBSCRIPTIONS_KEY);
     if (!raw) return [];
     const parsed = JSON.parse(raw) as unknown;
     if (!Array.isArray(parsed)) return [];
-    return parsed.filter((id): id is number => typeof id === 'number' && Number.isInteger(id) && id > 0);
+    const out: UserSubscription[] = [];
+    const seen = new Set<string>();
+    for (const entry of parsed) {
+      if (typeof entry === 'number' && Number.isInteger(entry) && entry > 0) {
+        const key = `${entry}:${fallbackRegion}`;
+        if (!seen.has(key)) {
+          seen.add(key);
+          out.push({ providerId: entry, regionCode: fallbackRegion });
+        }
+      } else if (
+        entry &&
+        typeof entry === 'object' &&
+        typeof (entry as UserSubscription).providerId === 'number' &&
+        Number.isInteger((entry as UserSubscription).providerId) &&
+        (entry as UserSubscription).providerId > 0 &&
+        typeof (entry as UserSubscription).regionCode === 'string' &&
+        /^[A-Z]{2}$/.test((entry as UserSubscription).regionCode.trim().toUpperCase())
+      ) {
+        const providerId = (entry as UserSubscription).providerId;
+        const regionCode = (entry as UserSubscription).regionCode.trim().toUpperCase();
+        const key = `${providerId}:${regionCode}`;
+        if (!seen.has(key)) {
+          seen.add(key);
+          out.push({
+            providerId,
+            regionCode,
+            ...((entry as UserSubscription).providerName ? { providerName: (entry as UserSubscription).providerName } : {}),
+          });
+        }
+      }
+    }
+    return out;
   } catch {
     return [];
   }
 }
 
-export function saveGuestSubscriptions(providerIds: number[]): void {
+export function saveGuestSubscriptions(subscriptions: UserSubscription[]): void {
   try {
-    localStorage.setItem(STORAGE_SUBSCRIPTIONS_KEY, JSON.stringify(providerIds));
+    localStorage.setItem(STORAGE_SUBSCRIPTIONS_KEY, JSON.stringify(subscriptions));
   } catch {
     // Ignore storage quota errors in restricted contexts
   }

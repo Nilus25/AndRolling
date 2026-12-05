@@ -7,6 +7,7 @@ import com.imdbselector.domain.valueobject.QueryFlavor;
 import com.imdbselector.domain.valueobject.RegionCode;
 import com.imdbselector.domain.valueobject.UserId;
 import com.imdbselector.domain.valueobject.UserRole;
+import com.imdbselector.domain.valueobject.UserSubscription;
 
 import java.time.Instant;
 import java.util.Collections;
@@ -27,7 +28,7 @@ public final class User {
     private int tokenVersion;
     private UserRole role;
     private RegionCode watchRegion;
-    private final Set<Integer> subscriptionProviderIds;
+    private final Set<UserSubscription> subscriptions;
 
     public User(
             UserId id,
@@ -126,7 +127,7 @@ public final class User {
             int tokenVersion,
             UserRole role,
             RegionCode watchRegion,
-            Set<Integer> subscriptionProviderIds
+            Set<UserSubscription> subscriptions
     ) {
         this.id = Objects.requireNonNull(id, "id must not be null");
         if (name == null || name.isBlank()) {
@@ -147,9 +148,9 @@ public final class User {
         this.tokenVersion = tokenVersion;
         this.role = role == null ? UserRole.USER : role;
         this.watchRegion = watchRegion;
-        this.subscriptionProviderIds = subscriptionProviderIds == null
+        this.subscriptions = subscriptions == null
                 ? new LinkedHashSet<>()
-                : new LinkedHashSet<>(subscriptionProviderIds);
+                : new LinkedHashSet<>(subscriptions);
     }
 
     public static User create(String name) {
@@ -222,12 +223,12 @@ public final class User {
         this.watchRegion = watchRegion;
     }
 
-    public void replaceSubscriptionProviderIds(Set<Integer> providerIds) {
-        this.subscriptionProviderIds.clear();
-        if (providerIds != null) {
-            for (Integer providerId : providerIds) {
-                if (providerId != null && providerId > 0) {
-                    this.subscriptionProviderIds.add(providerId);
+    public void replaceSubscriptions(Set<UserSubscription> nextSubscriptions) {
+        this.subscriptions.clear();
+        if (nextSubscriptions != null) {
+            for (UserSubscription subscription : nextSubscriptions) {
+                if (subscription != null) {
+                    this.subscriptions.add(subscription);
                 }
             }
         }
@@ -297,7 +298,7 @@ public final class User {
         return watchRegion;
     }
 
-    public Set<Integer> subscriptionProviderIds() {
-        return Collections.unmodifiableSet(subscriptionProviderIds);
+    public Set<UserSubscription> subscriptions() {
+        return Collections.unmodifiableSet(subscriptions);
     }
 }

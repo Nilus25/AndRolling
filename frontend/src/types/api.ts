@@ -1,6 +1,12 @@
 export type QueryFlavor = 'NETFLIX_AND_CHILL' | 'MOVIE_GEEK' | 'CINEPHILE' | 'VO_ENTHUSIAST';
 export type UserRole = 'USER' | 'ADMIN';
 
+export interface UserSubscription {
+  providerId: number;
+  regionCode: string;
+  providerName?: string;
+}
+
 export interface UserResponse {
   id: string;
   name: string;
@@ -11,7 +17,7 @@ export interface UserResponse {
   inProgressCount?: number;
   queryFlavor: QueryFlavor;
   watchRegion?: string | null;
-  subscriptionProviderIds?: number[];
+  subscriptions?: UserSubscription[];
 }
 
 export interface MediaItemResponse {
@@ -52,7 +58,7 @@ export interface UserDetailsResponse {
   role?: UserRole;
   queryFlavor: QueryFlavor;
   watchRegion?: string | null;
-  subscriptionProviderIds?: number[];
+  subscriptions?: UserSubscription[];
   unseenLastGeneratedPrompt: MediaItemResponse | null;
   seenItems: MediaItemResponse[];
   inProgressItems?: MediaItemResponse[];
@@ -207,6 +213,7 @@ export interface MatchedStreamingOfferResponse {
   providerName: string;
   logoPath: string | null;
   monetizationType: 'FLATRATE' | 'FREE' | 'ADS' | 'RENT' | 'BUY';
+  regionCode?: string;
 }
 
 export interface WatchProviderOption {
@@ -267,8 +274,6 @@ export interface FilterMetadata {
 export type SortBy =
   | 'DEFAULT'
   | 'RATING'
-  | 'TMDB_RATING'
-  | 'POPULARITY'
   | 'YEAR'
   | 'RUNTIME'
   | 'VOTES'
@@ -398,5 +403,5 @@ export interface FilterState {
   excludeSequels?: boolean;
   onlyOnMySubscriptions?: boolean;
   watchRegion?: string;
-  subscriptionIds?: number[];
+  subscriptions?: UserSubscription[];
 }

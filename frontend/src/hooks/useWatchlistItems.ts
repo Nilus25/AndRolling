@@ -7,6 +7,7 @@ import type {
   MediaItemResponse,
   SortBy,
   SortDirection,
+  UserSubscription,
   WatchlistItemResponse,
 } from '../types/api';
 import {
@@ -25,7 +26,7 @@ interface UseWatchlistItemsOptions {
   userId: string | null;
   isGuest?: boolean;
   watchRegion?: string;
-  subscriptionIds?: number[];
+  subscriptions?: UserSubscription[];
   selectedWatchlistId: string | null;
   metadata: FilterMetadata | null;
   onError: (msg: string | null) => void;
@@ -60,7 +61,7 @@ export function useWatchlistItems({
   userId,
   isGuest = false,
   watchRegion,
-  subscriptionIds,
+  subscriptions,
   selectedWatchlistId,
   metadata,
   onError,
@@ -112,9 +113,9 @@ export function useWatchlistItems({
       excludeSeen: isGuest ? false : filter.excludeSeen,
       startedOnly: isGuest ? false : filter.startedOnly,
       watchRegion: watchRegion ?? filter.watchRegion,
-      subscriptionIds: subscriptionIds ?? filter.subscriptionIds,
+      subscriptions: subscriptions ?? filter.subscriptions,
     }),
-    [filter, isGuest, watchRegion, subscriptionIds],
+    [filter, isGuest, watchRegion, subscriptions],
   );
   const effectiveDebouncedFilter = useMemo(
     () => ({
@@ -122,9 +123,9 @@ export function useWatchlistItems({
       excludeSeen: isGuest ? false : debouncedFilter.excludeSeen,
       startedOnly: isGuest ? false : debouncedFilter.startedOnly,
       watchRegion: watchRegion ?? debouncedFilter.watchRegion,
-      subscriptionIds: subscriptionIds ?? debouncedFilter.subscriptionIds,
+      subscriptions: subscriptions ?? debouncedFilter.subscriptions,
     }),
-    [debouncedFilter, isGuest, watchRegion, subscriptionIds],
+    [debouncedFilter, isGuest, watchRegion, subscriptions],
   );
   const effectiveSortBy: SortBy =
     isGuest && (sortBy === 'UNSEEN' || sortBy === 'STARTED') ? 'DEFAULT' : sortBy;

@@ -36,7 +36,7 @@ public record FilterCriteria(
         boolean excludeSequels,
         boolean onlyOnMySubscriptions,
         RegionCode watchRegion,
-        Set<Integer> subscriptionProviderIds
+        Set<UserSubscription> subscriptions
 ) {
     public FilterCriteria {
         if (minRating != null && maxRating != null && minRating.compareTo(maxRating) > 0) {
@@ -91,7 +91,9 @@ public record FilterCriteria(
         certifications = normalizeTrimmedSet(certifications);
         originalLanguages = normalizeLowerSet(originalLanguages);
         seriesStatuses = normalizeLowerSet(seriesStatuses);
-        subscriptionProviderIds = normalizePositiveIds(subscriptionProviderIds);
+        subscriptions = subscriptions == null || subscriptions.isEmpty()
+                ? Set.of()
+                : Collections.unmodifiableSet(new LinkedHashSet<>(subscriptions));
     }
 
     public FilterCriteria(
@@ -347,7 +349,7 @@ public record FilterCriteria(
                 excludeSequels,
                 onlyOnMySubscriptions,
                 watchRegion,
-                subscriptionProviderIds
+                subscriptions
         );
     }
 
@@ -389,19 +391,6 @@ public record FilterCriteria(
         for (String value : raw) {
             if (value != null && !value.isBlank()) {
                 out.add(value.trim());
-            }
-        }
-        return Collections.unmodifiableSet(out);
-    }
-
-    private static Set<Integer> normalizePositiveIds(Set<Integer> raw) {
-        if (raw == null || raw.isEmpty()) {
-            return Set.of();
-        }
-        Set<Integer> out = new LinkedHashSet<>();
-        for (Integer id : raw) {
-            if (id != null && id > 0) {
-                out.add(id);
             }
         }
         return Collections.unmodifiableSet(out);

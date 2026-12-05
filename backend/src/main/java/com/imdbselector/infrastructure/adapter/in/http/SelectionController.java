@@ -65,7 +65,7 @@ public final class SelectionController {
                     req.excludeSequels(),
                     req.onlyOnMySubscriptions(),
                     req.watchRegion(),
-                    req.subscriptionIds()
+                    req.subscriptions()
             );
             SelectionResult result = selectRandomMedia.executeWithReel(target, userId, criteria);
             ctx.json(SelectionDtos.SelectionResponse.from(result, scoreSourcePreference));
