@@ -13,6 +13,7 @@ import com.imdbselector.domain.model.Franchise;
 import com.imdbselector.domain.model.MediaItem;
 import com.imdbselector.domain.valueobject.ImdbId;
 import com.imdbselector.domain.valueobject.MediaId;
+import com.imdbselector.domain.valueobject.MediaType;
 import com.imdbselector.domain.valueobject.MetadataSource;
 
 import java.time.Clock;
@@ -165,24 +166,26 @@ public final class SyncMediaCatalogUseCase {
             return 0;
         }
 
-        Map<Long, UUID> existingTmdbOwners = new HashMap<>();
+        Map<TmdbMediaKey, UUID> existingTmdbOwners = new HashMap<>();
         if (!candidateTmdbIds.isEmpty()) {
             for (MediaItem byTmdb : mediaItemRepository.findByTmdbIds(candidateTmdbIds)) {
-                if (byTmdb.tmdbId() != null) {
-                    existingTmdbOwners.put(byTmdb.tmdbId(), byTmdb.id().value());
+                if (byTmdb.tmdbId() != null && byTmdb.mediaType() != null) {
+                    existingTmdbOwners.put(new TmdbMediaKey(byTmdb.tmdbId(), byTmdb.mediaType()), byTmdb.id().value());
                 }
             }
         }
 
-        Set<Long> claimedInBatch = new HashSet<>();
+        Set<TmdbMediaKey> claimedInBatch = new HashSet<>();
         List<MediaItem> updated = new ArrayList<>(matches.size());
         for (BackfillMatch match : matches) {
             Long tmdbId = match.fetched().tmdbId();
+            MediaType fetchedType = match.fetched().mediaType();
             boolean tmdbCollision = false;
-            if (tmdbId != null) {
-                UUID ownerId = existingTmdbOwners.get(tmdbId);
+            if (tmdbId != null && fetchedType != null) {
+                TmdbMediaKey tmdbKey = new TmdbMediaKey(tmdbId, fetchedType);
+                UUID ownerId = existingTmdbOwners.get(tmdbKey);
                 if ((ownerId != null && !ownerId.equals(match.existing().id().value()))
-                        || !claimedInBatch.add(tmdbId)) {
+                        || !claimedInBatch.add(tmdbKey)) {
                     tmdbCollision = true;
                 }
             }
@@ -334,11 +337,11 @@ public final class SyncMediaCatalogUseCase {
                 .distinct()
                 .toList();
 
-        Set<Long> knownTmdbIds = new HashSet<>();
+        Set<TmdbMediaKey> knownTmdbKeys = new HashSet<>();
         if (!tmdbIds.isEmpty()) {
             for (MediaItem item : mediaItemRepository.findByTmdbIds(tmdbIds)) {
-                if (item.tmdbId() != null) {
-                    knownTmdbIds.add(item.tmdbId());
+                if (item.tmdbId() != null && item.mediaType() != null) {
+                    knownTmdbKeys.add(new TmdbMediaKey(item.tmdbId(), item.mediaType()));
                 }
             }
         }
@@ -353,12 +356,14 @@ public final class SyncMediaCatalogUseCase {
         }
 
         List<MediaItem> fresh = new ArrayList<>();
-        Set<Long> seenBatchTmdb = new HashSet<>();
+        Set<TmdbMediaKey> seenBatchTmdb = new HashSet<>();
         Set<ImdbId> seenBatchImdb = new HashSet<>();
         for (MediaItem candidate : candidates) {
-            if (candidate.tmdbId() != null
-                    && (knownTmdbIds.contains(candidate.tmdbId()) || !seenBatchTmdb.add(candidate.tmdbId()))) {
-                continue;
+            if (candidate.tmdbId() != null && candidate.mediaType() != null) {
+                TmdbMediaKey tmdbKey = new TmdbMediaKey(candidate.tmdbId(), candidate.mediaType());
+                if (knownTmdbKeys.contains(tmdbKey) || !seenBatchTmdb.add(tmdbKey)) {
+                    continue;
+                }
             }
             if (candidate.imdbId() != null
                     && (knownImdbIds.contains(candidate.imdbId()) || !seenBatchImdb.add(candidate.imdbId()))) {
@@ -399,6 +404,9 @@ public final class SyncMediaCatalogUseCase {
                 MetadataSource.COMPOSITE,
                 fetched.omdbEnrichedAt() != null ? fetched.omdbEnrichedAt() : existing.omdbEnrichedAt()
         );
+    }
+
+    private record TmdbMediaKey(long tmdbId, MediaType mediaType) {
     }
 
     private record BackfillMatch(MediaItem existing, MediaItem fetched, CatalogEnrichment enrichment) {

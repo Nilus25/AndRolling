@@ -21,6 +21,12 @@ public interface MediaItemRepository {
 
     Optional<MediaItem> findByTmdbId(long tmdbId);
 
+    default Optional<MediaItem> findByTmdbId(long tmdbId, MediaType mediaType) {
+        return findByTmdbIds(List.of(tmdbId)).stream()
+                .filter(item -> mediaType == null || item.mediaType() == mediaType)
+                .findFirst();
+    }
+
     List<MediaItem> findByTmdbIds(Collection<Long> tmdbIds);
 
     void insertMissing(List<MediaItem> items);

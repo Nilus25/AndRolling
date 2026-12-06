@@ -223,4 +223,102 @@ class JooqCatalogSearchReadAdapterIntegrationTest extends PostgresTestBase {
                 .extracting(CatalogSearchReadPort.LocalSearchHit::title)
                 .containsExactly("Jungle Survival");
     }
+
+    @Test
+    void sameTmdbIdAcrossDifferentMediaTypesCoexistsAndCompositeNullTmdbIdQualifiesForEnrichment() {
+        JooqMediaItemRepository mediaRepo = new JooqMediaItemRepository(
+                dsl,
+                Clock.fixed(FIXED_NOW, ZoneOffset.UTC)
+        );
+        MediaItem tvSeries = new MediaItem(
+                MediaId.random(),
+                new ImdbId("tt0101198"),
+                3114L,
+                "Silk Stalkings",
+                "Silk Stalkings",
+                null,
+                new ReleaseYear(1991),
+                new Rating(new BigDecimal("6.8")),
+                3_000,
+                new Rating(new BigDecimal("6.5")),
+                50,
+                null,
+                null,
+                45,
+                MediaType.TV_SERIES,
+                "/silk.jpg",
+                "en",
+                "US",
+                "TV-14",
+                "Detectives.",
+                null,
+                Set.of(),
+                MetadataSource.TMDB,
+                FIXED_NOW
+        );
+        MediaItem movie = new MediaItem(
+                MediaId.random(),
+                new ImdbId("tt0049730"),
+                3114L,
+                "The Searchers",
+                "The Searchers",
+                "John Ford",
+                new ReleaseYear(1956),
+                new Rating(new BigDecimal("7.8")),
+                104_018,
+                new Rating(new BigDecimal("7.7")),
+                1_675,
+                null,
+                94,
+                119,
+                MediaType.MOVIE,
+                "/searchers.jpg",
+                "en",
+                "US",
+                "Approved",
+                "Civil War veteran.",
+                null,
+                Set.of(),
+                MetadataSource.COMPOSITE,
+                FIXED_NOW
+        );
+        MediaItem compositeMissingTmdb = new MediaItem(
+                MediaId.random(),
+                new ImdbId("tt0050000"),
+                null,
+                "Needs Rebackfill",
+                "Needs Rebackfill",
+                null,
+                new ReleaseYear(1957),
+                new Rating(new BigDecimal("7.1")),
+                1_200,
+                new Rating(new BigDecimal("7.0")),
+                40,
+                null,
+                null,
+                90,
+                MediaType.MOVIE,
+                "/rebackfill.jpg",
+                "en",
+                "US",
+                "Approved",
+                "Composite row with null tmdb_id.",
+                null,
+                Set.of(),
+                MetadataSource.COMPOSITE,
+                FIXED_NOW
+        );
+
+        mediaRepo.insertMissing(List.of(tvSeries, movie, compositeMissingTmdb));
+
+        assertThat(mediaRepo.findByTmdbId(3114L, MediaType.TV_SERIES))
+                .map(MediaItem::title)
+                .contains("Silk Stalkings");
+        assertThat(mediaRepo.findByTmdbId(3114L, MediaType.MOVIE))
+                .map(MediaItem::title)
+                .contains("The Searchers");
+        assertThat(mediaRepo.findItemsNeedingTmdbEnrichment(10))
+                .extracting(MediaItem::title)
+                .contains("Needs Rebackfill");
+    }
 }

@@ -59,7 +59,7 @@ public final class ResolveTmdbMediaUseCase {
         MediaType effectiveType = normalizeType(mediaType);
         Instant now = clock.instant();
 
-        Optional<MediaItem> existingOpt = mediaItemRepository.findByTmdbId(tmdbId);
+        Optional<MediaItem> existingOpt = mediaItemRepository.findByTmdbId(tmdbId, effectiveType);
         if (existingOpt.isPresent()) {
             MediaItem existing = existingOpt.get();
             boolean sameFamily = isTv(existing.mediaType()) == isTv(effectiveType);
