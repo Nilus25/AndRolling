@@ -169,8 +169,8 @@ public final class JooqCatalogSearchReadAdapter implements CatalogSearchReadPort
             return DSL.trueCondition();
         }
         return switch (typeFilter) {
-            case MOVIE -> MEDIA_TYPES.CODE.eq("Movie");
-            case SERIES -> MEDIA_TYPES.CODE.in("TV Series", "TV Mini Series");
+            case MOVIE -> MEDIA_TYPES.CODE.in("MOVIE", "TV_MOVIE", "SHORT");
+            case SERIES -> MEDIA_TYPES.CODE.in("TV_SERIES", "TV_MINI_SERIES");
             case ALL -> DSL.trueCondition();
         };
     }

@@ -1,7 +1,51 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { api, type ApiClient } from '../api/client';
-import type { CatalogSearchItemResponse, CatalogTypeFilter } from '../types/api';
+import type {
+  CatalogBrowseResponse,
+  CatalogSearchItemResponse,
+  CatalogTypeFilter,
+} from '../types/api';
 import { getErrorMessage, isAbortError } from '../utils/errors';
+
+const browseCache = new Map<string, CatalogBrowseResponse>();
+const browseInflight = new Map<string, Promise<CatalogBrowseResponse | null>>();
+
+function browseCacheKey(type: CatalogTypeFilter, limit: number): string {
+  return `${type}:${limit}`;
+}
+
+export function clearCatalogBrowseCache(): void {
+  browseCache.clear();
+  browseInflight.clear();
+}
+
+export async function prefetchCatalogBrowse(
+  type: CatalogTypeFilter = 'all',
+  limit = 24,
+  apiClient: ApiClient = api,
+): Promise<CatalogBrowseResponse | null> {
+  const key = browseCacheKey(type, limit);
+  const cached = browseCache.get(key);
+  if (cached) {
+    return cached;
+  }
+  const existing = browseInflight.get(key);
+  if (existing) {
+    return existing;
+  }
+  const promise = apiClient
+    .browseCatalog({ type, offset: 0, limit })
+    .then((res) => {
+      browseCache.set(key, res);
+      return res;
+    })
+    .catch(() => null)
+    .finally(() => {
+      browseInflight.delete(key);
+    });
+  browseInflight.set(key, promise);
+  return promise;
+}
 
 interface UseCatalogSearchOptions {
   limit?: number;
@@ -60,6 +104,20 @@ export function useCatalogSearch({
         return;
       }
 
+      const useSharedCache = apiClient === api;
+      const cacheKey = browseCacheKey(typeFilter, limit);
+      const cached = useSharedCache ? browseCache.get(cacheKey) : undefined;
+      if (cached) {
+        setItems(cached.items);
+        setTmdbIncluded(false);
+        setHasMore(cached.hasMore);
+        setNextOffset(cached.nextOffset);
+        setLoading(false);
+        setLoadingMore(false);
+        setError(null);
+        return;
+      }
+
       setLoading(true);
       setLoadingMore(false);
       setError(null);
@@ -69,6 +127,9 @@ export function useCatalogSearch({
         .browseCatalog({ type: typeFilter, offset: 0, limit }, controller.signal)
         .then((res) => {
           if (controller.signal.aborted) return;
+          if (useSharedCache) {
+            browseCache.set(cacheKey, res);
+          }
           setItems(res.items);
           setTmdbIncluded(false);
           setHasMore(res.hasMore);
