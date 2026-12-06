@@ -54,8 +54,8 @@ export function CatalogSearchModal({
     <Modal
       titleId="catalog-search-modal-title"
       onClose={onClose}
-      panelClassName="neo-panel-purple max-w-4xl w-full border-[#00E5FF]/70"
-      wrapperClassName="w-full max-w-4xl"
+      panelClassName="neo-panel-purple w-full max-w-6xl h-[85vh] border-[#00E5FF]/70"
+      wrapperClassName="w-full max-w-6xl"
     >
       <div className="flex items-start justify-between gap-3 border-b border-purple-500/30 pb-3">
         <div>
@@ -89,7 +89,8 @@ export function CatalogSearchModal({
             aria-hidden="true"
           />
           <input
-            type="search"
+            type="text"
+            role="searchbox"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder={isGuest ? t('catalogSearch.guestPlaceholder') : t('catalogSearch.placeholder')}
@@ -149,7 +150,7 @@ export function CatalogSearchModal({
             {t('catalogSearch.empty')}
           </p>
         ) : (
-          <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {filteredItems.map((item) => {
               const key = getSearchItemKey(item);
               const posterUrl = buildTmdbImageUrl(item.posterPath, 'w185');

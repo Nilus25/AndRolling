@@ -94,7 +94,8 @@ export function CatalogSearchBar({
               aria-hidden="true"
             />
             <input
-              type="search"
+              type="text"
+              role="searchbox"
               value={query}
               onFocus={() => setOpen(true)}
               onChange={(e) => {
