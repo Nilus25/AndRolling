@@ -288,6 +288,10 @@ describe('F-19: In-App Title Viewer & Golden Ticket streaming badges', () => {
     vi.spyOn(api, 'getMediaDetails').mockResolvedValue({
       ...sampleDetails,
       item: itemWithLanguage,
+      studios: [
+        ...sampleDetails.studios,
+        { tmdbCompanyId: 999999, kind: 'PRODUCTION', name: 'about:blank', logoPath: null },
+      ],
     });
 
     render(
@@ -325,6 +329,7 @@ describe('F-19: In-App Title Viewer & Golden Ticket streaming badges', () => {
       'title',
       'Production studio',
     );
+    expect(screen.queryByText('about:blank')).not.toBeInTheDocument();
   });
 
   it('prioritizes subscribed streaming offers first and highlights them in blue on the golden ticket', async () => {
