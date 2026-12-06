@@ -384,9 +384,20 @@ export interface CatalogSearchItemResponse {
   inOwnedWatchlistIds: string[];
 }
 
+export type CatalogTypeFilter = 'all' | 'movie' | 'tv';
+
 export interface CatalogSearchResponse {
   query: string;
   tmdbIncluded: boolean;
+  items: CatalogSearchItemResponse[];
+}
+
+export interface CatalogBrowseResponse {
+  type: CatalogTypeFilter;
+  offset: number;
+  limit: number;
+  hasMore: boolean;
+  nextOffset: number | null;
   items: CatalogSearchItemResponse[];
 }
 

@@ -1,5 +1,7 @@
 package com.imdbselector.infrastructure.adapter.in.http;
 
+import com.imdbselector.application.port.out.CatalogSearchReadPort.MediaTypeFilter;
+import com.imdbselector.application.usecase.catalog.BrowseMediaCatalogUseCase;
 import com.imdbselector.application.usecase.catalog.GetMediaDetailsUseCase;
 import com.imdbselector.application.usecase.catalog.MediaDetailsView;
 import com.imdbselector.application.usecase.catalog.ResolveTmdbMediaUseCase;
@@ -23,6 +25,7 @@ import java.util.Set;
 
 public final class MediaController {
     private final GetMediaDetailsUseCase getMediaDetails;
+    private final BrowseMediaCatalogUseCase browseMediaCatalog;
     private final SearchMediaCatalogUseCase searchMediaCatalog;
     private final ResolveTmdbMediaUseCase resolveTmdbMedia;
     private final SyncMediaWatchlistMembershipUseCase syncMediaWatchlists;
@@ -34,7 +37,7 @@ public final class MediaController {
             AuthRequestContext authContext,
             ScoreSourcePreference scoreSourcePreference
     ) {
-        this(getMediaDetails, null, null, null, authContext, scoreSourcePreference);
+        this(getMediaDetails, null, null, null, null, authContext, scoreSourcePreference);
     }
 
     public MediaController(
@@ -45,7 +48,20 @@ public final class MediaController {
             AuthRequestContext authContext,
             ScoreSourcePreference scoreSourcePreference
     ) {
+        this(getMediaDetails, null, searchMediaCatalog, resolveTmdbMedia, syncMediaWatchlists, authContext, scoreSourcePreference);
+    }
+
+    public MediaController(
+            GetMediaDetailsUseCase getMediaDetails,
+            BrowseMediaCatalogUseCase browseMediaCatalog,
+            SearchMediaCatalogUseCase searchMediaCatalog,
+            ResolveTmdbMediaUseCase resolveTmdbMedia,
+            SyncMediaWatchlistMembershipUseCase syncMediaWatchlists,
+            AuthRequestContext authContext,
+            ScoreSourcePreference scoreSourcePreference
+    ) {
         this.getMediaDetails = Objects.requireNonNull(getMediaDetails, "getMediaDetails must not be null");
+        this.browseMediaCatalog = browseMediaCatalog;
         this.searchMediaCatalog = searchMediaCatalog;
         this.resolveTmdbMedia = resolveTmdbMedia;
         this.syncMediaWatchlists = syncMediaWatchlists;
@@ -54,6 +70,21 @@ public final class MediaController {
     }
 
     public void registerRoutes(Javalin app) {
+        if (browseMediaCatalog != null) {
+            app.get("/api/media/catalog", ctx -> {
+                UserId actorId = authContext.tryAuthenticatedUser(ctx).orElse(null);
+                if (actorId != null) {
+                    ctx.header("Cache-Control", "no-store");
+                }
+                MediaTypeFilter typeFilter = MediaTypeFilter.fromParam(ctx.queryParam("type"));
+                Integer offset = parseOptionalInt(ctx.queryParam("offset"));
+                Integer limit = parseOptionalInt(ctx.queryParam("limit"));
+                BrowseMediaCatalogUseCase.BrowseResponse response =
+                        browseMediaCatalog.execute(actorId, typeFilter, offset, limit);
+                ctx.json(CatalogSearchDtos.CatalogBrowseResponse.from(response, scoreSourcePreference));
+            });
+        }
+
         if (searchMediaCatalog != null) {
             app.get("/api/media/search", ctx -> {
                 UserId actorId = authContext.tryAuthenticatedUser(ctx).orElse(null);
@@ -61,8 +92,11 @@ public final class MediaController {
                     ctx.header("Cache-Control", "no-store");
                 }
                 String query = ctx.queryParam("q");
+                MediaTypeFilter typeFilter = MediaTypeFilter.fromParam(ctx.queryParam("type"));
+                boolean includeTmdb = Boolean.parseBoolean(ctx.queryParam("includeTmdb"));
                 Integer limit = parseOptionalInt(ctx.queryParam("limit"));
-                SearchMediaCatalogUseCase.SearchResponse response = searchMediaCatalog.execute(actorId, query, limit);
+                SearchMediaCatalogUseCase.SearchResponse response =
+                        searchMediaCatalog.execute(actorId, query, typeFilter, includeTmdb, limit);
                 ctx.json(CatalogSearchDtos.CatalogSearchResponse.from(response, scoreSourcePreference));
             });
         }

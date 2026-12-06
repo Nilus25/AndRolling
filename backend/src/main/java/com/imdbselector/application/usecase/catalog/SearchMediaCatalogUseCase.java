@@ -2,6 +2,7 @@ package com.imdbselector.application.usecase.catalog;
 
 import com.imdbselector.application.port.out.CatalogSearchReadPort;
 import com.imdbselector.application.port.out.CatalogSearchReadPort.LocalSearchHit;
+import com.imdbselector.application.port.out.CatalogSearchReadPort.MediaTypeFilter;
 import com.imdbselector.application.port.out.MediaCatalogLookupPort;
 import com.imdbselector.application.port.out.MediaCatalogLookupPort.TmdbSearchHit;
 import com.imdbselector.domain.valueobject.MediaId;
@@ -36,11 +37,22 @@ public final class SearchMediaCatalogUseCase {
     }
 
     public SearchResponse execute(UserId actorId, String rawQuery, Integer requestedLimit) {
-        String normalizedQuery = normalizeQuery(rawQuery);
-        int limit = clampLimit(requestedLimit);
-        boolean includeTmdb = actorId != null;
+        return execute(actorId, rawQuery, MediaTypeFilter.ALL, false, requestedLimit);
+    }
 
-        List<LocalSearchHit> localHits = catalogSearchReadPort.searchLocalCatalog(normalizedQuery, limit);
+    public SearchResponse execute(
+            UserId actorId,
+            String rawQuery,
+            MediaTypeFilter typeFilter,
+            boolean includeTmdbExplicit,
+            Integer requestedLimit
+    ) {
+        String normalizedQuery = normalizeQuery(rawQuery);
+        MediaTypeFilter effectiveType = typeFilter == null ? MediaTypeFilter.ALL : typeFilter;
+        int limit = clampLimit(requestedLimit);
+
+        List<LocalSearchHit> localHits = catalogSearchReadPort.searchLocalCatalog(normalizedQuery, effectiveType, limit);
+        boolean includeTmdb = actorId != null && (includeTmdbExplicit || localHits.isEmpty());
         List<TmdbSearchHit> tmdbHits = includeTmdb
                 ? mediaCatalogLookupPort.searchByText(normalizedQuery, limit)
                 : List.of();
@@ -58,7 +70,7 @@ public final class SearchMediaCatalogUseCase {
         }
 
         for (TmdbSearchHit hit : tmdbHits) {
-            if (hit.tmdbId() <= 0 || hit.mediaType() == null) {
+            if (hit.tmdbId() <= 0 || hit.mediaType() == null || !matchesTypeFilter(hit.mediaType(), effectiveType)) {
                 continue;
             }
             String key = dedupKey(hit.tmdbId(), hit.mediaType());
@@ -123,12 +135,20 @@ public final class SearchMediaCatalogUseCase {
         return Math.min(requestedLimit, MAX_LIMIT);
     }
 
+    private static boolean matchesTypeFilter(MediaType mediaType, MediaTypeFilter filter) {
+        if (filter == null || filter == MediaTypeFilter.ALL) {
+            return true;
+        }
+        boolean isTv = mediaType == MediaType.TV_SERIES || mediaType == MediaType.TV_MINI_SERIES;
+        return filter == MediaTypeFilter.SERIES ? isTv : !isTv;
+    }
+
     private static String dedupKey(long tmdbId, MediaType mediaType) {
         boolean isTv = mediaType == MediaType.TV_SERIES || mediaType == MediaType.TV_MINI_SERIES;
         return (isTv ? "tv:" : "movie:") + tmdbId;
     }
 
-    private static CatalogSearchItem fromLocal(LocalSearchHit hit) {
+    static CatalogSearchItem fromLocal(LocalSearchHit hit) {
         return new CatalogSearchItem(
                 hit.mediaId(),
                 hit.tmdbId(),

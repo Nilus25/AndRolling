@@ -20,6 +20,7 @@ function makeWatchlist(overrides: Partial<WatchlistResponse> & { id: string; nam
 function createMockApiClient(overrides: Partial<ApiClient> = {}): ApiClient {
   return {
     getMediaDetails: vi.fn(),
+    browseCatalog: vi.fn(),
     searchCatalog: vi.fn(),
     resolveTmdbMedia: vi.fn(),
     syncMediaWatchlists: vi.fn(),
