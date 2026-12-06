@@ -1,5 +1,5 @@
 import { memo, type MouseEvent } from 'react';
-import { Check, ExternalLink, Eye, Play, Star, Trash2 } from 'lucide-react';
+import { Check, ExternalLink, Eye, Minus, Play, Star } from 'lucide-react';
 import { useI18n } from '../i18n';
 import { telemetry } from '../telemetry';
 import type { MatchedStreamingOfferResponse, MediaItemResponse } from '../types/api';
@@ -56,34 +56,48 @@ export const WatchlistRow = memo(function WatchlistRow({
       <div aria-hidden="true" className="film-cell-rail border-r border-orange-500/35" />
 
       <div className="flex min-w-0 flex-1 flex-col gap-1.5 px-3 py-2.5">
-        <div className="min-w-0">
-          {onOpenDetails ? (
+        <div className="flex items-start justify-between gap-2">
+          <div className="min-w-0 flex-1">
+            {onOpenDetails ? (
+              <button
+                type="button"
+                onClick={() => onOpenDetails(item)}
+                className="inline-flex max-w-full items-center gap-1.5 text-left text-sm font-bold text-white transition group-hover:text-[#FFE600] hover:text-[#FFE600] focus:outline-none focus-visible:text-[#FFE600]"
+              >
+                <span className="truncate">{item.title}</span>
+              </button>
+            ) : safeHref ? (
+              <a
+                href={safeHref}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex max-w-full items-center gap-1.5 text-sm font-bold text-white transition group-hover:text-[#FFE600] focus:outline-none"
+              >
+                <span className="truncate">{item.title}</span>
+                <ExternalLink
+                  className="h-3 w-3 shrink-0 text-[#FF9E44] transition group-hover:text-[#FFE600]"
+                  aria-hidden="true"
+                />
+              </a>
+            ) : (
+              <span className="inline-flex max-w-full items-center gap-1.5 text-sm font-bold text-white">
+                <span className="truncate">{item.title}</span>
+              </span>
+            )}
+            <TitleOriginalSubtitle item={item} />
+          </div>
+
+          {!isGuest && onRemoveItem && (
             <button
               type="button"
-              onClick={() => onOpenDetails(item)}
-              className="inline-flex max-w-full items-center gap-1.5 text-left text-sm font-bold text-white transition group-hover:text-[#FFE600] hover:text-[#FFE600] focus:outline-none focus-visible:text-[#FFE600]"
+              aria-label={`${t('browser.removeFromWatchlist')}: ${item.title}`}
+              title={t('browser.removeFromWatchlist')}
+              onClick={() => void onRemoveItem(item)}
+              className="relative z-10 inline-flex h-5 w-5 shrink-0 items-center justify-center rounded border border-[#FF2E54]/65 bg-[#090118] text-[#FF2E54] transition hover:border-[#FF2E54] hover:bg-[#FF2E54] hover:text-[#090118] focus:outline-none focus-visible:ring-1 focus-visible:ring-[#FF2E54]"
             >
-              <span className="truncate">{item.title}</span>
+              <Minus className="h-3 w-3" strokeWidth={3} aria-hidden="true" />
             </button>
-          ) : safeHref ? (
-            <a
-              href={safeHref}
-              target="_blank"
-              rel="noreferrer"
-              className="inline-flex max-w-full items-center gap-1.5 text-sm font-bold text-white transition group-hover:text-[#FFE600] focus:outline-none"
-            >
-              <span className="truncate">{item.title}</span>
-              <ExternalLink
-                className="h-3 w-3 shrink-0 text-[#FF9E44] transition group-hover:text-[#FFE600]"
-                aria-hidden="true"
-              />
-            </a>
-          ) : (
-            <span className="inline-flex max-w-full items-center gap-1.5 text-sm font-bold text-white">
-              <span className="truncate">{item.title}</span>
-            </span>
           )}
-          <TitleOriginalSubtitle item={item} />
         </div>
 
         <div className="flex items-end justify-between gap-2">
@@ -166,18 +180,6 @@ export const WatchlistRow = memo(function WatchlistRow({
                 )}
                 <span>{seen ? t('browser.seen') : t('browser.mark')}</span>
               </button>
-              {onRemoveItem && (
-                <button
-                  type="button"
-                  aria-label={`${t('browser.removeFromWatchlist')}: ${item.title}`}
-                  title={t('browser.removeFromWatchlist')}
-                  onClick={() => void onRemoveItem(item)}
-                  className="inline-flex w-full shrink-0 items-center justify-center gap-1 rounded border border-[#FF2E54]/40 bg-[#090118] px-2 py-0.5 text-[10px] font-bold text-[#FF2E54]/80 transition hover:border-[#FF2E54] hover:bg-[#FF2E54]/15 hover:text-[#FF2E54]"
-                >
-                  <Trash2 className="h-3 w-3" aria-hidden="true" />
-                  <span>{t('common.remove')}</span>
-                </button>
-              )}
             </div>
           )}
         </div>
