@@ -28,8 +28,10 @@ Follow these conventions whenever modifying `frontend/` components, styles, or u
 - **Marquee · Last Spins**: Persistent per-movie corporate color (`Yellow → Green → Cyan → Pink → Orange`) attached to each movie across spins.
 - **Profile (`#39FF14` Green)**, **Cinematheque (`#FF1E8A` Pink)** (collection selector + `Browse` modal), **Active Watchlist (`#FF7A00` Orange)** (list name + owner header and vertical 35mm cells), **Last-Session Prompt (`#FF7A00` Orange + `#FF9E44` underlined link)**, **Favicon** (flat horizontal `#D946EF` 35mm strip, black sprockets, transparent center, `#39FF14` play triangle).
 
-## 4. Layout Preservation
+## 4. Layout Preservation & Scrollbars
 - **No Unrequested GUI Changes**: Code refactors must preserve existing layout (`lg:grid-cols-[270px_1fr_310px]`) and visual appearance unless explicitly asked.
+- **Never Visible Scrollbars**: Every scrollable container (`overflow-y-auto` / `overflow-x-auto`) must apply `.scrollbar-none` (`frontend/src/index.css`) so native browser scrollbars are never shown.
+- **Downward Scroll-Cue Arrow**: Whenever a scrollable container or paginated list has more content below (`hasMore || !atBottom`), render a subtle bottom gradient fade and a downward arrow (`<ChevronDown />`) at the bottom edge (matching `WatchlistBrowser`, `TitleViewerModal`, and `AccountModal`), and hide it once all items are loaded and scrolled to the bottom.
 
 ## 5. Copywriting & Typography Conventions
 - **Sentence case everywhere**: Use sentence case for page headings, section titles, FAQ questions, and CTA labels (e.g., `Ready to beat decision fatigue?`, `3 steps to export your IMDb watchlist`, `Try Guest Mode`) instead of Title Case. Only proper nouns (`IMDb`, `And... Rolling!`, `Guest Mode`, `Query Constructor`, `Neon Lobby`) are capitalized.
