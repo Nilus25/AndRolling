@@ -752,6 +752,7 @@ export function App() {
     ): Promise<CatalogSearchItemResponse | null> => {
       if (isGuest) return null;
       let mediaId = item.mediaId;
+      let targetItem: MediaItemResponse;
       if (!mediaId) {
         if (!item.tmdbId) return null;
         try {
@@ -763,13 +764,32 @@ export function App() {
           );
           seedMediaDetailsCache(resolved, effectiveWatchRegion);
           mediaId = resolved.item.id;
+          targetItem = resolved.item;
         } catch (err) {
           setError(getErrorMessage(err));
           return null;
         }
+      } else {
+        targetItem = {
+          id: mediaId,
+          imdbId: null,
+          tmdbId: item.tmdbId,
+          title: item.title,
+          originalTitle: null,
+          director: '',
+          releaseYear: item.releaseYear,
+          rating: item.rating,
+          runtimeMinutes: null,
+          numVotes: null,
+          posterPath: item.posterPath,
+          mediaType: item.mediaType,
+          imdbUrl: null,
+          genres: item.genres,
+        };
       }
       await itemsState.toggleSeen(mediaId, currentlySeen, {
         title: item.title,
+        item: targetItem,
         wasInProgress:
           auth.userDetails?.inProgressItems?.some((entry) => entry.id === mediaId) ?? false,
       });
