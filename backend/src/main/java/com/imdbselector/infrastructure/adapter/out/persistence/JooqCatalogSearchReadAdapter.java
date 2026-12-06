@@ -23,6 +23,7 @@ import java.util.Objects;
 import java.util.UUID;
 
 import static com.imdbselector.infrastructure.jooq.Tables.GENRES;
+import static com.imdbselector.infrastructure.jooq.Tables.MEDIA_COLLECTIONS;
 import static com.imdbselector.infrastructure.jooq.Tables.MEDIA_CREDITS;
 import static com.imdbselector.infrastructure.jooq.Tables.MEDIA_ITEMS;
 import static com.imdbselector.infrastructure.jooq.Tables.MEDIA_ITEM_GENRES;
@@ -116,8 +117,16 @@ public final class JooqCatalogSearchReadAdapter implements CatalogSearchReadPort
                         .where(TITLE_TAGS.MEDIA_ID.eq(MEDIA_ITEMS.ID))
                         .and(TAGS.LABEL.likeIgnoreCase(containsPattern, '\\'))
         );
+        Condition collectionMatch = MEDIA_ITEMS.TMDB_COLLECTION_ID.isNotNull()
+                .and(DSL.exists(
+                        DSL.selectOne()
+                                .from(MEDIA_COLLECTIONS)
+                                .where(MEDIA_COLLECTIONS.TMDB_COLLECTION_ID.eq(MEDIA_ITEMS.TMDB_COLLECTION_ID))
+                                .and(MEDIA_COLLECTIONS.NAME.likeIgnoreCase(containsPattern, '\\'))
+                ));
 
         Condition anyMatch = titleMatch
+                .or(collectionMatch)
                 .or(directorMatch)
                 .or(peopleMatch)
                 .or(studioMatch)
@@ -129,8 +138,9 @@ public final class JooqCatalogSearchReadAdapter implements CatalogSearchReadPort
                 .when(MEDIA_ITEMS.TITLE.likeIgnoreCase(prefixPattern, '\\')
                         .or(MEDIA_ITEMS.ORIGINAL_TITLE.likeIgnoreCase(prefixPattern, '\\')), 1)
                 .when(wordBoundaryMatch, 2)
-                .when(titleMatch, 3)
-                .otherwise(4);
+                .when(collectionMatch, 3)
+                .when(titleMatch, 4)
+                .otherwise(5);
 
         Result<? extends Record> rows = dsl.select(
                         MEDIA_ITEMS.ID,

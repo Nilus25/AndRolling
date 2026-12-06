@@ -994,6 +994,11 @@ export function App() {
         <CatalogSearchBar
           isGuest={isGuest}
           resolvingKey={resolvingSearchKey}
+          selectedOwnedWatchlist={selectedOwnedWatchlist}
+          watchlistOverrides={catalogWatchlistOverrides}
+          seenSet={seenSet}
+          onToggleInActiveWatchlist={handleToggleCatalogItemInWatchlist}
+          onToggleSeen={handleToggleCatalogItemSeen}
           onSelectResult={(result) => void handleSelectSearchResult(result)}
           onOpenModal={(initialQ) => {
             setCatalogModalInitialQuery(initialQ);
