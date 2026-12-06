@@ -93,9 +93,9 @@ export const WatchlistRow = memo(function WatchlistRow({
               aria-label={`${t('browser.removeFromWatchlist')}: ${item.title}`}
               title={t('browser.removeFromWatchlist')}
               onClick={() => void onRemoveItem(item)}
-              className="relative z-10 inline-flex h-5 w-5 shrink-0 items-center justify-center rounded border border-[#FF2E54]/65 bg-[#090118] text-[#FF2E54] transition hover:border-[#FF2E54] hover:bg-[#FF2E54] hover:text-[#090118] focus:outline-none focus-visible:ring-1 focus-visible:ring-[#FF2E54]"
+              className="relative z-10 inline-flex h-5 w-5 shrink-0 items-center justify-center rounded border border-[#D9534F]/30 bg-[#1C0A0C]/70 text-[#E06C65]/75 transition hover:border-[#E06C65]/75 hover:bg-[#3B1014]/85 hover:text-[#FCA5A5] focus:outline-none focus-visible:ring-1 focus-visible:ring-[#E06C65]"
             >
-              <Minus className="h-3 w-3" strokeWidth={3} aria-hidden="true" />
+              <Minus className="h-3 w-3" strokeWidth={2.5} aria-hidden="true" />
             </button>
           )}
         </div>
