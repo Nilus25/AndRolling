@@ -22,8 +22,10 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
 
+import static com.imdbselector.infrastructure.jooq.Tables.GENRES;
 import static com.imdbselector.infrastructure.jooq.Tables.MEDIA_CREDITS;
 import static com.imdbselector.infrastructure.jooq.Tables.MEDIA_ITEMS;
+import static com.imdbselector.infrastructure.jooq.Tables.MEDIA_ITEM_GENRES;
 import static com.imdbselector.infrastructure.jooq.Tables.MEDIA_STUDIOS;
 import static com.imdbselector.infrastructure.jooq.Tables.MEDIA_TYPES;
 import static com.imdbselector.infrastructure.jooq.Tables.PEOPLE;
@@ -74,11 +76,8 @@ public final class JooqCatalogSearchReadAdapter implements CatalogSearchReadPort
 
         boolean hasMore = rows.size() > limit;
         int take = Math.min(rows.size(), limit);
-        List<LocalSearchHit> hits = new ArrayList<>(take);
-        for (int i = 0; i < take; i++) {
-            hits.add(mapHit(rows.get(i)));
-        }
-        return new LocalBrowsePage(List.copyOf(hits), hasMore);
+        List<LocalSearchHit> hits = mapHits(rows, take);
+        return new LocalBrowsePage(hits, hasMore);
     }
 
     @Override
@@ -157,11 +156,7 @@ public final class JooqCatalogSearchReadAdapter implements CatalogSearchReadPort
                 .limit(limit)
                 .fetch();
 
-        List<LocalSearchHit> hits = new ArrayList<>(rows.size());
-        for (Record row : rows) {
-            hits.add(mapHit(row));
-        }
-        return List.copyOf(hits);
+        return mapHits(rows, rows.size());
     }
 
     private static Condition typeCondition(MediaTypeFilter typeFilter) {
@@ -175,7 +170,46 @@ public final class JooqCatalogSearchReadAdapter implements CatalogSearchReadPort
         };
     }
 
-    private static LocalSearchHit mapHit(Record row) {
+    private List<LocalSearchHit> mapHits(Result<? extends Record> rows, int take) {
+        if (take <= 0 || rows.isEmpty()) {
+            return List.of();
+        }
+        List<UUID> mediaIds = new ArrayList<>(take);
+        for (int i = 0; i < take; i++) {
+            mediaIds.add(rows.get(i).get(MEDIA_ITEMS.ID));
+        }
+        Map<UUID, List<String>> genresByMediaId = loadGenresByMediaId(mediaIds);
+        List<LocalSearchHit> hits = new ArrayList<>(take);
+        for (int i = 0; i < take; i++) {
+            Record row = rows.get(i);
+            List<String> genres = genresByMediaId.getOrDefault(row.get(MEDIA_ITEMS.ID), List.of());
+            hits.add(mapHit(row, genres));
+        }
+        return List.copyOf(hits);
+    }
+
+    private Map<UUID, List<String>> loadGenresByMediaId(Collection<UUID> mediaIds) {
+        if (mediaIds.isEmpty()) {
+            return Map.of();
+        }
+        Result<? extends Record> rows = dsl.select(MEDIA_ITEM_GENRES.MEDIA_ID, GENRES.LABEL)
+                .from(MEDIA_ITEM_GENRES)
+                .join(GENRES).on(GENRES.ID.eq(MEDIA_ITEM_GENRES.GENRE_ID))
+                .where(MEDIA_ITEM_GENRES.MEDIA_ID.in(mediaIds))
+                .orderBy(GENRES.LABEL.asc())
+                .fetch();
+        Map<UUID, List<String>> result = new HashMap<>();
+        for (Record row : rows) {
+            UUID mediaId = row.get(MEDIA_ITEM_GENRES.MEDIA_ID);
+            String label = row.get(GENRES.LABEL);
+            if (label != null && !label.isBlank()) {
+                result.computeIfAbsent(mediaId, ignored -> new ArrayList<>()).add(label);
+            }
+        }
+        return result;
+    }
+
+    private static LocalSearchHit mapHit(Record row, List<String> genres) {
         BigDecimal sum = row.get(MEDIA_ITEMS.APP_RATING_SUM);
         Integer count = row.get(MEDIA_ITEMS.APP_RATING_COUNT);
         BigDecimal appRating = (sum != null && count != null && count > 0)
@@ -194,7 +228,8 @@ public final class JooqCatalogSearchReadAdapter implements CatalogSearchReadPort
                 appRating,
                 count,
                 row.get(MEDIA_ITEMS.TMDB_POPULARITY),
-                row.get(MEDIA_ITEMS.OVERVIEW)
+                row.get(MEDIA_ITEMS.OVERVIEW),
+                List.copyOf(genres)
         );
     }
 

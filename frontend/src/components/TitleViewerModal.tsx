@@ -11,6 +11,7 @@ import {
   Film,
   Layers,
   ListPlus,
+  Minus,
   Play,
   Plus,
   Projector,
@@ -493,6 +494,54 @@ export function TitleViewerModal({
             className="absolute inset-0 bg-gradient-to-t from-[#090118] via-[#090118]/70 to-transparent"
           />
 
+          {!isGuest && selectedOwnedWatchlist && onToggleInActiveWatchlist && (() => {
+            const inActiveList = containingWatchlistIds.includes(selectedOwnedWatchlist.id);
+            const activeLabel = t(
+              inActiveList ? 'titleViewer.removeFromActive' : 'titleViewer.addToActive',
+              { name: selectedOwnedWatchlist.name },
+            );
+            return (
+              <button
+                type="button"
+                disabled={savingWatchlists}
+                aria-pressed={inActiveList}
+                aria-label={activeLabel}
+                title={activeLabel}
+                onClick={async () => {
+                  setSavingWatchlists(true);
+                  try {
+                    const ok = await onToggleInActiveWatchlist(
+                      selectedOwnedWatchlist,
+                      activeItem.id,
+                      activeItem.title,
+                      inActiveList,
+                    );
+                    if (ok) {
+                      setContainingWatchlistIds((prev) =>
+                        inActiveList
+                          ? prev.filter((id) => id !== selectedOwnedWatchlist.id)
+                          : [...prev, selectedOwnedWatchlist.id],
+                      );
+                    }
+                  } finally {
+                    setSavingWatchlists(false);
+                  }
+                }}
+                className={`absolute left-3 top-3 z-20 flex h-8 w-8 items-center justify-center rounded border transition disabled:opacity-50 ${
+                  inActiveList
+                    ? 'border-[#FF7A00] bg-[#FF7A00] text-[#090118] shadow-[0_0_12px_rgba(255,122,0,0.45)] hover:bg-[#FF9E44]'
+                    : 'border-[#FF7A00]/65 bg-[#090118]/90 text-[#FF9E44] hover:border-[#FF7A00] hover:bg-[#FF7A00]/20'
+                }`}
+              >
+                {inActiveList ? (
+                  <Minus className="h-4 w-4" aria-hidden="true" />
+                ) : (
+                  <Plus className="h-4 w-4" aria-hidden="true" />
+                )}
+              </button>
+            );
+          })()}
+
           <div className="absolute right-3 top-3 z-20 flex items-center gap-1.5">
             <button
               type="button"
@@ -704,6 +753,262 @@ export function TitleViewerModal({
         </div>
 
         <div className="space-y-4 p-5">
+          <div className="flex flex-wrap items-center gap-2.5 border-b border-purple-500/30 pb-4">
+            {trailerHref && (
+              <a
+                href={trailerHref}
+                target="_blank"
+                rel="noopener noreferrer"
+                onClick={() =>
+                  telemetry.trackEvent('title_action', {
+                    action: 'trailer_click',
+                    surface: 'title_viewer',
+                  })
+                }
+                className="inline-flex min-w-[110px] flex-1 items-center justify-center gap-2 rounded border-2 border-[#FF1E8A]/70 bg-[#14062B] px-3.5 py-2 text-xs font-extrabold text-[#FF8DC7] transition hover:border-[#FF1E8A] hover:bg-[#FF1E8A]/15"
+              >
+                <Play className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>{t('titleViewer.watchTrailer')}</span>
+                <ExternalLink className="h-3 w-3" aria-hidden="true" />
+              </a>
+            )}
+
+            {imdbHref && (
+              <a
+                href={imdbHref}
+                target="_blank"
+                rel="noopener noreferrer"
+                onClick={() =>
+                  telemetry.trackEvent('title_action', {
+                    action: 'imdb_click',
+                    surface: 'title_viewer',
+                  })
+                }
+                className="inline-flex min-w-[130px] flex-1 items-center justify-center gap-2 rounded border-2 border-purple-400 bg-[#14062B] px-3.5 py-2 text-xs font-extrabold text-purple-100 transition hover:border-[#FFE600] hover:text-[#FFE600]"
+              >
+                <span>{t('pick.openImdb')}</span>
+                <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+              </a>
+            )}
+
+            {!isGuest && isEpisodic && !effectiveSeen && onToggleProgress && (
+              <button
+                type="button"
+                aria-pressed={effectiveInProgress}
+                onClick={() => {
+                  telemetry.trackEvent('title_action', {
+                    action: effectiveInProgress ? 'clear_progress' : 'start_progress',
+                    surface: 'title_viewer',
+                  });
+                  void onToggleProgress(activeItem.id, effectiveInProgress);
+                }}
+                className={`inline-flex min-w-[120px] flex-1 items-center justify-center gap-2 rounded border-2 px-3.5 py-2 text-xs font-extrabold transition ${
+                  effectiveInProgress
+                    ? 'border-[#9B6BFF] bg-[#9B6BFF] text-[#090118] shadow-[0_0_12px_rgba(155,107,255,0.45)]'
+                    : 'border-[#9B6BFF]/60 bg-[#14062B] text-[#C8B2FF] hover:border-[#9B6BFF] hover:text-white'
+                }`}
+              >
+                <Play
+                  className={`h-3.5 w-3.5 ${effectiveInProgress ? 'fill-[#090118]' : ''}`}
+                  aria-hidden="true"
+                />
+                <span>{effectiveInProgress ? t('pick.started') : t('pick.start')}</span>
+              </button>
+            )}
+
+            {!isGuest && effectiveSeen && onOpenReview && (
+              <button
+                type="button"
+                onClick={() => onOpenReview(activeItem)}
+                className={`inline-flex min-w-[120px] flex-1 items-center justify-center gap-2 rounded border-2 px-3.5 py-2 text-xs font-extrabold transition ${
+                  activeItem.userRating !== null && activeItem.userRating !== undefined
+                    ? 'border-[#9B6BFF] bg-[#9B6BFF] text-[#090118] shadow-[0_0_12px_rgba(155,107,255,0.45)]'
+                    : 'border-[#9B6BFF]/60 bg-[#14062B] text-[#C8B2FF] hover:border-[#9B6BFF] hover:text-white'
+                }`}
+              >
+                <Star
+                  className={`h-3.5 w-3.5 ${
+                    activeItem.userRating !== null && activeItem.userRating !== undefined
+                      ? 'fill-[#090118]'
+                      : ''
+                  }`}
+                  aria-hidden="true"
+                />
+                <span>
+                  {activeItem.userRating !== null && activeItem.userRating !== undefined
+                    ? activeItem.userRating.toFixed(1)
+                    : activeItem.lastWatchedAt
+                      ? t('review.badgeReviewed')
+                      : t('review.badgeAdd')}
+                </span>
+              </button>
+            )}
+
+            {!isGuest && (
+              <button
+                type="button"
+                aria-pressed={effectiveSeen}
+                onClick={() => {
+                  if (!effectiveSeen) {
+                    telemetry.trackEvent('title_action', {
+                      action: 'mark_seen',
+                      surface: 'title_viewer',
+                    });
+                  }
+                  void onToggleSeen(activeItem.id, effectiveSeen);
+                }}
+                className={`inline-flex min-w-[130px] flex-1 items-center justify-center gap-2 rounded border-2 px-3.5 py-2 text-xs font-extrabold transition ${
+                  effectiveSeen
+                    ? 'border-[#39FF14] bg-[#39FF14] text-[#090118]'
+                    : 'border-purple-400 bg-[#14062B] text-purple-100 hover:border-[#39FF14] hover:text-[#39FF14]'
+                }`}
+              >
+                {effectiveSeen ? (
+                  <Check className="h-4 w-4" aria-hidden="true" />
+                ) : (
+                  <Eye className="h-4 w-4" aria-hidden="true" />
+                )}
+                <span>{effectiveSeen ? t('pick.seen') : t('pick.markSeen')}</span>
+              </button>
+            )}
+
+            {!isGuest && onSaveWatchlistMembership && (
+              <button
+                type="button"
+                aria-expanded={watchlistPickerOpen}
+                onClick={() => {
+                  setDraftWatchlistIds(containingWatchlistIds);
+                  setWatchlistPickerOpen((prev) => !prev);
+                }}
+                className="inline-flex min-w-[140px] flex-1 items-center justify-center gap-2 rounded border-2 border-[#00E5FF]/65 bg-[#061326] px-3.5 py-2 text-xs font-extrabold text-[#00E5FF] transition hover:border-[#00E5FF] hover:bg-[#00E5FF] hover:text-[#061326]"
+              >
+                <ListPlus className="h-4 w-4" aria-hidden="true" />
+                <span>{t('titleViewer.manageWatchlists')}</span>
+              </button>
+            )}
+
+            {isGuest && (
+              <p className="w-full text-center text-xs text-purple-200/75">
+                {t('titleViewer.guestBuildCta')}
+              </p>
+            )}
+          </div>
+
+          {!isGuest && watchlistPickerOpen && onSaveWatchlistMembership && (
+            <div className="rounded-lg border-2 border-[#00E5FF]/55 bg-[#061326]/95 p-3 space-y-2.5">
+              <div className="flex items-center justify-between">
+                <h3 className="text-xs font-extrabold uppercase tracking-wider text-[#00E5FF]">
+                  {t('titleViewer.watchlistPickerTitle')}
+                </h3>
+                <button
+                  type="button"
+                  onClick={() => setWatchlistPickerOpen(false)}
+                  aria-label="Close watchlist picker"
+                  className="text-purple-200/70 hover:text-white"
+                >
+                  <X className="h-4 w-4" aria-hidden="true" />
+                </button>
+              </div>
+
+              {ownedWatchlists.length === 0 ? (
+                <p className="text-xs text-purple-200/75">{t('titleViewer.noOwnedWatchlists')}</p>
+              ) : (
+                <div className="max-h-40 space-y-1 overflow-y-auto pr-1">
+                  {ownedWatchlists.map((wl) => {
+                    const checked = draftWatchlistIds.includes(wl.id);
+                    return (
+                      <label
+                        key={wl.id}
+                        className="flex cursor-pointer items-center justify-between gap-2 rounded border border-purple-500/25 bg-[#090118] px-2.5 py-1.5 text-xs text-white hover:border-[#00E5FF]/60"
+                      >
+                        <span className="flex items-center gap-2 min-w-0">
+                          <input
+                            type="checkbox"
+                            checked={checked}
+                            onChange={() =>
+                              setDraftWatchlistIds((prev) =>
+                                prev.includes(wl.id)
+                                  ? prev.filter((id) => id !== wl.id)
+                                  : [...prev, wl.id],
+                              )
+                            }
+                            className="h-3.5 w-3.5 accent-[#00E5FF]"
+                          />
+                          <span className="truncate font-semibold">{wl.name}</span>
+                        </span>
+                        <span className="shrink-0 text-[10px] text-purple-200/65">
+                          {wl.itemCount}
+                        </span>
+                      </label>
+                    );
+                  })}
+                </div>
+              )}
+
+              {onCreateEmptyWatchlist && (
+                <div className="flex items-center gap-2">
+                  <input
+                    type="text"
+                    value={newWatchlistName}
+                    onChange={(e) => setNewWatchlistName(e.target.value)}
+                    placeholder={t('titleViewer.newWatchlistPlaceholder')}
+                    aria-label={t('titleViewer.newWatchlistPlaceholder')}
+                    className="flex-1 rounded border border-[#00E5FF]/40 bg-[#090118] px-2.5 py-1 text-xs text-white placeholder:text-purple-300/40 focus:border-[#00E5FF] focus:outline-none"
+                  />
+                  <button
+                    type="button"
+                    disabled={creatingWatchlist || !newWatchlistName.trim()}
+                    onClick={async () => {
+                      if (!newWatchlistName.trim()) return;
+                      setCreatingWatchlist(true);
+                      try {
+                        const created = await onCreateEmptyWatchlist(newWatchlistName.trim());
+                        if (created) {
+                          setDraftWatchlistIds((prev) =>
+                            prev.includes(created.id) ? prev : [...prev, created.id],
+                          );
+                          setNewWatchlistName('');
+                        }
+                      } finally {
+                        setCreatingWatchlist(false);
+                      }
+                    }}
+                    className="rounded border border-[#00E5FF] bg-[#00E5FF]/15 px-2.5 py-1 text-xs font-bold text-[#00E5FF] hover:bg-[#00E5FF] hover:text-[#061326] disabled:opacity-40"
+                  >
+                    {t('titleViewer.createWatchlist')}
+                  </button>
+                </div>
+              )}
+
+              <div className="flex justify-end">
+                <button
+                  type="button"
+                  disabled={savingWatchlists}
+                  onClick={async () => {
+                    setSavingWatchlists(true);
+                    try {
+                      const updated = await onSaveWatchlistMembership(
+                        activeItem.id,
+                        activeItem.title,
+                        containingWatchlistIds,
+                        draftWatchlistIds,
+                      );
+                      if (updated) {
+                        setContainingWatchlistIds(updated);
+                        setWatchlistPickerOpen(false);
+                      }
+                    } finally {
+                      setSavingWatchlists(false);
+                    }
+                  }}
+                  className="rounded border-2 border-[#39FF14] bg-[#39FF14] px-3.5 py-1 text-xs font-extrabold text-[#090118] hover:brightness-110 disabled:opacity-40"
+                >
+                  {t('titleViewer.saveWatchlists')}
+                </button>
+              </div>
+            </div>
+          )}
+
           {activeItem.genres.length > 0 && (
             <div className="flex flex-wrap gap-1.5">
               {activeItem.genres.map((g) => (
@@ -1122,310 +1427,6 @@ export function TitleViewerModal({
 
           {!loading && error && (
             <p className="text-xs text-purple-300/75">{t('titleViewer.detailsUnavailable')}</p>
-          )}
-
-          <div className="flex flex-wrap items-center gap-2.5 border-t border-purple-500/30 pt-4">
-            {trailerHref && (
-              <a
-                href={trailerHref}
-                target="_blank"
-                rel="noopener noreferrer"
-                onClick={() =>
-                  telemetry.trackEvent('title_action', {
-                    action: 'trailer_click',
-                    surface: 'title_viewer',
-                  })
-                }
-                className="inline-flex min-w-[130px] flex-1 items-center justify-center gap-2 rounded border-2 border-[#FF1E8A]/70 bg-[#14062B] px-3.5 py-2 text-xs font-extrabold text-[#FF8DC7] transition hover:border-[#FF1E8A] hover:bg-[#FF1E8A]/15"
-              >
-                <Play className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>{t('titleViewer.watchTrailer')}</span>
-                <ExternalLink className="h-3 w-3" aria-hidden="true" />
-              </a>
-            )}
-
-            {imdbHref && (
-              <a
-                href={imdbHref}
-                target="_blank"
-                rel="noopener noreferrer"
-                onClick={() =>
-                  telemetry.trackEvent('title_action', {
-                    action: 'imdb_click',
-                    surface: 'title_viewer',
-                  })
-                }
-                className="inline-flex min-w-[130px] flex-1 items-center justify-center gap-2 rounded border-2 border-purple-400 bg-[#14062B] px-3.5 py-2 text-xs font-extrabold text-purple-100 transition hover:border-[#FFE600] hover:text-[#FFE600]"
-              >
-                <span>{t('pick.openImdb')}</span>
-                <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
-              </a>
-            )}
-
-            {!isGuest && isEpisodic && !effectiveSeen && onToggleProgress && (
-              <button
-                type="button"
-                aria-pressed={effectiveInProgress}
-                onClick={() => {
-                  telemetry.trackEvent('title_action', {
-                    action: effectiveInProgress ? 'clear_progress' : 'start_progress',
-                    surface: 'title_viewer',
-                  });
-                  void onToggleProgress(activeItem.id, effectiveInProgress);
-                }}
-                className={`inline-flex min-w-[120px] flex-1 items-center justify-center gap-2 rounded border-2 px-3.5 py-2 text-xs font-extrabold transition ${
-                  effectiveInProgress
-                    ? 'border-[#9B6BFF] bg-[#9B6BFF] text-[#090118] shadow-[0_0_12px_rgba(155,107,255,0.45)]'
-                    : 'border-[#9B6BFF]/60 bg-[#14062B] text-[#C8B2FF] hover:border-[#9B6BFF] hover:text-white'
-                }`}
-              >
-                <Play
-                  className={`h-3.5 w-3.5 ${effectiveInProgress ? 'fill-[#090118]' : ''}`}
-                  aria-hidden="true"
-                />
-                <span>{effectiveInProgress ? t('pick.started') : t('pick.start')}</span>
-              </button>
-            )}
-
-            {!isGuest && effectiveSeen && onOpenReview && (
-              <button
-                type="button"
-                onClick={() => onOpenReview(activeItem)}
-                className={`inline-flex min-w-[120px] flex-1 items-center justify-center gap-2 rounded border-2 px-3.5 py-2 text-xs font-extrabold transition ${
-                  activeItem.userRating !== null && activeItem.userRating !== undefined
-                    ? 'border-[#9B6BFF] bg-[#9B6BFF] text-[#090118] shadow-[0_0_12px_rgba(155,107,255,0.45)]'
-                    : 'border-[#9B6BFF]/60 bg-[#14062B] text-[#C8B2FF] hover:border-[#9B6BFF] hover:text-white'
-                }`}
-              >
-                <Star
-                  className={`h-3.5 w-3.5 ${
-                    activeItem.userRating !== null && activeItem.userRating !== undefined
-                      ? 'fill-[#090118]'
-                      : ''
-                  }`}
-                  aria-hidden="true"
-                />
-                <span>
-                  {activeItem.userRating !== null && activeItem.userRating !== undefined
-                    ? activeItem.userRating.toFixed(1)
-                    : activeItem.lastWatchedAt
-                      ? t('review.badgeReviewed')
-                      : t('review.badgeAdd')}
-                </span>
-              </button>
-            )}
-
-            {!isGuest && (
-              <button
-                type="button"
-                aria-pressed={effectiveSeen}
-                onClick={() => {
-                  if (!effectiveSeen) {
-                    telemetry.trackEvent('title_action', {
-                      action: 'mark_seen',
-                      surface: 'title_viewer',
-                    });
-                  }
-                  void onToggleSeen(activeItem.id, effectiveSeen);
-                }}
-                className={`inline-flex min-w-[130px] flex-1 items-center justify-center gap-2 rounded border-2 px-3.5 py-2 text-xs font-extrabold transition ${
-                  effectiveSeen
-                    ? 'border-[#39FF14] bg-[#39FF14] text-[#090118]'
-                    : 'border-purple-400 bg-[#14062B] text-purple-100 hover:border-[#39FF14] hover:text-[#39FF14]'
-                }`}
-              >
-                {effectiveSeen ? (
-                  <Check className="h-4 w-4" aria-hidden="true" />
-                ) : (
-                  <Eye className="h-4 w-4" aria-hidden="true" />
-                )}
-                <span>{effectiveSeen ? t('pick.seen') : t('pick.markSeen')}</span>
-              </button>
-            )}
-
-            {!isGuest && selectedOwnedWatchlist && onToggleInActiveWatchlist && (
-              <button
-                type="button"
-                disabled={savingWatchlists}
-                aria-pressed={containingWatchlistIds.includes(selectedOwnedWatchlist.id)}
-                onClick={async () => {
-                  const currentlyIn = containingWatchlistIds.includes(selectedOwnedWatchlist.id);
-                  setSavingWatchlists(true);
-                  try {
-                    const ok = await onToggleInActiveWatchlist(
-                      selectedOwnedWatchlist,
-                      activeItem.id,
-                      activeItem.title,
-                      currentlyIn,
-                    );
-                    if (ok) {
-                      setContainingWatchlistIds((prev) =>
-                        currentlyIn
-                          ? prev.filter((id) => id !== selectedOwnedWatchlist.id)
-                          : [...prev, selectedOwnedWatchlist.id],
-                      );
-                    }
-                  } finally {
-                    setSavingWatchlists(false);
-                  }
-                }}
-                className={`inline-flex min-w-[140px] flex-1 items-center justify-center gap-2 rounded border-2 px-3.5 py-2 text-xs font-extrabold transition ${
-                  containingWatchlistIds.includes(selectedOwnedWatchlist.id)
-                    ? 'border-[#FF7A00] bg-[#FF7A00] text-[#090118]'
-                    : 'border-[#FF7A00]/60 bg-[#1A0801] text-orange-100 hover:border-[#FF7A00] hover:text-[#FF9E44]'
-                }`}
-              >
-                {containingWatchlistIds.includes(selectedOwnedWatchlist.id) ? (
-                  <Check className="h-4 w-4" aria-hidden="true" />
-                ) : (
-                  <Plus className="h-4 w-4" aria-hidden="true" />
-                )}
-                <span className="truncate">
-                  {t(
-                    containingWatchlistIds.includes(selectedOwnedWatchlist.id)
-                      ? 'titleViewer.inActive'
-                      : 'titleViewer.addToActive',
-                    { name: selectedOwnedWatchlist.name },
-                  )}
-                </span>
-              </button>
-            )}
-
-            {!isGuest && onSaveWatchlistMembership && (
-              <button
-                type="button"
-                aria-expanded={watchlistPickerOpen}
-                onClick={() => {
-                  setDraftWatchlistIds(containingWatchlistIds);
-                  setWatchlistPickerOpen((prev) => !prev);
-                }}
-                className="inline-flex min-w-[140px] flex-1 items-center justify-center gap-2 rounded border-2 border-[#00E5FF]/65 bg-[#061326] px-3.5 py-2 text-xs font-extrabold text-[#00E5FF] transition hover:border-[#00E5FF] hover:bg-[#00E5FF] hover:text-[#061326]"
-              >
-                <ListPlus className="h-4 w-4" aria-hidden="true" />
-                <span>{t('titleViewer.manageWatchlists')}</span>
-              </button>
-            )}
-
-            {isGuest && (
-              <p className="w-full text-center text-xs text-purple-200/75">
-                {t('titleViewer.guestBuildCta')}
-              </p>
-            )}
-          </div>
-
-          {!isGuest && watchlistPickerOpen && onSaveWatchlistMembership && (
-            <div className="mt-3 rounded-lg border-2 border-[#00E5FF]/55 bg-[#061326]/95 p-3 space-y-2.5">
-              <div className="flex items-center justify-between">
-                <h3 className="text-xs font-extrabold uppercase tracking-wider text-[#00E5FF]">
-                  {t('titleViewer.watchlistPickerTitle')}
-                </h3>
-                <button
-                  type="button"
-                  onClick={() => setWatchlistPickerOpen(false)}
-                  aria-label="Close watchlist picker"
-                  className="text-purple-200/70 hover:text-white"
-                >
-                  <X className="h-4 w-4" aria-hidden="true" />
-                </button>
-              </div>
-
-              {ownedWatchlists.length === 0 ? (
-                <p className="text-xs text-purple-200/75">{t('titleViewer.noOwnedWatchlists')}</p>
-              ) : (
-                <div className="max-h-40 space-y-1 overflow-y-auto pr-1">
-                  {ownedWatchlists.map((wl) => {
-                    const checked = draftWatchlistIds.includes(wl.id);
-                    return (
-                      <label
-                        key={wl.id}
-                        className="flex cursor-pointer items-center justify-between gap-2 rounded border border-purple-500/25 bg-[#090118] px-2.5 py-1.5 text-xs text-white hover:border-[#00E5FF]/60"
-                      >
-                        <span className="flex items-center gap-2 min-w-0">
-                          <input
-                            type="checkbox"
-                            checked={checked}
-                            onChange={() =>
-                              setDraftWatchlistIds((prev) =>
-                                prev.includes(wl.id)
-                                  ? prev.filter((id) => id !== wl.id)
-                                  : [...prev, wl.id],
-                              )
-                            }
-                            className="h-3.5 w-3.5 accent-[#00E5FF]"
-                          />
-                          <span className="truncate font-semibold">{wl.name}</span>
-                        </span>
-                        <span className="shrink-0 text-[10px] text-purple-200/65">
-                          {wl.itemCount}
-                        </span>
-                      </label>
-                    );
-                  })}
-                </div>
-              )}
-
-              {onCreateEmptyWatchlist && (
-                <div className="flex items-center gap-2">
-                  <input
-                    type="text"
-                    value={newWatchlistName}
-                    onChange={(e) => setNewWatchlistName(e.target.value)}
-                    placeholder={t('titleViewer.newWatchlistPlaceholder')}
-                    aria-label={t('titleViewer.newWatchlistPlaceholder')}
-                    className="flex-1 rounded border border-[#00E5FF]/40 bg-[#090118] px-2.5 py-1 text-xs text-white placeholder:text-purple-300/40 focus:border-[#00E5FF] focus:outline-none"
-                  />
-                  <button
-                    type="button"
-                    disabled={creatingWatchlist || !newWatchlistName.trim()}
-                    onClick={async () => {
-                      if (!newWatchlistName.trim()) return;
-                      setCreatingWatchlist(true);
-                      try {
-                        const created = await onCreateEmptyWatchlist(newWatchlistName.trim());
-                        if (created) {
-                          setDraftWatchlistIds((prev) =>
-                            prev.includes(created.id) ? prev : [...prev, created.id],
-                          );
-                          setNewWatchlistName('');
-                        }
-                      } finally {
-                        setCreatingWatchlist(false);
-                      }
-                    }}
-                    className="rounded border border-[#00E5FF] bg-[#00E5FF]/15 px-2.5 py-1 text-xs font-bold text-[#00E5FF] hover:bg-[#00E5FF] hover:text-[#061326] disabled:opacity-40"
-                  >
-                    {t('titleViewer.createWatchlist')}
-                  </button>
-                </div>
-              )}
-
-              <div className="flex justify-end">
-                <button
-                  type="button"
-                  disabled={savingWatchlists}
-                  onClick={async () => {
-                    setSavingWatchlists(true);
-                    try {
-                      const updated = await onSaveWatchlistMembership(
-                        activeItem.id,
-                        activeItem.title,
-                        containingWatchlistIds,
-                        draftWatchlistIds,
-                      );
-                      if (updated) {
-                        setContainingWatchlistIds(updated);
-                        setWatchlistPickerOpen(false);
-                      }
-                    } finally {
-                      setSavingWatchlists(false);
-                    }
-                  }}
-                  className="rounded border-2 border-[#39FF14] bg-[#39FF14] px-3.5 py-1 text-xs font-extrabold text-[#090118] hover:brightness-110 disabled:opacity-40"
-                >
-                  {t('titleViewer.saveWatchlists')}
-                </button>
-              </div>
-            </div>
           )}
         </div>
         </div>

@@ -163,6 +163,7 @@ public final class SearchMediaCatalogUseCase {
                 hit.appRatingCount(),
                 hit.popularity(),
                 hit.overview(),
+                hit.genres() == null ? List.of() : List.copyOf(hit.genres()),
                 true,
                 List.of()
         );
@@ -183,6 +184,7 @@ public final class SearchMediaCatalogUseCase {
                 null,
                 hit.popularity(),
                 hit.overview(),
+                List.of(),
                 false,
                 List.of()
         );
@@ -235,6 +237,7 @@ public final class SearchMediaCatalogUseCase {
             Integer appRatingCount,
             BigDecimal popularity,
             String overview,
+            List<String> genres,
             boolean inLocalCatalog,
             List<WatchlistId> inOwnedWatchlistIds
     ) {
@@ -253,6 +256,7 @@ public final class SearchMediaCatalogUseCase {
                     appRatingCount,
                     popularity,
                     overview,
+                    genres == null ? List.of() : List.copyOf(genres),
                     inLocalCatalog,
                     watchlistIds == null ? List.of() : List.copyOf(watchlistIds)
             );

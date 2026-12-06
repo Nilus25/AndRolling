@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { ChevronDown, Film, Loader2, Search, Sparkles, Star, Tv, X } from 'lucide-react';
+import { ChevronDown, Film, Loader2, Minus, Plus, Search, Sparkles, Star, Tv, X } from 'lucide-react';
 import type { ApiClient } from '../api/client';
 import { useCatalogSearch } from '../hooks/useCatalogSearch';
 import { useI18n } from '../i18n';
-import type { CatalogSearchItemResponse, CatalogTypeFilter } from '../types/api';
+import type { CatalogSearchItemResponse, CatalogTypeFilter, WatchlistResponse } from '../types/api';
 import { buildTmdbImageUrl } from '../utils/tmdb';
 import { getSearchItemKey } from './CatalogSearchBar';
 import { Modal } from './ui/Modal';
@@ -13,6 +13,11 @@ interface CatalogSearchModalProps {
   isGuest: boolean;
   resolvingKey: string | null;
   closeDisabled?: boolean;
+  selectedOwnedWatchlist?: WatchlistResponse | null;
+  watchlistOverrides?: Record<string, string[]>;
+  onToggleInActiveWatchlist?: (
+    item: CatalogSearchItemResponse,
+  ) => Promise<CatalogSearchItemResponse | null>;
   onItemsChange?: (items: CatalogSearchItemResponse[]) => void;
   onSelectResult: (item: CatalogSearchItemResponse) => void;
   onClose: () => void;
@@ -24,17 +29,22 @@ export function CatalogSearchModal({
   isGuest,
   resolvingKey,
   closeDisabled = false,
+  selectedOwnedWatchlist = null,
+  watchlistOverrides,
+  onToggleInActiveWatchlist,
   onItemsChange,
   onSelectResult,
   onClose,
   apiClient,
 }: CatalogSearchModalProps) {
-  const { t } = useI18n();
+  const { t, translateGenre } = useI18n();
   const [typeFilter, setTypeFilter] = useState<CatalogTypeFilter>('all');
+  const [togglingKey, setTogglingKey] = useState<string | null>(null);
   const {
     query,
     setQuery,
     items,
+    updateItem,
     tmdbIncluded,
     loading,
     loadingMore,
@@ -84,8 +94,8 @@ export function CatalogSearchModal({
       titleId="catalog-search-modal-title"
       onClose={onClose}
       closeDisabled={closeDisabled}
-      panelClassName="neo-panel-purple w-full max-w-6xl h-[85vh] border-[#00E5FF]/70"
-      wrapperClassName="w-full max-w-6xl"
+      panelClassName="neo-panel-purple w-full max-w-[94vw] h-[92vh] border-[#00E5FF]/70"
+      wrapperClassName="w-full max-w-[94vw]"
     >
       <div className="flex items-start justify-between gap-3 border-b border-purple-500/30 pb-3">
         <div>
@@ -192,78 +202,145 @@ export function CatalogSearchModal({
             </div>
           ) : (
             <>
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
                 {items.map((item) => {
                   const key = getSearchItemKey(item);
                   const posterUrl = buildTmdbImageUrl(item.posterPath, 'w185');
                   const isTv = item.mediaType === 'TV Series' || item.mediaType === 'TV Mini Series';
                   const isResolving = resolvingKey === key;
+                  const isToggling = togglingKey === key;
+                  const effectiveWatchlistIds =
+                    (item.mediaId && watchlistOverrides?.[item.mediaId]) ??
+                    item.inOwnedWatchlistIds;
+                  const inActiveList =
+                    Boolean(selectedOwnedWatchlist) &&
+                    effectiveWatchlistIds.includes(selectedOwnedWatchlist!.id);
+                  const visibleGenres = (item.genres ?? []).slice(0, 3);
 
                   return (
-                    <button
+                    <div
                       key={key}
-                      type="button"
-                      disabled={Boolean(resolvingKey)}
-                      onClick={() => onSelectResult(item)}
-                      className="flex items-start gap-3 rounded-lg border border-purple-500/35 bg-[#0D0620]/90 p-2.5 text-left transition hover:border-[#00E5FF] hover:bg-[#140A2E] disabled:opacity-60"
+                      className="flex items-start gap-2 rounded-lg border border-purple-500/35 bg-[#0D0620]/90 p-2.5 transition hover:border-[#00E5FF] hover:bg-[#140A2E]"
                     >
-                      {posterUrl ? (
-                        <img
-                          src={posterUrl}
-                          alt={item.title}
-                          loading="lazy"
-                          className="h-24 w-16 shrink-0 rounded border border-purple-400/30 object-cover"
-                        />
-                      ) : (
-                        <div className="flex h-24 w-16 shrink-0 items-center justify-center rounded border border-purple-400/30 bg-[#14062B] text-purple-300/60">
-                          {isTv ? <Tv className="h-6 w-6" /> : <Film className="h-6 w-6" />}
-                        </div>
-                      )}
+                      <button
+                        type="button"
+                        disabled={Boolean(resolvingKey)}
+                        onClick={() => onSelectResult(item)}
+                        className="flex min-w-0 flex-1 items-start gap-3 text-left disabled:opacity-60"
+                      >
+                        {posterUrl ? (
+                          <img
+                            src={posterUrl}
+                            alt={item.title}
+                            loading="lazy"
+                            className="h-24 w-16 shrink-0 rounded border border-purple-400/30 object-cover"
+                          />
+                        ) : (
+                          <div className="flex h-24 w-16 shrink-0 items-center justify-center rounded border border-purple-400/30 bg-[#14062B] text-purple-300/60">
+                            {isTv ? <Tv className="h-6 w-6" /> : <Film className="h-6 w-6" />}
+                          </div>
+                        )}
 
-                      <div className="min-w-0 flex-1 space-y-1">
-                        <div className="flex items-start justify-between gap-2">
-                          <span className="line-clamp-2 text-sm font-bold text-white">
-                            {item.title}
-                          </span>
-                          {isResolving && (
-                            <Loader2 className="h-4 w-4 shrink-0 animate-spin text-[#00E5FF]" aria-hidden="true" />
+                        <div className="min-w-0 flex-1 space-y-1">
+                          <div className="flex items-start justify-between gap-2">
+                            <span className="line-clamp-2 text-sm font-bold text-white">
+                              {item.title}
+                            </span>
+                            {isResolving && (
+                              <Loader2 className="h-4 w-4 shrink-0 animate-spin text-[#00E5FF]" aria-hidden="true" />
+                            )}
+                          </div>
+                          {item.originalTitle && item.originalTitle !== item.title && (
+                            <p className="truncate text-[11px] italic text-purple-200/65">
+                              {item.originalTitle}
+                            </p>
+                          )}
+                          <div className="flex flex-wrap items-center gap-2 text-[11px] text-purple-200/80">
+                            {item.releaseYear && <span>{item.releaseYear}</span>}
+                            <span>{item.mediaType}</span>
+                            {item.rating !== null && (
+                              <span className="inline-flex items-center gap-0.5 font-bold text-[#FFE600]">
+                                <Star className="h-3 w-3 fill-[#FFE600]" aria-hidden="true" />
+                                {item.rating.toFixed(1)}
+                              </span>
+                            )}
+                          </div>
+                          {visibleGenres.length > 0 && (
+                            <div className="flex flex-wrap gap-1 pt-0.5">
+                              {visibleGenres.map((genre) => (
+                                <span
+                                  key={genre}
+                                  className="rounded border border-purple-400/35 bg-[#1B0938] px-1.5 py-0.5 text-[10px] font-semibold text-purple-100"
+                                >
+                                  {translateGenre(genre)}
+                                </span>
+                              ))}
+                            </div>
+                          )}
+                          {item.overview && (
+                            <p className="line-clamp-2 text-[11px] leading-relaxed text-purple-200/70">
+                              {item.overview}
+                            </p>
+                          )}
+                          {(!item.inLocalCatalog || inActiveList) && (
+                            <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+                              {!item.inLocalCatalog && (
+                                <span className="inline-flex items-center gap-0.5 rounded border border-[#00E5FF]/50 bg-[#00E5FF]/10 px-1.5 py-0.5 text-[10px] font-bold text-[#00E5FF]">
+                                  <Sparkles className="h-2.5 w-2.5" aria-hidden="true" />
+                                  {t('catalogSearch.fromTmdb')}
+                                </span>
+                              )}
+                              {inActiveList && (
+                                <span className="rounded border border-[#FF7A00]/60 bg-[#FF7A00]/15 px-1.5 py-0.5 text-[10px] font-bold text-[#FF9E44]">
+                                  {t('catalogSearch.inList')}
+                                </span>
+                              )}
+                            </div>
                           )}
                         </div>
-                        {item.originalTitle && item.originalTitle !== item.title && (
-                          <p className="truncate text-[11px] italic text-purple-200/65">
-                            {item.originalTitle}
-                          </p>
-                        )}
-                        <div className="flex flex-wrap items-center gap-2 text-[11px] text-purple-200/80">
-                          {item.releaseYear && <span>{item.releaseYear}</span>}
-                          <span>{item.mediaType}</span>
-                          {item.rating !== null && (
-                            <span className="inline-flex items-center gap-0.5 font-bold text-[#FFE600]">
-                              <Star className="h-3 w-3 fill-[#FFE600]" aria-hidden="true" />
-                              {item.rating.toFixed(1)}
-                            </span>
+                      </button>
+
+                      {!isGuest && selectedOwnedWatchlist && onToggleInActiveWatchlist && (
+                        <button
+                          type="button"
+                          disabled={isToggling || Boolean(resolvingKey)}
+                          aria-pressed={inActiveList}
+                          aria-label={t(
+                            inActiveList ? 'titleViewer.removeFromActive' : 'titleViewer.addToActive',
+                            { name: selectedOwnedWatchlist.name },
                           )}
-                        </div>
-                        {item.overview && (
-                          <p className="line-clamp-2 text-[11px] leading-relaxed text-purple-200/70">
-                            {item.overview}
-                          </p>
-                        )}
-                        <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
-                          {!item.inLocalCatalog && (
-                            <span className="inline-flex items-center gap-0.5 rounded border border-[#00E5FF]/50 bg-[#00E5FF]/10 px-1.5 py-0.5 text-[10px] font-bold text-[#00E5FF]">
-                              <Sparkles className="h-2.5 w-2.5" aria-hidden="true" />
-                              {t('catalogSearch.fromTmdb')}
-                            </span>
+                          title={t(
+                            inActiveList ? 'titleViewer.removeFromActive' : 'titleViewer.addToActive',
+                            { name: selectedOwnedWatchlist.name },
                           )}
-                          {item.inOwnedWatchlistIds.length > 0 && (
-                            <span className="rounded border border-[#39FF14]/50 bg-[#39FF14]/15 px-1.5 py-0.5 text-[10px] font-bold text-[#39FF14]">
-                              {t('catalogSearch.inLists', { count: item.inOwnedWatchlistIds.length })}
-                            </span>
+                          onClick={async (e) => {
+                            e.stopPropagation();
+                            setTogglingKey(key);
+                            try {
+                              const updated = await onToggleInActiveWatchlist(item);
+                              if (updated) {
+                                updateItem(item, updated);
+                              }
+                            } finally {
+                              setTogglingKey(null);
+                            }
+                          }}
+                          className={`flex h-7 w-7 shrink-0 items-center justify-center rounded border transition disabled:opacity-50 ${
+                            inActiveList
+                              ? 'border-[#FF7A00] bg-[#FF7A00] text-[#090118] hover:bg-[#FF9E44]'
+                              : 'border-[#FF7A00]/60 bg-[#1A0801] text-[#FF9E44] hover:border-[#FF7A00] hover:bg-[#FF7A00]/15'
+                          }`}
+                        >
+                          {isToggling ? (
+                            <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                          ) : inActiveList ? (
+                            <Minus className="h-3.5 w-3.5" aria-hidden="true" />
+                          ) : (
+                            <Plus className="h-3.5 w-3.5" aria-hidden="true" />
                           )}
-                        </div>
-                      </div>
-                    </button>
+                        </button>
+                      )}
+                    </div>
                   );
                 })}
               </div>
@@ -299,10 +376,9 @@ export function CatalogSearchModal({
             />
             <div
               aria-label={t('catalogSearch.scrollForMore')}
-              className="flex items-center justify-center gap-1 pt-1 font-mono text-[10px] font-bold text-[#00E5FF]/85"
+              className="flex items-center justify-center pt-1"
             >
-              <ChevronDown className="h-3.5 w-3.5 animate-bounce text-[#00E5FF]" aria-hidden="true" />
-              <span>{t('catalogSearch.scrollForMore')}</span>
+              <ChevronDown className="h-5 w-5 animate-bounce text-[#00E5FF]" aria-hidden="true" />
             </div>
           </>
         )}

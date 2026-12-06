@@ -45,6 +45,7 @@ public final class CatalogSearchDtos {
             Integer appRatingCount,
             BigDecimal popularity,
             String overview,
+            List<String> genres,
             boolean inLocalCatalog,
             List<String> inOwnedWatchlistIds
     ) {
@@ -68,6 +69,7 @@ public final class CatalogSearchDtos {
                     item.appRatingCount(),
                     item.popularity(),
                     item.overview(),
+                    item.genres() == null ? List.of() : item.genres(),
                     item.inLocalCatalog(),
                     watchlistIds
             );

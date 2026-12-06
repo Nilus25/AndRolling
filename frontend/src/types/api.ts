@@ -380,6 +380,7 @@ export interface CatalogSearchItemResponse {
   appRatingCount: number | null;
   popularity: number | null;
   overview: string | null;
+  genres: string[];
   inLocalCatalog: boolean;
   inOwnedWatchlistIds: string[];
 }
