@@ -90,13 +90,21 @@ public final class CatalogSearchDtos {
     public record CatalogSearchResponse(
             String query,
             boolean tmdbIncluded,
+            boolean hasMore,
+            Integer nextOffset,
             List<CatalogSearchItemResponse> items
     ) {
         public static CatalogSearchResponse from(SearchResponse response, ScoreSourcePreference preference) {
             List<CatalogSearchItemResponse> items = response.items().stream()
                     .map(item -> CatalogSearchItemResponse.from(item, preference))
                     .toList();
-            return new CatalogSearchResponse(response.query(), response.tmdbIncluded(), items);
+            return new CatalogSearchResponse(
+                    response.query(),
+                    response.tmdbIncluded(),
+                    response.hasMore(),
+                    response.nextOffset(),
+                    items
+            );
         }
     }
 

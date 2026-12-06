@@ -181,8 +181,8 @@ export function useCatalogSearch({
           if (controller.signal.aborted) return;
           setItems(res.items);
           setTmdbIncluded(res.tmdbIncluded);
-          setHasMore(false);
-          setNextOffset(null);
+          setHasMore(Boolean(res.hasMore));
+          setNextOffset(res.nextOffset ?? null);
           setLoading(false);
         })
         .catch((err: unknown) => {
@@ -202,7 +202,9 @@ export function useCatalogSearch({
   }, [apiClient, browseWhenEmpty, debounceMs, limit, query, typeFilter]);
 
   const loadMore = useCallback(() => {
-    if (!browseWhenEmpty || query.trim().length >= 2 || loading || loadingMore || !hasMore || nextOffset === null) {
+    const trimmed = query.trim();
+    const isSearchMode = trimmed.length >= 2;
+    if ((!browseWhenEmpty && !isSearchMode) || loading || loadingMore || !hasMore || nextOffset === null) {
       return;
     }
     if (loadMoreAbortRef.current) {
@@ -212,8 +214,15 @@ export function useCatalogSearch({
     loadMoreAbortRef.current = controller;
     setLoadingMore(true);
 
-    void apiClient
-      .browseCatalog({ type: typeFilter, offset: nextOffset, limit }, controller.signal)
+    const nextPagePromise = isSearchMode
+      ? apiClient.searchCatalog(trimmed, limit, controller.signal, {
+          type: typeFilter,
+          includeTmdb: false,
+          offset: nextOffset,
+        })
+      : apiClient.browseCatalog({ type: typeFilter, offset: nextOffset, limit }, controller.signal);
+
+    void nextPagePromise
       .then((res) => {
         if (controller.signal.aborted) return;
         setItems((prev) => {
@@ -228,8 +237,8 @@ export function useCatalogSearch({
           }
           return merged;
         });
-        setHasMore(res.hasMore);
-        setNextOffset(res.nextOffset);
+        setHasMore(Boolean(res.hasMore));
+        setNextOffset(res.nextOffset ?? null);
         setLoadingMore(false);
       })
       .catch((err: unknown) => {

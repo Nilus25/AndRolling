@@ -56,6 +56,13 @@ public interface CatalogSearchReadPort {
 
     LocalBrowsePage browseLocalCatalog(MediaTypeFilter typeFilter, int offset, int limit);
 
+    default LocalBrowsePage searchLocalCatalog(String query, MediaTypeFilter typeFilter, int offset, int limit) {
+        if (offset > 0) {
+            return new LocalBrowsePage(List.of(), false);
+        }
+        return new LocalBrowsePage(searchLocalCatalog(query, typeFilter, limit), false);
+    }
+
     List<LocalSearchHit> searchLocalCatalog(String query, MediaTypeFilter typeFilter, int limit);
 
     default List<LocalSearchHit> searchLocalCatalog(String query, int limit) {

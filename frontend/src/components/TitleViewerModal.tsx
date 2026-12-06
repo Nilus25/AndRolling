@@ -1089,14 +1089,6 @@ export function TitleViewerModal({
                       </span>
                     </span>
                   )}
-                {details?.popularity !== null && details?.popularity !== undefined && (
-                  <span
-                    title={t('titleViewer.tooltip.popularity')}
-                    className="inline-flex items-center gap-1 rounded border border-purple-400/45 bg-[#1B0938] px-2.5 py-1 text-xs font-bold text-purple-200"
-                  >
-                    <span>{t('titleViewer.popularityLabel', { score: Math.round(details.popularity) })}</span>
-                  </span>
-                )}
               </div>
             </section>
           )}

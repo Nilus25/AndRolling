@@ -78,10 +78,10 @@ export function CatalogSearchModal({
     if (!el) return;
     const distanceToBottom = el.scrollHeight - el.scrollTop - el.clientHeight;
     setAtBottom(distanceToBottom <= 8);
-    if (hasMore && !loadingMore && trimmed.length < 2 && distanceToBottom < 160) {
+    if (hasMore && !loadingMore && distanceToBottom < 160) {
       loadMore();
     }
-  }, [hasMore, loadMore, loadingMore, trimmed.length]);
+  }, [hasMore, loadMore, loadingMore]);
 
   useLayoutEffect(() => {
     updateScrollState();

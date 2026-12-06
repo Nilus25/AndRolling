@@ -18,12 +18,14 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
+import java.util.regex.Pattern;
 
 public final class SearchMediaCatalogUseCase {
     public static final int MIN_QUERY_LENGTH = 2;
     public static final int MAX_QUERY_LENGTH = 100;
-    public static final int DEFAULT_LIMIT = 12;
-    public static final int MAX_LIMIT = 20;
+    public static final int DEFAULT_LIMIT = 24;
+    public static final int MAX_LIMIT = 48;
+    public static final int MAX_OFFSET = 5000;
 
     private final CatalogSearchReadPort catalogSearchReadPort;
     private final MediaCatalogLookupPort mediaCatalogLookupPort;
@@ -47,12 +49,26 @@ public final class SearchMediaCatalogUseCase {
             boolean includeTmdbExplicit,
             Integer requestedLimit
     ) {
+        return execute(actorId, rawQuery, typeFilter, includeTmdbExplicit, 0, requestedLimit);
+    }
+
+    public SearchResponse execute(
+            UserId actorId,
+            String rawQuery,
+            MediaTypeFilter typeFilter,
+            boolean includeTmdbExplicit,
+            Integer requestedOffset,
+            Integer requestedLimit
+    ) {
         String normalizedQuery = normalizeQuery(rawQuery);
         MediaTypeFilter effectiveType = typeFilter == null ? MediaTypeFilter.ALL : typeFilter;
+        int offset = validateOffset(requestedOffset);
         int limit = clampLimit(requestedLimit);
 
-        List<LocalSearchHit> localHits = catalogSearchReadPort.searchLocalCatalog(normalizedQuery, effectiveType, limit);
-        boolean includeTmdb = actorId != null && (includeTmdbExplicit || localHits.isEmpty());
+        CatalogSearchReadPort.LocalBrowsePage localPage =
+                catalogSearchReadPort.searchLocalCatalog(normalizedQuery, effectiveType, offset, limit);
+        List<LocalSearchHit> localHits = localPage.hits();
+        boolean includeTmdb = offset == 0 && actorId != null && (includeTmdbExplicit || localHits.isEmpty());
         List<TmdbSearchHit> tmdbHits = includeTmdb
                 ? mediaCatalogLookupPort.searchByText(normalizedQuery, limit)
                 : List.of();
@@ -82,7 +98,8 @@ public final class SearchMediaCatalogUseCase {
         combined.addAll(localWithoutTmdbId);
 
         String lowerQuery = normalizedQuery.toLowerCase(Locale.ROOT);
-        combined.sort(rankComparator(lowerQuery));
+        Pattern wordPattern = Pattern.compile("(?iu)(^|[^\\p{L}\\p{N}])" + Pattern.quote(lowerQuery) + "($|[^\\p{L}\\p{N}])");
+        combined.sort(rankComparator(lowerQuery, wordPattern));
 
         List<CatalogSearchItem> capped = combined.size() > limit
                 ? new ArrayList<>(combined.subList(0, limit))
@@ -108,7 +125,19 @@ public final class SearchMediaCatalogUseCase {
             }
         }
 
-        return new SearchResponse(normalizedQuery, includeTmdb, List.copyOf(capped));
+        boolean hasMore = localPage.hasMore();
+        Integer nextOffset = hasMore ? offset + limit : null;
+        return new SearchResponse(normalizedQuery, includeTmdb, hasMore, nextOffset, List.copyOf(capped));
+    }
+
+    private static int validateOffset(Integer requestedOffset) {
+        if (requestedOffset == null) {
+            return 0;
+        }
+        if (requestedOffset < 0 || requestedOffset > MAX_OFFSET) {
+            throw new IllegalArgumentException("Offset must be between 0 and " + MAX_OFFSET);
+        }
+        return requestedOffset;
     }
 
     private static String normalizeQuery(String rawQuery) {
@@ -190,18 +219,18 @@ public final class SearchMediaCatalogUseCase {
         );
     }
 
-    private static Comparator<CatalogSearchItem> rankComparator(String lowerQuery) {
+    private static Comparator<CatalogSearchItem> rankComparator(String lowerQuery, Pattern wordPattern) {
         return Comparator
-                .comparingInt((CatalogSearchItem item) -> matchTier(item, lowerQuery))
+                .comparingInt((CatalogSearchItem item) -> matchTier(item, lowerQuery, wordPattern))
                 .thenComparing(
-                        CatalogSearchItem::popularity,
-                        Comparator.nullsLast(Comparator.reverseOrder())
+                        (CatalogSearchItem item) -> item.popularity() == null ? BigDecimal.ZERO : item.popularity(),
+                        Comparator.reverseOrder()
                 )
                 .thenComparing(CatalogSearchItem::inLocalCatalog, Comparator.reverseOrder())
                 .thenComparing(CatalogSearchItem::title, String.CASE_INSENSITIVE_ORDER);
     }
 
-    private static int matchTier(CatalogSearchItem item, String lowerQuery) {
+    private static int matchTier(CatalogSearchItem item, String lowerQuery, Pattern wordPattern) {
         String title = item.title() == null ? "" : item.title().toLowerCase(Locale.ROOT);
         String original = item.originalTitle() == null ? "" : item.originalTitle().toLowerCase(Locale.ROOT);
         if (title.equals(lowerQuery) || (!original.isEmpty() && original.equals(lowerQuery))) {
@@ -210,15 +239,20 @@ public final class SearchMediaCatalogUseCase {
         if (title.startsWith(lowerQuery) || (!original.isEmpty() && original.startsWith(lowerQuery))) {
             return 1;
         }
-        if (title.contains(lowerQuery) || (!original.isEmpty() && original.contains(lowerQuery))) {
+        if (wordPattern.matcher(title).find() || (!original.isEmpty() && wordPattern.matcher(original).find())) {
             return 2;
         }
-        return 3;
+        if (title.contains(lowerQuery) || (!original.isEmpty() && original.contains(lowerQuery))) {
+            return 3;
+        }
+        return 4;
     }
 
     public record SearchResponse(
             String query,
             boolean tmdbIncluded,
+            boolean hasMore,
+            Integer nextOffset,
             List<CatalogSearchItem> items
     ) {
     }

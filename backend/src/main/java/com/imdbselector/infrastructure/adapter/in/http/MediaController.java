@@ -94,9 +94,10 @@ public final class MediaController {
                 String query = ctx.queryParam("q");
                 MediaTypeFilter typeFilter = MediaTypeFilter.fromParam(ctx.queryParam("type"));
                 boolean includeTmdb = Boolean.parseBoolean(ctx.queryParam("includeTmdb"));
+                Integer offset = parseOptionalInt(ctx.queryParam("offset"));
                 Integer limit = parseOptionalInt(ctx.queryParam("limit"));
                 SearchMediaCatalogUseCase.SearchResponse response =
-                        searchMediaCatalog.execute(actorId, query, typeFilter, includeTmdb, limit);
+                        searchMediaCatalog.execute(actorId, query, typeFilter, includeTmdb, offset, limit);
                 ctx.json(CatalogSearchDtos.CatalogSearchResponse.from(response, scoreSourcePreference));
             });
         }
