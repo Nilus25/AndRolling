@@ -908,6 +908,7 @@ export function App() {
                   queryValid={itemsState.queryValidation.valid}
                   isGuest={isGuest}
                   effectiveWatchRegion={effectiveWatchRegion}
+                  subscriptions={effectiveSubscriptions}
                   matchedOffers={roulette.pickedMatchedOffers}
                   candidates={
                     roulette.reelCandidates.length > 0

@@ -4,7 +4,11 @@ import { prefetchMediaDetails, useMediaDetails } from '../hooks/useMediaDetails'
 import { useI18n } from '../i18n';
 import { telemetry } from '../telemetry';
 import type { SpinHistoryEntry } from '../hooks/useRoulette';
-import type { MatchedStreamingOfferResponse, MediaItemResponse } from '../types/api';
+import type {
+  MatchedStreamingOfferResponse,
+  MediaItemResponse,
+  UserSubscription,
+} from '../types/api';
 import {
   formatRuntime,
   formatVotes,
@@ -85,6 +89,7 @@ interface PickCardProps {
   queryValid: boolean;
   isGuest?: boolean;
   effectiveWatchRegion?: string;
+  subscriptions?: UserSubscription[];
   matchedOffers?: MatchedStreamingOfferResponse[];
   candidates: MediaItemResponse[];
   candidateCount: number;
@@ -109,6 +114,7 @@ interface GoldenTicketStubProps {
   picked: MediaItemResponse;
   isGuest: boolean;
   effectiveWatchRegion?: string;
+  subscriptions?: UserSubscription[];
   matchedOffers?: MatchedStreamingOfferResponse[];
   pickedIsSeen: boolean;
   pickedIsInProgress: boolean;
@@ -122,6 +128,7 @@ function GoldenTicketStub({
   picked,
   isGuest,
   effectiveWatchRegion,
+  subscriptions = [],
   matchedOffers = [],
   pickedIsSeen,
   pickedIsInProgress,
@@ -138,9 +145,20 @@ function GoldenTicketStub({
   const isEpisodic = isEpisodicMediaType(picked.mediaType);
   const posterUrl = buildTmdbImageUrl(picked.posterPath, 'w342');
   const justWatchHref = sanitizeExternalUrl(details?.availability?.justWatchLink);
-  const compactOffers = (details?.availability?.offers ?? [])
-    .filter((o) => o.offerType === 'SUBSCRIPTION' || o.offerType === 'FREE' || o.offerType === 'WITH_ADS')
-    .slice(0, 5);
+  const effectiveAvailabilityRegion =
+    effectiveWatchRegion ?? details?.availability?.region ?? 'ES';
+  const subscribedIdsInRegion = new Set(
+    subscriptions
+      .filter((s) => s.regionCode === effectiveAvailabilityRegion)
+      .map((s) => s.providerId),
+  );
+  const eligibleOffers = (details?.availability?.offers ?? []).filter(
+    (o) => o.offerType === 'SUBSCRIPTION' || o.offerType === 'FREE' || o.offerType === 'WITH_ADS',
+  );
+  const compactOffers = [
+    ...eligibleOffers.filter((o) => subscribedIdsInRegion.has(o.tmdbProviderId)),
+    ...eligibleOffers.filter((o) => !subscribedIdsInRegion.has(o.tmdbProviderId)),
+  ].slice(0, 5);
   const scorePrefix = resolveScoreSourcePrefix(picked);
   const formattedRating =
     picked.rating !== null
@@ -331,11 +349,20 @@ function GoldenTicketStub({
                   <div className="flex flex-wrap items-center gap-1.5">
                     {compactOffers.map((offer) => {
                       const logoUrl = buildTmdbImageUrl(offer.logoPath, 'w45');
+                      const isSubscribed = subscribedIdsInRegion.has(offer.tmdbProviderId);
                       return (
                         <span
                           key={`${offer.offerType}-${offer.tmdbProviderId}`}
-                          title={offer.name}
-                          className="inline-flex items-center gap-1 rounded border border-purple-400/40 bg-[#1B0938] px-1.5 py-0.5 text-[11px] font-semibold text-purple-100"
+                          title={
+                            isSubscribed
+                              ? t('titleViewer.tooltip.offerSubscribed', { provider: offer.name })
+                              : offer.name
+                          }
+                          className={`inline-flex items-center gap-1 rounded border px-1.5 py-0.5 text-[11px] font-semibold ${
+                            isSubscribed
+                              ? 'border-[#00E5FF] bg-[#00E5FF]/15 text-[#00E5FF] shadow-[0_0_8px_rgba(0,229,255,0.25)]'
+                              : 'border-purple-400/40 bg-[#1B0938] text-purple-100'
+                          }`}
                         >
                           {logoUrl && (
                             <img
@@ -478,6 +505,7 @@ export function PickCard({
   queryValid,
   isGuest = false,
   effectiveWatchRegion,
+  subscriptions = [],
   matchedOffers,
   candidates,
   candidateCount,
@@ -548,6 +576,7 @@ export function PickCard({
           picked={picked}
           isGuest={isGuest}
           effectiveWatchRegion={effectiveWatchRegion}
+          subscriptions={subscriptions}
           matchedOffers={matchedOffers}
           pickedIsSeen={pickedIsSeen}
           pickedIsInProgress={pickedIsInProgress}
