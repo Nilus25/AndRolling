@@ -1,7 +1,9 @@
 import type {
   AdminOverviewResponse,
   AdminUserResponse,
+  CatalogBrowseResponse,
   CatalogSearchResponse,
+  CatalogTypeFilter,
   CatalogSyncReportResponse,
   FilterMetadata,
   FilterState,
@@ -147,7 +149,16 @@ export interface ApiClient {
   startProgress(mediaId: string): Promise<void>;
   clearProgress(mediaId: string): Promise<void>;
   getMediaDetails(mediaId: string, region?: string, signal?: AbortSignal): Promise<MediaDetailsResponse>;
-  searchCatalog(query: string, limit?: number, signal?: AbortSignal): Promise<CatalogSearchResponse>;
+  browseCatalog(
+    options?: { type?: CatalogTypeFilter; offset?: number; limit?: number },
+    signal?: AbortSignal,
+  ): Promise<CatalogBrowseResponse>;
+  searchCatalog(
+    query: string,
+    limit?: number,
+    signal?: AbortSignal,
+    options?: { type?: CatalogTypeFilter; includeTmdb?: boolean },
+  ): Promise<CatalogSearchResponse>;
   resolveTmdbMedia(tmdbId: number, mediaType: string, region?: string): Promise<MediaDetailsResponse>;
   syncMediaWatchlists(mediaId: string, watchlistIds: string[]): Promise<{ watchlistIds: string[] }>;
   createEmptyWatchlist(name: string): Promise<WatchlistResponse>;
@@ -331,10 +342,31 @@ export const api: ApiClient = {
     return request<MediaDetailsResponse>(`/api/media/${encodeURIComponent(mediaId)}/details${query}`, { signal });
   },
 
-  searchCatalog: (query, limit, signal) => {
+  browseCatalog: (options, signal) => {
+    const params = new URLSearchParams();
+    if (options?.type) {
+      params.set('type', options.type);
+    }
+    if (options?.offset !== undefined) {
+      params.set('offset', String(options.offset));
+    }
+    if (options?.limit !== undefined) {
+      params.set('limit', String(options.limit));
+    }
+    const qs = params.toString();
+    return request<CatalogBrowseResponse>(`/api/media/catalog${qs ? `?${qs}` : ''}`, { signal });
+  },
+
+  searchCatalog: (query, limit, signal, options) => {
     const params = new URLSearchParams({ q: query });
     if (limit !== undefined) {
       params.set('limit', String(limit));
+    }
+    if (options?.type && options.type !== 'all') {
+      params.set('type', options.type);
+    }
+    if (options?.includeTmdb) {
+      params.set('includeTmdb', 'true');
     }
     return request<CatalogSearchResponse>(`/api/media/search?${params.toString()}`, { signal });
   },

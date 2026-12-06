@@ -29,7 +29,37 @@ public interface CatalogSearchReadPort {
     ) {
     }
 
-    List<LocalSearchHit> searchLocalCatalog(String query, int limit);
+    enum MediaTypeFilter {
+        ALL,
+        MOVIE,
+        SERIES;
+
+        public static MediaTypeFilter fromParam(String raw) {
+            if (raw == null || raw.isBlank()) {
+                return ALL;
+            }
+            return switch (raw.trim().toLowerCase(java.util.Locale.ROOT)) {
+                case "movie", "movies" -> MOVIE;
+                case "tv", "series" -> SERIES;
+                case "all" -> ALL;
+                default -> throw new IllegalArgumentException("Unsupported media type filter: " + raw);
+            };
+        }
+    }
+
+    record LocalBrowsePage(
+            List<LocalSearchHit> hits,
+            boolean hasMore
+    ) {
+    }
+
+    LocalBrowsePage browseLocalCatalog(MediaTypeFilter typeFilter, int offset, int limit);
+
+    List<LocalSearchHit> searchLocalCatalog(String query, MediaTypeFilter typeFilter, int limit);
+
+    default List<LocalSearchHit> searchLocalCatalog(String query, int limit) {
+        return searchLocalCatalog(query, MediaTypeFilter.ALL, limit);
+    }
 
     Map<MediaId, List<WatchlistId>> findOwnedWatchlistsContaining(UserId ownerId, Collection<MediaId> mediaIds);
 

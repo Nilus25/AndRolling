@@ -2,6 +2,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { I18nProvider } from '../../i18n';
 import { CatalogSearchBar } from '../CatalogSearchBar';
+import { CatalogSearchModal } from '../CatalogSearchModal';
 import { WatchlistRow } from '../WatchlistRow';
 import type { ApiClient } from '../../api/client';
 import type { MediaItemResponse } from '../../types/api';
@@ -67,7 +68,10 @@ describe('F-21 Catalog Search & Watchlist Builder UI', () => {
     fireEvent.change(input, { target: { value: 'matrix' } });
 
     await waitFor(() => {
-      expect(searchCatalog).toHaveBeenCalledWith('matrix', 10, expect.any(AbortSignal));
+      expect(searchCatalog).toHaveBeenCalledWith('matrix', 10, expect.any(AbortSignal), {
+        type: 'all',
+        includeTmdb: false,
+      });
     });
 
     const option = await screen.findByRole('option', { name: /The Matrix/i });
@@ -100,5 +104,109 @@ describe('F-21 Catalog Search & Watchlist Builder UI', () => {
     expect(
       screen.queryByRole('button', { name: /Remove from watchlist: The Matrix/i }),
     ).not.toBeInTheDocument();
+  });
+
+  it('browses popular catalog immediately with hidden scrollbar, scroll cue, and explicit Search TMDB button', async () => {
+    const browseCatalog = vi.fn().mockResolvedValue({
+      type: 'all',
+      offset: 0,
+      limit: 24,
+      hasMore: true,
+      nextOffset: 24,
+      items: [
+        {
+          mediaId: 'media-1',
+          tmdbId: 603,
+          mediaType: 'Movie',
+          title: 'The Matrix',
+          originalTitle: null,
+          releaseYear: 1999,
+          posterPath: '/matrix.jpg',
+          rating: 8.7,
+          tmdbRating: 8.2,
+          imdbRating: 8.7,
+          appRating: null,
+          appRatingCount: 0,
+          popularity: 95,
+          overview: 'Neo awakens.',
+          inLocalCatalog: true,
+          inOwnedWatchlistIds: [],
+        },
+      ],
+    });
+    const searchCatalog = vi.fn().mockResolvedValue({
+      query: 'matrix',
+      tmdbIncluded: false,
+      items: [
+        {
+          mediaId: 'media-1',
+          tmdbId: 603,
+          mediaType: 'Movie',
+          title: 'The Matrix',
+          originalTitle: null,
+          releaseYear: 1999,
+          posterPath: '/matrix.jpg',
+          rating: 8.7,
+          tmdbRating: 8.2,
+          imdbRating: 8.7,
+          appRating: null,
+          appRatingCount: 0,
+          popularity: 95,
+          overview: 'Neo awakens.',
+          inLocalCatalog: true,
+          inOwnedWatchlistIds: [],
+        },
+      ],
+    });
+    const mockApi = { browseCatalog, searchCatalog } as unknown as ApiClient;
+
+    render(
+      <I18nProvider>
+        <CatalogSearchModal
+          isGuest={false}
+          resolvingKey={null}
+          onSelectResult={vi.fn()}
+          onClose={vi.fn()}
+          apiClient={mockApi}
+        />
+      </I18nProvider>,
+    );
+
+    expect(await screen.findByText('The Matrix')).toBeInTheDocument();
+    expect(browseCatalog).toHaveBeenCalledWith(
+      { type: 'all', offset: 0, limit: 24 },
+      expect.any(AbortSignal),
+    );
+    expect(screen.getByText('Scroll down for more titles')).toBeInTheDocument();
+
+    const scrollContainer = screen.getByText('The Matrix').closest('.scrollbar-none');
+    expect(scrollContainer).not.toBeNull();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Movies' }));
+    await waitFor(() => {
+      expect(browseCatalog).toHaveBeenCalledWith(
+        { type: 'movie', offset: 0, limit: 24 },
+        expect.any(AbortSignal),
+      );
+    });
+
+    const searchInput = screen.getByRole('searchbox');
+    fireEvent.change(searchInput, { target: { value: 'matrix' } });
+
+    await waitFor(() => {
+      expect(searchCatalog).toHaveBeenCalledWith('matrix', 24, expect.any(AbortSignal), {
+        type: 'movie',
+        includeTmdb: false,
+      });
+    });
+
+    const tmdbBtn = await screen.findByRole('button', { name: 'Search TMDB' });
+    fireEvent.click(tmdbBtn);
+    await waitFor(() => {
+      expect(searchCatalog).toHaveBeenCalledWith('matrix', 24, expect.any(AbortSignal), {
+        type: 'movie',
+        includeTmdb: true,
+      });
+    });
   });
 });

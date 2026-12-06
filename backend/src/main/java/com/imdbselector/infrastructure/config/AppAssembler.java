@@ -26,6 +26,7 @@ import com.imdbselector.application.usecase.auth.LoginUserUseCase;
 import com.imdbselector.application.usecase.auth.LogoutUserUseCase;
 import com.imdbselector.application.usecase.auth.RegisterUserUseCase;
 import com.imdbselector.application.usecase.catalog.GetFilterMetadataUseCase;
+import com.imdbselector.application.usecase.catalog.BrowseMediaCatalogUseCase;
 import com.imdbselector.application.usecase.catalog.GetMediaDetailsUseCase;
 import com.imdbselector.application.usecase.catalog.ListWatchProvidersUseCase;
 import com.imdbselector.application.usecase.catalog.ResolveTmdbMediaUseCase;
@@ -311,6 +312,8 @@ public final class AppAssembler implements AutoCloseable {
 
         GetMediaDetailsUseCase getMediaDetailsUseCase = new GetMediaDetailsUseCase(
                 enrichmentReadAdapter, userRepo, reviewRepo, catalogSearchReadAdapter, defaultWatchRegion);
+        BrowseMediaCatalogUseCase browseMediaCatalogUseCase = new BrowseMediaCatalogUseCase(
+                catalogSearchReadAdapter);
         SearchMediaCatalogUseCase searchMediaCatalogUseCase = new SearchMediaCatalogUseCase(
                 catalogSearchReadAdapter, catalogLookup);
         ResolveTmdbMediaUseCase resolveTmdbMediaUseCase = new ResolveTmdbMediaUseCase(
@@ -407,6 +410,7 @@ public final class AppAssembler implements AutoCloseable {
                 new GetTelemetrySummaryUseCase(userRepo, telemetryRepo, clock),
                 new PruneTelemetryUseCase(telemetryRepo, clock),
                 getMediaDetailsUseCase,
+                browseMediaCatalogUseCase,
                 searchMediaCatalogUseCase,
                 resolveTmdbMediaUseCase,
                 createEmptyWatchlistUseCase,
@@ -481,7 +485,7 @@ public final class AppAssembler implements AutoCloseable {
         RateLimitFilter catalogSearchRateLimiter = new RateLimitFilter(
                 40, Duration.ofMinutes(1), clock, settings.trustProxy(), RateLimitFilter.DEFAULT_MAX_TRACKED_KEYS,
                 Set.of("GET"));
-        catalogSearchRateLimiter.register(app, "/api/media/search");
+        catalogSearchRateLimiter.register(app, "/api/media/search", "/api/media/catalog");
 
         RateLimitFilter resolveTmdbRateLimiter = new RateLimitFilter(
                 20, Duration.ofMinutes(1), clock, settings.trustProxy(), RateLimitFilter.DEFAULT_MAX_TRACKED_KEYS,
@@ -593,6 +597,7 @@ public final class AppAssembler implements AutoCloseable {
         ).registerRoutes(app);
         new MediaController(
                 useCases.getMediaDetails(),
+                useCases.browseMediaCatalog(),
                 useCases.searchMediaCatalog(),
                 useCases.resolveTmdbMedia(),
                 useCases.syncMediaWatchlists(),
@@ -720,6 +725,7 @@ public final class AppAssembler implements AutoCloseable {
             GetTelemetrySummaryUseCase getTelemetrySummary,
             PruneTelemetryUseCase pruneTelemetry,
             GetMediaDetailsUseCase getMediaDetails,
+            BrowseMediaCatalogUseCase browseMediaCatalog,
             SearchMediaCatalogUseCase searchMediaCatalog,
             ResolveTmdbMediaUseCase resolveTmdbMedia,
             CreateEmptyWatchlistUseCase createEmptyWatchlist,

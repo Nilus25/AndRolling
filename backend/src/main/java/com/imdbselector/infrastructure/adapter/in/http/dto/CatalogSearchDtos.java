@@ -1,5 +1,7 @@
 package com.imdbselector.infrastructure.adapter.in.http.dto;
 
+import com.imdbselector.application.port.out.CatalogSearchReadPort.MediaTypeFilter;
+import com.imdbselector.application.usecase.catalog.BrowseMediaCatalogUseCase.BrowseResponse;
 import com.imdbselector.application.usecase.catalog.SearchMediaCatalogUseCase.CatalogSearchItem;
 import com.imdbselector.application.usecase.catalog.SearchMediaCatalogUseCase.SearchResponse;
 import com.imdbselector.domain.valueobject.ScoreSourcePreference;
@@ -93,6 +95,34 @@ public final class CatalogSearchDtos {
                     .map(item -> CatalogSearchItemResponse.from(item, preference))
                     .toList();
             return new CatalogSearchResponse(response.query(), response.tmdbIncluded(), items);
+        }
+    }
+
+    public record CatalogBrowseResponse(
+            String type,
+            int offset,
+            int limit,
+            boolean hasMore,
+            Integer nextOffset,
+            List<CatalogSearchItemResponse> items
+    ) {
+        public static CatalogBrowseResponse from(BrowseResponse response, ScoreSourcePreference preference) {
+            List<CatalogSearchItemResponse> items = response.items().stream()
+                    .map(item -> CatalogSearchItemResponse.from(item, preference))
+                    .toList();
+            String typeLabel = switch (response.typeFilter() == null ? MediaTypeFilter.ALL : response.typeFilter()) {
+                case MOVIE -> "movie";
+                case SERIES -> "tv";
+                case ALL -> "all";
+            };
+            return new CatalogBrowseResponse(
+                    typeLabel,
+                    response.offset(),
+                    response.limit(),
+                    response.hasMore(),
+                    response.nextOffset(),
+                    items
+            );
         }
     }
 }

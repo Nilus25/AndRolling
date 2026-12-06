@@ -48,6 +48,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -63,7 +64,15 @@ class F21SearchAndBuilderUseCasesTest {
 
         CatalogSearchReadPort localPort = new CatalogSearchReadPort() {
             @Override
-            public List<LocalSearchHit> searchLocalCatalog(String query, int limit) {
+            public LocalBrowsePage browseLocalCatalog(MediaTypeFilter typeFilter, int offset, int limit) {
+                return new LocalBrowsePage(List.of(), false);
+            }
+
+            @Override
+            public List<LocalSearchHit> searchLocalCatalog(String query, MediaTypeFilter typeFilter, int limit) {
+                if ("unknown".equals(query)) {
+                    return List.of();
+                }
                 return List.of(
                         new LocalSearchHit(
                                 localMatrixId,
@@ -132,15 +141,96 @@ class F21SearchAndBuilderUseCasesTest {
         assertEquals(1, guestResponse.items().size());
         assertEquals(localMatrixId, guestResponse.items().getFirst().mediaId());
 
-        SearchMediaCatalogUseCase.SearchResponse authResponse = useCase.execute(userId, "matrix", 10);
-        assertTrue(authResponse.tmdbIncluded());
+        SearchMediaCatalogUseCase.SearchResponse localFirstAuthResponse = useCase.execute(userId, "matrix", 10);
+        assertFalse(localFirstAuthResponse.tmdbIncluded());
+        assertEquals(0, tmdbCalls.get());
+        assertEquals(1, localFirstAuthResponse.items().size());
+
+        SearchMediaCatalogUseCase.SearchResponse explicitTmdbResponse = useCase.execute(
+                userId, "matrix", CatalogSearchReadPort.MediaTypeFilter.ALL, true, 10);
+        assertTrue(explicitTmdbResponse.tmdbIncluded());
         assertEquals(1, tmdbCalls.get());
-        assertEquals(2, authResponse.items().size());
-        assertEquals("Matrix", authResponse.items().getFirst().title());
-        assertFalse(authResponse.items().getFirst().inLocalCatalog());
-        assertEquals("The Matrix", authResponse.items().get(1).title());
-        assertTrue(authResponse.items().get(1).inLocalCatalog());
-        assertEquals(List.of(ownedListId), authResponse.items().get(1).inOwnedWatchlistIds());
+        assertEquals(2, explicitTmdbResponse.items().size());
+        assertEquals("Matrix", explicitTmdbResponse.items().getFirst().title());
+        assertFalse(explicitTmdbResponse.items().getFirst().inLocalCatalog());
+        assertEquals("The Matrix", explicitTmdbResponse.items().get(1).title());
+        assertTrue(explicitTmdbResponse.items().get(1).inLocalCatalog());
+        assertEquals(List.of(ownedListId), explicitTmdbResponse.items().get(1).inOwnedWatchlistIds());
+
+        SearchMediaCatalogUseCase.SearchResponse fallbackResponse = useCase.execute(
+                userId, "unknown", CatalogSearchReadPort.MediaTypeFilter.ALL, false, 10);
+        assertTrue(fallbackResponse.tmdbIncluded());
+        assertEquals(2, tmdbCalls.get());
+        assertEquals(2, fallbackResponse.items().size());
+    }
+
+    @Test
+    void browseMediaCatalog_paginatesEnrichesAndValidatesBounds() {
+        UserId userId = UserId.random();
+        MediaId firstId = MediaId.random();
+        WatchlistId ownedListId = WatchlistId.random();
+
+        CatalogSearchReadPort localPort = new CatalogSearchReadPort() {
+            @Override
+            public LocalBrowsePage browseLocalCatalog(MediaTypeFilter typeFilter, int offset, int limit) {
+                if (offset == 0) {
+                    return new LocalBrowsePage(
+                            List.of(
+                                    new LocalSearchHit(
+                                            firstId, 603L, MediaType.MOVIE, "The Matrix", "The Matrix",
+                                            1999, "/matrix.jpg", new BigDecimal("8.7"), new BigDecimal("8.2"),
+                                            null, 0, new BigDecimal("95.0"), "Neo awakens."
+                                    )
+                            ),
+                            true
+                    );
+                }
+                return new LocalBrowsePage(List.of(), false);
+            }
+
+            @Override
+            public List<LocalSearchHit> searchLocalCatalog(String query, MediaTypeFilter typeFilter, int limit) {
+                return List.of();
+            }
+
+            @Override
+            public Map<MediaId, List<WatchlistId>> findOwnedWatchlistsContaining(
+                    UserId ownerId,
+                    Collection<MediaId> mediaIds
+            ) {
+                return Map.of(firstId, List.of(ownedListId));
+            }
+        };
+
+        BrowseMediaCatalogUseCase useCase = new BrowseMediaCatalogUseCase(localPort);
+
+        BrowseMediaCatalogUseCase.BrowseResponse guestPage =
+                useCase.execute(null, CatalogSearchReadPort.MediaTypeFilter.MOVIE, 0, 1);
+        assertTrue(guestPage.hasMore());
+        assertEquals(1, guestPage.nextOffset());
+        assertEquals(1, guestPage.items().size());
+        assertTrue(guestPage.items().getFirst().inOwnedWatchlistIds().isEmpty());
+
+        BrowseMediaCatalogUseCase.BrowseResponse authPage =
+                useCase.execute(userId, CatalogSearchReadPort.MediaTypeFilter.ALL, 0, 24);
+        assertTrue(authPage.hasMore());
+        assertEquals(24, authPage.nextOffset());
+        assertEquals(List.of(ownedListId), authPage.items().getFirst().inOwnedWatchlistIds());
+
+        BrowseMediaCatalogUseCase.BrowseResponse endPage =
+                useCase.execute(userId, CatalogSearchReadPort.MediaTypeFilter.ALL, 24, 24);
+        assertFalse(endPage.hasMore());
+        assertNull(endPage.nextOffset());
+        assertTrue(endPage.items().isEmpty());
+
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> useCase.execute(userId, CatalogSearchReadPort.MediaTypeFilter.ALL, -1, 24)
+        );
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> useCase.execute(userId, CatalogSearchReadPort.MediaTypeFilter.ALL, 5001, 24)
+        );
     }
 
     @Test

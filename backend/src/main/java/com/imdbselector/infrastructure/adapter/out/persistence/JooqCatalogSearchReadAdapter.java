@@ -41,7 +41,48 @@ public final class JooqCatalogSearchReadAdapter implements CatalogSearchReadPort
     }
 
     @Override
-    public List<LocalSearchHit> searchLocalCatalog(String query, int limit) {
+    public LocalBrowsePage browseLocalCatalog(MediaTypeFilter typeFilter, int offset, int limit) {
+        if (limit <= 0 || offset < 0) {
+            return new LocalBrowsePage(List.of(), false);
+        }
+        Result<? extends Record> rows = dsl.select(
+                        MEDIA_ITEMS.ID,
+                        MEDIA_ITEMS.TMDB_ID,
+                        MEDIA_TYPES.CODE,
+                        MEDIA_ITEMS.TITLE,
+                        MEDIA_ITEMS.ORIGINAL_TITLE,
+                        MEDIA_ITEMS.RELEASE_YEAR,
+                        MEDIA_ITEMS.POSTER_PATH,
+                        MEDIA_ITEMS.IMDB_RATING,
+                        MEDIA_ITEMS.TMDB_RATING,
+                        MEDIA_ITEMS.APP_RATING_SUM,
+                        MEDIA_ITEMS.APP_RATING_COUNT,
+                        MEDIA_ITEMS.TMDB_POPULARITY,
+                        MEDIA_ITEMS.OVERVIEW
+                )
+                .from(MEDIA_ITEMS)
+                .join(MEDIA_TYPES).on(MEDIA_ITEMS.MEDIA_TYPE_ID.eq(MEDIA_TYPES.ID))
+                .where(typeCondition(typeFilter))
+                .orderBy(
+                        MEDIA_ITEMS.TMDB_POPULARITY.desc().nullsLast(),
+                        MEDIA_ITEMS.IMDB_VOTES.desc().nullsLast(),
+                        MEDIA_ITEMS.ID.asc()
+                )
+                .limit(limit + 1)
+                .offset(offset)
+                .fetch();
+
+        boolean hasMore = rows.size() > limit;
+        int take = Math.min(rows.size(), limit);
+        List<LocalSearchHit> hits = new ArrayList<>(take);
+        for (int i = 0; i < take; i++) {
+            hits.add(mapHit(rows.get(i)));
+        }
+        return new LocalBrowsePage(List.copyOf(hits), hasMore);
+    }
+
+    @Override
+    public List<LocalSearchHit> searchLocalCatalog(String query, MediaTypeFilter typeFilter, int limit) {
         if (query == null || query.isBlank() || limit <= 0) {
             return List.of();
         }
@@ -106,6 +147,7 @@ public final class JooqCatalogSearchReadAdapter implements CatalogSearchReadPort
                 .from(MEDIA_ITEMS)
                 .join(MEDIA_TYPES).on(MEDIA_ITEMS.MEDIA_TYPE_ID.eq(MEDIA_TYPES.ID))
                 .where(anyMatch)
+                .and(typeCondition(typeFilter))
                 .orderBy(
                         matchTier.asc(),
                         MEDIA_ITEMS.TMDB_POPULARITY.desc().nullsLast(),
@@ -117,28 +159,43 @@ public final class JooqCatalogSearchReadAdapter implements CatalogSearchReadPort
 
         List<LocalSearchHit> hits = new ArrayList<>(rows.size());
         for (Record row : rows) {
-            BigDecimal sum = row.get(MEDIA_ITEMS.APP_RATING_SUM);
-            Integer count = row.get(MEDIA_ITEMS.APP_RATING_COUNT);
-            BigDecimal appRating = (sum != null && count != null && count > 0)
-                    ? sum.divide(BigDecimal.valueOf(count), 2, RoundingMode.HALF_UP)
-                    : null;
-            hits.add(new LocalSearchHit(
-                    new MediaId(row.get(MEDIA_ITEMS.ID)),
-                    row.get(MEDIA_ITEMS.TMDB_ID),
-                    MediaType.fromLabel(row.get(MEDIA_TYPES.CODE)),
-                    row.get(MEDIA_ITEMS.TITLE),
-                    row.get(MEDIA_ITEMS.ORIGINAL_TITLE),
-                    row.get(MEDIA_ITEMS.RELEASE_YEAR),
-                    row.get(MEDIA_ITEMS.POSTER_PATH),
-                    row.get(MEDIA_ITEMS.IMDB_RATING),
-                    row.get(MEDIA_ITEMS.TMDB_RATING),
-                    appRating,
-                    count,
-                    row.get(MEDIA_ITEMS.TMDB_POPULARITY),
-                    row.get(MEDIA_ITEMS.OVERVIEW)
-            ));
+            hits.add(mapHit(row));
         }
         return List.copyOf(hits);
+    }
+
+    private static Condition typeCondition(MediaTypeFilter typeFilter) {
+        if (typeFilter == null || typeFilter == MediaTypeFilter.ALL) {
+            return DSL.trueCondition();
+        }
+        return switch (typeFilter) {
+            case MOVIE -> MEDIA_TYPES.CODE.eq("Movie");
+            case SERIES -> MEDIA_TYPES.CODE.in("TV Series", "TV Mini Series");
+            case ALL -> DSL.trueCondition();
+        };
+    }
+
+    private static LocalSearchHit mapHit(Record row) {
+        BigDecimal sum = row.get(MEDIA_ITEMS.APP_RATING_SUM);
+        Integer count = row.get(MEDIA_ITEMS.APP_RATING_COUNT);
+        BigDecimal appRating = (sum != null && count != null && count > 0)
+                ? sum.divide(BigDecimal.valueOf(count), 2, RoundingMode.HALF_UP)
+                : null;
+        return new LocalSearchHit(
+                new MediaId(row.get(MEDIA_ITEMS.ID)),
+                row.get(MEDIA_ITEMS.TMDB_ID),
+                MediaType.fromLabel(row.get(MEDIA_TYPES.CODE)),
+                row.get(MEDIA_ITEMS.TITLE),
+                row.get(MEDIA_ITEMS.ORIGINAL_TITLE),
+                row.get(MEDIA_ITEMS.RELEASE_YEAR),
+                row.get(MEDIA_ITEMS.POSTER_PATH),
+                row.get(MEDIA_ITEMS.IMDB_RATING),
+                row.get(MEDIA_ITEMS.TMDB_RATING),
+                appRating,
+                count,
+                row.get(MEDIA_ITEMS.TMDB_POPULARITY),
+                row.get(MEDIA_ITEMS.OVERVIEW)
+        );
     }
 
     @Override
