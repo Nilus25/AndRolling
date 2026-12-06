@@ -395,4 +395,46 @@ describe('F-19: In-App Title Viewer & Golden Ticket streaming badges', () => {
     expect(offerNames[0]).toBe('Filmin');
     expect(offerNames).toHaveLength(5);
   });
+
+  it('shows filled star and Reviewed from userState in TitleViewerModal and allows clicking to review again', async () => {
+    const onOpenReview = vi.fn();
+    vi.spyOn(api, 'getMediaDetails').mockResolvedValue({
+      ...sampleDetails,
+      userState: {
+        seen: true,
+        inProgress: false,
+        userRating: null,
+        lastWatchedAt: '2026-10-15T12:00:00Z',
+        containingWatchlistIds: [],
+      },
+    });
+
+    render(
+      <I18nProvider>
+        <TitleViewerModal
+          item={sampleItem}
+          seen
+          inProgress={false}
+          isGuest={false}
+          watchRegion="ES"
+          onClose={vi.fn()}
+          onToggleSeen={vi.fn()}
+          onOpenReview={onOpenReview}
+        />
+      </I18nProvider>,
+    );
+
+    const reviewedBtn = await screen.findByRole('button', { name: 'Reviewed' });
+    expect(reviewedBtn.className).toContain('bg-[#9B6BFF]');
+    expect(reviewedBtn.querySelector('svg')?.getAttribute('class')).toContain('fill-[#090118]');
+
+    fireEvent.click(reviewedBtn);
+    expect(onOpenReview).toHaveBeenCalledWith(
+      expect.objectContaining({
+        id: sampleItem.id,
+        lastWatchedAt: '2026-10-15T12:00:00Z',
+        userRating: null,
+      }),
+    );
+  });
 });

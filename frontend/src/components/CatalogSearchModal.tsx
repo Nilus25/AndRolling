@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { ChevronDown, Film, Loader2, Minus, Plus, Search, Sparkles, Star, Tv, X } from 'lucide-react';
+import { Check, ChevronDown, Eye, Film, Loader2, Minus, Plus, Search, Sparkles, Star, Tv, X } from 'lucide-react';
 import type { ApiClient } from '../api/client';
 import { useCatalogSearch } from '../hooks/useCatalogSearch';
 import { useI18n } from '../i18n';
@@ -15,8 +15,13 @@ interface CatalogSearchModalProps {
   closeDisabled?: boolean;
   selectedOwnedWatchlist?: WatchlistResponse | null;
   watchlistOverrides?: Record<string, string[]>;
+  seenSet?: Set<string>;
   onToggleInActiveWatchlist?: (
     item: CatalogSearchItemResponse,
+  ) => Promise<CatalogSearchItemResponse | null>;
+  onToggleSeen?: (
+    item: CatalogSearchItemResponse,
+    currentlySeen: boolean,
   ) => Promise<CatalogSearchItemResponse | null>;
   onItemsChange?: (items: CatalogSearchItemResponse[]) => void;
   onSelectResult: (item: CatalogSearchItemResponse) => void;
@@ -31,7 +36,9 @@ export function CatalogSearchModal({
   closeDisabled = false,
   selectedOwnedWatchlist = null,
   watchlistOverrides,
+  seenSet,
   onToggleInActiveWatchlist,
+  onToggleSeen,
   onItemsChange,
   onSelectResult,
   onClose,
@@ -40,6 +47,7 @@ export function CatalogSearchModal({
   const { t, translateGenre } = useI18n();
   const [typeFilter, setTypeFilter] = useState<CatalogTypeFilter>('all');
   const [togglingKey, setTogglingKey] = useState<string | null>(null);
+  const [togglingSeenKey, setTogglingSeenKey] = useState<string | null>(null);
   const {
     query,
     setQuery,
@@ -209,12 +217,14 @@ export function CatalogSearchModal({
                   const isTv = item.mediaType === 'TV Series' || item.mediaType === 'TV Mini Series';
                   const isResolving = resolvingKey === key;
                   const isToggling = togglingKey === key;
+                  const isTogglingSeen = togglingSeenKey === key;
                   const effectiveWatchlistIds =
                     (item.mediaId && watchlistOverrides?.[item.mediaId]) ??
                     item.inOwnedWatchlistIds;
                   const inActiveList =
                     Boolean(selectedOwnedWatchlist) &&
                     effectiveWatchlistIds.includes(selectedOwnedWatchlist!.id);
+                  const isSeen = Boolean(item.mediaId && seenSet?.has(item.mediaId));
                   const visibleGenres = (item.genres ?? []).slice(0, 3);
 
                   return (
@@ -282,63 +292,95 @@ export function CatalogSearchModal({
                               {item.overview}
                             </p>
                           )}
-                          {(!item.inLocalCatalog || inActiveList) && (
+                          {!item.inLocalCatalog && (
                             <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
-                              {!item.inLocalCatalog && (
-                                <span className="inline-flex items-center gap-0.5 rounded border border-[#00E5FF]/50 bg-[#00E5FF]/10 px-1.5 py-0.5 text-[10px] font-bold text-[#00E5FF]">
-                                  <Sparkles className="h-2.5 w-2.5" aria-hidden="true" />
-                                  {t('catalogSearch.fromTmdb')}
-                                </span>
-                              )}
-                              {inActiveList && (
-                                <span className="rounded border border-[#FF7A00]/60 bg-[#FF7A00]/15 px-1.5 py-0.5 text-[10px] font-bold text-[#FF9E44]">
-                                  {t('catalogSearch.inList')}
-                                </span>
-                              )}
+                              <span className="inline-flex items-center gap-0.5 rounded border border-[#00E5FF]/50 bg-[#00E5FF]/10 px-1.5 py-0.5 text-[10px] font-bold text-[#00E5FF]">
+                                <Sparkles className="h-2.5 w-2.5" aria-hidden="true" />
+                                {t('catalogSearch.fromTmdb')}
+                              </span>
                             </div>
                           )}
                         </div>
                       </button>
 
-                      {!isGuest && selectedOwnedWatchlist && onToggleInActiveWatchlist && (
-                        <button
-                          type="button"
-                          disabled={isToggling || Boolean(resolvingKey)}
-                          aria-pressed={inActiveList}
-                          aria-label={t(
-                            inActiveList ? 'titleViewer.removeFromActive' : 'titleViewer.addToActive',
-                            { name: selectedOwnedWatchlist.name },
+                      {!isGuest && ((selectedOwnedWatchlist && onToggleInActiveWatchlist) || onToggleSeen) && (
+                        <div className="flex shrink-0 flex-col gap-1.5">
+                          {selectedOwnedWatchlist && onToggleInActiveWatchlist && (
+                            <button
+                              type="button"
+                              disabled={isToggling || Boolean(resolvingKey)}
+                              aria-pressed={inActiveList}
+                              aria-label={t(
+                                inActiveList ? 'titleViewer.removeFromActive' : 'titleViewer.addToActive',
+                                { name: selectedOwnedWatchlist.name },
+                              )}
+                              title={t(
+                                inActiveList ? 'titleViewer.removeFromActive' : 'titleViewer.addToActive',
+                                { name: selectedOwnedWatchlist.name },
+                              )}
+                              onClick={async (e) => {
+                                e.stopPropagation();
+                                setTogglingKey(key);
+                                try {
+                                  const updated = await onToggleInActiveWatchlist(item);
+                                  if (updated) {
+                                    updateItem(item, updated);
+                                  }
+                                } finally {
+                                  setTogglingKey(null);
+                                }
+                              }}
+                              className={`flex h-7 w-7 items-center justify-center rounded border transition disabled:opacity-50 ${
+                                inActiveList
+                                  ? 'border-[#00E5FF] bg-[#00E5FF] text-[#061326] hover:bg-[#5CEEFF]'
+                                  : 'border-purple-400/45 bg-[#14062B] text-purple-200 hover:border-[#00E5FF] hover:text-[#00E5FF]'
+                              }`}
+                            >
+                              {isToggling ? (
+                                <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                              ) : inActiveList ? (
+                                <Minus className="h-3.5 w-3.5" aria-hidden="true" />
+                              ) : (
+                                <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+                              )}
+                            </button>
                           )}
-                          title={t(
-                            inActiveList ? 'titleViewer.removeFromActive' : 'titleViewer.addToActive',
-                            { name: selectedOwnedWatchlist.name },
+
+                          {onToggleSeen && (
+                            <button
+                              type="button"
+                              disabled={isTogglingSeen || Boolean(resolvingKey)}
+                              aria-pressed={isSeen}
+                              aria-label={t(isSeen ? 'pick.seen' : 'pick.markSeen')}
+                              title={t(isSeen ? 'pick.seen' : 'pick.markSeen')}
+                              onClick={async (e) => {
+                                e.stopPropagation();
+                                setTogglingSeenKey(key);
+                                try {
+                                  const updated = await onToggleSeen(item, isSeen);
+                                  if (updated) {
+                                    updateItem(item, updated);
+                                  }
+                                } finally {
+                                  setTogglingSeenKey(null);
+                                }
+                              }}
+                              className={`flex h-7 w-7 items-center justify-center rounded border transition disabled:opacity-50 ${
+                                isSeen
+                                  ? 'border-[#39FF14] bg-[#39FF14] text-[#090118] hover:brightness-110'
+                                  : 'border-purple-400/45 bg-[#14062B] text-purple-200 hover:border-[#39FF14] hover:text-[#39FF14]'
+                              }`}
+                            >
+                              {isTogglingSeen ? (
+                                <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                              ) : isSeen ? (
+                                <Check className="h-3.5 w-3.5" aria-hidden="true" />
+                              ) : (
+                                <Eye className="h-3.5 w-3.5" aria-hidden="true" />
+                              )}
+                            </button>
                           )}
-                          onClick={async (e) => {
-                            e.stopPropagation();
-                            setTogglingKey(key);
-                            try {
-                              const updated = await onToggleInActiveWatchlist(item);
-                              if (updated) {
-                                updateItem(item, updated);
-                              }
-                            } finally {
-                              setTogglingKey(null);
-                            }
-                          }}
-                          className={`flex h-7 w-7 shrink-0 items-center justify-center rounded border transition disabled:opacity-50 ${
-                            inActiveList
-                              ? 'border-[#FF7A00] bg-[#FF7A00] text-[#090118] hover:bg-[#FF9E44]'
-                              : 'border-[#FF7A00]/60 bg-[#1A0801] text-[#FF9E44] hover:border-[#FF7A00] hover:bg-[#FF7A00]/15'
-                          }`}
-                        >
-                          {isToggling ? (
-                            <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
-                          ) : inActiveList ? (
-                            <Minus className="h-3.5 w-3.5" aria-hidden="true" />
-                          ) : (
-                            <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-                          )}
-                        </button>
+                        </div>
                       )}
                     </div>
                   );

@@ -676,17 +676,73 @@ export function LibraryModal({
     const nodes = buildTagTree(lists, t('library.untagged'));
     return (
       <div key={key} className="space-y-1.5">
-        <button
-          type="button"
-          role="treeitem"
-          aria-expanded={isOpen}
-          onClick={() => toggleSource(key)}
-          className="flex w-full items-center gap-2 rounded px-1.5 py-1.5 text-left text-sm font-bold uppercase tracking-wider text-[#FF5CA8] hover:bg-[#FF1E8A]/10 focus:outline-none focus:ring-1 focus:ring-[#FF2A85]"
-        >
-          {isOpen ? <ChevronDown className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />}
-          <span>{label}</span>
-          <span className="font-mono text-xs text-pink-300/75">({lists.length})</span>
-        </button>
+        <div className="flex items-center justify-between gap-2">
+          <button
+            type="button"
+            role="treeitem"
+            aria-expanded={isOpen}
+            onClick={() => toggleSource(key)}
+            className="flex min-w-0 flex-1 items-center gap-2 rounded px-1.5 py-1.5 text-left text-sm font-bold uppercase tracking-wider text-[#FF5CA8] hover:bg-[#FF1E8A]/10 focus:outline-none focus:ring-1 focus:ring-[#FF2A85]"
+          >
+            {isOpen ? <ChevronDown className="h-4 w-4 shrink-0" /> : <ChevronRight className="h-4 w-4 shrink-0" />}
+            <span>{label}</span>
+            <span className="font-mono text-xs text-pink-300/75">({lists.length})</span>
+          </button>
+          {key === 'mine' && onCreateEmptyWatchlist && (
+            <button
+              type="button"
+              aria-expanded={createEmptyOpen}
+              onClick={() => {
+                setCreateEmptyOpen((open) => !open);
+                setImportOpen(false);
+              }}
+              className="inline-flex shrink-0 items-center gap-1 rounded border-2 border-[#FF1E8A] bg-[#FF1E8A]/15 px-2.5 py-1 text-xs font-bold text-[#FF5CA8] transition hover:bg-[#FF1E8A] hover:text-white"
+            >
+              {createEmptyOpen ? (
+                <X className="h-3.5 w-3.5" aria-hidden="true" />
+              ) : (
+                <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+              )}
+              <span>{createEmptyOpen ? t('common.cancel') : t('library.createEmptyButton')}</span>
+            </button>
+          )}
+        </div>
+
+        {key === 'mine' && createEmptyOpen && onCreateEmptyWatchlist && (
+          <form
+            onSubmit={async (e: FormEvent) => {
+              e.preventDefault();
+              if (!emptyName.trim() || creatingEmpty) return;
+              setCreatingEmpty(true);
+              try {
+                const created = await onCreateEmptyWatchlist(emptyName.trim());
+                if (created) {
+                  setEmptyName('');
+                  setCreateEmptyOpen(false);
+                }
+              } finally {
+                setCreatingEmpty(false);
+              }
+            }}
+            className="ml-4 grid gap-2 rounded border-2 border-[#FF1E8A]/60 bg-[#090118] p-3 sm:grid-cols-[1fr_auto]"
+          >
+            <input
+              type="text"
+              aria-label={t('library.createEmptyPlaceholder')}
+              value={emptyName}
+              onChange={(e) => setEmptyName(e.target.value)}
+              placeholder={t('library.createEmptyPlaceholder')}
+              className="rounded border-2 border-[#FF1E8A]/50 bg-[#090118] px-3 py-1.5 text-xs text-white placeholder-pink-300/45 focus:border-[#FF2A85] focus:outline-none"
+            />
+            <button
+              type="submit"
+              disabled={creatingEmpty || !emptyName.trim()}
+              className="rounded border-2 border-[#FF1E8A] bg-[#FF1E8A] px-4 py-1.5 text-xs font-extrabold text-white transition hover:brightness-110 disabled:opacity-40"
+            >
+              {t('library.createEmptySubmit')}
+            </button>
+          </form>
+        )}
 
         {isOpen && (
           <div role="group" className="ml-4 space-y-2 border-l border-[#FF1E8A]/35 pl-3">
@@ -805,7 +861,8 @@ export function LibraryModal({
     <Modal
       titleId="library-modal-title"
       onClose={onClose}
-      panelClassName="neo-panel-pink max-w-5xl text-white"
+      wrapperClassName="w-full max-w-5xl"
+      panelClassName="neo-panel-pink h-[78vh] w-full text-white"
     >
       <div className="flex items-center justify-between gap-3 border-b border-[#FF1E8A]/35 pb-3">
         <div className="flex items-center gap-2">
@@ -851,83 +908,27 @@ export function LibraryModal({
             </button>
           </div>
 
-          {activeTab === 'tree' && (onImportWatchlist || onCreateEmptyWatchlist) && (
+          {activeTab === 'tree' && onImportWatchlist && (
             <div className="flex flex-wrap items-center gap-2">
-              {onCreateEmptyWatchlist && (
-                <button
-                  type="button"
-                  aria-expanded={createEmptyOpen}
-                  onClick={() => {
-                    setCreateEmptyOpen((open) => !open);
-                    setImportOpen(false);
-                  }}
-                  className="inline-flex items-center gap-1 rounded border-2 border-[#00E5FF] bg-[#00E5FF]/15 px-3 py-1 text-xs font-bold text-[#00E5FF] transition hover:bg-[#00E5FF] hover:text-[#061326]"
-                >
-                  {createEmptyOpen ? (
-                    <X className="h-3.5 w-3.5" aria-hidden="true" />
-                  ) : (
-                    <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-                  )}
-                  <span>{createEmptyOpen ? t('common.cancel') : t('library.createEmptyButton')}</span>
-                </button>
-              )}
-              {onImportWatchlist && (
-                <button
-                  type="button"
-                  aria-expanded={importOpen}
-                  onClick={() => {
-                    setImportOpen((open) => !open);
-                    setCreateEmptyOpen(false);
-                  }}
-                  className="inline-flex items-center gap-1 rounded border-2 border-[#FF1E8A] bg-[#FF1E8A]/15 px-3 py-1 text-xs font-bold text-[#FF5CA8] transition hover:bg-[#FF1E8A] hover:text-white"
-                >
-                  {importOpen ? (
-                    <X className="h-3.5 w-3.5" aria-hidden="true" />
-                  ) : (
-                    <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-                  )}
-                  <span>{importOpen ? t('common.cancel') : t('watchlist.importCsv')}</span>
-                </button>
-              )}
+              <button
+                type="button"
+                aria-expanded={importOpen}
+                onClick={() => {
+                  setImportOpen((open) => !open);
+                  setCreateEmptyOpen(false);
+                }}
+                className="inline-flex items-center gap-1 rounded border-2 border-[#FF1E8A] bg-[#FF1E8A]/15 px-3 py-1 text-xs font-bold text-[#FF5CA8] transition hover:bg-[#FF1E8A] hover:text-white"
+              >
+                {importOpen ? (
+                  <X className="h-3.5 w-3.5" aria-hidden="true" />
+                ) : (
+                  <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+                )}
+                <span>{importOpen ? t('common.cancel') : t('watchlist.importCsv')}</span>
+              </button>
             </div>
           )}
         </div>
-      )}
-
-      {!isGuest && !mobileSettingsList && activeTab === 'tree' && createEmptyOpen && onCreateEmptyWatchlist && (
-        <form
-          onSubmit={async (e: FormEvent) => {
-            e.preventDefault();
-            if (!emptyName.trim() || creatingEmpty) return;
-            setCreatingEmpty(true);
-            try {
-              const created = await onCreateEmptyWatchlist(emptyName.trim());
-              if (created) {
-                setEmptyName('');
-                setCreateEmptyOpen(false);
-              }
-            } finally {
-              setCreatingEmpty(false);
-            }
-          }}
-          className="mt-3 grid gap-2 rounded border-2 border-[#00E5FF]/60 bg-[#090118] p-3 sm:grid-cols-[1fr_auto]"
-        >
-          <input
-            type="text"
-            aria-label={t('library.createEmptyPlaceholder')}
-            value={emptyName}
-            onChange={(e) => setEmptyName(e.target.value)}
-            placeholder={t('library.createEmptyPlaceholder')}
-            className="rounded border-2 border-[#00E5FF]/50 bg-[#061326] px-3 py-1.5 text-xs text-white placeholder-cyan-200/40 focus:border-[#00E5FF] focus:outline-none"
-          />
-          <button
-            type="submit"
-            disabled={creatingEmpty || !emptyName.trim()}
-            className="rounded border-2 border-[#00E5FF] bg-[#00E5FF] px-4 py-1.5 text-xs font-extrabold text-[#061326] hover:brightness-110 disabled:opacity-40"
-          >
-            {t('library.createEmptySubmit')}
-          </button>
-        </form>
       )}
 
       {!isGuest && !mobileSettingsList && activeTab === 'tree' && importOpen && onImportWatchlist && (
@@ -992,7 +993,7 @@ export function LibraryModal({
           apiClient={apiClient}
         />
       ) : (
-        <div className="mt-3 max-h-[68vh] flex-1 overflow-y-auto pr-1">
+        <div className="mt-3 min-h-0 flex-1 overflow-y-auto scrollbar-none pr-1">
         {activeTab === 'tree' && !isGuest ? (
           <div
             ref={treeRef}
