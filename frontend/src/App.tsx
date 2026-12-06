@@ -14,6 +14,7 @@ import { BrandHeader } from './components/ui/BrandHeader';
 import { ErrorBanner } from './components/ui/ErrorBanner';
 import { GlobalFooter } from './components/GlobalFooter';
 import { useAuth } from './hooks/useAuth';
+import { syncCatalogBrowseWatchlists } from './hooks/useCatalogSearch';
 import {
   seedMediaDetailsCache,
   updateCachedContainingWatchlists,
@@ -78,6 +79,7 @@ export function App() {
   const [catalogModalOpen, setCatalogModalOpen] = useState(false);
   const [catalogModalInitialQuery, setCatalogModalInitialQuery] = useState('');
   const [catalogModalItems, setCatalogModalItems] = useState<CatalogSearchItemResponse[]>([]);
+  const [catalogWatchlistOverrides, setCatalogWatchlistOverrides] = useState<Record<string, string[]>>({});
   const [resolvingSearchKey, setResolvingSearchKey] = useState<string | null>(null);
   const [mobileTab, setMobileTab] = useState<MobileTab>('roulette');
   const [guestWatchRegion, setGuestWatchRegion] = useState<string | null>(() => loadGuestWatchRegion());
@@ -535,6 +537,23 @@ export function App() {
     [itemsState, watchlistsState.selectedWatchlistId],
   );
 
+  const applyWatchlistUpdateToCaches = useCallback(
+    (mediaId: string, updater: (prev: string[]) => string[]) => {
+      let nextIds: string[] = [];
+      updateCachedContainingWatchlists(mediaId, (prev) => {
+        nextIds = updater(prev);
+        return nextIds;
+      });
+      setCatalogWatchlistOverrides((prev) => {
+        const base = prev[mediaId] ?? nextIds;
+        const updated = updater(base);
+        syncCatalogBrowseWatchlists(mediaId, updated);
+        return { ...prev, [mediaId]: updated };
+      });
+    },
+    [],
+  );
+
   const handleToggleItemInWatchlistWithUndo = useCallback(
     async (
       watchlist: WatchlistResponse,
@@ -546,7 +565,7 @@ export function App() {
         ? await watchlistsState.removeWatchlistItem(watchlist.id, mediaId)
         : await watchlistsState.addWatchlistItem(watchlist.id, mediaId);
       if (!ok) return false;
-      updateCachedContainingWatchlists(mediaId, (prev) =>
+      applyWatchlistUpdateToCaches(mediaId, (prev) =>
         currentlyInList
           ? prev.filter((id) => id !== watchlist.id)
           : prev.includes(watchlist.id)
@@ -567,12 +586,12 @@ export function App() {
           undo: async () => {
             if (currentlyInList) {
               await watchlistsState.addWatchlistItem(watchlist.id, mediaId);
-              updateCachedContainingWatchlists(mediaId, (prev) =>
+              applyWatchlistUpdateToCaches(mediaId, (prev) =>
                 prev.includes(watchlist.id) ? prev : [...prev, watchlist.id],
               );
             } else {
               await watchlistsState.removeWatchlistItem(watchlist.id, mediaId);
-              updateCachedContainingWatchlists(mediaId, (prev) =>
+              applyWatchlistUpdateToCaches(mediaId, (prev) =>
                 prev.filter((id) => id !== watchlist.id),
               );
             }
@@ -581,12 +600,12 @@ export function App() {
           redo: async () => {
             if (currentlyInList) {
               await watchlistsState.removeWatchlistItem(watchlist.id, mediaId);
-              updateCachedContainingWatchlists(mediaId, (prev) =>
+              applyWatchlistUpdateToCaches(mediaId, (prev) =>
                 prev.filter((id) => id !== watchlist.id),
               );
             } else {
               await watchlistsState.addWatchlistItem(watchlist.id, mediaId);
-              updateCachedContainingWatchlists(mediaId, (prev) =>
+              applyWatchlistUpdateToCaches(mediaId, (prev) =>
                 prev.includes(watchlist.id) ? prev : [...prev, watchlist.id],
               );
             }
@@ -596,7 +615,7 @@ export function App() {
       }
       return true;
     },
-    [isGuest, pushUndo, reloadActiveWatchlistIfAffected, t, watchlistsState],
+    [applyWatchlistUpdateToCaches, isGuest, pushUndo, reloadActiveWatchlistIfAffected, t, watchlistsState],
   );
 
   const handleSaveWatchlistMembershipWithUndo = useCallback(
@@ -608,7 +627,7 @@ export function App() {
     ): Promise<string[] | null> => {
       const updated = await watchlistsState.syncMediaWatchlists(mediaId, nextIds);
       if (!updated) return null;
-      updateCachedContainingWatchlists(mediaId, () => updated);
+      applyWatchlistUpdateToCaches(mediaId, () => updated);
       const touched = Array.from(new Set([...previousIds, ...updated]));
       reloadActiveWatchlistIfAffected(touched);
       telemetry.trackEvent('title_action', {
@@ -621,14 +640,14 @@ export function App() {
           undo: async () => {
             const reverted = await watchlistsState.syncMediaWatchlists(mediaId, previousIds);
             if (reverted) {
-              updateCachedContainingWatchlists(mediaId, () => reverted);
+              applyWatchlistUpdateToCaches(mediaId, () => reverted);
             }
             reloadActiveWatchlistIfAffected(touched);
           },
           redo: async () => {
             const reapplied = await watchlistsState.syncMediaWatchlists(mediaId, nextIds);
             if (reapplied) {
-              updateCachedContainingWatchlists(mediaId, () => reapplied);
+              applyWatchlistUpdateToCaches(mediaId, () => reapplied);
             }
             reloadActiveWatchlistIfAffected(touched);
           },
@@ -636,7 +655,7 @@ export function App() {
       }
       return updated;
     },
-    [isGuest, pushUndo, reloadActiveWatchlistIfAffected, t, watchlistsState],
+    [applyWatchlistUpdateToCaches, isGuest, pushUndo, reloadActiveWatchlistIfAffected, t, watchlistsState],
   );
 
   const handleRemoveWatchlistItemWithUndo = useCallback(
@@ -645,7 +664,7 @@ export function App() {
       const watchlist = selectedOwnedWatchlist;
       const ok = await watchlistsState.removeWatchlistItem(watchlist.id, item.id);
       if (!ok) return;
-      updateCachedContainingWatchlists(item.id, (prev) =>
+      applyWatchlistUpdateToCaches(item.id, (prev) =>
         prev.filter((id) => id !== watchlist.id),
       );
       reloadActiveWatchlistIfAffected([watchlist.id]);
@@ -658,14 +677,14 @@ export function App() {
           label: t('undo.removedFromWatchlist', { title: item.title, name: watchlist.name }),
           undo: async () => {
             await watchlistsState.addWatchlistItem(watchlist.id, item.id);
-            updateCachedContainingWatchlists(item.id, (prev) =>
+            applyWatchlistUpdateToCaches(item.id, (prev) =>
               prev.includes(watchlist.id) ? prev : [...prev, watchlist.id],
             );
             reloadActiveWatchlistIfAffected([watchlist.id]);
           },
           redo: async () => {
             await watchlistsState.removeWatchlistItem(watchlist.id, item.id);
-            updateCachedContainingWatchlists(item.id, (prev) =>
+            applyWatchlistUpdateToCaches(item.id, (prev) =>
               prev.filter((id) => id !== watchlist.id),
             );
             reloadActiveWatchlistIfAffected([watchlist.id]);
@@ -673,7 +692,57 @@ export function App() {
         });
       }
     },
-    [isGuest, pushUndo, reloadActiveWatchlistIfAffected, selectedOwnedWatchlist, t, watchlistsState],
+    [applyWatchlistUpdateToCaches, isGuest, pushUndo, reloadActiveWatchlistIfAffected, selectedOwnedWatchlist, t, watchlistsState],
+  );
+
+  const handleToggleCatalogItemInWatchlist = useCallback(
+    async (item: CatalogSearchItemResponse): Promise<CatalogSearchItemResponse | null> => {
+      if (isGuest || !selectedOwnedWatchlist) return null;
+      let mediaId = item.mediaId;
+      if (!mediaId) {
+        if (!item.tmdbId) return null;
+        try {
+          telemetry.trackEvent('title_action', { action: 'resolve_tmdb', surface: 'catalog_search' });
+          const resolved = await api.resolveTmdbMedia(
+            item.tmdbId,
+            item.mediaType,
+            effectiveWatchRegion,
+          );
+          seedMediaDetailsCache(resolved, effectiveWatchRegion);
+          mediaId = resolved.item.id;
+        } catch (err) {
+          setError(getErrorMessage(err));
+          return null;
+        }
+      }
+      const existingIds = catalogWatchlistOverrides[mediaId] ?? item.inOwnedWatchlistIds;
+      const currentlyIn = existingIds.includes(selectedOwnedWatchlist.id);
+      const ok = await handleToggleItemInWatchlistWithUndo(
+        selectedOwnedWatchlist,
+        mediaId,
+        item.title,
+        currentlyIn,
+      );
+      if (!ok) return null;
+      const nextIds = currentlyIn
+        ? existingIds.filter((id: string) => id !== selectedOwnedWatchlist.id)
+        : existingIds.includes(selectedOwnedWatchlist.id)
+          ? existingIds
+          : [...existingIds, selectedOwnedWatchlist.id];
+      return {
+        ...item,
+        mediaId,
+        inLocalCatalog: true,
+        inOwnedWatchlistIds: nextIds,
+      };
+    },
+    [
+      catalogWatchlistOverrides,
+      effectiveWatchRegion,
+      handleToggleItemInWatchlistWithUndo,
+      isGuest,
+      selectedOwnedWatchlist,
+    ],
   );
 
   const handleSelectSearchResult = useCallback(
@@ -700,7 +769,7 @@ export function App() {
           overview: result.overview,
           mediaType: result.mediaType,
           imdbUrl: null,
-          genres: [],
+          genres: result.genres ?? [],
         });
         return;
       }
@@ -1066,6 +1135,9 @@ export function App() {
             isGuest={isGuest}
             resolvingKey={resolvingSearchKey}
             closeDisabled={Boolean(detailsModalItem)}
+            selectedOwnedWatchlist={selectedOwnedWatchlist}
+            watchlistOverrides={catalogWatchlistOverrides}
+            onToggleInActiveWatchlist={handleToggleCatalogItemInWatchlist}
             onItemsChange={setCatalogModalItems}
             onSelectResult={(result) => void handleSelectSearchResult(result)}
             onClose={() => setCatalogModalOpen(false)}

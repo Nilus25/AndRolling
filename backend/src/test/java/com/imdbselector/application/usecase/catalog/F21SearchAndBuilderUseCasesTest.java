@@ -87,7 +87,8 @@ class F21SearchAndBuilderUseCasesTest {
                                 null,
                                 0,
                                 new BigDecimal("95.0"),
-                                "Neo awakens."
+                                "Neo awakens.",
+                                List.of("Action", "Sci-Fi")
                         )
                 );
             }
@@ -179,7 +180,7 @@ class F21SearchAndBuilderUseCasesTest {
                                     new LocalSearchHit(
                                             firstId, 603L, MediaType.MOVIE, "The Matrix", "The Matrix",
                                             1999, "/matrix.jpg", new BigDecimal("8.7"), new BigDecimal("8.2"),
-                                            null, 0, new BigDecimal("95.0"), "Neo awakens."
+                                            null, 0, new BigDecimal("95.0"), "Neo awakens.", List.of("Action", "Sci-Fi")
                                     )
                             ),
                             true

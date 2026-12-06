@@ -19,6 +19,20 @@ export function clearCatalogBrowseCache(): void {
   browseInflight.clear();
 }
 
+export function syncCatalogBrowseWatchlists(mediaId: string, watchlistIds: string[]): void {
+  for (const [key, cached] of browseCache.entries()) {
+    let changed = false;
+    const nextItems = cached.items.map((item) => {
+      if (item.mediaId !== mediaId) return item;
+      changed = true;
+      return { ...item, inOwnedWatchlistIds: watchlistIds };
+    });
+    if (changed) {
+      browseCache.set(key, { ...cached, items: nextItems });
+    }
+  }
+}
+
 export async function prefetchCatalogBrowse(
   type: CatalogTypeFilter = 'all',
   limit = 24,
@@ -268,10 +282,34 @@ export function useCatalogSearch({
     setLoadingMore(false);
   }, []);
 
+  const updateItem = useCallback(
+    (target: CatalogSearchItemResponse, next: CatalogSearchItemResponse) => {
+      const targetKey = itemIdentity(target);
+      setItems((prev) =>
+        prev.map((item) => (itemIdentity(item) === targetKey ? next : item)),
+      );
+      if (apiClient === api) {
+        for (const [key, cached] of browseCache.entries()) {
+          let changed = false;
+          const nextItems = cached.items.map((item) => {
+            if (itemIdentity(item) !== targetKey) return item;
+            changed = true;
+            return next;
+          });
+          if (changed) {
+            browseCache.set(key, { ...cached, items: nextItems });
+          }
+        }
+      }
+    },
+    [apiClient],
+  );
+
   return {
     query,
     setQuery,
     items,
+    updateItem,
     tmdbIncluded,
     loading,
     loadingMore,

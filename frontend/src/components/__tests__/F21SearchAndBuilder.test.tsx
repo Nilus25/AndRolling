@@ -129,8 +129,9 @@ describe('F-21 Catalog Search & Watchlist Builder UI', () => {
           appRatingCount: 0,
           popularity: 95,
           overview: 'Neo awakens.',
+          genres: ['Action', 'Sci-Fi'],
           inLocalCatalog: true,
-          inOwnedWatchlistIds: [],
+          inOwnedWatchlistIds: ['wl-1'],
         },
       ],
     });
@@ -153,6 +154,7 @@ describe('F-21 Catalog Search & Watchlist Builder UI', () => {
           appRatingCount: 0,
           popularity: 95,
           overview: 'Neo awakens.',
+          genres: ['Action', 'Sci-Fi'],
           inLocalCatalog: true,
           inOwnedWatchlistIds: [],
         },
@@ -160,11 +162,43 @@ describe('F-21 Catalog Search & Watchlist Builder UI', () => {
     });
     const mockApi = { browseCatalog, searchCatalog } as unknown as ApiClient;
 
+    const onToggleInActiveWatchlist = vi.fn().mockResolvedValue({
+      mediaId: 'media-1',
+      tmdbId: 603,
+      mediaType: 'Movie',
+      title: 'The Matrix',
+      originalTitle: null,
+      releaseYear: 1999,
+      posterPath: '/matrix.jpg',
+      rating: 8.7,
+      tmdbRating: 8.2,
+      imdbRating: 8.7,
+      appRating: null,
+      appRatingCount: 0,
+      popularity: 95,
+      overview: 'Neo awakens.',
+      genres: ['Action', 'Sci-Fi'],
+      inLocalCatalog: true,
+      inOwnedWatchlistIds: [],
+    });
+
     render(
       <I18nProvider>
         <CatalogSearchModal
           isGuest={false}
           resolvingKey={null}
+          selectedOwnedWatchlist={{
+            id: 'wl-1',
+            name: 'Nil',
+            itemCount: 1,
+            updatedAt: '2026-01-01T00:00:00Z',
+            owned: true,
+            ownerName: 'nil',
+            visibility: 'PRIVATE',
+            shareCode: null,
+            official: false,
+          }}
+          onToggleInActiveWatchlist={onToggleInActiveWatchlist}
           onSelectResult={vi.fn()}
           onClose={vi.fn()}
           apiClient={mockApi}
@@ -173,11 +207,21 @@ describe('F-21 Catalog Search & Watchlist Builder UI', () => {
     );
 
     expect(await screen.findByText('The Matrix')).toBeInTheDocument();
+    expect(screen.getByText('Action')).toBeInTheDocument();
+    expect(screen.getByText('Sci-Fi')).toBeInTheDocument();
+    expect(screen.getByText('In list')).toBeInTheDocument();
     expect(browseCatalog).toHaveBeenCalledWith(
       { type: 'all', offset: 0, limit: 24 },
       expect.any(AbortSignal),
     );
-    expect(screen.getByText('Scroll down for more titles')).toBeInTheDocument();
+    expect(screen.getByLabelText('Scroll down for more titles')).toBeInTheDocument();
+    expect(screen.queryByText('Scroll down for more titles')).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Remove from Nil' }));
+    await waitFor(() => {
+      expect(onToggleInActiveWatchlist).toHaveBeenCalledTimes(1);
+    });
+    expect(screen.queryByText('In list')).not.toBeInTheDocument();
 
     const scrollContainer = screen.getByText('The Matrix').closest('.scrollbar-none');
     expect(scrollContainer).not.toBeNull();

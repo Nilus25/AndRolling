@@ -150,7 +150,7 @@ describe('F-19: In-App Title Viewer & Golden Ticket streaming badges', () => {
       'href',
       'https://www.themoviedb.org/person/30614',
     );
-    expect(screen.getByRole('link', { name: /Watch trailer/i })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: 'Trailer' })).toHaveAttribute(
       'href',
       'https://www.youtube.com/watch?v=gCcx85zbxz4',
     );

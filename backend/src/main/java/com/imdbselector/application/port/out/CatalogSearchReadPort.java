@@ -25,7 +25,8 @@ public interface CatalogSearchReadPort {
             BigDecimal appRating,
             Integer appRatingCount,
             BigDecimal popularity,
-            String overview
+            String overview,
+            List<String> genres
     ) {
     }
 
