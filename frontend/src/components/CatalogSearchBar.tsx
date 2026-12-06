@@ -116,10 +116,17 @@ export function CatalogSearchBar({
       <div className="rounded-lg border-2 border-[#00E5FF]/60 bg-[#0D0620]/95 p-2.5 shadow-[0_0_18px_rgba(0,229,255,0.16)] backdrop-blur-md">
         <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
           <div className="relative flex-1">
-            <Search
-              className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#00E5FF]"
-              aria-hidden="true"
-            />
+            {loading ? (
+              <Loader2
+                className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 animate-spin text-[#00E5FF]"
+                aria-hidden="true"
+              />
+            ) : (
+              <Search
+                className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#00E5FF]"
+                aria-hidden="true"
+              />
+            )}
             <input
               type="text"
               role="searchbox"
@@ -189,7 +196,14 @@ export function CatalogSearchBar({
             </p>
           )}
 
-          <div className="space-y-1">
+          {loading && items.length > 0 && (
+            <div className="mb-1.5 flex items-center gap-2 rounded border border-[#00E5FF]/35 bg-[#00E5FF]/10 px-2.5 py-1 text-[11px] font-semibold text-[#00E5FF]">
+              <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+              <span>{t('common.loading')}</span>
+            </div>
+          )}
+
+          <div className={`space-y-1 transition-opacity ${loading && items.length > 0 ? 'opacity-60' : ''}`}>
             {items.map((item, idx) => {
               const key = getSearchItemKey(item);
               const posterUrl = buildTmdbImageUrl(item.posterPath, 'w92');

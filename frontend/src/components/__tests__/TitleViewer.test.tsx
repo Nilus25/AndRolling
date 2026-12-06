@@ -438,14 +438,14 @@ describe('F-19: In-App Title Viewer & Golden Ticket streaming badges', () => {
     );
   });
 
-  it('renders all title tags in a horizontally scrollable strip and filters by tag:<slug> on click', async () => {
+  it('renders all title tags in a vertically scrollable wrap and filters by tag:<slug> on click', async () => {
     const onSelectTag = vi.fn();
     const onClose = vi.fn();
     vi.spyOn(api, 'getMediaDetails').mockResolvedValue({
       ...sampleDetails,
       tags: [
-        { slug: 'time-loop', label: 'Time Loop', source: 'SYSTEM', voteScore: 5 },
-        { slug: 'mind-bending', label: 'Mind Bending', source: 'SYSTEM', voteScore: 2 },
+        { slug: 'time-loop', label: 'time loop', source: 'SYSTEM', voteScore: 5 },
+        { slug: 'mind-bending', label: 'mind bending', source: 'SYSTEM', voteScore: 2 },
       ],
     });
 
@@ -464,10 +464,10 @@ describe('F-19: In-App Title Viewer & Golden Ticket streaming badges', () => {
       </I18nProvider>,
     );
 
-    const timeLoopBtn = await screen.findByRole('button', { name: '#Time Loop' });
-    const mindBendingBtn = screen.getByRole('button', { name: '#Mind Bending' });
-    expect(timeLoopBtn.parentElement?.className).toContain('overflow-x-auto');
-    expect(timeLoopBtn.parentElement?.className).toContain('scrollbar-none');
+    const timeLoopBtn = await screen.findByRole('button', { name: 'Time Loop' });
+    const mindBendingBtn = screen.getByRole('button', { name: 'Mind Bending' });
+    expect(timeLoopBtn.parentElement?.className).toContain('flex-wrap');
+    expect(timeLoopBtn.parentElement?.className).toContain('overflow-y-auto');
     expect(mindBendingBtn).toBeInTheDocument();
 
     fireEvent.click(timeLoopBtn);
