@@ -123,5 +123,8 @@ describe('CatalogSearchBar quick search actions', () => {
     });
     expect(onToggleSeen).toHaveBeenCalledWith(sampleItems[1], false);
     expect(onSelectResult).not.toHaveBeenCalled();
+
+    fireEvent.change(input, { target: { value: 'prey' } });
+    expect(screen.getByText(/Loading/i)).toBeInTheDocument();
   });
 });

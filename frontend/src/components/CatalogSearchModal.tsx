@@ -132,10 +132,17 @@ export function CatalogSearchModal({
 
       <div className="mt-3 flex flex-col gap-2 sm:flex-row sm:items-center">
         <div className="relative flex-1">
-          <Search
-            className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#00E5FF]"
-            aria-hidden="true"
-          />
+          {loading ? (
+            <Loader2
+              className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 animate-spin text-[#00E5FF]"
+              aria-hidden="true"
+            />
+          ) : (
+            <Search
+              className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#00E5FF]"
+              aria-hidden="true"
+            />
+          )}
           <input
             type="text"
             role="searchbox"
@@ -210,7 +217,13 @@ export function CatalogSearchModal({
             </div>
           ) : (
             <>
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+              {loading && (
+                <div className="mb-3 flex items-center gap-2 rounded-md border border-[#00E5FF]/35 bg-[#00E5FF]/10 px-3 py-1.5 text-xs font-semibold text-[#00E5FF]">
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                  <span>{t('common.loading')}</span>
+                </div>
+              )}
+              <div className={`grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 transition-opacity ${loading ? 'opacity-60' : ''}`}>
                 {items.map((item) => {
                   const key = getSearchItemKey(item);
                   const posterUrl = buildTmdbImageUrl(item.posterPath, 'w185');

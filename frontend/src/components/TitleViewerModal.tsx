@@ -1491,7 +1491,7 @@ export function TitleViewerModal({
                 <Tag className="h-3 w-3" aria-hidden="true" />
                 <span>{t('titleViewer.tagsHeading')}</span>
               </h3>
-              <div className="flex items-center gap-1.5 overflow-x-auto scrollbar-none pb-1">
+              <div className="flex max-h-28 flex-wrap gap-1.5 overflow-y-auto pr-1">
                 {details.tags.map((tag) => (
                   <button
                     key={tag.slug}
@@ -1501,9 +1501,9 @@ export function TitleViewerModal({
                       onSelectTag?.(tag.slug);
                       onClose();
                     }}
-                    className="shrink-0 rounded border border-purple-400/35 bg-[#1B0938] px-2.5 py-1 text-[11px] font-semibold text-purple-100 transition hover:border-[#00E5FF] hover:text-[#00E5FF]"
+                    className="rounded border border-purple-400/35 bg-[#1B0938] px-2.5 py-1 text-[11px] font-semibold text-purple-100 transition hover:border-[#00E5FF] hover:text-[#00E5FF]"
                   >
-                    #{tag.label}
+                    {tag.label.replace(/\b\p{L}/gu, (c) => c.toUpperCase())}
                   </button>
                 ))}
               </div>
