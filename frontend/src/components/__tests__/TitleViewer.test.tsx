@@ -146,7 +146,7 @@ describe('F-19: In-App Title Viewer & Golden Ticket streaming badges', () => {
       'href',
       'https://www.justwatch.com/es/pelicula/blade-runner-2049',
     );
-    expect(screen.getByRole('link', { name: 'Ryan Gosling' })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: 'Ryan Gosling TMDB' })).toHaveAttribute(
       'href',
       'https://www.themoviedb.org/person/30614',
     );
@@ -321,7 +321,7 @@ describe('F-19: In-App Title Viewer & Golden Ticket streaming badges', () => {
       'title',
       'Netflix: available to stream',
     );
-    expect(screen.getByText('Ryan Gosling').closest('a')).toHaveAttribute(
+    expect(screen.getByRole('link', { name: 'Ryan Gosling TMDB' })).toHaveAttribute(
       'title',
       'Cast member (opens TMDB profile)',
     );
@@ -333,8 +333,15 @@ describe('F-19: In-App Title Viewer & Golden Ticket streaming badges', () => {
   });
 
   it('prioritizes subscribed streaming offers first and highlights them in blue on the golden ticket', async () => {
+    const itemWithAllFields: MediaItemResponse = {
+      ...sampleItem,
+      genres: ['Sci-Fi'],
+      originCountry: 'US',
+      originalLanguage: 'en',
+    };
     vi.spyOn(api, 'getMediaDetails').mockResolvedValue({
       ...sampleDetails,
+      item: itemWithAllFields,
       availability: {
         region: 'ES',
         justWatchLink: 'https://www.justwatch.com/es/pelicula/blade-runner-2049',
@@ -398,8 +405,15 @@ describe('F-19: In-App Title Viewer & Golden Ticket streaming badges', () => {
 
   it('shows filled star and Reviewed from userState in TitleViewerModal and allows clicking to review again', async () => {
     const onOpenReview = vi.fn();
+    const itemWithAllFields: MediaItemResponse = {
+      ...sampleItem,
+      genres: ['Sci-Fi'],
+      originCountry: 'US',
+      originalLanguage: 'en',
+    };
     vi.spyOn(api, 'getMediaDetails').mockResolvedValue({
       ...sampleDetails,
+      item: itemWithAllFields,
       userState: {
         seen: true,
         inProgress: false,
@@ -441,8 +455,15 @@ describe('F-19: In-App Title Viewer & Golden Ticket streaming badges', () => {
   it('renders all title tags in a vertically scrollable wrap and filters by tag:<slug> on click', async () => {
     const onSelectTag = vi.fn();
     const onClose = vi.fn();
+    const itemWithAllFields: MediaItemResponse = {
+      ...sampleItem,
+      genres: ['Sci-Fi'],
+      originCountry: 'US',
+      originalLanguage: 'en',
+    };
     vi.spyOn(api, 'getMediaDetails').mockResolvedValue({
       ...sampleDetails,
+      item: itemWithAllFields,
       tags: [
         { slug: 'time-loop', label: 'time loop', source: 'SYSTEM', voteScore: 5 },
         { slug: 'mind-bending', label: 'mind bending', source: 'SYSTEM', voteScore: 2 },
@@ -473,5 +494,86 @@ describe('F-19: In-App Title Viewer & Golden Ticket streaming badges', () => {
     fireEvent.click(timeLoopBtn);
     expect(onSelectTag).toHaveBeenCalledWith('time-loop');
     expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it('triggers exact field: catalog searches for genres, cast, crew by job, studios, franchise, country, language, and tags while keeping TMDB person links', async () => {
+    const onSearchCatalogField = vi.fn();
+    const onClose = vi.fn();
+    const itemWithAllFields: MediaItemResponse = {
+      ...sampleItem,
+      genres: ['Sci-Fi'],
+      originCountry: 'US',
+      originalLanguage: 'en',
+    };
+    vi.spyOn(api, 'getMediaDetails').mockResolvedValue({
+      ...sampleDetails,
+      item: itemWithAllFields,
+      franchise: {
+        tmdbCollectionId: 399,
+        name: 'Predator Collection',
+        posterPath: null,
+        partNumber: 1,
+        totalParts: 5,
+      },
+      cast: [
+        { tmdbPersonId: 101, name: 'Amber Midthunder', billingOrder: 0, profilePath: null },
+      ],
+      crew: [
+        { tmdbPersonId: 202, name: 'Dan Trachtenberg', job: 'DIRECTOR', profilePath: null },
+        { tmdbPersonId: 303, name: 'Sarah Schachner', job: 'ORIGINAL_MUSIC_COMPOSER', profilePath: null },
+      ],
+      studios: [
+        { tmdbCompanyId: 404, name: '20th Century Studios', kind: 'PRODUCTION', logoPath: null },
+      ],
+      tags: [
+        { slug: 'time-loop', label: 'time loop', source: 'SYSTEM', voteScore: 5 },
+      ],
+    });
+
+    render(
+      <I18nProvider>
+        <TitleViewerModal
+          item={itemWithAllFields}
+          seen={false}
+          inProgress={false}
+          isGuest={false}
+          watchRegion="ES"
+          onClose={onClose}
+          onToggleSeen={vi.fn()}
+          onSearchCatalogField={onSearchCatalogField}
+        />
+      </I18nProvider>,
+    );
+
+    const castBtn = await screen.findByRole('button', { name: 'Amber Midthunder' });
+    const tmdbLink = screen.getByRole('link', { name: 'Amber Midthunder TMDB' });
+    expect(tmdbLink).toHaveAttribute('href', 'https://www.themoviedb.org/person/101');
+
+    fireEvent.click(castBtn);
+    expect(onSearchCatalogField).toHaveBeenLastCalledWith('actor:"Amber Midthunder"');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Dan Trachtenberg' }));
+    expect(onSearchCatalogField).toHaveBeenLastCalledWith('director:"Dan Trachtenberg"');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Sarah Schachner' }));
+    expect(onSearchCatalogField).toHaveBeenLastCalledWith('composer:"Sarah Schachner"');
+
+    fireEvent.click(screen.getByRole('button', { name: '20th Century Studios' }));
+    expect(onSearchCatalogField).toHaveBeenLastCalledWith('studio:"20th Century Studios"');
+
+    fireEvent.click(screen.getByRole('button', { name: /Predator Collection/i }));
+    expect(onSearchCatalogField).toHaveBeenLastCalledWith('collection:"Predator Collection"');
+
+    fireEvent.click(screen.getByRole('button', { name: 'US' }));
+    expect(onSearchCatalogField).toHaveBeenLastCalledWith('country:US');
+
+    fireEvent.click(screen.getByRole('button', { name: 'en' }));
+    expect(onSearchCatalogField).toHaveBeenLastCalledWith('lang:en');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Sci-Fi' }));
+    expect(onSearchCatalogField).toHaveBeenLastCalledWith('genre:Sci-Fi');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Time Loop' }));
+    expect(onSearchCatalogField).toHaveBeenLastCalledWith('tag:time-loop');
   });
 });

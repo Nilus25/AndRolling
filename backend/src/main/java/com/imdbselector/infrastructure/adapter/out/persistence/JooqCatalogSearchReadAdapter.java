@@ -19,9 +19,12 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 import static com.imdbselector.infrastructure.jooq.Tables.GENRES;
 import static com.imdbselector.infrastructure.jooq.Tables.MEDIA_COLLECTIONS;
@@ -38,6 +41,14 @@ import static com.imdbselector.infrastructure.jooq.Tables.WATCHLISTS;
 import static com.imdbselector.infrastructure.jooq.Tables.WATCHLIST_ITEMS;
 
 public final class JooqCatalogSearchReadAdapter implements CatalogSearchReadPort {
+    private static final Pattern FIELD_QUERY_PATTERN = Pattern.compile("^([a-zA-Z_]+):\\s*(.+)$");
+    private static final List<String> ACTOR_ROLES = List.of("ACTOR", "CAST");
+    private static final List<String> DIRECTOR_ROLES = List.of("DIRECTOR");
+    private static final List<String> WRITER_ROLES = List.of("WRITER");
+    private static final List<String> COMPOSER_ROLES = List.of("COMPOSER", "ORIGINAL_MUSIC_COMPOSER");
+    private static final List<String> CINEMATOGRAPHER_ROLES = List.of("CINEMATOGRAPHER", "DIRECTOR_OF_PHOTOGRAPHY");
+    private static final List<String> CREATOR_ROLES = List.of("CREATOR");
+
     private final DSLContext dsl;
 
     public JooqCatalogSearchReadAdapter(DSLContext dsl) {
@@ -60,38 +71,7 @@ public final class JooqCatalogSearchReadAdapter implements CatalogSearchReadPort
             return new LocalBrowsePage(List.of(), false);
         }
         Condition filterCondition = filterCondition(filterContext);
-        Result<? extends Record> rows = dsl.select(
-                        MEDIA_ITEMS.ID,
-                        MEDIA_ITEMS.TMDB_ID,
-                        MEDIA_TYPES.CODE,
-                        MEDIA_ITEMS.TITLE,
-                        MEDIA_ITEMS.ORIGINAL_TITLE,
-                        MEDIA_ITEMS.RELEASE_YEAR,
-                        MEDIA_ITEMS.POSTER_PATH,
-                        MEDIA_ITEMS.IMDB_RATING,
-                        MEDIA_ITEMS.TMDB_RATING,
-                        MEDIA_ITEMS.APP_RATING_SUM,
-                        MEDIA_ITEMS.APP_RATING_COUNT,
-                        MEDIA_ITEMS.TMDB_POPULARITY,
-                        MEDIA_ITEMS.OVERVIEW
-                )
-                .from(MEDIA_ITEMS)
-                .join(MEDIA_TYPES).on(MEDIA_ITEMS.MEDIA_TYPE_ID.eq(MEDIA_TYPES.ID))
-                .where(typeCondition(typeFilter))
-                .and(filterCondition)
-                .orderBy(
-                        DSL.coalesce(MEDIA_ITEMS.TMDB_POPULARITY, BigDecimal.ZERO).desc(),
-                        DSL.coalesce(MEDIA_ITEMS.IMDB_VOTES, 0).desc(),
-                        MEDIA_ITEMS.ID.asc()
-                )
-                .limit(limit + 1)
-                .offset(offset)
-                .fetch();
-
-        boolean hasMore = rows.size() > limit;
-        int take = Math.min(rows.size(), limit);
-        List<LocalSearchHit> hits = mapHits(rows, take);
-        return new LocalBrowsePage(hits, hasMore);
+        return fetchPopularityPage(typeCondition(typeFilter).and(filterCondition), offset, limit);
     }
 
     @Override
@@ -112,6 +92,10 @@ public final class JooqCatalogSearchReadAdapter implements CatalogSearchReadPort
         }
         Condition filterCondition = filterCondition(filterContext);
         String trimmed = query.trim();
+        Condition fieldCondition = fieldSearchCondition(trimmed);
+        if (fieldCondition != null) {
+            return fetchPopularityPage(fieldCondition.and(typeCondition(typeFilter)).and(filterCondition), offset, limit);
+        }
         String containsPattern = "%" + escapeLike(trimmed) + "%";
         String prefixPattern = escapeLike(trimmed) + "%";
         String wordPattern = "\\m" + escapeRegex(trimmed) + "\\M";
@@ -206,6 +190,127 @@ public final class JooqCatalogSearchReadAdapter implements CatalogSearchReadPort
     @Override
     public List<LocalSearchHit> searchLocalCatalog(String query, MediaTypeFilter typeFilter, int limit) {
         return searchLocalCatalog(query, typeFilter, 0, limit).hits();
+    }
+
+    private LocalBrowsePage fetchPopularityPage(Condition whereCondition, int offset, int limit) {
+        Result<? extends Record> rows = dsl.select(
+                        MEDIA_ITEMS.ID,
+                        MEDIA_ITEMS.TMDB_ID,
+                        MEDIA_TYPES.CODE,
+                        MEDIA_ITEMS.TITLE,
+                        MEDIA_ITEMS.ORIGINAL_TITLE,
+                        MEDIA_ITEMS.RELEASE_YEAR,
+                        MEDIA_ITEMS.POSTER_PATH,
+                        MEDIA_ITEMS.IMDB_RATING,
+                        MEDIA_ITEMS.TMDB_RATING,
+                        MEDIA_ITEMS.APP_RATING_SUM,
+                        MEDIA_ITEMS.APP_RATING_COUNT,
+                        MEDIA_ITEMS.TMDB_POPULARITY,
+                        MEDIA_ITEMS.OVERVIEW
+                )
+                .from(MEDIA_ITEMS)
+                .join(MEDIA_TYPES).on(MEDIA_ITEMS.MEDIA_TYPE_ID.eq(MEDIA_TYPES.ID))
+                .where(whereCondition)
+                .orderBy(
+                        DSL.coalesce(MEDIA_ITEMS.TMDB_POPULARITY, BigDecimal.ZERO).desc(),
+                        DSL.coalesce(MEDIA_ITEMS.IMDB_VOTES, 0).desc(),
+                        MEDIA_ITEMS.ID.asc()
+                )
+                .limit(limit + 1)
+                .offset(offset)
+                .fetch();
+
+        boolean hasMore = rows.size() > limit;
+        int take = Math.min(rows.size(), limit);
+        return new LocalBrowsePage(mapHits(rows, take), hasMore);
+    }
+
+    private static Condition fieldSearchCondition(String trimmed) {
+        Matcher matcher = FIELD_QUERY_PATTERN.matcher(trimmed);
+        if (!matcher.matches()) {
+            return null;
+        }
+        String field = matcher.group(1).toLowerCase(Locale.ROOT);
+        String rawValue = stripQuotes(matcher.group(2).trim());
+        if (rawValue.isBlank()) {
+            return null;
+        }
+        String containsPattern = "%" + escapeLike(rawValue) + "%";
+        return switch (field) {
+            case "tag" -> DSL.exists(
+                    DSL.selectOne()
+                            .from(TITLE_TAGS)
+                            .join(TAGS).on(TAGS.ID.eq(TITLE_TAGS.TAG_ID))
+                            .where(TITLE_TAGS.MEDIA_ID.eq(MEDIA_ITEMS.ID))
+                            .and(TAGS.SLUG.equalIgnoreCase(rawValue).or(TAGS.LABEL.equalIgnoreCase(rawValue)))
+            );
+            case "genre" -> DSL.exists(
+                    DSL.selectOne()
+                            .from(MEDIA_ITEM_GENRES)
+                            .join(GENRES).on(GENRES.ID.eq(MEDIA_ITEM_GENRES.GENRE_ID))
+                            .where(MEDIA_ITEM_GENRES.MEDIA_ID.eq(MEDIA_ITEMS.ID))
+                            .and(GENRES.CODE.equalIgnoreCase(rawValue).or(GENRES.LABEL.equalIgnoreCase(rawValue)))
+            );
+            case "person" -> MEDIA_ITEMS.DIRECTOR.likeIgnoreCase(containsPattern, '\\')
+                    .or(personRoleCondition(containsPattern, null));
+            case "actor", "cast" -> personRoleCondition(containsPattern, ACTOR_ROLES);
+            case "director" -> MEDIA_ITEMS.DIRECTOR.likeIgnoreCase(containsPattern, '\\')
+                    .or(personRoleCondition(containsPattern, DIRECTOR_ROLES));
+            case "writer" -> personRoleCondition(containsPattern, WRITER_ROLES);
+            case "composer" -> personRoleCondition(containsPattern, COMPOSER_ROLES);
+            case "cinematographer" -> personRoleCondition(containsPattern, CINEMATOGRAPHER_ROLES);
+            case "creator" -> personRoleCondition(containsPattern, CREATOR_ROLES);
+            case "studio", "network" -> DSL.exists(
+                    DSL.selectOne()
+                            .from(MEDIA_STUDIOS)
+                            .join(STUDIOS).on(STUDIOS.ID.eq(MEDIA_STUDIOS.STUDIO_ID))
+                            .where(MEDIA_STUDIOS.MEDIA_ID.eq(MEDIA_ITEMS.ID))
+                            .and(STUDIOS.NAME.likeIgnoreCase(containsPattern, '\\'))
+            );
+            case "collection", "franchise" -> MEDIA_ITEMS.TMDB_COLLECTION_ID.isNotNull()
+                    .and(DSL.exists(
+                            DSL.selectOne()
+                                    .from(MEDIA_COLLECTIONS)
+                                    .where(MEDIA_COLLECTIONS.TMDB_COLLECTION_ID.eq(MEDIA_ITEMS.TMDB_COLLECTION_ID))
+                                    .and(MEDIA_COLLECTIONS.NAME.likeIgnoreCase(containsPattern, '\\'))
+                    ));
+            case "country" -> MEDIA_ITEMS.ORIGIN_COUNTRY.isNotNull()
+                    .and(DSL.trim(MEDIA_ITEMS.ORIGIN_COUNTRY).ne(""))
+                    .and(DSL.exists(
+                            DSL.selectOne()
+                                    .from(DSL.table(
+                                            "unnest(string_to_array({0}, ',')) AS tok(val)",
+                                            MEDIA_ITEMS.ORIGIN_COUNTRY
+                                    ))
+                                    .where(DSL.upper(DSL.trim(DSL.field("tok.val", String.class)))
+                                            .eq(rawValue.toUpperCase(Locale.ROOT)))
+                    ));
+            case "lang", "language" -> MEDIA_ITEMS.ORIGINAL_LANGUAGE.isNotNull()
+                    .and(DSL.lower(DSL.trim(MEDIA_ITEMS.ORIGINAL_LANGUAGE))
+                            .eq(rawValue.toLowerCase(Locale.ROOT)));
+            default -> null;
+        };
+    }
+
+    private static Condition personRoleCondition(String containsPattern, List<String> roles) {
+        Condition roleCondition = roles == null
+                ? DSL.trueCondition()
+                : DSL.upper(DSL.trim(MEDIA_CREDITS.ROLE)).in(roles);
+        return DSL.exists(
+                DSL.selectOne()
+                        .from(MEDIA_CREDITS)
+                        .join(PEOPLE).on(PEOPLE.ID.eq(MEDIA_CREDITS.PERSON_ID))
+                        .where(MEDIA_CREDITS.MEDIA_ID.eq(MEDIA_ITEMS.ID))
+                        .and(roleCondition)
+                        .and(PEOPLE.NAME.likeIgnoreCase(containsPattern, '\\'))
+        );
+    }
+
+    private static String stripQuotes(String value) {
+        if (value.length() >= 2 && value.startsWith("\"") && value.endsWith("\"")) {
+            return value.substring(1, value.length() - 1).trim();
+        }
+        return value;
     }
 
     private static Condition filterCondition(CatalogFilterContext filterContext) {

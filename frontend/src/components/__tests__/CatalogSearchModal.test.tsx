@@ -114,4 +114,73 @@ describe('CatalogSearchModal', () => {
       expect.objectContaining({ excludeSeen: true }),
     );
   });
+
+  it('switches off Apply current filters and sets query when searchRequest has disableFilters', async () => {
+    const browseCatalog = vi.fn().mockResolvedValue({
+      typeFilter: 'all',
+      offset: 0,
+      limit: 24,
+      hasMore: false,
+      nextOffset: null,
+      items: [],
+    });
+    const searchCatalog = vi.fn().mockResolvedValue({
+      query: 'director:"Dan Trachtenberg"',
+      tmdbIncluded: false,
+      hasMore: false,
+      nextOffset: null,
+      items: [],
+    });
+    const mockApi = { browseCatalog, searchCatalog } as unknown as ApiClient;
+
+    const { rerender } = render(
+      <I18nProvider>
+        <CatalogSearchModal
+          isGuest={false}
+          resolvingKey={null}
+          filter={EMPTY_FILTER}
+          onFilterChange={vi.fn()}
+          onFilterReset={vi.fn()}
+          onSelectResult={vi.fn()}
+          onClose={vi.fn()}
+          apiClient={mockApi}
+        />
+      </I18nProvider>,
+    );
+
+    const toggle = screen.getByRole('switch', { name: /apply current filters/i });
+    fireEvent.click(toggle);
+    expect(toggle).toHaveAttribute('aria-checked', 'true');
+
+    rerender(
+      <I18nProvider>
+        <CatalogSearchModal
+          isGuest={false}
+          resolvingKey={null}
+          searchRequest={{
+            query: 'director:"Dan Trachtenberg"',
+            disableFilters: true,
+            nonce: 123,
+          }}
+          filter={EMPTY_FILTER}
+          onFilterChange={vi.fn()}
+          onFilterReset={vi.fn()}
+          onSelectResult={vi.fn()}
+          onClose={vi.fn()}
+          apiClient={mockApi}
+        />
+      </I18nProvider>,
+    );
+
+    expect(toggle).toHaveAttribute('aria-checked', 'false');
+    expect(screen.getByRole('searchbox')).toHaveValue('director:"Dan Trachtenberg"');
+    await waitFor(() => {
+      expect(searchCatalog).toHaveBeenCalledWith(
+        'director:"Dan Trachtenberg"',
+        24,
+        expect.any(AbortSignal),
+        { type: 'all', includeTmdb: false, filter: undefined },
+      );
+    });
+  });
 });
