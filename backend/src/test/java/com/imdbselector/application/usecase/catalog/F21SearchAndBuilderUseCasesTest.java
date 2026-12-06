@@ -166,6 +166,72 @@ class F21SearchAndBuilderUseCasesTest {
     }
 
     @Test
+    void searchMediaCatalog_prioritizesWholeWordAndTreatsNullPopularityAsZero() {
+        CatalogSearchReadPort localPort = new CatalogSearchReadPort() {
+            @Override
+            public LocalBrowsePage browseLocalCatalog(MediaTypeFilter typeFilter, int offset, int limit) {
+                return new LocalBrowsePage(List.of(), false);
+            }
+
+            @Override
+            public LocalBrowsePage searchLocalCatalog(String query, MediaTypeFilter typeFilter, int offset, int limit) {
+                return new LocalBrowsePage(
+                        List.of(
+                                new LocalSearchHit(
+                                        MediaId.random(), 9806L, MediaType.MOVIE, "The Incredibles", "The Incredibles",
+                                        2004, null, new BigDecimal("8.0"), new BigDecimal("7.7"),
+                                        null, 0, new BigDecimal("120.0"), null, List.of("Animation")
+                                ),
+                                new LocalSearchHit(
+                                        MediaId.random(), 9999L, MediaType.MOVIE, "Redemption Null", "Redemption Null",
+                                        2020, null, null, null,
+                                        null, 0, null, null, List.of()
+                                ),
+                                new LocalSearchHit(
+                                        MediaId.random(), 110L, MediaType.MOVIE, "Three Colors: Red", "Trois couleurs : Rouge",
+                                        1994, null, new BigDecimal("8.1"), new BigDecimal("8.0"),
+                                        null, 0, new BigDecimal("18.5"), null, List.of("Drama")
+                                ),
+                                new LocalSearchHit(
+                                        MediaId.random(), 8888L, MediaType.MOVIE, "Redemption Scored", "Redemption Scored",
+                                        2021, null, null, null,
+                                        null, 0, new BigDecimal("5.0"), null, List.of()
+                                )
+                        ),
+                        true
+                );
+            }
+
+            @Override
+            public List<LocalSearchHit> searchLocalCatalog(String query, MediaTypeFilter typeFilter, int limit) {
+                return searchLocalCatalog(query, typeFilter, 0, limit).hits();
+            }
+
+            @Override
+            public Map<MediaId, List<WatchlistId>> findOwnedWatchlistsContaining(
+                    UserId ownerId,
+                    Collection<MediaId> mediaIds
+            ) {
+                return Map.of();
+            }
+        };
+
+        MediaCatalogLookupPort emptyLookup = new StubCatalogLookupPort() {
+        };
+
+        SearchMediaCatalogUseCase useCase = new SearchMediaCatalogUseCase(localPort, emptyLookup);
+        SearchMediaCatalogUseCase.SearchResponse response = useCase.execute(
+                null, "Red", CatalogSearchReadPort.MediaTypeFilter.ALL, false, 0, 24);
+
+        assertTrue(response.hasMore());
+        assertEquals(24, response.nextOffset());
+        assertEquals(
+                List.of("Redemption Scored", "Redemption Null", "Three Colors: Red", "The Incredibles"),
+                response.items().stream().map(SearchMediaCatalogUseCase.CatalogSearchItem::title).toList()
+        );
+    }
+
+    @Test
     void browseMediaCatalog_paginatesEnrichesAndValidatesBounds() {
         UserId userId = UserId.random();
         MediaId firstId = MediaId.random();

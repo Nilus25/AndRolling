@@ -390,6 +390,8 @@ export type CatalogTypeFilter = 'all' | 'movie' | 'tv';
 export interface CatalogSearchResponse {
   query: string;
   tmdbIncluded: boolean;
+  hasMore?: boolean;
+  nextOffset?: number | null;
   items: CatalogSearchItemResponse[];
 }
 

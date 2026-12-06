@@ -157,7 +157,7 @@ export interface ApiClient {
     query: string,
     limit?: number,
     signal?: AbortSignal,
-    options?: { type?: CatalogTypeFilter; includeTmdb?: boolean },
+    options?: { type?: CatalogTypeFilter; includeTmdb?: boolean; offset?: number },
   ): Promise<CatalogSearchResponse>;
   resolveTmdbMedia(tmdbId: number, mediaType: string, region?: string): Promise<MediaDetailsResponse>;
   syncMediaWatchlists(mediaId: string, watchlistIds: string[]): Promise<{ watchlistIds: string[] }>;
@@ -367,6 +367,9 @@ export const api: ApiClient = {
     }
     if (options?.includeTmdb) {
       params.set('includeTmdb', 'true');
+    }
+    if (options?.offset !== undefined) {
+      params.set('offset', String(options.offset));
     }
     return request<CatalogSearchResponse>(`/api/media/search?${params.toString()}`, { signal });
   },

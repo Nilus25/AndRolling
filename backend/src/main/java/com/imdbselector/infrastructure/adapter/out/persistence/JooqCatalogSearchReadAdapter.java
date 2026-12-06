@@ -66,8 +66,8 @@ public final class JooqCatalogSearchReadAdapter implements CatalogSearchReadPort
                 .join(MEDIA_TYPES).on(MEDIA_ITEMS.MEDIA_TYPE_ID.eq(MEDIA_TYPES.ID))
                 .where(typeCondition(typeFilter))
                 .orderBy(
-                        MEDIA_ITEMS.TMDB_POPULARITY.desc().nullsLast(),
-                        MEDIA_ITEMS.IMDB_VOTES.desc().nullsLast(),
+                        DSL.coalesce(MEDIA_ITEMS.TMDB_POPULARITY, BigDecimal.ZERO).desc(),
+                        DSL.coalesce(MEDIA_ITEMS.IMDB_VOTES, 0).desc(),
                         MEDIA_ITEMS.ID.asc()
                 )
                 .limit(limit + 1)
@@ -81,16 +81,19 @@ public final class JooqCatalogSearchReadAdapter implements CatalogSearchReadPort
     }
 
     @Override
-    public List<LocalSearchHit> searchLocalCatalog(String query, MediaTypeFilter typeFilter, int limit) {
-        if (query == null || query.isBlank() || limit <= 0) {
-            return List.of();
+    public LocalBrowsePage searchLocalCatalog(String query, MediaTypeFilter typeFilter, int offset, int limit) {
+        if (query == null || query.isBlank() || limit <= 0 || offset < 0) {
+            return new LocalBrowsePage(List.of(), false);
         }
         String trimmed = query.trim();
         String containsPattern = "%" + escapeLike(trimmed) + "%";
         String prefixPattern = escapeLike(trimmed) + "%";
+        String wordPattern = "\\m" + escapeRegex(trimmed) + "\\M";
 
         Condition titleMatch = MEDIA_ITEMS.TITLE.likeIgnoreCase(containsPattern, '\\')
                 .or(MEDIA_ITEMS.ORIGINAL_TITLE.likeIgnoreCase(containsPattern, '\\'));
+        Condition wordBoundaryMatch = DSL.condition("{0} ~* {1}", MEDIA_ITEMS.TITLE, DSL.val(wordPattern))
+                .or(DSL.condition("{0} ~* {1}", MEDIA_ITEMS.ORIGINAL_TITLE, DSL.val(wordPattern)));
         Condition directorMatch = MEDIA_ITEMS.DIRECTOR.likeIgnoreCase(containsPattern, '\\');
         Condition peopleMatch = DSL.exists(
                 DSL.selectOne()
@@ -125,8 +128,9 @@ public final class JooqCatalogSearchReadAdapter implements CatalogSearchReadPort
                         .or(MEDIA_ITEMS.ORIGINAL_TITLE.equalIgnoreCase(trimmed)), 0)
                 .when(MEDIA_ITEMS.TITLE.likeIgnoreCase(prefixPattern, '\\')
                         .or(MEDIA_ITEMS.ORIGINAL_TITLE.likeIgnoreCase(prefixPattern, '\\')), 1)
-                .when(titleMatch, 2)
-                .otherwise(3);
+                .when(wordBoundaryMatch, 2)
+                .when(titleMatch, 3)
+                .otherwise(4);
 
         Result<? extends Record> rows = dsl.select(
                         MEDIA_ITEMS.ID,
@@ -149,14 +153,23 @@ public final class JooqCatalogSearchReadAdapter implements CatalogSearchReadPort
                 .and(typeCondition(typeFilter))
                 .orderBy(
                         matchTier.asc(),
-                        MEDIA_ITEMS.TMDB_POPULARITY.desc().nullsLast(),
-                        MEDIA_ITEMS.IMDB_VOTES.desc().nullsLast(),
+                        DSL.coalesce(MEDIA_ITEMS.TMDB_POPULARITY, BigDecimal.ZERO).desc(),
+                        DSL.coalesce(MEDIA_ITEMS.IMDB_VOTES, 0).desc(),
                         MEDIA_ITEMS.TITLE.asc()
                 )
-                .limit(limit)
+                .limit(limit + 1)
+                .offset(offset)
                 .fetch();
 
-        return mapHits(rows, rows.size());
+        boolean hasMore = rows.size() > limit;
+        int take = Math.min(rows.size(), limit);
+        List<LocalSearchHit> hits = mapHits(rows, take);
+        return new LocalBrowsePage(hits, hasMore);
+    }
+
+    @Override
+    public List<LocalSearchHit> searchLocalCatalog(String query, MediaTypeFilter typeFilter, int limit) {
+        return searchLocalCatalog(query, typeFilter, 0, limit).hits();
     }
 
     private static Condition typeCondition(MediaTypeFilter typeFilter) {
@@ -262,5 +275,17 @@ public final class JooqCatalogSearchReadAdapter implements CatalogSearchReadPort
         return raw.replace("\\", "\\\\")
                 .replace("%", "\\%")
                 .replace("_", "\\_");
+    }
+
+    private static String escapeRegex(String raw) {
+        StringBuilder sb = new StringBuilder(raw.length() + 8);
+        for (int i = 0; i < raw.length(); i++) {
+            char c = raw.charAt(i);
+            if ("\\.*+?[](){}^$|".indexOf(c) >= 0) {
+                sb.append('\\');
+            }
+            sb.append(c);
+        }
+        return sb.toString();
     }
 }
