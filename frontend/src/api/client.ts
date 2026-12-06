@@ -150,14 +150,14 @@ export interface ApiClient {
   clearProgress(mediaId: string): Promise<void>;
   getMediaDetails(mediaId: string, region?: string, signal?: AbortSignal): Promise<MediaDetailsResponse>;
   browseCatalog(
-    options?: { type?: CatalogTypeFilter; offset?: number; limit?: number },
+    options?: { type?: CatalogTypeFilter; offset?: number; limit?: number; filter?: FilterState },
     signal?: AbortSignal,
   ): Promise<CatalogBrowseResponse>;
   searchCatalog(
     query: string,
     limit?: number,
     signal?: AbortSignal,
-    options?: { type?: CatalogTypeFilter; includeTmdb?: boolean; offset?: number },
+    options?: { type?: CatalogTypeFilter; includeTmdb?: boolean; offset?: number; filter?: FilterState },
   ): Promise<CatalogSearchResponse>;
   resolveTmdbMedia(tmdbId: number, mediaType: string, region?: string): Promise<MediaDetailsResponse>;
   syncMediaWatchlists(mediaId: string, watchlistIds: string[]): Promise<{ watchlistIds: string[] }>;
@@ -343,7 +343,10 @@ export const api: ApiClient = {
   },
 
   browseCatalog: (options, signal) => {
-    const params = new URLSearchParams();
+    const params = options?.filter ? buildFilterParams(options.filter) : new URLSearchParams();
+    if (options?.filter) {
+      params.set('applyFilters', 'true');
+    }
     if (options?.type) {
       params.set('type', options.type);
     }
@@ -358,7 +361,11 @@ export const api: ApiClient = {
   },
 
   searchCatalog: (query, limit, signal, options) => {
-    const params = new URLSearchParams({ q: query });
+    const params = options?.filter ? buildFilterParams(options.filter) : new URLSearchParams();
+    params.set('q', query);
+    if (options?.filter) {
+      params.set('applyFilters', 'true');
+    }
     if (limit !== undefined) {
       params.set('limit', String(limit));
     }

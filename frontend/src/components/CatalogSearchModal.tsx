@@ -1,11 +1,19 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { Check, ChevronDown, Eye, Film, Loader2, Minus, Plus, Search, Sparkles, Star, Tv, X } from 'lucide-react';
+import { Check, ChevronDown, Eye, Film, Loader2, Minus, Plus, Search, SlidersHorizontal, Sparkles, Star, Tv, X } from 'lucide-react';
 import type { ApiClient } from '../api/client';
 import { useCatalogSearch } from '../hooks/useCatalogSearch';
 import { useI18n } from '../i18n';
-import type { CatalogSearchItemResponse, CatalogTypeFilter, WatchlistResponse } from '../types/api';
+import type {
+  CatalogSearchItemResponse,
+  CatalogTypeFilter,
+  FilterMetadata,
+  FilterState,
+  QueryFlavor,
+  WatchlistResponse,
+} from '../types/api';
 import { buildTmdbImageUrl } from '../utils/tmdb';
 import { getSearchItemKey } from './CatalogSearchBar';
+import { countActiveFilters, FilterPanel } from './FilterPanel';
 import { Modal } from './ui/Modal';
 
 interface CatalogSearchModalProps {
@@ -16,6 +24,14 @@ interface CatalogSearchModalProps {
   selectedOwnedWatchlist?: WatchlistResponse | null;
   watchlistOverrides?: Record<string, string[]>;
   seenSet?: Set<string>;
+  filter?: FilterState;
+  metadata?: FilterMetadata | null;
+  flavor?: QueryFlavor;
+  effectiveWatchRegion?: string;
+  subscriptionCount?: number;
+  onFilterChange?: (next: FilterState) => void;
+  onFilterReset?: () => void;
+  onOpenWatchSettings?: () => void;
   onToggleInActiveWatchlist?: (
     item: CatalogSearchItemResponse,
   ) => Promise<CatalogSearchItemResponse | null>;
@@ -37,6 +53,14 @@ export function CatalogSearchModal({
   selectedOwnedWatchlist = null,
   watchlistOverrides,
   seenSet,
+  filter,
+  metadata = null,
+  flavor = 'NETFLIX_AND_CHILL',
+  effectiveWatchRegion = 'ES',
+  subscriptionCount = 0,
+  onFilterChange,
+  onFilterReset,
+  onOpenWatchSettings,
   onToggleInActiveWatchlist,
   onToggleSeen,
   onItemsChange,
@@ -46,8 +70,13 @@ export function CatalogSearchModal({
 }: CatalogSearchModalProps) {
   const { t, translateGenre } = useI18n();
   const [typeFilter, setTypeFilter] = useState<CatalogTypeFilter>('all');
+  const [applyFilters, setApplyFilters] = useState(false);
+  const [filterModalOpen, setFilterModalOpen] = useState(false);
   const [togglingKey, setTogglingKey] = useState<string | null>(null);
   const [togglingSeenKey, setTogglingSeenKey] = useState<string | null>(null);
+  const hasFilterControls = Boolean(filter && onFilterChange && onFilterReset);
+  const activeFilterCount = filter ? countActiveFilters(filter, isGuest) : 0;
+  const activeFilter = applyFilters && filter ? filter : null;
   const {
     query,
     setQuery,
@@ -64,6 +93,7 @@ export function CatalogSearchModal({
     limit: 24,
     browseWhenEmpty: true,
     typeFilter,
+    activeFilter,
     apiClient,
   });
   const scrollRef = useRef<HTMLDivElement | null>(null);
@@ -98,10 +128,11 @@ export function CatalogSearchModal({
   const showScrollCue = hasMore || !atBottom;
 
   return (
+    <>
     <Modal
       titleId="catalog-search-modal-title"
       onClose={onClose}
-      closeDisabled={closeDisabled}
+      closeDisabled={closeDisabled || filterModalOpen}
       panelClassName="neo-panel-purple w-full max-w-[94vw] h-[92vh] border-[#00E5FF]/70"
       wrapperClassName="w-full max-w-[94vw]"
     >
@@ -127,6 +158,56 @@ export function CatalogSearchModal({
       {isGuest && (
         <div className="mt-3 rounded-md border border-[#00E5FF]/40 bg-[#061326] px-3 py-2 text-xs text-cyan-100">
           {t('catalogSearch.guestNotice')}
+        </div>
+      )}
+
+      {hasFilterControls && (
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-md border border-purple-500/35 bg-[#090118]/80 px-3 py-2">
+          <button
+            type="button"
+            role="switch"
+            aria-checked={applyFilters}
+            onClick={() => setApplyFilters((prev) => !prev)}
+            className="inline-flex items-center gap-2.5 text-xs font-bold text-purple-100 transition hover:text-white"
+          >
+            <span
+              aria-hidden="true"
+              className={`relative inline-flex h-5 w-9 shrink-0 items-center rounded-full border transition ${
+                applyFilters
+                  ? 'border-[#39FF14] bg-[#39FF14]/25'
+                  : 'border-purple-400/50 bg-[#14062B]'
+              }`}
+            >
+              <span
+                className={`inline-block h-3.5 w-3.5 rounded-full transition-transform ${
+                  applyFilters
+                    ? 'translate-x-4 bg-[#39FF14]'
+                    : 'translate-x-0.5 bg-purple-300/80'
+                }`}
+              />
+            </span>
+            <span>{t('catalogSearch.applyFilters')}</span>
+            {activeFilterCount > 0 && (
+              <span
+                className={`rounded px-1.5 py-0.5 text-[10px] font-extrabold ${
+                  applyFilters
+                    ? 'bg-[#39FF14] text-[#090118]'
+                    : 'border border-purple-400/40 bg-[#14062B] text-purple-200'
+                }`}
+              >
+                {activeFilterCount}
+              </span>
+            )}
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setFilterModalOpen(true)}
+            className="inline-flex items-center gap-1.5 rounded border border-purple-400/45 bg-[#14062B] px-2.5 py-1 text-xs font-bold text-purple-200 transition hover:border-[#00E5FF] hover:text-[#00E5FF]"
+          >
+            <SlidersHorizontal className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>{t('catalogSearch.editFilters')}</span>
+          </button>
         </div>
       )}
 
@@ -309,7 +390,7 @@ export function CatalogSearchModal({
                             <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
                               <span className="inline-flex items-center gap-0.5 rounded border border-[#00E5FF]/50 bg-[#00E5FF]/10 px-1.5 py-0.5 text-[10px] font-bold text-[#00E5FF]">
                                 <Sparkles className="h-2.5 w-2.5" aria-hidden="true" />
-                                {t('catalogSearch.fromTmdb')}
+                                {applyFilters ? t('catalogSearch.fromTmdbUnfiltered') : t('catalogSearch.fromTmdb')}
                               </span>
                             </div>
                           )}
@@ -439,5 +520,44 @@ export function CatalogSearchModal({
         )}
       </div>
     </Modal>
+
+    {filterModalOpen && filter && onFilterChange && onFilterReset && (
+      <Modal
+        titleId="catalog-filter-modal-title"
+        onClose={() => setFilterModalOpen(false)}
+        closeDisabled={closeDisabled}
+        panelClassName="neo-panel-purple w-full max-w-3xl border-[#D946EF]/70 p-0 overflow-hidden"
+        wrapperClassName="w-full max-w-3xl"
+      >
+        <div className="flex items-center justify-between border-b border-purple-500/35 px-5 py-3">
+          <h3 id="catalog-filter-modal-title" className="text-base font-extrabold text-white">
+            {t('catalogSearch.filtersModalTitle')}
+          </h3>
+          <button
+            type="button"
+            onClick={() => setFilterModalOpen(false)}
+            aria-label="Close"
+            className="rounded-md border border-purple-400/30 p-1.5 text-purple-200 transition hover:border-[#FF2E54] hover:text-[#FF2E54]"
+          >
+            <X className="h-4 w-4" aria-hidden="true" />
+          </button>
+        </div>
+        <div className="scrollbar-none max-h-[78vh] overflow-y-auto">
+          <FilterPanel
+            metadata={metadata}
+            filter={filter}
+            flavor={flavor}
+            isGuest={isGuest}
+            effectiveWatchRegion={effectiveWatchRegion}
+            subscriptionCount={subscriptionCount}
+            defaultOpen
+            onOpenWatchSettings={onOpenWatchSettings}
+            onChange={onFilterChange}
+            onReset={onFilterReset}
+          />
+        </div>
+      </Modal>
+    )}
+    </>
   );
 }

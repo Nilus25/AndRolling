@@ -20,9 +20,41 @@ interface FilterPanelProps {
   isGuest?: boolean;
   effectiveWatchRegion?: string;
   subscriptionCount?: number;
+  defaultOpen?: boolean;
   onOpenWatchSettings?: () => void;
   onChange: (next: FilterState) => void;
   onReset: () => void;
+}
+
+export function countActiveFilters(filter: FilterState, isGuest = false): number {
+  const originCountries = filter.originCountries ?? [];
+  const certifications = filter.certifications ?? [];
+  const originalLanguages = filter.originalLanguages ?? [];
+  const seriesStatuses = filter.seriesStatuses ?? [];
+  const onlyOnMySubscriptions = filter.onlyOnMySubscriptions ?? false;
+
+  return (
+    (filter.minRating ? 1 : 0) +
+    (filter.maxRating ? 1 : 0) +
+    (filter.minYear ? 1 : 0) +
+    (filter.maxYear ? 1 : 0) +
+    (filter.minRuntime ? 1 : 0) +
+    (filter.maxRuntime ? 1 : 0) +
+    (filter.minVotes ? 1 : 0) +
+    (filter.maxVotes ? 1 : 0) +
+    (filter.minSeasons ? 1 : 0) +
+    (filter.maxSeasons ? 1 : 0) +
+    (filter.keywords?.trim() ? 1 : 0) +
+    (filter.query?.trim() ? 1 : 0) +
+    (!isGuest && filter.startedOnly ? 1 : 0) +
+    (onlyOnMySubscriptions ? 1 : 0) +
+    filter.genres.length +
+    filter.mediaTypes.length +
+    originCountries.length +
+    certifications.length +
+    originalLanguages.length +
+    seriesStatuses.length
+  );
 }
 
 function FadedScrollChips({ children, itemCount }: { children: ReactNode; itemCount: number }) {
@@ -93,12 +125,13 @@ export function FilterPanel({
   isGuest = false,
   effectiveWatchRegion = 'ES',
   subscriptionCount = 0,
+  defaultOpen = false,
   onOpenWatchSettings,
   onChange,
   onReset,
 }: FilterPanelProps) {
   const { locale, t, translateGenre, translateMediaType } = useI18n();
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(defaultOpen);
   const [catalogOpen, setCatalogOpen] = useState(false);
 
   const originCountries = filter.originCountries ?? [];
@@ -113,27 +146,7 @@ export function FilterPanel({
     [filter.query, metadata],
   );
 
-  const activeCount =
-    (filter.minRating ? 1 : 0) +
-    (filter.maxRating ? 1 : 0) +
-    (filter.minYear ? 1 : 0) +
-    (filter.maxYear ? 1 : 0) +
-    (filter.minRuntime ? 1 : 0) +
-    (filter.maxRuntime ? 1 : 0) +
-    (filter.minVotes ? 1 : 0) +
-    (filter.maxVotes ? 1 : 0) +
-    (filter.minSeasons ? 1 : 0) +
-    (filter.maxSeasons ? 1 : 0) +
-    (filter.keywords.trim() ? 1 : 0) +
-    (filter.query.trim() ? 1 : 0) +
-    (!isGuest && filter.startedOnly ? 1 : 0) +
-    (onlyOnMySubscriptions ? 1 : 0) +
-    filter.genres.length +
-    filter.mediaTypes.length +
-    originCountries.length +
-    certifications.length +
-    originalLanguages.length +
-    seriesStatuses.length;
+  const activeCount = countActiveFilters(filter, isGuest);
 
   const hasAnyFilter = activeCount > 0 || (!isGuest && filter.excludeSeen) || !excludeSequels;
 

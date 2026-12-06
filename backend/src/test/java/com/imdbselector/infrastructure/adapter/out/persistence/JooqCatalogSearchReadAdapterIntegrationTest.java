@@ -5,13 +5,17 @@ import com.imdbselector.domain.model.CatalogEnrichment;
 import com.imdbselector.domain.model.Franchise;
 import com.imdbselector.domain.model.MediaItem;
 import com.imdbselector.domain.model.Tag;
+import com.imdbselector.domain.query.QueryParser;
+import com.imdbselector.domain.valueobject.FilterCriteria;
 import com.imdbselector.domain.valueobject.FranchisePlacement;
 import com.imdbselector.domain.valueobject.ImdbId;
 import com.imdbselector.domain.valueobject.MediaId;
 import com.imdbselector.domain.valueobject.MediaType;
 import com.imdbselector.domain.valueobject.MetadataSource;
 import com.imdbselector.domain.valueobject.Rating;
+import com.imdbselector.domain.valueobject.RegionCode;
 import com.imdbselector.domain.valueobject.ReleaseYear;
+import com.imdbselector.domain.valueobject.ScoreSourcePreference;
 import com.imdbselector.domain.valueobject.SeriesRun;
 import com.imdbselector.domain.valueobject.TagSlug;
 import org.junit.jupiter.api.Test;
@@ -163,5 +167,60 @@ class JooqCatalogSearchReadAdapterIntegrationTest extends PostgresTestBase {
         assertThat(hits)
                 .extracting(CatalogSearchReadPort.LocalSearchHit::title)
                 .containsExactly("Predator", "Prey", "Jungle Survival");
+
+        FilterCriteria noSequelsHighRating = new FilterCriteria(
+                new Rating(new BigDecimal("7.0")), null,
+                null, null,
+                null, null,
+                null, null,
+                Set.of(), Set.of(), List.of(),
+                false, false,
+                null, null, null,
+                Set.of(), Set.of(), Set.of(),
+                null, null, Set.of(),
+                true, false,
+                RegionCode.of("ES"), Set.of()
+        );
+        CatalogSearchReadPort.CatalogFilterContext noSequelsContext =
+                new CatalogSearchReadPort.CatalogFilterContext(
+                        noSequelsHighRating, null, RegionCode.of("ES"), Set.of(), ScoreSourcePreference.OMDB);
+
+        CatalogSearchReadPort.LocalBrowsePage filteredSearch = searchAdapter.searchLocalCatalog(
+                "predator",
+                CatalogSearchReadPort.MediaTypeFilter.ALL,
+                noSequelsContext,
+                0,
+                10
+        );
+        assertThat(filteredSearch.hits())
+                .extracting(CatalogSearchReadPort.LocalSearchHit::title)
+                .containsExactly("Predator");
+
+        FilterCriteria tagFilter = new FilterCriteria(
+                null, null,
+                null, null,
+                null, null,
+                null, null,
+                Set.of(), Set.of(), List.of(),
+                false, false,
+                "tag:predator", null, QueryParser.parse("tag:predator"),
+                Set.of(), Set.of(), Set.of(),
+                null, null, Set.of(),
+                false, false,
+                RegionCode.of("ES"), Set.of()
+        );
+        CatalogSearchReadPort.CatalogFilterContext tagContext =
+                new CatalogSearchReadPort.CatalogFilterContext(
+                        tagFilter, null, RegionCode.of("ES"), Set.of(), ScoreSourcePreference.OMDB);
+
+        CatalogSearchReadPort.LocalBrowsePage filteredBrowse = searchAdapter.browseLocalCatalog(
+                CatalogSearchReadPort.MediaTypeFilter.ALL,
+                tagContext,
+                0,
+                10
+        );
+        assertThat(filteredBrowse.hits())
+                .extracting(CatalogSearchReadPort.LocalSearchHit::title)
+                .containsExactly("Jungle Survival");
     }
 }
