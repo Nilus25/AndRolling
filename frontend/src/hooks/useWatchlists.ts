@@ -332,6 +332,55 @@ export function useWatchlists({
     [apiClient, refreshWatchlists, runAction],
   );
 
+  const createEmptyWatchlist = useCallback(
+    async (name: string): Promise<WatchlistResponse | null> => {
+      onError(null);
+      try {
+        const created = await apiClient.createEmptyWatchlist(name);
+        await refreshWatchlists();
+        setSelectedWatchlistId(created.id);
+        return created;
+      } catch (err: unknown) {
+        handleFailure(err);
+        return null;
+      }
+    },
+    [apiClient, handleFailure, onError, refreshWatchlists],
+  );
+
+  const addWatchlistItem = useCallback(
+    (watchlistId: string, mediaId: string) =>
+      runAction(async () => {
+        await apiClient.addWatchlistItem(watchlistId, mediaId);
+        await refreshWatchlists();
+      }),
+    [apiClient, refreshWatchlists, runAction],
+  );
+
+  const removeWatchlistItem = useCallback(
+    (watchlistId: string, mediaId: string) =>
+      runAction(async () => {
+        await apiClient.removeWatchlistItem(watchlistId, mediaId);
+        await refreshWatchlists();
+      }),
+    [apiClient, refreshWatchlists, runAction],
+  );
+
+  const syncMediaWatchlists = useCallback(
+    async (mediaId: string, watchlistIds: string[]): Promise<string[] | null> => {
+      onError(null);
+      try {
+        const res = await apiClient.syncMediaWatchlists(mediaId, watchlistIds);
+        await refreshWatchlists();
+        return res.watchlistIds;
+      } catch (err: unknown) {
+        handleFailure(err);
+        return null;
+      }
+    },
+    [apiClient, handleFailure, onError, refreshWatchlists],
+  );
+
   const dismissImportReport = useCallback(() => {
     setLastImportReport(null);
   }, []);
@@ -375,6 +424,10 @@ export function useWatchlists({
     pinWatchlist,
     unpinWatchlist,
     setWatchlistTags,
+    createEmptyWatchlist,
+    addWatchlistItem,
+    removeWatchlistItem,
+    syncMediaWatchlists,
     resetWatchlists,
   };
 }

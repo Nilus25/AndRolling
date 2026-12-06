@@ -1,6 +1,7 @@
 package com.imdbselector.application.usecase.catalog;
 
 import com.imdbselector.application.port.out.CatalogEnrichmentReadPort;
+import com.imdbselector.application.port.out.CatalogSearchReadPort;
 import com.imdbselector.application.port.out.ReviewRepository;
 import com.imdbselector.application.port.out.UserRepository;
 import com.imdbselector.domain.model.MediaDetails;
@@ -10,6 +11,7 @@ import com.imdbselector.domain.valueobject.MediaId;
 import com.imdbselector.domain.valueobject.ProgressStatus;
 import com.imdbselector.domain.valueobject.RegionCode;
 import com.imdbselector.domain.valueobject.UserId;
+import com.imdbselector.domain.valueobject.WatchlistId;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -21,6 +23,7 @@ public final class GetMediaDetailsUseCase {
     private final CatalogEnrichmentReadPort enrichmentReadPort;
     private final UserRepository userRepository;
     private final ReviewRepository reviewRepository;
+    private final CatalogSearchReadPort catalogSearchReadPort;
     private final RegionCode defaultWatchRegion;
 
     public GetMediaDetailsUseCase(
@@ -29,9 +32,20 @@ public final class GetMediaDetailsUseCase {
             ReviewRepository reviewRepository,
             RegionCode defaultWatchRegion
     ) {
+        this(enrichmentReadPort, userRepository, reviewRepository, null, defaultWatchRegion);
+    }
+
+    public GetMediaDetailsUseCase(
+            CatalogEnrichmentReadPort enrichmentReadPort,
+            UserRepository userRepository,
+            ReviewRepository reviewRepository,
+            CatalogSearchReadPort catalogSearchReadPort,
+            RegionCode defaultWatchRegion
+    ) {
         this.enrichmentReadPort = Objects.requireNonNull(enrichmentReadPort, "enrichmentReadPort must not be null");
         this.userRepository = Objects.requireNonNull(userRepository, "userRepository must not be null");
         this.reviewRepository = Objects.requireNonNull(reviewRepository, "reviewRepository must not be null");
+        this.catalogSearchReadPort = catalogSearchReadPort;
         this.defaultWatchRegion = Objects.requireNonNull(defaultWatchRegion, "defaultWatchRegion must not be null");
     }
 
@@ -68,6 +82,10 @@ public final class GetMediaDetailsUseCase {
                 .findFirst()
                 .orElse(null);
 
-        return new MediaDetailsView.UserMediaRelation(seen, inProgress, userRating, lastWatchedAt);
+        List<WatchlistId> containingWatchlistIds = catalogSearchReadPort == null
+                ? List.of()
+                : catalogSearchReadPort.findOwnedWatchlistsContaining(actorId, mediaId);
+
+        return new MediaDetailsView.UserMediaRelation(seen, inProgress, userRating, lastWatchedAt, containingWatchlistIds);
     }
 }

@@ -289,6 +289,42 @@ public final class JooqWatchlistRepository implements WatchlistRepository, Watch
     }
 
     @Override
+    public boolean addItem(WatchlistId watchlistId, MediaId mediaId, Instant updatedAt) {
+        OffsetDateTime ts = updatedAt.atOffset(ZoneOffset.UTC);
+        int inserted = dsl.insertInto(WATCHLIST_ITEMS)
+                .set(WATCHLIST_ITEMS.WATCHLIST_ID, watchlistId.value())
+                .set(WATCHLIST_ITEMS.MEDIA_ID, mediaId.value())
+                .set(WATCHLIST_ITEMS.ADDED_AT, ts)
+                .onConflictDoNothing()
+                .execute();
+        if (inserted > 0) {
+            dsl.update(WATCHLISTS)
+                    .set(WATCHLISTS.UPDATED_AT, ts)
+                    .where(WATCHLISTS.ID.eq(watchlistId.value()))
+                    .execute();
+            return true;
+        }
+        return false;
+    }
+
+    @Override
+    public boolean removeItem(WatchlistId watchlistId, MediaId mediaId, Instant updatedAt) {
+        OffsetDateTime ts = updatedAt.atOffset(ZoneOffset.UTC);
+        int deleted = dsl.deleteFrom(WATCHLIST_ITEMS)
+                .where(WATCHLIST_ITEMS.WATCHLIST_ID.eq(watchlistId.value())
+                        .and(WATCHLIST_ITEMS.MEDIA_ID.eq(mediaId.value())))
+                .execute();
+        if (deleted > 0) {
+            dsl.update(WATCHLISTS)
+                    .set(WATCHLISTS.UPDATED_AT, ts)
+                    .where(WATCHLISTS.ID.eq(watchlistId.value()))
+                    .execute();
+            return true;
+        }
+        return false;
+    }
+
+    @Override
     public void deleteById(WatchlistId id) {
         dsl.deleteFrom(WATCHLIST_ITEMS)
                 .where(WATCHLIST_ITEMS.WATCHLIST_ID.eq(id.value()))

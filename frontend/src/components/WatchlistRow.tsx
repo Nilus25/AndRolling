@@ -1,5 +1,5 @@
 import { memo, type MouseEvent } from 'react';
-import { Check, ExternalLink, Eye, Play, Star } from 'lucide-react';
+import { Check, ExternalLink, Eye, Play, Star, Trash2 } from 'lucide-react';
 import { useI18n } from '../i18n';
 import { telemetry } from '../telemetry';
 import type { MatchedStreamingOfferResponse, MediaItemResponse } from '../types/api';
@@ -16,6 +16,7 @@ interface WatchlistRowProps {
   onToggleProgress?: (mediaId: string, currentlyInProgress: boolean) => Promise<void>;
   onOpenReview?: (item: MediaItemResponse) => void;
   onOpenDetails?: (item: MediaItemResponse) => void;
+  onRemoveItem?: (item: MediaItemResponse) => Promise<void> | void;
 }
 
 export const WatchlistRow = memo(function WatchlistRow({
@@ -28,6 +29,7 @@ export const WatchlistRow = memo(function WatchlistRow({
   onToggleProgress,
   onOpenReview,
   onOpenDetails,
+  onRemoveItem,
 }: WatchlistRowProps) {
   const { t } = useI18n();
   const isEpisodic = isEpisodicMediaType(item.mediaType);
@@ -164,6 +166,18 @@ export const WatchlistRow = memo(function WatchlistRow({
                 )}
                 <span>{seen ? t('browser.seen') : t('browser.mark')}</span>
               </button>
+              {onRemoveItem && (
+                <button
+                  type="button"
+                  aria-label={`${t('browser.removeFromWatchlist')}: ${item.title}`}
+                  title={t('browser.removeFromWatchlist')}
+                  onClick={() => void onRemoveItem(item)}
+                  className="inline-flex w-full shrink-0 items-center justify-center gap-1 rounded border border-[#FF2E54]/40 bg-[#090118] px-2 py-0.5 text-[10px] font-bold text-[#FF2E54]/80 transition hover:border-[#FF2E54] hover:bg-[#FF2E54]/15 hover:text-[#FF2E54]"
+                >
+                  <Trash2 className="h-3 w-3" aria-hidden="true" />
+                  <span>{t('common.remove')}</span>
+                </button>
+              )}
             </div>
           )}
         </div>

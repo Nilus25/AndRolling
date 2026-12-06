@@ -1,0 +1,241 @@
+package com.imdbselector.application.usecase.catalog;
+
+import com.imdbselector.application.port.out.CatalogSearchReadPort;
+import com.imdbselector.application.port.out.CatalogSearchReadPort.LocalSearchHit;
+import com.imdbselector.application.port.out.MediaCatalogLookupPort;
+import com.imdbselector.application.port.out.MediaCatalogLookupPort.TmdbSearchHit;
+import com.imdbselector.domain.valueobject.MediaId;
+import com.imdbselector.domain.valueobject.MediaType;
+import com.imdbselector.domain.valueobject.UserId;
+import com.imdbselector.domain.valueobject.WatchlistId;
+
+import java.math.BigDecimal;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Objects;
+
+public final class SearchMediaCatalogUseCase {
+    public static final int MIN_QUERY_LENGTH = 2;
+    public static final int MAX_QUERY_LENGTH = 100;
+    public static final int DEFAULT_LIMIT = 12;
+    public static final int MAX_LIMIT = 20;
+
+    private final CatalogSearchReadPort catalogSearchReadPort;
+    private final MediaCatalogLookupPort mediaCatalogLookupPort;
+
+    public SearchMediaCatalogUseCase(
+            CatalogSearchReadPort catalogSearchReadPort,
+            MediaCatalogLookupPort mediaCatalogLookupPort
+    ) {
+        this.catalogSearchReadPort = Objects.requireNonNull(catalogSearchReadPort, "catalogSearchReadPort must not be null");
+        this.mediaCatalogLookupPort = Objects.requireNonNull(mediaCatalogLookupPort, "mediaCatalogLookupPort must not be null");
+    }
+
+    public SearchResponse execute(UserId actorId, String rawQuery, Integer requestedLimit) {
+        String normalizedQuery = normalizeQuery(rawQuery);
+        int limit = clampLimit(requestedLimit);
+        boolean includeTmdb = actorId != null;
+
+        List<LocalSearchHit> localHits = catalogSearchReadPort.searchLocalCatalog(normalizedQuery, limit);
+        List<TmdbSearchHit> tmdbHits = includeTmdb
+                ? mediaCatalogLookupPort.searchByText(normalizedQuery, limit)
+                : List.of();
+
+        Map<String, CatalogSearchItem> merged = new LinkedHashMap<>();
+        List<CatalogSearchItem> localWithoutTmdbId = new ArrayList<>();
+
+        for (LocalSearchHit hit : localHits) {
+            CatalogSearchItem item = fromLocal(hit);
+            if (hit.tmdbId() != null && hit.tmdbId() > 0) {
+                merged.put(dedupKey(hit.tmdbId(), hit.mediaType()), item);
+            } else {
+                localWithoutTmdbId.add(item);
+            }
+        }
+
+        for (TmdbSearchHit hit : tmdbHits) {
+            if (hit.tmdbId() <= 0 || hit.mediaType() == null) {
+                continue;
+            }
+            String key = dedupKey(hit.tmdbId(), hit.mediaType());
+            merged.putIfAbsent(key, fromTmdb(hit));
+        }
+
+        List<CatalogSearchItem> combined = new ArrayList<>(merged.size() + localWithoutTmdbId.size());
+        combined.addAll(merged.values());
+        combined.addAll(localWithoutTmdbId);
+
+        String lowerQuery = normalizedQuery.toLowerCase(Locale.ROOT);
+        combined.sort(rankComparator(lowerQuery));
+
+        List<CatalogSearchItem> capped = combined.size() > limit
+                ? new ArrayList<>(combined.subList(0, limit))
+                : combined;
+
+        if (actorId != null && !capped.isEmpty()) {
+            List<MediaId> localIds = capped.stream()
+                    .map(CatalogSearchItem::mediaId)
+                    .filter(Objects::nonNull)
+                    .toList();
+            if (!localIds.isEmpty()) {
+                Map<MediaId, List<WatchlistId>> membership = catalogSearchReadPort.findOwnedWatchlistsContaining(actorId, localIds);
+                List<CatalogSearchItem> enriched = new ArrayList<>(capped.size());
+                for (CatalogSearchItem item : capped) {
+                    if (item.mediaId() != null) {
+                        List<WatchlistId> listIds = membership.getOrDefault(item.mediaId(), List.of());
+                        enriched.add(item.withWatchlists(listIds));
+                    } else {
+                        enriched.add(item);
+                    }
+                }
+                capped = enriched;
+            }
+        }
+
+        return new SearchResponse(normalizedQuery, includeTmdb, List.copyOf(capped));
+    }
+
+    private static String normalizeQuery(String rawQuery) {
+        if (rawQuery == null) {
+            throw new IllegalArgumentException("Search query must not be blank");
+        }
+        String trimmed = rawQuery.trim();
+        if (trimmed.length() < MIN_QUERY_LENGTH) {
+            throw new IllegalArgumentException("Search query must be at least " + MIN_QUERY_LENGTH + " characters");
+        }
+        if (trimmed.length() > MAX_QUERY_LENGTH) {
+            return trimmed.substring(0, MAX_QUERY_LENGTH);
+        }
+        return trimmed;
+    }
+
+    private static int clampLimit(Integer requestedLimit) {
+        if (requestedLimit == null) {
+            return DEFAULT_LIMIT;
+        }
+        if (requestedLimit < 1) {
+            return 1;
+        }
+        return Math.min(requestedLimit, MAX_LIMIT);
+    }
+
+    private static String dedupKey(long tmdbId, MediaType mediaType) {
+        boolean isTv = mediaType == MediaType.TV_SERIES || mediaType == MediaType.TV_MINI_SERIES;
+        return (isTv ? "tv:" : "movie:") + tmdbId;
+    }
+
+    private static CatalogSearchItem fromLocal(LocalSearchHit hit) {
+        return new CatalogSearchItem(
+                hit.mediaId(),
+                hit.tmdbId(),
+                hit.mediaType(),
+                hit.title(),
+                hit.originalTitle(),
+                hit.releaseYear(),
+                hit.posterPath(),
+                hit.imdbRating(),
+                hit.tmdbRating(),
+                hit.appRating(),
+                hit.appRatingCount(),
+                hit.popularity(),
+                hit.overview(),
+                true,
+                List.of()
+        );
+    }
+
+    private static CatalogSearchItem fromTmdb(TmdbSearchHit hit) {
+        return new CatalogSearchItem(
+                null,
+                hit.tmdbId(),
+                hit.mediaType(),
+                hit.title(),
+                hit.originalTitle(),
+                hit.releaseYear(),
+                hit.posterPath(),
+                null,
+                hit.tmdbRating(),
+                null,
+                null,
+                hit.popularity(),
+                hit.overview(),
+                false,
+                List.of()
+        );
+    }
+
+    private static Comparator<CatalogSearchItem> rankComparator(String lowerQuery) {
+        return Comparator
+                .comparingInt((CatalogSearchItem item) -> matchTier(item, lowerQuery))
+                .thenComparing(
+                        CatalogSearchItem::popularity,
+                        Comparator.nullsLast(Comparator.reverseOrder())
+                )
+                .thenComparing(CatalogSearchItem::inLocalCatalog, Comparator.reverseOrder())
+                .thenComparing(CatalogSearchItem::title, String.CASE_INSENSITIVE_ORDER);
+    }
+
+    private static int matchTier(CatalogSearchItem item, String lowerQuery) {
+        String title = item.title() == null ? "" : item.title().toLowerCase(Locale.ROOT);
+        String original = item.originalTitle() == null ? "" : item.originalTitle().toLowerCase(Locale.ROOT);
+        if (title.equals(lowerQuery) || (!original.isEmpty() && original.equals(lowerQuery))) {
+            return 0;
+        }
+        if (title.startsWith(lowerQuery) || (!original.isEmpty() && original.startsWith(lowerQuery))) {
+            return 1;
+        }
+        if (title.contains(lowerQuery) || (!original.isEmpty() && original.contains(lowerQuery))) {
+            return 2;
+        }
+        return 3;
+    }
+
+    public record SearchResponse(
+            String query,
+            boolean tmdbIncluded,
+            List<CatalogSearchItem> items
+    ) {
+    }
+
+    public record CatalogSearchItem(
+            MediaId mediaId,
+            Long tmdbId,
+            MediaType mediaType,
+            String title,
+            String originalTitle,
+            Integer releaseYear,
+            String posterPath,
+            BigDecimal imdbRating,
+            BigDecimal tmdbRating,
+            BigDecimal appRating,
+            Integer appRatingCount,
+            BigDecimal popularity,
+            String overview,
+            boolean inLocalCatalog,
+            List<WatchlistId> inOwnedWatchlistIds
+    ) {
+        public CatalogSearchItem withWatchlists(List<WatchlistId> watchlistIds) {
+            return new CatalogSearchItem(
+                    mediaId,
+                    tmdbId,
+                    mediaType,
+                    title,
+                    originalTitle,
+                    releaseYear,
+                    posterPath,
+                    imdbRating,
+                    tmdbRating,
+                    appRating,
+                    appRatingCount,
+                    popularity,
+                    overview,
+                    inLocalCatalog,
+                    watchlistIds == null ? List.of() : List.copyOf(watchlistIds)
+            );
+        }
+    }
+}

@@ -43,6 +43,7 @@ interface WatchlistBrowserProps {
   onToggleProgress?: (mediaId: string, currentlyInProgress: boolean) => Promise<void>;
   onOpenReview?: (item: MediaItemResponse) => void;
   onOpenDetails?: (item: MediaItemResponse) => void;
+  onRemoveItem?: (item: MediaItemResponse) => Promise<void> | void;
 }
 
 const SORT_OPTIONS: { value: SortBy; labelKey: TranslationKey; defaultDir: SortDirection; authOnly?: boolean }[] = [
@@ -81,6 +82,7 @@ export function WatchlistBrowser({
   onToggleProgress,
   onOpenReview,
   onOpenDetails,
+  onRemoveItem,
 }: WatchlistBrowserProps) {
   const { t } = useI18n();
   const [sortMenuOpen, setSortMenuOpen] = useState(false);
@@ -342,6 +344,7 @@ export function WatchlistBrowser({
                         onToggleProgress={onToggleProgress}
                         onOpenReview={onOpenReview}
                         onOpenDetails={onOpenDetails}
+                        onRemoveItem={onRemoveItem}
                       />
                     </div>
                   );

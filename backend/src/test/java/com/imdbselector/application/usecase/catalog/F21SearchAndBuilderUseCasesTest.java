@@ -1,0 +1,427 @@
+package com.imdbselector.application.usecase.catalog;
+
+import com.imdbselector.application.port.out.CatalogEnrichmentReadPort;
+import com.imdbselector.application.port.out.CatalogEnrichmentRepositoryPort;
+import com.imdbselector.application.port.out.CatalogSearchReadPort;
+import com.imdbselector.application.port.out.MediaCatalogLookupPort;
+import com.imdbselector.application.usecase.watchlist.AddWatchlistItemUseCase;
+import com.imdbselector.application.usecase.watchlist.CreateEmptyWatchlistUseCase;
+import com.imdbselector.application.usecase.watchlist.RemoveWatchlistItemUseCase;
+import com.imdbselector.application.usecase.watchlist.SyncMediaWatchlistMembershipUseCase;
+import com.imdbselector.application.usecase.watchlist.WatchlistSummary;
+import com.imdbselector.domain.exception.DuplicateResourceException;
+import com.imdbselector.domain.exception.ForbiddenException;
+import com.imdbselector.domain.exception.ResourceNotFoundException;
+import com.imdbselector.domain.model.CatalogEnrichment;
+import com.imdbselector.domain.model.Franchise;
+import com.imdbselector.domain.model.MediaDetails;
+import com.imdbselector.domain.model.MediaItem;
+import com.imdbselector.domain.model.Watchlist;
+import com.imdbselector.domain.valueobject.Genre;
+import com.imdbselector.domain.valueobject.ImdbId;
+import com.imdbselector.domain.valueobject.MediaId;
+import com.imdbselector.domain.valueobject.MediaType;
+import com.imdbselector.domain.valueobject.MetadataSource;
+import com.imdbselector.domain.valueobject.Rating;
+import com.imdbselector.domain.valueobject.RegionCode;
+import com.imdbselector.domain.valueobject.ReleaseYear;
+import com.imdbselector.domain.valueobject.UserId;
+import com.imdbselector.domain.valueobject.WatchlistId;
+import com.imdbselector.testdoubles.InMemoryMediaItemRepository;
+import com.imdbselector.testdoubles.InMemoryUserRepository;
+import com.imdbselector.testdoubles.InMemoryWatchlistRepository;
+import com.imdbselector.testdoubles.NoopTransactionPort;
+import org.junit.jupiter.api.Test;
+
+import java.math.BigDecimal;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.ZoneOffset;
+import java.time.temporal.ChronoUnit;
+import java.util.Collection;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+import java.util.concurrent.atomic.AtomicInteger;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+class F21SearchAndBuilderUseCasesTest {
+    private static final Instant NOW = Instant.parse("2026-12-06T12:00:00Z");
+    private static final Clock CLOCK = Clock.fixed(NOW, ZoneOffset.UTC);
+
+    @Test
+    void searchMediaCatalog_guestSkipsTmdbAndAuthDeduplicatesAndRanks() {
+        UserId userId = UserId.random();
+        MediaId localMatrixId = MediaId.random();
+        WatchlistId ownedListId = WatchlistId.random();
+
+        CatalogSearchReadPort localPort = new CatalogSearchReadPort() {
+            @Override
+            public List<LocalSearchHit> searchLocalCatalog(String query, int limit) {
+                return List.of(
+                        new LocalSearchHit(
+                                localMatrixId,
+                                603L,
+                                MediaType.MOVIE,
+                                "The Matrix",
+                                "The Matrix",
+                                1999,
+                                "/matrix.jpg",
+                                new BigDecimal("8.7"),
+                                new BigDecimal("8.2"),
+                                null,
+                                0,
+                                new BigDecimal("95.0"),
+                                "Neo awakens."
+                        )
+                );
+            }
+
+            @Override
+            public Map<MediaId, List<WatchlistId>> findOwnedWatchlistsContaining(
+                    UserId ownerId,
+                    Collection<MediaId> mediaIds
+            ) {
+                return Map.of(localMatrixId, List.of(ownedListId));
+            }
+        };
+
+        AtomicInteger tmdbCalls = new AtomicInteger();
+        MediaCatalogLookupPort lookupPort = new StubCatalogLookupPort() {
+            @Override
+            public List<TmdbSearchHit> searchByText(String query, int limit) {
+                tmdbCalls.incrementAndGet();
+                return List.of(
+                        new TmdbSearchHit(
+                                603L,
+                                MediaType.MOVIE,
+                                "The Matrix (TMDB Dup)",
+                                null,
+                                1999,
+                                "/dup.jpg",
+                                new BigDecimal("8.2"),
+                                new BigDecimal("120.0"),
+                                "Dup"
+                        ),
+                        new TmdbSearchHit(
+                                604L,
+                                MediaType.MOVIE,
+                                "Matrix",
+                                null,
+                                2021,
+                                "/exact.jpg",
+                                new BigDecimal("6.8"),
+                                new BigDecimal("50.0"),
+                                "Exact title"
+                        )
+                );
+            }
+        };
+
+        SearchMediaCatalogUseCase useCase = new SearchMediaCatalogUseCase(localPort, lookupPort);
+
+        SearchMediaCatalogUseCase.SearchResponse guestResponse = useCase.execute(null, "matrix", 10);
+        assertFalse(guestResponse.tmdbIncluded());
+        assertEquals(0, tmdbCalls.get());
+        assertEquals(1, guestResponse.items().size());
+        assertEquals(localMatrixId, guestResponse.items().getFirst().mediaId());
+
+        SearchMediaCatalogUseCase.SearchResponse authResponse = useCase.execute(userId, "matrix", 10);
+        assertTrue(authResponse.tmdbIncluded());
+        assertEquals(1, tmdbCalls.get());
+        assertEquals(2, authResponse.items().size());
+        assertEquals("Matrix", authResponse.items().getFirst().title());
+        assertFalse(authResponse.items().getFirst().inLocalCatalog());
+        assertEquals("The Matrix", authResponse.items().get(1).title());
+        assertTrue(authResponse.items().get(1).inLocalCatalog());
+        assertEquals(List.of(ownedListId), authResponse.items().get(1).inOwnedWatchlistIds());
+    }
+
+    @Test
+    void resolveTmdbMedia_persistsOnDemandAndReusesFreshCache() {
+        UserId userId = UserId.random();
+        InMemoryMediaItemRepository mediaRepo = new InMemoryMediaItemRepository();
+        InMemoryUserRepository userRepo = new InMemoryUserRepository();
+        AtomicInteger tmdbFetchCount = new AtomicInteger();
+
+        MediaItem fetchedItem = new MediaItem(
+                MediaId.random(),
+                new ImdbId("tt0133093"),
+                603L,
+                "The Matrix",
+                "The Matrix",
+                "Lana Wachowski",
+                new ReleaseYear(1999),
+                null,
+                null,
+                new Rating(new BigDecimal("8.2")),
+                25000,
+                null,
+                null,
+                136,
+                MediaType.MOVIE,
+                "/matrix.jpg",
+                "en",
+                "US",
+                "R",
+                "Neo awakens.",
+                "https://www.imdb.com/title/tt0133093/",
+                Set.of(Genre.SCI_FI),
+                MetadataSource.TMDB,
+                null,
+                null,
+                0,
+                "/backdrop.jpg",
+                "Free your mind",
+                null,
+                new BigDecimal("95.0"),
+                null,
+                null,
+                null,
+                NOW,
+                NOW.plus(180L, ChronoUnit.DAYS)
+        );
+
+        MediaCatalogLookupPort lookupPort = new StubCatalogLookupPort() {
+            @Override
+            public LookupOutcome lookupByTmdbId(long tmdbId, MediaType mediaType) {
+                tmdbFetchCount.incrementAndGet();
+                if (tmdbId == 603L) {
+                    return new LookupOutcome.Found(fetchedItem, CatalogEnrichment.empty());
+                }
+                return new LookupOutcome.NotFound();
+            }
+        };
+
+        CatalogEnrichmentRepositoryPort enrichmentRepo = new CatalogEnrichmentRepositoryPort() {
+            @Override
+            public void saveEnrichment(MediaId mediaId, CatalogEnrichment enrichment) {
+            }
+
+            @Override
+            public void saveOmdbAwards(MediaId mediaId, String awardsText) {
+            }
+
+            @Override
+            public Optional<Franchise> findFranchise(long tmdbCollectionId) {
+                return Optional.empty();
+            }
+
+            @Override
+            public void saveFranchise(Franchise franchise) {
+            }
+        };
+
+        CatalogEnrichmentReadPort readPort = (mediaId, region) -> mediaRepo.findById(mediaId)
+                .map(item -> new MediaDetails(item, null, List.of(), List.of(), List.of(), null, List.of()));
+
+        GetMediaDetailsUseCase getDetails = new GetMediaDetailsUseCase(
+                readPort,
+                userRepo,
+                new StubReviewRepository(),
+                RegionCode.of("ES")
+        );
+
+        ResolveTmdbMediaUseCase resolveUseCase = new ResolveTmdbMediaUseCase(
+                mediaRepo,
+                lookupPort,
+                enrichmentRepo,
+                getDetails,
+                new NoopTransactionPort(),
+                CLOCK
+        );
+
+        MediaDetailsView first = resolveUseCase.execute(userId, 603L, MediaType.MOVIE, RegionCode.of("ES"));
+        assertEquals("The Matrix", first.details().item().title());
+        assertEquals(1, tmdbFetchCount.get());
+
+        MediaDetailsView second = resolveUseCase.execute(userId, 603L, MediaType.MOVIE, RegionCode.of("ES"));
+        assertEquals("The Matrix", second.details().item().title());
+        assertEquals(1, tmdbFetchCount.get());
+
+        assertThrows(
+                ResourceNotFoundException.class,
+                () -> resolveUseCase.execute(userId, 999999L, MediaType.MOVIE, RegionCode.of("ES"))
+        );
+    }
+
+    @Test
+    void watchlistBuilderUseCases_enforceOwnershipAndSyncMembership() {
+        UserId owner = UserId.random();
+        UserId stranger = UserId.random();
+        InMemoryWatchlistRepository watchlistRepo = new InMemoryWatchlistRepository();
+        InMemoryMediaItemRepository mediaRepo = new InMemoryMediaItemRepository();
+        NoopTransactionPort tx = new NoopTransactionPort();
+
+        MediaItem item = new MediaItem(
+                MediaId.random(),
+                new ImdbId("tt0111161"),
+                278L,
+                "The Shawshank Redemption",
+                null,
+                "Frank Darabont",
+                new ReleaseYear(1994),
+                new Rating(new BigDecimal("9.3")),
+                2900000,
+                null,
+                null,
+                null,
+                null,
+                142,
+                MediaType.MOVIE,
+                null,
+                "en",
+                "US",
+                "R",
+                "Two imprisoned men bond.",
+                "https://www.imdb.com/title/tt0111161/",
+                Set.of(Genre.DRAMA),
+                MetadataSource.CSV,
+                null,
+                null,
+                0,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null
+        );
+        mediaRepo.insertMissing(List.of(item));
+
+        CreateEmptyWatchlistUseCase createEmpty = new CreateEmptyWatchlistUseCase(watchlistRepo, tx, CLOCK);
+        WatchlistSummary listA = createEmpty.execute(owner, "Queue A");
+        WatchlistSummary listB = createEmpty.execute(owner, "Queue B");
+        assertNotNull(listA.id());
+        assertEquals(0, listA.itemCount());
+        assertThrows(DuplicateResourceException.class, () -> createEmpty.execute(owner, "Queue A"));
+
+        Watchlist officialList = Watchlist.createOfficial(owner, "Official", List.of(), NOW);
+        watchlistRepo.save(officialList);
+
+        AddWatchlistItemUseCase addItem = new AddWatchlistItemUseCase(watchlistRepo, mediaRepo, tx, CLOCK);
+        RemoveWatchlistItemUseCase removeItem = new RemoveWatchlistItemUseCase(watchlistRepo, tx, CLOCK);
+        SyncMediaWatchlistMembershipUseCase syncMembership = new SyncMediaWatchlistMembershipUseCase(
+                watchlistRepo, mediaRepo, tx, CLOCK);
+
+        assertTrue(addItem.execute(owner, listA.id(), item.id()));
+        assertFalse(addItem.execute(owner, listA.id(), item.id()));
+        assertThrows(ForbiddenException.class, () -> addItem.execute(stranger, listA.id(), item.id()));
+        assertThrows(ForbiddenException.class, () -> addItem.execute(owner, officialList.id(), item.id()));
+
+        List<WatchlistId> synced = syncMembership.execute(owner, item.id(), Set.of(listB.id()));
+        assertEquals(List.of(listB.id()), synced);
+        assertFalse(watchlistRepo.findById(listA.id()).orElseThrow().mediaItemIds().contains(item.id()));
+        assertTrue(watchlistRepo.findById(listB.id()).orElseThrow().mediaItemIds().contains(item.id()));
+
+        assertThrows(
+                ForbiddenException.class,
+                () -> syncMembership.execute(stranger, item.id(), Set.of(listB.id()))
+        );
+
+        assertTrue(removeItem.execute(owner, listB.id(), item.id()));
+        assertFalse(removeItem.execute(owner, listB.id(), item.id()));
+    }
+
+    private abstract static class StubCatalogLookupPort implements MediaCatalogLookupPort {
+        @Override
+        public LookupOutcome lookupByImdbId(ImdbId imdbId) {
+            return new LookupOutcome.NotFound();
+        }
+
+        @Override
+        public List<MediaItem> discoverPage(String feedName, int page, int minVotes) {
+            return List.of();
+        }
+
+        @Override
+        public Optional<MediaItem> enrichFromOmdb(MediaItem existing) {
+            return Optional.empty();
+        }
+    }
+
+    private static final class StubReviewRepository implements com.imdbselector.application.port.out.ReviewRepository {
+        @Override
+        public com.imdbselector.domain.model.Review saveReview(com.imdbselector.domain.model.Review review) {
+            return review;
+        }
+
+        @Override
+        public Optional<com.imdbselector.domain.model.Review> findReviewByIdAndUser(
+                com.imdbselector.domain.valueobject.ReviewId reviewId,
+                UserId userId
+        ) {
+            return Optional.empty();
+        }
+
+        @Override
+        public List<com.imdbselector.domain.model.Review> findReviewsByUserAndMedia(UserId userId, MediaId mediaId) {
+            return List.of();
+        }
+
+        @Override
+        public List<com.imdbselector.domain.model.Review> findReviewsByUser(UserId userId, int limit, int offset) {
+            return List.of();
+        }
+
+        @Override
+        public void updateReview(com.imdbselector.domain.model.Review review) {
+        }
+
+        @Override
+        public void deleteReview(com.imdbselector.domain.valueobject.ReviewId reviewId, UserId userId) {
+        }
+
+        @Override
+        public Optional<com.imdbselector.domain.model.Review> findLatestRatedReview(UserId userId, MediaId mediaId) {
+            return Optional.empty();
+        }
+
+        @Override
+        public Optional<com.imdbselector.domain.model.UserMediaRating> findUserRating(UserId userId, MediaId mediaId) {
+            return Optional.empty();
+        }
+
+        @Override
+        public Map<MediaId, Rating> findUserRatingsByUser(UserId userId) {
+            return Map.of();
+        }
+
+        @Override
+        public Map<MediaId, java.time.LocalDate> findLastWatchedDatesByUser(UserId userId) {
+            return Map.of();
+        }
+
+        @Override
+        public List<com.imdbselector.domain.model.UserMediaRating> findAllUserRatings(UserId userId) {
+            return List.of();
+        }
+
+        @Override
+        public void upsertUserRatingAndAdjustAggregate(
+                UserId userId,
+                MediaId mediaId,
+                Rating rating,
+                Instant updatedAt
+        ) {
+        }
+
+        @Override
+        public boolean deleteUserRatingAndAdjustAggregate(UserId userId, MediaId mediaId) {
+            return false;
+        }
+
+        @Override
+        public void deleteAllByUserAndAdjustAggregates(UserId userId) {
+        }
+    }
+}

@@ -2,6 +2,7 @@ import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } fro
 import { Film, ListVideo, User } from 'lucide-react';
 import { api } from './api/client';
 import { AuthPanel } from './components/AuthPanel';
+import { CatalogSearchBar, getSearchItemKey } from './components/CatalogSearchBar';
 import { FilterPanel } from './components/FilterPanel';
 import { GuestInfoPanel } from './components/GuestInfoPanel';
 import { PickCard } from './components/PickCard';
@@ -13,6 +14,10 @@ import { BrandHeader } from './components/ui/BrandHeader';
 import { ErrorBanner } from './components/ui/ErrorBanner';
 import { GlobalFooter } from './components/GlobalFooter';
 import { useAuth } from './hooks/useAuth';
+import {
+  seedMediaDetailsCache,
+  updateCachedContainingWatchlists,
+} from './hooks/useMediaDetails';
 import { useRoulette } from './hooks/useRoulette';
 import { useUndoShortcuts } from './hooks/useUndoShortcuts';
 import { useUndoStack } from './hooks/useUndoStack';
@@ -23,7 +28,9 @@ import { useI18n } from './i18n';
 import { telemetry } from './telemetry';
 import { initWebVitals } from './telemetry/webVitals';
 import type {
+  CatalogSearchItemResponse,
   MediaItemResponse,
+  WatchlistResponse,
   WatchlistTagLinkResponse,
   WatchlistTagResponse,
 } from './types/api';
@@ -50,6 +57,9 @@ const TitleViewerModal = lazy(() =>
 const LibraryModal = lazy(() =>
   import('./components/LibraryModal').then((m) => ({ default: m.LibraryModal })),
 );
+const CatalogSearchModal = lazy(() =>
+  import('./components/CatalogSearchModal').then((m) => ({ default: m.CatalogSearchModal })),
+);
 const AdminPage = lazy(() =>
   import('./components/AdminPage').then((m) => ({ default: m.AdminPage })),
 );
@@ -64,7 +74,10 @@ export function App() {
   const [libraryModalOpen, setLibraryModalOpen] = useState(false);
   const [reviewModalItem, setReviewModalItem] = useState<MediaItemResponse | null>(null);
   const [detailsModalItem, setDetailsModalItem] = useState<MediaItemResponse | null>(null);
-  const [detailsModalSource, setDetailsModalSource] = useState<'pick_card' | 'cinematheque' | null>(null);
+  const [detailsModalSource, setDetailsModalSource] = useState<'pick_card' | 'cinematheque' | 'search' | null>(null);
+  const [catalogModalOpen, setCatalogModalOpen] = useState(false);
+  const [catalogModalInitialQuery, setCatalogModalInitialQuery] = useState('');
+  const [resolvingSearchKey, setResolvingSearchKey] = useState<string | null>(null);
   const [mobileTab, setMobileTab] = useState<MobileTab>('roulette');
   const [guestWatchRegion, setGuestWatchRegion] = useState<string | null>(() => loadGuestWatchRegion());
   const [guestSubscriptions, setGuestSubscriptions] = useState(() =>
@@ -500,6 +513,224 @@ export function App() {
       : undefined;
   const activeWatchlistOwner = activeWatchlist?.ownerName || undefined;
 
+  const ownedWatchlists = useMemo(
+    () => watchlistsState.watchlists.filter((w) => w.owned && !w.official),
+    [watchlistsState.watchlists],
+  );
+  const selectedOwnedWatchlist = useMemo(
+    () => ownedWatchlists.find((w) => w.id === watchlistsState.selectedWatchlistId) ?? null,
+    [ownedWatchlists, watchlistsState.selectedWatchlistId],
+  );
+
+  const reloadActiveWatchlistIfAffected = useCallback(
+    (affectedIds: string[]) => {
+      if (
+        watchlistsState.selectedWatchlistId &&
+        affectedIds.includes(watchlistsState.selectedWatchlistId)
+      ) {
+        void itemsState.loadItems();
+      }
+    },
+    [itemsState, watchlistsState.selectedWatchlistId],
+  );
+
+  const handleToggleItemInWatchlistWithUndo = useCallback(
+    async (
+      watchlist: WatchlistResponse,
+      mediaId: string,
+      title: string,
+      currentlyInList: boolean,
+    ): Promise<boolean> => {
+      const ok = currentlyInList
+        ? await watchlistsState.removeWatchlistItem(watchlist.id, mediaId)
+        : await watchlistsState.addWatchlistItem(watchlist.id, mediaId);
+      if (!ok) return false;
+      updateCachedContainingWatchlists(mediaId, (prev) =>
+        currentlyInList
+          ? prev.filter((id) => id !== watchlist.id)
+          : prev.includes(watchlist.id)
+            ? prev
+            : [...prev, watchlist.id],
+      );
+      reloadActiveWatchlistIfAffected([watchlist.id]);
+      telemetry.trackEvent('title_action', {
+        action: currentlyInList ? 'remove_from_watchlist' : 'add_to_watchlist',
+        surface: 'title_viewer',
+      });
+      if (!isGuest) {
+        pushUndo({
+          label: t(currentlyInList ? 'undo.removedFromWatchlist' : 'undo.addedToWatchlist', {
+            title,
+            name: watchlist.name,
+          }),
+          undo: async () => {
+            if (currentlyInList) {
+              await watchlistsState.addWatchlistItem(watchlist.id, mediaId);
+              updateCachedContainingWatchlists(mediaId, (prev) =>
+                prev.includes(watchlist.id) ? prev : [...prev, watchlist.id],
+              );
+            } else {
+              await watchlistsState.removeWatchlistItem(watchlist.id, mediaId);
+              updateCachedContainingWatchlists(mediaId, (prev) =>
+                prev.filter((id) => id !== watchlist.id),
+              );
+            }
+            reloadActiveWatchlistIfAffected([watchlist.id]);
+          },
+          redo: async () => {
+            if (currentlyInList) {
+              await watchlistsState.removeWatchlistItem(watchlist.id, mediaId);
+              updateCachedContainingWatchlists(mediaId, (prev) =>
+                prev.filter((id) => id !== watchlist.id),
+              );
+            } else {
+              await watchlistsState.addWatchlistItem(watchlist.id, mediaId);
+              updateCachedContainingWatchlists(mediaId, (prev) =>
+                prev.includes(watchlist.id) ? prev : [...prev, watchlist.id],
+              );
+            }
+            reloadActiveWatchlistIfAffected([watchlist.id]);
+          },
+        });
+      }
+      return true;
+    },
+    [isGuest, pushUndo, reloadActiveWatchlistIfAffected, t, watchlistsState],
+  );
+
+  const handleSaveWatchlistMembershipWithUndo = useCallback(
+    async (
+      mediaId: string,
+      title: string,
+      previousIds: string[],
+      nextIds: string[],
+    ): Promise<string[] | null> => {
+      const updated = await watchlistsState.syncMediaWatchlists(mediaId, nextIds);
+      if (!updated) return null;
+      updateCachedContainingWatchlists(mediaId, () => updated);
+      const touched = Array.from(new Set([...previousIds, ...updated]));
+      reloadActiveWatchlistIfAffected(touched);
+      telemetry.trackEvent('title_action', {
+        action: 'sync_watchlists',
+        surface: 'title_viewer',
+      });
+      if (!isGuest) {
+        pushUndo({
+          label: t('undo.updatedWatchlists', { title }),
+          undo: async () => {
+            const reverted = await watchlistsState.syncMediaWatchlists(mediaId, previousIds);
+            if (reverted) {
+              updateCachedContainingWatchlists(mediaId, () => reverted);
+            }
+            reloadActiveWatchlistIfAffected(touched);
+          },
+          redo: async () => {
+            const reapplied = await watchlistsState.syncMediaWatchlists(mediaId, nextIds);
+            if (reapplied) {
+              updateCachedContainingWatchlists(mediaId, () => reapplied);
+            }
+            reloadActiveWatchlistIfAffected(touched);
+          },
+        });
+      }
+      return updated;
+    },
+    [isGuest, pushUndo, reloadActiveWatchlistIfAffected, t, watchlistsState],
+  );
+
+  const handleRemoveWatchlistItemWithUndo = useCallback(
+    async (item: MediaItemResponse) => {
+      if (!selectedOwnedWatchlist) return;
+      const watchlist = selectedOwnedWatchlist;
+      const ok = await watchlistsState.removeWatchlistItem(watchlist.id, item.id);
+      if (!ok) return;
+      updateCachedContainingWatchlists(item.id, (prev) =>
+        prev.filter((id) => id !== watchlist.id),
+      );
+      reloadActiveWatchlistIfAffected([watchlist.id]);
+      telemetry.trackEvent('title_action', {
+        action: 'remove_from_watchlist',
+        surface: 'cinematheque',
+      });
+      if (!isGuest) {
+        pushUndo({
+          label: t('undo.removedFromWatchlist', { title: item.title, name: watchlist.name }),
+          undo: async () => {
+            await watchlistsState.addWatchlistItem(watchlist.id, item.id);
+            updateCachedContainingWatchlists(item.id, (prev) =>
+              prev.includes(watchlist.id) ? prev : [...prev, watchlist.id],
+            );
+            reloadActiveWatchlistIfAffected([watchlist.id]);
+          },
+          redo: async () => {
+            await watchlistsState.removeWatchlistItem(watchlist.id, item.id);
+            updateCachedContainingWatchlists(item.id, (prev) =>
+              prev.filter((id) => id !== watchlist.id),
+            );
+            reloadActiveWatchlistIfAffected([watchlist.id]);
+          },
+        });
+      }
+    },
+    [isGuest, pushUndo, reloadActiveWatchlistIfAffected, selectedOwnedWatchlist, t, watchlistsState],
+  );
+
+  const handleSelectSearchResult = useCallback(
+    async (result: CatalogSearchItemResponse) => {
+      setError(null);
+      if (result.mediaId) {
+        setCatalogModalOpen(false);
+        setDetailsModalSource('search');
+        setDetailsModalItem({
+          id: result.mediaId,
+          imdbId: null,
+          tmdbId: result.tmdbId,
+          title: result.title,
+          originalTitle: result.originalTitle,
+          director: '',
+          releaseYear: result.releaseYear,
+          rating: result.rating,
+          runtimeMinutes: null,
+          numVotes: null,
+          imdbRating: result.imdbRating,
+          tmdbRating: result.tmdbRating,
+          appRating: result.appRating,
+          appRatingCount: result.appRatingCount ?? undefined,
+          posterPath: result.posterPath,
+          overview: result.overview,
+          mediaType: result.mediaType,
+          imdbUrl: null,
+          genres: [],
+        });
+        return;
+      }
+      if (isGuest || !result.tmdbId) {
+        return;
+      }
+      const key = getSearchItemKey(result);
+      setResolvingSearchKey(key);
+      try {
+        telemetry.trackEvent('title_action', { action: 'resolve_tmdb', surface: 'catalog_search' });
+        const resolved = await api.resolveTmdbMedia(
+          result.tmdbId,
+          result.mediaType,
+          effectiveWatchRegion,
+        );
+        seedMediaDetailsCache(resolved, effectiveWatchRegion);
+        setCatalogModalOpen(false);
+        setDetailsModalSource('search');
+        setDetailsModalItem(resolved.item);
+      } catch (err: unknown) {
+        if (!isAbortError(err)) {
+          setError(getErrorMessage(err));
+        }
+      } finally {
+        setResolvingSearchKey(null);
+      }
+    },
+    [effectiveWatchRegion, isGuest],
+  );
+
   const handleSwipeLeft = useCallback(() => {
     setMobileTab((current) => {
       const idx = MOBILE_TAB_ORDER.indexOf(current);
@@ -617,6 +848,16 @@ export function App() {
             </button>
           </div>
         )}
+
+        <CatalogSearchBar
+          isGuest={isGuest}
+          resolvingKey={resolvingSearchKey}
+          onSelectResult={(result) => void handleSelectSearchResult(result)}
+          onOpenModal={(initialQ) => {
+            setCatalogModalInitialQuery(initialQ);
+            setCatalogModalOpen(true);
+          }}
+        />
 
         <div className="grid grid-cols-1 lg:grid-cols-[270px_1fr_310px] gap-6 items-start">
           <aside className={`${mobileTab === 'profile' ? 'block' : 'hidden'} lg:block order-2 lg:order-1`}>
@@ -754,6 +995,9 @@ export function App() {
                 onToggleProgress={itemsState.toggleProgress}
                 onOpenReview={!isGuest ? setReviewModalItem : undefined}
                 onOpenDetails={(item) => handleOpenDetails(item, 'cinematheque')}
+                onRemoveItem={
+                  !isGuest && selectedOwnedWatchlist ? handleRemoveWatchlistItemWithUndo : undefined
+                }
               />
             )}
           </aside>
@@ -784,6 +1028,7 @@ export function App() {
             }}
             onPinWatchlist={handlePinWatchlistWithUndo}
             onImportWatchlist={watchlistsState.importWatchlist}
+            onCreateEmptyWatchlist={watchlistsState.createEmptyWatchlist}
             onUpdateWatchlistCsv={watchlistsState.previewCsvUpdate}
             onChangeVisibility={watchlistsState.changeVisibility}
             onRenameWatchlist={handleRenameWatchlistWithUndo}
@@ -844,6 +1089,23 @@ export function App() {
               })
             }
             onOpenReview={!isGuest ? setReviewModalItem : undefined}
+            ownedWatchlists={ownedWatchlists}
+            selectedOwnedWatchlist={selectedOwnedWatchlist}
+            onToggleInActiveWatchlist={handleToggleItemInWatchlistWithUndo}
+            onSaveWatchlistMembership={handleSaveWatchlistMembershipWithUndo}
+            onCreateEmptyWatchlist={watchlistsState.createEmptyWatchlist}
+          />
+        </Suspense>
+      )}
+
+      {catalogModalOpen && (
+        <Suspense fallback={null}>
+          <CatalogSearchModal
+            initialQuery={catalogModalInitialQuery}
+            isGuest={isGuest}
+            resolvingKey={resolvingSearchKey}
+            onSelectResult={(result) => void handleSelectSearchResult(result)}
+            onClose={() => setCatalogModalOpen(false)}
           />
         </Suspense>
       )}

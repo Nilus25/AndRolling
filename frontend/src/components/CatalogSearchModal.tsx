@@ -1,0 +1,231 @@
+import { useEffect, useMemo, useState } from 'react';
+import { Film, Loader2, Search, Sparkles, Star, Tv, X } from 'lucide-react';
+import type { ApiClient } from '../api/client';
+import { useCatalogSearch } from '../hooks/useCatalogSearch';
+import { useI18n } from '../i18n';
+import type { CatalogSearchItemResponse } from '../types/api';
+import { buildTmdbImageUrl } from '../utils/tmdb';
+import { getSearchItemKey } from './CatalogSearchBar';
+import { Modal } from './ui/Modal';
+
+interface CatalogSearchModalProps {
+  initialQuery?: string;
+  isGuest: boolean;
+  resolvingKey: string | null;
+  onSelectResult: (item: CatalogSearchItemResponse) => void;
+  onClose: () => void;
+  apiClient?: ApiClient;
+}
+
+type TypeFilter = 'all' | 'movie' | 'tv';
+
+export function CatalogSearchModal({
+  initialQuery = '',
+  isGuest,
+  resolvingKey,
+  onSelectResult,
+  onClose,
+  apiClient,
+}: CatalogSearchModalProps) {
+  const { t } = useI18n();
+  const { query, setQuery, items, loading, error } = useCatalogSearch({
+    limit: 20,
+    apiClient,
+  });
+  const [typeFilter, setTypeFilter] = useState<TypeFilter>('all');
+
+  useEffect(() => {
+    if (initialQuery) {
+      setQuery(initialQuery);
+    }
+  }, [initialQuery, setQuery]);
+
+  const filteredItems = useMemo(() => {
+    if (typeFilter === 'all') return items;
+    return items.filter((item) => {
+      const isTv = item.mediaType === 'TV Series' || item.mediaType === 'TV Mini Series';
+      return typeFilter === 'tv' ? isTv : !isTv;
+    });
+  }, [items, typeFilter]);
+
+  const trimmed = query.trim();
+
+  return (
+    <Modal
+      titleId="catalog-search-modal-title"
+      onClose={onClose}
+      panelClassName="neo-panel-purple max-w-4xl w-full border-[#00E5FF]/70"
+      wrapperClassName="w-full max-w-4xl"
+    >
+      <div className="flex items-start justify-between gap-3 border-b border-purple-500/30 pb-3">
+        <div>
+          <h2 id="catalog-search-modal-title" className="text-lg font-extrabold text-white">
+            {t('catalogSearch.modalTitle')}
+          </h2>
+          <p className="mt-0.5 text-xs text-purple-200/80">
+            {t('catalogSearch.modalSubtitle')}
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={onClose}
+          aria-label="Close"
+          className="rounded-md border border-purple-400/30 p-1.5 text-purple-200 transition hover:border-[#FF2E54] hover:text-[#FF2E54]"
+        >
+          <X className="h-4 w-4" aria-hidden="true" />
+        </button>
+      </div>
+
+      {isGuest && (
+        <div className="mt-3 rounded-md border border-[#00E5FF]/40 bg-[#061326] px-3 py-2 text-xs text-cyan-100">
+          {t('catalogSearch.guestNotice')}
+        </div>
+      )}
+
+      <div className="mt-3 flex flex-col gap-2 sm:flex-row sm:items-center">
+        <div className="relative flex-1">
+          <Search
+            className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#00E5FF]"
+            aria-hidden="true"
+          />
+          <input
+            type="search"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder={isGuest ? t('catalogSearch.guestPlaceholder') : t('catalogSearch.placeholder')}
+            aria-label={t('catalogSearch.modalTitle')}
+            className="w-full rounded-md border border-[#00E5FF]/50 bg-[#070214] py-2 pl-9 pr-9 text-sm text-white placeholder:text-purple-300/50 focus:border-[#00E5FF] focus:outline-none"
+          />
+          {query && (
+            <button
+              type="button"
+              aria-label="Clear search"
+              onClick={() => setQuery('')}
+              className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded p-0.5 text-purple-300/70 hover:text-white"
+            >
+              <X className="h-4 w-4" aria-hidden="true" />
+            </button>
+          )}
+        </div>
+
+        <div className="flex shrink-0 items-center gap-1 rounded-md border border-purple-400/30 bg-[#090118] p-1">
+          {(
+            [
+              { id: 'all', label: t('catalogSearch.filterAll') },
+              { id: 'movie', label: t('catalogSearch.filterMovies') },
+              { id: 'tv', label: t('catalogSearch.filterSeries') },
+            ] as const
+          ).map((tab) => (
+            <button
+              key={tab.id}
+              type="button"
+              onClick={() => setTypeFilter(tab.id)}
+              className={`rounded px-2.5 py-1 text-xs font-bold transition ${
+                typeFilter === tab.id
+                  ? 'bg-[#00E5FF] text-[#061326]'
+                  : 'text-purple-200/80 hover:text-white'
+              }`}
+            >
+              {tab.label}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <div className="mt-4 min-h-0 flex-1 overflow-y-auto pr-1">
+        {trimmed.length < 2 ? (
+          <p className="py-10 text-center text-xs text-purple-200/70">
+            {t('catalogSearch.minChars')}
+          </p>
+        ) : loading && items.length === 0 ? (
+          <div className="flex items-center justify-center gap-2 py-10 text-xs font-semibold text-[#00E5FF]">
+            <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+            <span>{t('common.loading')}</span>
+          </div>
+        ) : error ? (
+          <p className="py-6 text-center text-xs font-semibold text-[#FF2E54]">{error}</p>
+        ) : filteredItems.length === 0 ? (
+          <p className="py-10 text-center text-xs text-purple-200/70">
+            {t('catalogSearch.empty')}
+          </p>
+        ) : (
+          <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+            {filteredItems.map((item) => {
+              const key = getSearchItemKey(item);
+              const posterUrl = buildTmdbImageUrl(item.posterPath, 'w185');
+              const isTv = item.mediaType === 'TV Series' || item.mediaType === 'TV Mini Series';
+              const isResolving = resolvingKey === key;
+
+              return (
+                <button
+                  key={key}
+                  type="button"
+                  disabled={Boolean(resolvingKey)}
+                  onClick={() => onSelectResult(item)}
+                  className="flex items-start gap-3 rounded-lg border border-purple-500/35 bg-[#0D0620]/90 p-2.5 text-left transition hover:border-[#00E5FF] hover:bg-[#140A2E] disabled:opacity-60"
+                >
+                  {posterUrl ? (
+                    <img
+                      src={posterUrl}
+                      alt={item.title}
+                      loading="lazy"
+                      className="h-24 w-16 shrink-0 rounded border border-purple-400/30 object-cover"
+                    />
+                  ) : (
+                    <div className="flex h-24 w-16 shrink-0 items-center justify-center rounded border border-purple-400/30 bg-[#14062B] text-purple-300/60">
+                      {isTv ? <Tv className="h-6 w-6" /> : <Film className="h-6 w-6" />}
+                    </div>
+                  )}
+
+                  <div className="min-w-0 flex-1 space-y-1">
+                    <div className="flex items-start justify-between gap-2">
+                      <span className="line-clamp-2 text-sm font-bold text-white">
+                        {item.title}
+                      </span>
+                      {isResolving && (
+                        <Loader2 className="h-4 w-4 shrink-0 animate-spin text-[#00E5FF]" aria-hidden="true" />
+                      )}
+                    </div>
+                    {item.originalTitle && item.originalTitle !== item.title && (
+                      <p className="truncate text-[11px] italic text-purple-200/65">
+                        {item.originalTitle}
+                      </p>
+                    )}
+                    <div className="flex flex-wrap items-center gap-2 text-[11px] text-purple-200/80">
+                      {item.releaseYear && <span>{item.releaseYear}</span>}
+                      <span>{item.mediaType}</span>
+                      {item.rating !== null && (
+                        <span className="inline-flex items-center gap-0.5 font-bold text-[#FFE600]">
+                          <Star className="h-3 w-3 fill-[#FFE600]" aria-hidden="true" />
+                          {item.rating.toFixed(1)}
+                        </span>
+                      )}
+                    </div>
+                    {item.overview && (
+                      <p className="line-clamp-2 text-[11px] leading-relaxed text-purple-200/70">
+                        {item.overview}
+                      </p>
+                    )}
+                    <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+                      {!item.inLocalCatalog && (
+                        <span className="inline-flex items-center gap-0.5 rounded border border-[#00E5FF]/50 bg-[#00E5FF]/10 px-1.5 py-0.5 text-[10px] font-bold text-[#00E5FF]">
+                          <Sparkles className="h-2.5 w-2.5" aria-hidden="true" />
+                          {t('catalogSearch.fromTmdb')}
+                        </span>
+                      )}
+                      {item.inOwnedWatchlistIds.length > 0 && (
+                        <span className="rounded border border-[#39FF14]/50 bg-[#39FF14]/15 px-1.5 py-0.5 text-[10px] font-bold text-[#39FF14]">
+                          {t('catalogSearch.inLists', { count: item.inOwnedWatchlistIds.length })}
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+        )}
+      </div>
+    </Modal>
+  );
+}
