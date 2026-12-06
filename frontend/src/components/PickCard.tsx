@@ -532,14 +532,14 @@ export function PickCard({
     if (!spinning || !reelWinner) {
       return;
     }
-    void prefetchMediaDetails(reelWinner.id);
+    void prefetchMediaDetails(reelWinner.id, effectiveWatchRegion);
     const preloadUrl = buildTmdbImageUrl(reelWinner.posterPath, 'w342');
     if (!preloadUrl) {
       return;
     }
     const preloadImage = new Image();
     preloadImage.src = preloadUrl;
-  }, [spinning, reelWinner]);
+  }, [spinning, reelWinner, effectiveWatchRegion]);
 
   const buttonLabel = (() => {
     if (loading || spinning) return t('reel.spinning');

@@ -254,6 +254,7 @@ describe('F-19: In-App Title Viewer & Golden Ticket streaming badges', () => {
           seen={false}
           inProgress={false}
           isGuest
+          watchRegion="ES"
           onClose={vi.fn()}
           onToggleSeen={vi.fn()}
           hasPrev
@@ -269,8 +270,8 @@ describe('F-19: In-App Title Viewer & Golden Ticket streaming badges', () => {
     expect(container.querySelector('.neo-panel-projector')).toBeInTheDocument();
 
     await waitFor(() => {
-      expect(detailsSpy).toHaveBeenCalledWith('prev-1', undefined);
-      expect(detailsSpy).toHaveBeenCalledWith('next-2', undefined);
+      expect(detailsSpy).toHaveBeenCalledWith('prev-1', 'ES');
+      expect(detailsSpy).toHaveBeenCalledWith('next-2', 'ES');
     });
 
     fireEvent.click(screen.getByRole('button', { name: /Previous title in watchlist/i }));
@@ -296,6 +297,7 @@ describe('F-19: In-App Title Viewer & Golden Ticket streaming badges', () => {
           seen={false}
           inProgress={false}
           isGuest
+          watchRegion="ES"
           onClose={vi.fn()}
           onToggleSeen={vi.fn()}
         />
