@@ -16,6 +16,7 @@ import {
   Plus,
   Projector,
   Star,
+  Tag,
   Tv,
   Users,
   X,
@@ -59,6 +60,7 @@ interface TitleViewerModalProps {
   onToggleSeen: (mediaId: string, currentlySeen: boolean) => Promise<void>;
   onToggleProgress?: (mediaId: string, currentlyInProgress: boolean) => Promise<void>;
   onOpenReview?: (item: MediaItemResponse) => void;
+  onSelectTag?: (slug: string) => void;
   ownedWatchlists?: WatchlistResponse[];
   selectedOwnedWatchlist?: WatchlistResponse | null;
   onToggleInActiveWatchlist?: (
@@ -146,6 +148,7 @@ export function TitleViewerModal({
   onToggleSeen,
   onToggleProgress,
   onOpenReview,
+  onSelectTag,
   ownedWatchlists = [],
   selectedOwnedWatchlist = null,
   onToggleInActiveWatchlist,
@@ -1479,6 +1482,31 @@ export function TitleViewerModal({
                   </div>
                 </div>
               )}
+            </section>
+          )}
+
+          {details?.tags && details.tags.length > 0 && (
+            <section className="space-y-1.5">
+              <h3 className="inline-flex items-center gap-1.5 font-mono text-[10px] font-bold uppercase tracking-widest text-purple-300/75">
+                <Tag className="h-3 w-3" aria-hidden="true" />
+                <span>{t('titleViewer.tagsHeading')}</span>
+              </h3>
+              <div className="flex items-center gap-1.5 overflow-x-auto scrollbar-none pb-1">
+                {details.tags.map((tag) => (
+                  <button
+                    key={tag.slug}
+                    type="button"
+                    title={t('titleViewer.tooltip.tag', { slug: tag.slug })}
+                    onClick={() => {
+                      onSelectTag?.(tag.slug);
+                      onClose();
+                    }}
+                    className="shrink-0 rounded border border-purple-400/35 bg-[#1B0938] px-2.5 py-1 text-[11px] font-semibold text-purple-100 transition hover:border-[#00E5FF] hover:text-[#00E5FF]"
+                  >
+                    #{tag.label}
+                  </button>
+                ))}
+              </div>
             </section>
           )}
 

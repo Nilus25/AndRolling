@@ -1263,6 +1263,10 @@ export function App() {
               })
             }
             onOpenReview={!isGuest ? setReviewModalItem : undefined}
+            onSelectTag={(slug) => {
+              itemsState.setFilter((prev) => ({ ...prev, query: `tag:${slug}` }));
+              setCatalogModalOpen(false);
+            }}
             ownedWatchlists={ownedWatchlists}
             selectedOwnedWatchlist={selectedOwnedWatchlist}
             onToggleInActiveWatchlist={handleToggleItemInWatchlistWithUndo}
