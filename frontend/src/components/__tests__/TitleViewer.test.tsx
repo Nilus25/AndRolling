@@ -324,4 +324,68 @@ describe('F-19: In-App Title Viewer & Golden Ticket streaming badges', () => {
       'Production studio',
     );
   });
+
+  it('prioritizes subscribed streaming offers first and highlights them in blue on the golden ticket', async () => {
+    vi.spyOn(api, 'getMediaDetails').mockResolvedValue({
+      ...sampleDetails,
+      availability: {
+        region: 'ES',
+        justWatchLink: 'https://www.justwatch.com/es/pelicula/blade-runner-2049',
+        offers: [
+          { tmdbProviderId: 8, name: 'Netflix', logoPath: '/n.jpg', offerType: 'SUBSCRIPTION' },
+          { tmdbProviderId: 337, name: 'Disney Plus', logoPath: '/d.jpg', offerType: 'SUBSCRIPTION' },
+          { tmdbProviderId: 119, name: 'Amazon Prime Video', logoPath: '/a.jpg', offerType: 'SUBSCRIPTION' },
+          { tmdbProviderId: 1899, name: 'Max', logoPath: '/m.jpg', offerType: 'SUBSCRIPTION' },
+          { tmdbProviderId: 149, name: 'Movistar Plus+', logoPath: '/mv.jpg', offerType: 'SUBSCRIPTION' },
+          { tmdbProviderId: 63, name: 'Filmin', logoPath: '/f.jpg', offerType: 'SUBSCRIPTION' },
+        ],
+      },
+    });
+
+    render(
+      <I18nProvider>
+        <PickCard
+          hasWatchlist
+          queryValid
+          effectiveWatchRegion="ES"
+          subscriptions={[
+            {
+              providerId: 63,
+              providerName: 'Filmin',
+              regionCode: 'ES',
+            },
+          ]}
+          candidates={[sampleItem]}
+          candidateCount={1}
+          loading={false}
+          spinning={false}
+          spinKey={1}
+          reelWinner={null}
+          picked={sampleItem}
+          pickedIsSeen={false}
+          spinHistory={[]}
+          onPick={vi.fn()}
+          onSpinComplete={vi.fn()}
+          onSelectFromHistory={vi.fn()}
+          onToggleSeen={vi.fn()}
+        />
+      </I18nProvider>,
+    );
+
+    const filminChip = (await screen.findByText('Filmin')).closest('span[title]') as HTMLElement;
+    expect(filminChip).toHaveAttribute('title', 'Filmin: included in your subscription');
+    expect(filminChip.className).toContain('border-[#00E5FF]');
+    expect(filminChip.className).toContain('text-[#00E5FF]');
+
+    const netflixChip = screen.getByText('Netflix').closest('span[title]') as HTMLElement;
+    expect(netflixChip).toHaveAttribute('title', 'Netflix');
+    expect(netflixChip.className).toContain('border-purple-400/40');
+    expect(netflixChip.className).not.toContain('border-[#00E5FF]');
+
+    const offerNames = Array.from(
+      filminChip.parentElement?.querySelectorAll('span[title]') ?? [],
+    ).map((el) => el.textContent);
+    expect(offerNames[0]).toBe('Filmin');
+    expect(offerNames).toHaveLength(5);
+  });
 });
