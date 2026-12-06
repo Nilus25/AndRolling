@@ -745,6 +745,43 @@ export function App() {
     ],
   );
 
+  const handleToggleCatalogItemSeen = useCallback(
+    async (
+      item: CatalogSearchItemResponse,
+      currentlySeen: boolean,
+    ): Promise<CatalogSearchItemResponse | null> => {
+      if (isGuest) return null;
+      let mediaId = item.mediaId;
+      if (!mediaId) {
+        if (!item.tmdbId) return null;
+        try {
+          telemetry.trackEvent('title_action', { action: 'resolve_tmdb', surface: 'catalog_search' });
+          const resolved = await api.resolveTmdbMedia(
+            item.tmdbId,
+            item.mediaType,
+            effectiveWatchRegion,
+          );
+          seedMediaDetailsCache(resolved, effectiveWatchRegion);
+          mediaId = resolved.item.id;
+        } catch (err) {
+          setError(getErrorMessage(err));
+          return null;
+        }
+      }
+      await itemsState.toggleSeen(mediaId, currentlySeen, {
+        title: item.title,
+        wasInProgress:
+          auth.userDetails?.inProgressItems?.some((entry) => entry.id === mediaId) ?? false,
+      });
+      return {
+        ...item,
+        mediaId,
+        inLocalCatalog: true,
+      };
+    },
+    [auth.userDetails?.inProgressItems, effectiveWatchRegion, isGuest, itemsState],
+  );
+
   const handleSelectSearchResult = useCallback(
     async (result: CatalogSearchItemResponse) => {
       setError(null);
@@ -1137,7 +1174,9 @@ export function App() {
             closeDisabled={Boolean(detailsModalItem)}
             selectedOwnedWatchlist={selectedOwnedWatchlist}
             watchlistOverrides={catalogWatchlistOverrides}
+            seenSet={seenSet}
             onToggleInActiveWatchlist={handleToggleCatalogItemInWatchlist}
+            onToggleSeen={handleToggleCatalogItemSeen}
             onItemsChange={setCatalogModalItems}
             onSelectResult={(result) => void handleSelectSearchResult(result)}
             onClose={() => setCatalogModalOpen(false)}

@@ -162,6 +162,20 @@ export function TitleViewerModal({
   const { details, loading, error } = useMediaDetails(item.id, activeRegion);
   const [backdropFailed, setBackdropFailed] = useState(false);
   const [posterFailed, setPosterFailed] = useState(false);
+  const [reviewOverride, setReviewOverride] = useState<{
+    itemId: string;
+    userRating: number | null;
+    lastWatchedAt: string | null;
+    appRating: number | null;
+    appRatingCount: number | null;
+  } | null>(null);
+  const prevItemReviewRef = useRef({
+    id: item.id,
+    userRating: item.userRating,
+    lastWatchedAt: item.lastWatchedAt,
+    appRating: item.appRating,
+    appRatingCount: item.appRatingCount,
+  });
   const [projectorEnabled, setProjectorEnabled] = useState(readInitialProjectorEnabled);
   const [shuttering, setShuttering] = useState(false);
   const initialMountRef = useRef(true);
@@ -263,7 +277,43 @@ export function TitleViewerModal({
     setNewWatchlistName('');
     setContainingWatchlistIds([]);
     setDraftWatchlistIds([]);
+    setReviewOverride(null);
+    prevItemReviewRef.current = {
+      id: item.id,
+      userRating: item.userRating,
+      lastWatchedAt: item.lastWatchedAt,
+      appRating: item.appRating,
+      appRatingCount: item.appRatingCount,
+    };
   }, [item.id]);
+
+  useEffect(() => {
+    const prev = prevItemReviewRef.current;
+    if (prev.id !== item.id) {
+      return;
+    }
+    if (
+      prev.userRating !== item.userRating ||
+      prev.lastWatchedAt !== item.lastWatchedAt ||
+      prev.appRating !== item.appRating ||
+      prev.appRatingCount !== item.appRatingCount
+    ) {
+      prevItemReviewRef.current = {
+        id: item.id,
+        userRating: item.userRating,
+        lastWatchedAt: item.lastWatchedAt,
+        appRating: item.appRating,
+        appRatingCount: item.appRatingCount,
+      };
+      setReviewOverride({
+        itemId: item.id,
+        userRating: item.userRating ?? null,
+        lastWatchedAt: item.lastWatchedAt ?? null,
+        appRating: item.appRating ?? null,
+        appRatingCount: item.appRatingCount ?? null,
+      });
+    }
+  }, [item.id, item.userRating, item.lastWatchedAt, item.appRating, item.appRatingCount]);
 
   useEffect(() => {
     const serverIds = details?.userState?.containingWatchlistIds;
@@ -318,6 +368,19 @@ export function TitleViewerModal({
 
   const effectiveSeen = details?.userState ? details.userState.seen : seen;
   const effectiveInProgress = details?.userState ? details.userState.inProgress : inProgress;
+  const activeReviewOverride = reviewOverride?.itemId === item.id ? reviewOverride : null;
+  const effectiveUserRating = activeReviewOverride
+    ? activeReviewOverride.userRating
+    : details?.userState
+      ? details.userState.userRating
+      : (item.userRating ?? null);
+  const effectiveLastWatchedAt = activeReviewOverride
+    ? activeReviewOverride.lastWatchedAt
+    : details?.userState
+      ? details.userState.lastWatchedAt
+      : (item.lastWatchedAt ?? null);
+  const hasUserRating = effectiveUserRating !== null && effectiveUserRating !== undefined;
+  const isReviewed = hasUserRating || Boolean(effectiveLastWatchedAt);
 
   const backdropUrl = buildTmdbImageUrl(activeItem.backdropPath, 'w780');
   const posterUrl = buildTmdbImageUrl(activeItem.posterPath, 'w342');
@@ -527,7 +590,7 @@ export function TitleViewerModal({
                     setSavingWatchlists(false);
                   }
                 }}
-                className={`absolute left-3 top-3 z-20 flex h-8 w-8 items-center justify-center rounded border transition disabled:opacity-50 ${
+                className={`absolute bottom-3 right-3 z-20 flex h-8 w-8 items-center justify-center rounded border transition disabled:opacity-50 ${
                   inActiveList
                     ? 'border-[#FF7A00] bg-[#FF7A00] text-[#090118] shadow-[0_0_12px_rgba(255,122,0,0.45)] hover:bg-[#FF9E44]'
                     : 'border-[#FF7A00]/65 bg-[#090118]/90 text-[#FF9E44] hover:border-[#FF7A00] hover:bg-[#FF7A00]/20'
@@ -819,25 +882,27 @@ export function TitleViewerModal({
             {!isGuest && effectiveSeen && onOpenReview && (
               <button
                 type="button"
-                onClick={() => onOpenReview(activeItem)}
+                onClick={() =>
+                  onOpenReview({
+                    ...activeItem,
+                    userRating: effectiveUserRating,
+                    lastWatchedAt: effectiveLastWatchedAt,
+                  })
+                }
                 className={`inline-flex min-w-[120px] flex-1 items-center justify-center gap-2 rounded border-2 px-3.5 py-2 text-xs font-extrabold transition ${
-                  activeItem.userRating !== null && activeItem.userRating !== undefined
+                  isReviewed
                     ? 'border-[#9B6BFF] bg-[#9B6BFF] text-[#090118] shadow-[0_0_12px_rgba(155,107,255,0.45)]'
                     : 'border-[#9B6BFF]/60 bg-[#14062B] text-[#C8B2FF] hover:border-[#9B6BFF] hover:text-white'
                 }`}
               >
                 <Star
-                  className={`h-3.5 w-3.5 ${
-                    activeItem.userRating !== null && activeItem.userRating !== undefined
-                      ? 'fill-[#090118]'
-                      : ''
-                  }`}
+                  className={`h-3.5 w-3.5 ${isReviewed ? 'fill-[#090118]' : ''}`}
                   aria-hidden="true"
                 />
                 <span>
-                  {activeItem.userRating !== null && activeItem.userRating !== undefined
-                    ? activeItem.userRating.toFixed(1)
-                    : activeItem.lastWatchedAt
+                  {hasUserRating
+                    ? effectiveUserRating.toFixed(1)
+                    : isReviewed
                       ? t('review.badgeReviewed')
                       : t('review.badgeAdd')}
                 </span>

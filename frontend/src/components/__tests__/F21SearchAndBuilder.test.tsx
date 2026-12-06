@@ -182,6 +182,26 @@ describe('F-21 Catalog Search & Watchlist Builder UI', () => {
       inOwnedWatchlistIds: [],
     });
 
+    const onToggleSeen = vi.fn().mockResolvedValue({
+      mediaId: 'media-1',
+      tmdbId: 603,
+      mediaType: 'Movie',
+      title: 'The Matrix',
+      originalTitle: null,
+      releaseYear: 1999,
+      posterPath: '/matrix.jpg',
+      rating: 8.7,
+      tmdbRating: 8.2,
+      imdbRating: 8.7,
+      appRating: null,
+      appRatingCount: 0,
+      popularity: 95,
+      overview: 'Neo awakens.',
+      genres: ['Action', 'Sci-Fi'],
+      inLocalCatalog: true,
+      inOwnedWatchlistIds: [],
+    });
+
     render(
       <I18nProvider>
         <CatalogSearchModal
@@ -198,7 +218,9 @@ describe('F-21 Catalog Search & Watchlist Builder UI', () => {
             shareCode: null,
             official: false,
           }}
+          seenSet={new Set()}
           onToggleInActiveWatchlist={onToggleInActiveWatchlist}
+          onToggleSeen={onToggleSeen}
           onSelectResult={vi.fn()}
           onClose={vi.fn()}
           apiClient={mockApi}
@@ -209,7 +231,7 @@ describe('F-21 Catalog Search & Watchlist Builder UI', () => {
     expect(await screen.findByText('The Matrix')).toBeInTheDocument();
     expect(screen.getByText('Action')).toBeInTheDocument();
     expect(screen.getByText('Sci-Fi')).toBeInTheDocument();
-    expect(screen.getByText('In list')).toBeInTheDocument();
+    expect(screen.queryByText('In list')).not.toBeInTheDocument();
     expect(browseCatalog).toHaveBeenCalledWith(
       { type: 'all', offset: 0, limit: 24 },
       expect.any(AbortSignal),
@@ -221,7 +243,12 @@ describe('F-21 Catalog Search & Watchlist Builder UI', () => {
     await waitFor(() => {
       expect(onToggleInActiveWatchlist).toHaveBeenCalledTimes(1);
     });
-    expect(screen.queryByText('In list')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Add to Nil' })).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Mark as Seen' }));
+    await waitFor(() => {
+      expect(onToggleSeen).toHaveBeenCalledTimes(1);
+    });
 
     const scrollContainer = screen.getByText('The Matrix').closest('.scrollbar-none');
     expect(scrollContainer).not.toBeNull();
