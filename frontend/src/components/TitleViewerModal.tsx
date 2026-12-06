@@ -19,6 +19,7 @@ import {
   Users,
   X,
 } from 'lucide-react';
+import { isIgnoredStudioName } from '../constants/catalogFilters';
 import { prefetchMediaDetails, useMediaDetails } from '../hooks/useMediaDetails';
 import { SUPPORTED_WATCH_REGIONS } from '../utils/watchPreferences';
 import { useI18n } from '../i18n';
@@ -332,8 +333,9 @@ export function TitleViewerModal({
     (o) => o.offerType === 'RENT' || o.offerType === 'BUY',
   );
 
-  const productionStudios = (details?.studios ?? []).filter((s) => s.kind !== 'NETWORK');
-  const networkStudios = (details?.studios ?? []).filter((s) => s.kind === 'NETWORK');
+  const visibleStudios = (details?.studios ?? []).filter((s) => !isIgnoredStudioName(s.name));
+  const productionStudios = visibleStudios.filter((s) => s.kind !== 'NETWORK');
+  const networkStudios = visibleStudios.filter((s) => s.kind === 'NETWORK');
 
   const crewByRole = (details?.crew ?? []).reduce<Record<string, CrewMemberResponse[]>>(
     (acc, member) => {

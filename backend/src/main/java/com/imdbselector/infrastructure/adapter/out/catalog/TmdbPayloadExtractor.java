@@ -2,6 +2,7 @@ package com.imdbselector.infrastructure.adapter.out.catalog;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.imdbselector.domain.model.CatalogEnrichment;
+import com.imdbselector.domain.model.CatalogNoiseFilters;
 import com.imdbselector.domain.model.Franchise;
 import com.imdbselector.domain.model.Person;
 import com.imdbselector.domain.model.StreamingService;
@@ -304,7 +305,7 @@ final class TmdbPayloadExtractor {
         for (JsonNode company : arrayNode) {
             long id = company.path("id").asLong(0);
             String name = textOrNull(company, "name");
-            if (id <= 0 || name == null) {
+            if (id <= 0 || name == null || CatalogNoiseFilters.isIgnoredStudioName(name)) {
                 continue;
             }
             StudioKey key = new StudioKey(kind, id);
@@ -363,7 +364,7 @@ final class TmdbPayloadExtractor {
         for (JsonNode p : flatrateNode) {
             int id = p.path("provider_id").asInt(0);
             String name = textOrNull(p, "provider_name");
-            if (id <= 0 || name == null) {
+            if (id <= 0 || name == null || CatalogNoiseFilters.isIgnoredStudioName(name)) {
                 continue;
             }
             offers.putIfAbsent(id, new StreamingOffer(
@@ -387,7 +388,7 @@ final class TmdbPayloadExtractor {
             }
             long id = kw.path("id").asLong(0);
             String name = textOrNull(kw, "name");
-            if (id <= 0 || name == null) {
+            if (id <= 0 || name == null || CatalogNoiseFilters.isIgnoredStudioName(name)) {
                 continue;
             }
             String slug = toSlug(name);
