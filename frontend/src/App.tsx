@@ -1200,6 +1200,14 @@ export function App() {
             selectedOwnedWatchlist={selectedOwnedWatchlist}
             watchlistOverrides={catalogWatchlistOverrides}
             seenSet={seenSet}
+            filter={itemsState.filter}
+            metadata={auth.metadata}
+            flavor={auth.userDetails?.queryFlavor ?? 'NETFLIX_AND_CHILL'}
+            effectiveWatchRegion={filterSubscriptionRegionLabel}
+            subscriptionCount={effectiveSubscriptions.length}
+            onFilterChange={itemsState.setFilter}
+            onFilterReset={itemsState.resetFilter}
+            onOpenWatchSettings={() => setAccountModalOpen(true)}
             onToggleInActiveWatchlist={handleToggleCatalogItemInWatchlist}
             onToggleSeen={handleToggleCatalogItemSeen}
             onItemsChange={setCatalogModalItems}

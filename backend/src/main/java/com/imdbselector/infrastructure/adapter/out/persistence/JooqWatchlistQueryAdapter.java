@@ -51,11 +51,6 @@ import static com.imdbselector.infrastructure.jooq.Tables.USER_SEEN_MEDIA;
 import static com.imdbselector.infrastructure.jooq.Tables.WATCHLIST_ITEMS;
 
 public final class JooqWatchlistQueryAdapter implements WatchlistQueryReadPort {
-    private static final List<String> COMMON_CERTIFICATIONS = List.of(
-            "G", "PG", "PG-13", "R", "NC-17",
-            "TV-Y", "TV-Y7", "TV-G", "TV-PG", "TV-14", "TV-MA"
-    );
-
     private final DSLContext dsl;
     private final MediaFilterLookupPort mediaFilterLookupPort;
 
@@ -82,35 +77,12 @@ public final class JooqWatchlistQueryAdapter implements WatchlistQueryReadPort {
                 ? ScoreSourcePreference.OMDB
                 : scoreSourcePreference;
 
-        Condition seenCondition = actorId == null
-                ? DSL.falseCondition()
-                : DSL.exists(
-                        DSL.selectOne()
-                                .from(USER_SEEN_MEDIA)
-                                .where(USER_SEEN_MEDIA.USER_ID.eq(actorId.value()))
-                                .and(USER_SEEN_MEDIA.MEDIA_ID.eq(MEDIA_ITEMS.ID))
-                                .and(USER_SEEN_MEDIA.STATUS.eq(ProgressStatus.SEEN.name()))
-                );
-        Condition inProgressCondition = actorId == null
-                ? DSL.falseCondition()
-                : DSL.exists(
-                        DSL.selectOne()
-                                .from(USER_SEEN_MEDIA)
-                                .where(USER_SEEN_MEDIA.USER_ID.eq(actorId.value()))
-                                .and(USER_SEEN_MEDIA.MEDIA_ID.eq(MEDIA_ITEMS.ID))
-                                .and(USER_SEEN_MEDIA.STATUS.eq(ProgressStatus.IN_PROGRESS.name()))
-                );
-        Condition ratedCondition = actorId == null
-                ? DSL.falseCondition()
-                : DSL.exists(
-                        DSL.selectOne()
-                                .from(USER_MEDIA_RATINGS)
-                                .where(USER_MEDIA_RATINGS.USER_ID.eq(actorId.value()))
-                                .and(USER_MEDIA_RATINGS.MEDIA_ID.eq(MEDIA_ITEMS.ID))
-                );
+        Condition seenCondition = JooqFilterConditionBuilder.seenCondition(actorId);
+        Condition inProgressCondition = JooqFilterConditionBuilder.inProgressCondition(actorId);
+        Condition ratedCondition = JooqFilterConditionBuilder.ratedCondition(actorId);
 
         Condition whereCondition = buildTargetCondition(target, actorId)
-                .and(buildFilterCondition(
+                .and(JooqFilterConditionBuilder.buildFilterCondition(
                         effectiveCriteria,
                         actorId,
                         effectivePreference,
@@ -388,181 +360,8 @@ public final class JooqWatchlistQueryAdapter implements WatchlistQueryReadPort {
         };
     }
 
-    private static Condition buildFilterCondition(
-            FilterCriteria criteria,
-            UserId actorId,
-            ScoreSourcePreference preference,
-            RegionCode effectiveRegion,
-            Set<UserSubscription> subscriptions,
-            Condition seenCondition,
-            Condition inProgressCondition,
-            Condition ratedCondition
-    ) {
-        List<Condition> conditions = new ArrayList<>();
-
-        if (criteria.minRating() != null || criteria.maxRating() != null) {
-            Field<BigDecimal> ratingField = JooqQueryExpressionCompiler.effectiveRatingField(preference);
-            conditions.add(ratingField.isNotNull());
-            if (criteria.minRating() != null) {
-                conditions.add(ratingField.ge(criteria.minRating().value()));
-            }
-            if (criteria.maxRating() != null) {
-                conditions.add(ratingField.le(criteria.maxRating().value()));
-            }
-        }
-
-        if (criteria.minYear() != null || criteria.maxYear() != null) {
-            conditions.add(MEDIA_ITEMS.RELEASE_YEAR.isNotNull());
-            if (criteria.minYear() != null) {
-                conditions.add(MEDIA_ITEMS.RELEASE_YEAR.ge(criteria.minYear().value()));
-            }
-            if (criteria.maxYear() != null) {
-                conditions.add(MEDIA_ITEMS.RELEASE_YEAR.le(criteria.maxYear().value()));
-            }
-        }
-
-        if (criteria.minRuntime() != null || criteria.maxRuntime() != null) {
-            conditions.add(MEDIA_ITEMS.RUNTIME_MINS.isNotNull());
-            if (criteria.minRuntime() != null) {
-                conditions.add(MEDIA_ITEMS.RUNTIME_MINS.ge(criteria.minRuntime()));
-            }
-            if (criteria.maxRuntime() != null) {
-                conditions.add(MEDIA_ITEMS.RUNTIME_MINS.le(criteria.maxRuntime()));
-            }
-        }
-
-        if (criteria.minVotes() != null || criteria.maxVotes() != null) {
-            Field<Integer> votesField = JooqQueryExpressionCompiler.effectiveVotesField(preference);
-            conditions.add(votesField.isNotNull());
-            if (criteria.minVotes() != null) {
-                conditions.add(votesField.ge(criteria.minVotes()));
-            }
-            if (criteria.maxVotes() != null) {
-                conditions.add(votesField.le(criteria.maxVotes()));
-            }
-        }
-
-        if (!criteria.genres().isEmpty()) {
-            List<String> genreCodes = criteria.genres().stream().map(Genre::name).toList();
-            conditions.add(DSL.exists(
-                    DSL.selectOne()
-                            .from(MEDIA_ITEM_GENRES)
-                            .innerJoin(GENRES).on(GENRES.ID.eq(MEDIA_ITEM_GENRES.GENRE_ID))
-                            .where(MEDIA_ITEM_GENRES.MEDIA_ID.eq(MEDIA_ITEMS.ID))
-                            .and(GENRES.CODE.in(genreCodes))
-            ));
-        }
-
-        if (!criteria.mediaTypes().isEmpty()) {
-            List<String> typeCodes = criteria.mediaTypes().stream().map(MediaType::name).toList();
-            conditions.add(MEDIA_TYPES.CODE.in(typeCodes));
-        }
-
-        if (!criteria.originCountries().isEmpty()) {
-            conditions.add(MEDIA_ITEMS.ORIGIN_COUNTRY.isNotNull()
-                    .and(DSL.trim(MEDIA_ITEMS.ORIGIN_COUNTRY).ne(""))
-                    .and(DSL.exists(
-                            DSL.selectOne()
-                                    .from(DSL.table(
-                                            "unnest(string_to_array({0}, ',')) AS tok(val)",
-                                            MEDIA_ITEMS.ORIGIN_COUNTRY
-                                    ))
-                                    .where(DSL.upper(DSL.trim(DSL.field("tok.val", String.class)))
-                                            .in(criteria.originCountries()))
-                    )));
-        }
-
-        if (!criteria.certifications().isEmpty()) {
-            conditions.add(buildCertificationsCondition(criteria.certifications()));
-        }
-
-        if (!criteria.originalLanguages().isEmpty()) {
-            conditions.add(MEDIA_ITEMS.ORIGINAL_LANGUAGE.isNotNull()
-                    .and(DSL.lower(DSL.trim(MEDIA_ITEMS.ORIGINAL_LANGUAGE))
-                            .in(criteria.originalLanguages())));
-        }
-
-        if (criteria.minSeasons() != null || criteria.maxSeasons() != null) {
-            conditions.add(MEDIA_ITEMS.NUMBER_OF_SEASONS.isNotNull());
-            if (criteria.minSeasons() != null) {
-                conditions.add(MEDIA_ITEMS.NUMBER_OF_SEASONS.ge(criteria.minSeasons()));
-            }
-            if (criteria.maxSeasons() != null) {
-                conditions.add(MEDIA_ITEMS.NUMBER_OF_SEASONS.le(criteria.maxSeasons()));
-            }
-        }
-
-        if (!criteria.seriesStatuses().isEmpty()) {
-            conditions.add(MEDIA_ITEMS.SERIES_STATUS.isNotNull()
-                    .and(DSL.lower(DSL.trim(MEDIA_ITEMS.SERIES_STATUS))
-                            .in(criteria.seriesStatuses())));
-        }
-
-        if (criteria.excludeSequels()) {
-            conditions.add(JooqQueryExpressionCompiler.sequelCondition().not());
-        }
-
-        if (criteria.onlyOnMySubscriptions()) {
-            conditions.add(JooqQueryExpressionCompiler.subscriptionCondition(subscriptions));
-        }
-
-        if (!criteria.keywords().isEmpty()) {
-            List<Condition> keywordConds = new ArrayList<>(criteria.keywords().size());
-            for (String keyword : criteria.keywords()) {
-                keywordConds.add(JooqQueryExpressionCompiler.unifiedKeywordCondition(keyword));
-            }
-            conditions.add(DSL.or(keywordConds));
-        }
-
-        if (criteria.quickSearch() != null && !criteria.quickSearch().isBlank()) {
-            conditions.add(JooqQueryExpressionCompiler.unifiedKeywordCondition(criteria.quickSearch()));
-        }
-
-        if (criteria.excludeSeen() && actorId != null) {
-            conditions.add(seenCondition.not());
-        }
-
-        if (criteria.startedOnly()) {
-            conditions.add(actorId == null ? DSL.falseCondition() : inProgressCondition);
-        }
-
-        if (criteria.compiledQuery() != null) {
-            conditions.add(JooqQueryExpressionCompiler.compile(
-                    criteria.compiledQuery(),
-                    actorId,
-                    preference,
-                    effectiveRegion,
-                    subscriptions,
-                    seenCondition,
-                    inProgressCondition,
-                    ratedCondition
-            ));
-        }
-
-        return conditions.isEmpty() ? DSL.trueCondition() : DSL.and(conditions);
-    }
-
     static Condition unratedCondition() {
-        return MEDIA_ITEMS.RATED.isNull()
-                .or(DSL.trim(MEDIA_ITEMS.RATED).eq(""))
-                .or(MEDIA_ITEMS.RATED.equalIgnoreCase("unrated"))
-                .or(MEDIA_ITEMS.RATED.equalIgnoreCase("n/a"));
-    }
-
-    private static Condition buildCertificationsCondition(Set<String> certifications) {
-        Condition isUnrated = unratedCondition();
-        List<Condition> certConds = new ArrayList<>(certifications.size());
-        for (String target : certifications) {
-            if ("Unrated".equalsIgnoreCase(target)) {
-                certConds.add(isUnrated);
-            } else if ("Other".equalsIgnoreCase(target)) {
-                certConds.add(isUnrated.not()
-                        .and(DSL.upper(DSL.trim(MEDIA_ITEMS.RATED)).notIn(COMMON_CERTIFICATIONS)));
-            } else {
-                certConds.add(isUnrated.not().and(MEDIA_ITEMS.RATED.equalIgnoreCase(target)));
-            }
-        }
-        return DSL.or(certConds);
+        return JooqFilterConditionBuilder.unratedCondition();
     }
 
     private static List<OrderField<?>> buildOrderFields(

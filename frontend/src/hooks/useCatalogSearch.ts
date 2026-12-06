@@ -1,9 +1,10 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { api, type ApiClient } from '../api/client';
 import type {
   CatalogBrowseResponse,
   CatalogSearchItemResponse,
   CatalogTypeFilter,
+  FilterState,
 } from '../types/api';
 import { getErrorMessage, isAbortError } from '../utils/errors';
 
@@ -66,6 +67,7 @@ interface UseCatalogSearchOptions {
   debounceMs?: number;
   browseWhenEmpty?: boolean;
   typeFilter?: CatalogTypeFilter;
+  activeFilter?: FilterState | null;
   apiClient?: ApiClient;
 }
 
@@ -82,6 +84,7 @@ export function useCatalogSearch({
   debounceMs = 300,
   browseWhenEmpty = false,
   typeFilter = 'all',
+  activeFilter = null,
   apiClient = api,
 }: UseCatalogSearchOptions = {}) {
   const [query, setQuery] = useState('');
@@ -94,6 +97,9 @@ export function useCatalogSearch({
   const [error, setError] = useState<string | null>(null);
   const abortRef = useRef<AbortController | null>(null);
   const loadMoreAbortRef = useRef<AbortController | null>(null);
+  const filterKey = useMemo(() => (activeFilter ? JSON.stringify(activeFilter) : ''), [activeFilter]);
+  const filterRef = useRef<FilterState | null>(activeFilter);
+  filterRef.current = activeFilter;
 
   useEffect(() => {
     const trimmed = query.trim();
@@ -118,7 +124,8 @@ export function useCatalogSearch({
         return;
       }
 
-      const useSharedCache = apiClient === api;
+      const currentFilter = filterRef.current;
+      const useSharedCache = apiClient === api && !currentFilter;
       const cacheKey = browseCacheKey(typeFilter, limit);
       const cached = useSharedCache ? browseCache.get(cacheKey) : undefined;
       if (cached) {
@@ -138,7 +145,10 @@ export function useCatalogSearch({
       const controller = new AbortController();
       abortRef.current = controller;
       void apiClient
-        .browseCatalog({ type: typeFilter, offset: 0, limit }, controller.signal)
+        .browseCatalog(
+          { type: typeFilter, offset: 0, limit, filter: currentFilter ?? undefined },
+          controller.signal,
+        )
         .then((res) => {
           if (controller.signal.aborted) return;
           if (useSharedCache) {
@@ -176,6 +186,7 @@ export function useCatalogSearch({
         .searchCatalog(trimmed, limit, controller.signal, {
           type: typeFilter,
           includeTmdb: false,
+          filter: filterRef.current ?? undefined,
         })
         .then((res) => {
           if (controller.signal.aborted) return;
@@ -199,7 +210,7 @@ export function useCatalogSearch({
         abortRef.current = null;
       }
     };
-  }, [apiClient, browseWhenEmpty, debounceMs, limit, query, typeFilter]);
+  }, [apiClient, browseWhenEmpty, debounceMs, filterKey, limit, query, typeFilter]);
 
   const loadMore = useCallback(() => {
     const trimmed = query.trim();
@@ -214,13 +225,18 @@ export function useCatalogSearch({
     loadMoreAbortRef.current = controller;
     setLoadingMore(true);
 
+    const currentFilter = filterRef.current ?? undefined;
     const nextPagePromise = isSearchMode
       ? apiClient.searchCatalog(trimmed, limit, controller.signal, {
           type: typeFilter,
           includeTmdb: false,
           offset: nextOffset,
+          filter: currentFilter,
         })
-      : apiClient.browseCatalog({ type: typeFilter, offset: nextOffset, limit }, controller.signal);
+      : apiClient.browseCatalog(
+          { type: typeFilter, offset: nextOffset, limit, filter: currentFilter },
+          controller.signal,
+        );
 
     void nextPagePromise
       .then((res) => {
@@ -264,6 +280,7 @@ export function useCatalogSearch({
       .searchCatalog(trimmed, limit, controller.signal, {
         type: typeFilter,
         includeTmdb: true,
+        filter: filterRef.current ?? undefined,
       })
       .then((res) => {
         if (controller.signal.aborted) return;

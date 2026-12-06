@@ -1,14 +1,19 @@
 package com.imdbselector.application.port.out;
 
+import com.imdbselector.domain.valueobject.FilterCriteria;
 import com.imdbselector.domain.valueobject.MediaId;
 import com.imdbselector.domain.valueobject.MediaType;
+import com.imdbselector.domain.valueobject.RegionCode;
+import com.imdbselector.domain.valueobject.ScoreSourcePreference;
 import com.imdbselector.domain.valueobject.UserId;
+import com.imdbselector.domain.valueobject.UserSubscription;
 import com.imdbselector.domain.valueobject.WatchlistId;
 
 import java.math.BigDecimal;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 public interface CatalogSearchReadPort {
 
@@ -54,13 +59,41 @@ public interface CatalogSearchReadPort {
     ) {
     }
 
+    record CatalogFilterContext(
+            FilterCriteria criteria,
+            UserId actorId,
+            RegionCode effectiveWatchRegion,
+            Set<UserSubscription> effectiveSubscriptions,
+            ScoreSourcePreference scoreSourcePreference
+    ) {
+    }
+
     LocalBrowsePage browseLocalCatalog(MediaTypeFilter typeFilter, int offset, int limit);
+
+    default LocalBrowsePage browseLocalCatalog(
+            MediaTypeFilter typeFilter,
+            CatalogFilterContext filterContext,
+            int offset,
+            int limit
+    ) {
+        return browseLocalCatalog(typeFilter, offset, limit);
+    }
 
     default LocalBrowsePage searchLocalCatalog(String query, MediaTypeFilter typeFilter, int offset, int limit) {
         if (offset > 0) {
             return new LocalBrowsePage(List.of(), false);
         }
         return new LocalBrowsePage(searchLocalCatalog(query, typeFilter, limit), false);
+    }
+
+    default LocalBrowsePage searchLocalCatalog(
+            String query,
+            MediaTypeFilter typeFilter,
+            CatalogFilterContext filterContext,
+            int offset,
+            int limit
+    ) {
+        return searchLocalCatalog(query, typeFilter, offset, limit);
     }
 
     List<LocalSearchHit> searchLocalCatalog(String query, MediaTypeFilter typeFilter, int limit);

@@ -8,6 +8,7 @@ import com.imdbselector.application.usecase.catalog.ResolveTmdbMediaUseCase;
 import com.imdbselector.application.usecase.catalog.SearchMediaCatalogUseCase;
 import com.imdbselector.application.usecase.watchlist.SyncMediaWatchlistMembershipUseCase;
 import com.imdbselector.domain.exception.ResourceNotFoundException;
+import com.imdbselector.domain.valueobject.FilterCriteria;
 import com.imdbselector.domain.valueobject.MediaId;
 import com.imdbselector.domain.valueobject.MediaType;
 import com.imdbselector.domain.valueobject.RegionCode;
@@ -77,10 +78,13 @@ public final class MediaController {
                     ctx.header("Cache-Control", "no-store");
                 }
                 MediaTypeFilter typeFilter = MediaTypeFilter.fromParam(ctx.queryParam("type"));
+                FilterCriteria filterCriteria = Boolean.parseBoolean(ctx.queryParam("applyFilters"))
+                        ? FilterCriteriaParser.fromQueryParams(ctx)
+                        : null;
                 Integer offset = parseOptionalInt(ctx.queryParam("offset"));
                 Integer limit = parseOptionalInt(ctx.queryParam("limit"));
                 BrowseMediaCatalogUseCase.BrowseResponse response =
-                        browseMediaCatalog.execute(actorId, typeFilter, offset, limit);
+                        browseMediaCatalog.execute(actorId, typeFilter, filterCriteria, offset, limit);
                 ctx.json(CatalogSearchDtos.CatalogBrowseResponse.from(response, scoreSourcePreference));
             });
         }
@@ -93,11 +97,14 @@ public final class MediaController {
                 }
                 String query = ctx.queryParam("q");
                 MediaTypeFilter typeFilter = MediaTypeFilter.fromParam(ctx.queryParam("type"));
+                FilterCriteria filterCriteria = Boolean.parseBoolean(ctx.queryParam("applyFilters"))
+                        ? FilterCriteriaParser.fromQueryParams(ctx)
+                        : null;
                 boolean includeTmdb = Boolean.parseBoolean(ctx.queryParam("includeTmdb"));
                 Integer offset = parseOptionalInt(ctx.queryParam("offset"));
                 Integer limit = parseOptionalInt(ctx.queryParam("limit"));
                 SearchMediaCatalogUseCase.SearchResponse response =
-                        searchMediaCatalog.execute(actorId, query, typeFilter, includeTmdb, offset, limit);
+                        searchMediaCatalog.execute(actorId, query, typeFilter, filterCriteria, includeTmdb, offset, limit);
                 ctx.json(CatalogSearchDtos.CatalogSearchResponse.from(response, scoreSourcePreference));
             });
         }

@@ -3,6 +3,7 @@ package com.imdbselector.infrastructure.adapter.out.persistence;
 import com.imdbselector.application.port.out.CatalogSearchReadPort;
 import com.imdbselector.domain.valueobject.MediaId;
 import com.imdbselector.domain.valueobject.MediaType;
+import com.imdbselector.domain.valueobject.ScoreSourcePreference;
 import com.imdbselector.domain.valueobject.UserId;
 import com.imdbselector.domain.valueobject.WatchlistId;
 import org.jooq.Condition;
@@ -45,9 +46,20 @@ public final class JooqCatalogSearchReadAdapter implements CatalogSearchReadPort
 
     @Override
     public LocalBrowsePage browseLocalCatalog(MediaTypeFilter typeFilter, int offset, int limit) {
+        return browseLocalCatalog(typeFilter, null, offset, limit);
+    }
+
+    @Override
+    public LocalBrowsePage browseLocalCatalog(
+            MediaTypeFilter typeFilter,
+            CatalogFilterContext filterContext,
+            int offset,
+            int limit
+    ) {
         if (limit <= 0 || offset < 0) {
             return new LocalBrowsePage(List.of(), false);
         }
+        Condition filterCondition = filterCondition(filterContext);
         Result<? extends Record> rows = dsl.select(
                         MEDIA_ITEMS.ID,
                         MEDIA_ITEMS.TMDB_ID,
@@ -66,6 +78,7 @@ public final class JooqCatalogSearchReadAdapter implements CatalogSearchReadPort
                 .from(MEDIA_ITEMS)
                 .join(MEDIA_TYPES).on(MEDIA_ITEMS.MEDIA_TYPE_ID.eq(MEDIA_TYPES.ID))
                 .where(typeCondition(typeFilter))
+                .and(filterCondition)
                 .orderBy(
                         DSL.coalesce(MEDIA_ITEMS.TMDB_POPULARITY, BigDecimal.ZERO).desc(),
                         DSL.coalesce(MEDIA_ITEMS.IMDB_VOTES, 0).desc(),
@@ -83,9 +96,21 @@ public final class JooqCatalogSearchReadAdapter implements CatalogSearchReadPort
 
     @Override
     public LocalBrowsePage searchLocalCatalog(String query, MediaTypeFilter typeFilter, int offset, int limit) {
+        return searchLocalCatalog(query, typeFilter, null, offset, limit);
+    }
+
+    @Override
+    public LocalBrowsePage searchLocalCatalog(
+            String query,
+            MediaTypeFilter typeFilter,
+            CatalogFilterContext filterContext,
+            int offset,
+            int limit
+    ) {
         if (query == null || query.isBlank() || limit <= 0 || offset < 0) {
             return new LocalBrowsePage(List.of(), false);
         }
+        Condition filterCondition = filterCondition(filterContext);
         String trimmed = query.trim();
         String containsPattern = "%" + escapeLike(trimmed) + "%";
         String prefixPattern = escapeLike(trimmed) + "%";
@@ -161,6 +186,7 @@ public final class JooqCatalogSearchReadAdapter implements CatalogSearchReadPort
                 .join(MEDIA_TYPES).on(MEDIA_ITEMS.MEDIA_TYPE_ID.eq(MEDIA_TYPES.ID))
                 .where(anyMatch)
                 .and(typeCondition(typeFilter))
+                .and(filterCondition)
                 .orderBy(
                         matchTier.asc(),
                         DSL.coalesce(MEDIA_ITEMS.TMDB_POPULARITY, BigDecimal.ZERO).desc(),
@@ -180,6 +206,22 @@ public final class JooqCatalogSearchReadAdapter implements CatalogSearchReadPort
     @Override
     public List<LocalSearchHit> searchLocalCatalog(String query, MediaTypeFilter typeFilter, int limit) {
         return searchLocalCatalog(query, typeFilter, 0, limit).hits();
+    }
+
+    private static Condition filterCondition(CatalogFilterContext filterContext) {
+        if (filterContext == null || filterContext.criteria() == null) {
+            return DSL.trueCondition();
+        }
+        ScoreSourcePreference preference = filterContext.scoreSourcePreference() == null
+                ? ScoreSourcePreference.OMDB
+                : filterContext.scoreSourcePreference();
+        return JooqFilterConditionBuilder.buildFilterCondition(
+                filterContext.criteria(),
+                filterContext.actorId(),
+                preference,
+                filterContext.effectiveWatchRegion(),
+                filterContext.effectiveSubscriptions()
+        );
     }
 
     private static Condition typeCondition(MediaTypeFilter typeFilter) {

@@ -313,9 +313,9 @@ public final class AppAssembler implements AutoCloseable {
         GetMediaDetailsUseCase getMediaDetailsUseCase = new GetMediaDetailsUseCase(
                 enrichmentReadAdapter, userRepo, reviewRepo, catalogSearchReadAdapter, defaultWatchRegion);
         BrowseMediaCatalogUseCase browseMediaCatalogUseCase = new BrowseMediaCatalogUseCase(
-                catalogSearchReadAdapter);
+                catalogSearchReadAdapter, userRepo, defaultWatchRegion, catalogSettings.scoreSource());
         SearchMediaCatalogUseCase searchMediaCatalogUseCase = new SearchMediaCatalogUseCase(
-                catalogSearchReadAdapter, catalogLookup);
+                catalogSearchReadAdapter, catalogLookup, userRepo, defaultWatchRegion, catalogSettings.scoreSource());
         ResolveTmdbMediaUseCase resolveTmdbMediaUseCase = new ResolveTmdbMediaUseCase(
                 mediaRepo, catalogLookup, enrichmentRepo, getMediaDetailsUseCase, txManager, clock);
         CreateEmptyWatchlistUseCase createEmptyWatchlistUseCase = new CreateEmptyWatchlistUseCase(

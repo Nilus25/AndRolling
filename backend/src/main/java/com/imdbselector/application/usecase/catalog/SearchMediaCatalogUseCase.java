@@ -1,12 +1,17 @@
 package com.imdbselector.application.usecase.catalog;
 
 import com.imdbselector.application.port.out.CatalogSearchReadPort;
+import com.imdbselector.application.port.out.CatalogSearchReadPort.CatalogFilterContext;
 import com.imdbselector.application.port.out.CatalogSearchReadPort.LocalSearchHit;
 import com.imdbselector.application.port.out.CatalogSearchReadPort.MediaTypeFilter;
 import com.imdbselector.application.port.out.MediaCatalogLookupPort;
 import com.imdbselector.application.port.out.MediaCatalogLookupPort.TmdbSearchHit;
+import com.imdbselector.application.port.out.UserRepository;
+import com.imdbselector.domain.valueobject.FilterCriteria;
 import com.imdbselector.domain.valueobject.MediaId;
 import com.imdbselector.domain.valueobject.MediaType;
+import com.imdbselector.domain.valueobject.RegionCode;
+import com.imdbselector.domain.valueobject.ScoreSourcePreference;
 import com.imdbselector.domain.valueobject.UserId;
 import com.imdbselector.domain.valueobject.WatchlistId;
 
@@ -29,13 +34,29 @@ public final class SearchMediaCatalogUseCase {
 
     private final CatalogSearchReadPort catalogSearchReadPort;
     private final MediaCatalogLookupPort mediaCatalogLookupPort;
+    private final UserRepository userRepository;
+    private final RegionCode defaultWatchRegion;
+    private final ScoreSourcePreference scoreSourcePreference;
 
     public SearchMediaCatalogUseCase(
             CatalogSearchReadPort catalogSearchReadPort,
             MediaCatalogLookupPort mediaCatalogLookupPort
     ) {
+        this(catalogSearchReadPort, mediaCatalogLookupPort, null, RegionCode.of("ES"), ScoreSourcePreference.OMDB);
+    }
+
+    public SearchMediaCatalogUseCase(
+            CatalogSearchReadPort catalogSearchReadPort,
+            MediaCatalogLookupPort mediaCatalogLookupPort,
+            UserRepository userRepository,
+            RegionCode defaultWatchRegion,
+            ScoreSourcePreference scoreSourcePreference
+    ) {
         this.catalogSearchReadPort = Objects.requireNonNull(catalogSearchReadPort, "catalogSearchReadPort must not be null");
         this.mediaCatalogLookupPort = Objects.requireNonNull(mediaCatalogLookupPort, "mediaCatalogLookupPort must not be null");
+        this.userRepository = userRepository;
+        this.defaultWatchRegion = defaultWatchRegion == null ? RegionCode.of("ES") : defaultWatchRegion;
+        this.scoreSourcePreference = scoreSourcePreference == null ? ScoreSourcePreference.OMDB : scoreSourcePreference;
     }
 
     public SearchResponse execute(UserId actorId, String rawQuery, Integer requestedLimit) {
@@ -60,13 +81,27 @@ public final class SearchMediaCatalogUseCase {
             Integer requestedOffset,
             Integer requestedLimit
     ) {
+        return execute(actorId, rawQuery, typeFilter, null, includeTmdbExplicit, requestedOffset, requestedLimit);
+    }
+
+    public SearchResponse execute(
+            UserId actorId,
+            String rawQuery,
+            MediaTypeFilter typeFilter,
+            FilterCriteria filterCriteria,
+            boolean includeTmdbExplicit,
+            Integer requestedOffset,
+            Integer requestedLimit
+    ) {
         String normalizedQuery = normalizeQuery(rawQuery);
         MediaTypeFilter effectiveType = typeFilter == null ? MediaTypeFilter.ALL : typeFilter;
         int offset = validateOffset(requestedOffset);
         int limit = clampLimit(requestedLimit);
 
+        CatalogFilterContext filterContext = CatalogFilterResolver.resolve(
+                filterCriteria, actorId, userRepository, defaultWatchRegion, scoreSourcePreference);
         CatalogSearchReadPort.LocalBrowsePage localPage =
-                catalogSearchReadPort.searchLocalCatalog(normalizedQuery, effectiveType, offset, limit);
+                catalogSearchReadPort.searchLocalCatalog(normalizedQuery, effectiveType, filterContext, offset, limit);
         List<LocalSearchHit> localHits = localPage.hits();
         boolean includeTmdb = offset == 0 && actorId != null && (includeTmdbExplicit || localHits.isEmpty());
         List<TmdbSearchHit> tmdbHits = includeTmdb
