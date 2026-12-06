@@ -288,9 +288,9 @@ export function TitleViewerModal({
       return;
     }
     for (const id of prefetchIds) {
-      void prefetchMediaDetails(id);
+      void prefetchMediaDetails(id, activeRegion);
     }
-  }, [prefetchIds]);
+  }, [prefetchIds, activeRegion]);
 
   useEffect(() => {
     if (!onPrev && !onNext) {
