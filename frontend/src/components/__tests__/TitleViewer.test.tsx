@@ -437,4 +437,41 @@ describe('F-19: In-App Title Viewer & Golden Ticket streaming badges', () => {
       }),
     );
   });
+
+  it('renders all title tags in a horizontally scrollable strip and filters by tag:<slug> on click', async () => {
+    const onSelectTag = vi.fn();
+    const onClose = vi.fn();
+    vi.spyOn(api, 'getMediaDetails').mockResolvedValue({
+      ...sampleDetails,
+      tags: [
+        { slug: 'time-loop', label: 'Time Loop', source: 'SYSTEM', voteScore: 5 },
+        { slug: 'mind-bending', label: 'Mind Bending', source: 'SYSTEM', voteScore: 2 },
+      ],
+    });
+
+    render(
+      <I18nProvider>
+        <TitleViewerModal
+          item={sampleItem}
+          seen={false}
+          inProgress={false}
+          isGuest={false}
+          watchRegion="ES"
+          onClose={onClose}
+          onToggleSeen={vi.fn()}
+          onSelectTag={onSelectTag}
+        />
+      </I18nProvider>,
+    );
+
+    const timeLoopBtn = await screen.findByRole('button', { name: '#Time Loop' });
+    const mindBendingBtn = screen.getByRole('button', { name: '#Mind Bending' });
+    expect(timeLoopBtn.parentElement?.className).toContain('overflow-x-auto');
+    expect(timeLoopBtn.parentElement?.className).toContain('scrollbar-none');
+    expect(mindBendingBtn).toBeInTheDocument();
+
+    fireEvent.click(timeLoopBtn);
+    expect(onSelectTag).toHaveBeenCalledWith('time-loop');
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
 });

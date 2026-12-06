@@ -7,6 +7,7 @@ import com.imdbselector.domain.model.MediaDetails;
 import com.imdbselector.domain.model.MediaItem;
 import com.imdbselector.domain.model.Studio;
 import com.imdbselector.domain.valueobject.CastMember;
+import com.imdbselector.domain.valueobject.CommunityTag;
 import com.imdbselector.domain.valueobject.CrewMember;
 import com.imdbselector.domain.valueobject.FranchisePlacement;
 import com.imdbselector.domain.valueobject.RegionalAvailability;
@@ -165,6 +166,22 @@ public final class MediaDetailsDtos {
         }
     }
 
+    public record TitleTagResponse(
+            String slug,
+            String label,
+            String source,
+            int voteScore
+    ) {
+        public static TitleTagResponse from(CommunityTag communityTag) {
+            return new TitleTagResponse(
+                    communityTag.tag().slug().value(),
+                    communityTag.tag().label(),
+                    communityTag.tag().origin().name(),
+                    communityTag.voteScore()
+            );
+        }
+    }
+
     public record MediaDetailsResponse(
             MediaItemResponse item,
             String tagline,
@@ -177,7 +194,8 @@ public final class MediaDetailsDtos {
             List<CrewMemberResponse> crew,
             List<StudioResponse> studios,
             RegionalAvailabilityResponse availability,
-            UserMediaRelationResponse userState
+            UserMediaRelationResponse userState,
+            List<TitleTagResponse> tags
     ) {
         public static MediaDetailsResponse from(MediaDetailsView view, ScoreSourcePreference scoreSourcePreference) {
             MediaDetails details = view.details();
@@ -201,7 +219,8 @@ public final class MediaDetailsDtos {
                             .map(StudioResponse::from)
                             .toList(),
                     RegionalAvailabilityResponse.from(details.availability()),
-                    UserMediaRelationResponse.from(relation)
+                    UserMediaRelationResponse.from(relation),
+                    details.tags().stream().map(TitleTagResponse::from).toList()
             );
         }
     }

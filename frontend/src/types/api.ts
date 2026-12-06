@@ -404,6 +404,13 @@ export interface CatalogBrowseResponse {
   items: CatalogSearchItemResponse[];
 }
 
+export interface TitleTagResponse {
+  slug: string;
+  label: string;
+  source: string;
+  voteScore: number;
+}
+
 export interface MediaDetailsResponse {
   item: MediaItemResponse;
   tagline: string | null;
@@ -417,6 +424,7 @@ export interface MediaDetailsResponse {
   studios: StudioResponse[];
   availability: RegionalAvailabilityResponse | null;
   userState: UserMediaRelationResponse | null;
+  tags?: TitleTagResponse[];
 }
 
 export interface FilterState {
