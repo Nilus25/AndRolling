@@ -222,5 +222,25 @@ class JooqCatalogSearchReadAdapterIntegrationTest extends PostgresTestBase {
         assertThat(filteredBrowse.hits())
                 .extracting(CatalogSearchReadPort.LocalSearchHit::title)
                 .containsExactly("Jungle Survival");
+
+        assertThat(searchAdapter.searchLocalCatalog("tag:predator", CatalogSearchReadPort.MediaTypeFilter.ALL, 10))
+                .extracting(CatalogSearchReadPort.LocalSearchHit::title)
+                .containsExactly("Jungle Survival");
+
+        assertThat(searchAdapter.searchLocalCatalog("collection:\"Predator Collection\"", CatalogSearchReadPort.MediaTypeFilter.ALL, 10))
+                .extracting(CatalogSearchReadPort.LocalSearchHit::title)
+                .containsExactly("Prey", "Predator");
+
+        assertThat(searchAdapter.searchLocalCatalog("director:\"Dan Trachtenberg\"", CatalogSearchReadPort.MediaTypeFilter.ALL, 10))
+                .extracting(CatalogSearchReadPort.LocalSearchHit::title)
+                .containsExactly("Prey");
+
+        assertThat(searchAdapter.searchLocalCatalog("country:US", CatalogSearchReadPort.MediaTypeFilter.ALL, 10))
+                .extracting(CatalogSearchReadPort.LocalSearchHit::title)
+                .containsExactlyInAnyOrder("Prey", "Predator", "Jungle Survival");
+
+        assertThat(searchAdapter.searchLocalCatalog("lang:en", CatalogSearchReadPort.MediaTypeFilter.ALL, 10))
+                .extracting(CatalogSearchReadPort.LocalSearchHit::title)
+                .containsExactlyInAnyOrder("Prey", "Predator", "Jungle Survival");
     }
 }

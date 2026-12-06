@@ -61,6 +61,7 @@ interface TitleViewerModalProps {
   onToggleProgress?: (mediaId: string, currentlyInProgress: boolean) => Promise<void>;
   onOpenReview?: (item: MediaItemResponse) => void;
   onSelectTag?: (slug: string) => void;
+  onSearchCatalogField?: (query: string) => void;
   ownedWatchlists?: WatchlistResponse[];
   selectedOwnedWatchlist?: WatchlistResponse | null;
   onToggleInActiveWatchlist?: (
@@ -137,6 +138,23 @@ function readInitialProjectorEnabled(): boolean {
   return typeof window !== 'undefined' ? window.innerWidth >= 640 : true;
 }
 
+const CREW_SEARCH_FIELDS: Record<string, string> = {
+  CREATOR: 'creator',
+  DIRECTOR: 'director',
+  DIRECTOR_OF_PHOTOGRAPHY: 'cinematographer',
+  ORIGINAL_MUSIC_COMPOSER: 'composer',
+  COMPOSER: 'composer',
+  WRITER: 'writer',
+};
+
+function formatFieldQuery(field: string, rawValue: string): string {
+  const trimmed = rawValue.trim();
+  if (!trimmed) {
+    return '';
+  }
+  return /\s/.test(trimmed) ? `${field}:"${trimmed}"` : `${field}:${trimmed}`;
+}
+
 export function TitleViewerModal({
   item,
   seen,
@@ -149,6 +167,7 @@ export function TitleViewerModal({
   onToggleProgress,
   onOpenReview,
   onSelectTag,
+  onSearchCatalogField,
   ownedWatchlists = [],
   selectedOwnedWatchlist = null,
   onToggleInActiveWatchlist,
@@ -161,6 +180,12 @@ export function TitleViewerModal({
   prefetchIds,
 }: TitleViewerModalProps) {
   const { locale, t, translateGenre, translateMediaType } = useI18n();
+  const triggerFieldSearch = (field: string, value: string) => {
+    const query = formatFieldQuery(field, value);
+    if (!query) return;
+    onSearchCatalogField?.(query);
+    onClose();
+  };
   const [activeRegion, setActiveRegion] = useState<string | undefined>(watchRegion);
   const { details, loading, error } = useMediaDetails(item.id, activeRegion);
   const [backdropFailed, setBackdropFailed] = useState(false);
@@ -706,12 +731,14 @@ export function TitleViewerModal({
                       })
                     : t('titleViewer.tooltip.originCountry');
                   return (
-                    <span
+                    <button
+                      type="button"
+                      onClick={() => triggerFieldSearch('country', activeItem.originCountry!)}
                       title={countryTooltip}
-                      className="rounded border border-purple-400/40 bg-[#1B0938]/80 px-2 py-0.5 font-mono text-[11px] font-semibold text-purple-200"
+                      className="rounded border border-purple-400/40 bg-[#1B0938]/80 px-2 py-0.5 font-mono text-[11px] font-semibold text-purple-200 transition hover:border-[#00E5FF] hover:text-[#00E5FF]"
                     >
                       {activeItem.originCountry}
-                    </span>
+                    </button>
                   );
                 })()}
                 {activeItem.originalLanguage && (() => {
@@ -723,12 +750,14 @@ export function TitleViewerModal({
                       })
                     : t('titleViewer.tooltip.originalLanguage');
                   return (
-                    <span
+                    <button
+                      type="button"
+                      onClick={() => triggerFieldSearch('lang', activeItem.originalLanguage!)}
                       title={languageTooltip}
-                      className="rounded border border-purple-400/40 bg-[#1B0938]/80 px-2 py-0.5 font-mono text-[11px] font-semibold uppercase text-purple-200"
+                      className="rounded border border-purple-400/40 bg-[#1B0938]/80 px-2 py-0.5 font-mono text-[11px] font-semibold uppercase text-purple-200 transition hover:border-[#00E5FF] hover:text-[#00E5FF]"
                     >
                       {activeItem.originalLanguage}
-                    </span>
+                    </button>
                   );
                 })()}
               </div>
@@ -798,9 +827,11 @@ export function TitleViewerModal({
               )}
 
               {details?.franchise && (
-                <div
+                <button
+                  type="button"
+                  onClick={() => triggerFieldSearch('collection', details.franchise!.name)}
                   title={t('titleViewer.tooltip.franchise')}
-                  className="inline-flex items-center gap-1.5 rounded border border-[#FFE600]/45 bg-[#1B0938]/90 px-2.5 py-0.5 text-xs font-bold text-[#FFE600]"
+                  className="inline-flex items-center gap-1.5 rounded border border-[#FFE600]/45 bg-[#1B0938]/90 px-2.5 py-0.5 text-xs font-bold text-[#FFE600] transition hover:border-[#FFE600] hover:bg-[#FFE600]/15"
                 >
                   <Layers className="h-3.5 w-3.5" aria-hidden="true" />
                   <span>
@@ -812,7 +843,7 @@ export function TitleViewerModal({
                         })}`
                       : ''}
                   </span>
-                </div>
+                </button>
               )}
             </div>
           </div>
@@ -1080,13 +1111,15 @@ export function TitleViewerModal({
           {activeItem.genres.length > 0 && (
             <div className="flex flex-wrap gap-1.5">
               {activeItem.genres.map((g) => (
-                <span
+                <button
                   key={g}
+                  type="button"
+                  onClick={() => triggerFieldSearch('genre', g)}
                   title={t('titleViewer.tooltip.genre')}
-                  className="rounded border border-purple-400/45 bg-[#1B0938] px-2.5 py-0.5 text-xs font-semibold text-purple-100"
+                  className="rounded border border-purple-400/45 bg-[#1B0938] px-2.5 py-0.5 text-xs font-semibold text-purple-100 transition hover:border-[#00E5FF] hover:text-[#00E5FF]"
                 >
                   {translateGenre(g)}
-                </span>
+                </button>
               ))}
             </div>
           )}
@@ -1353,39 +1386,42 @@ export function TitleViewerModal({
                 {details.cast.map((member) => {
                   const personUrl = buildTmdbPersonUrl(member.tmdbPersonId);
                   const profileUrl = buildTmdbImageUrl(member.profilePath, 'w45');
-                  const content = (
-                    <>
-                      {profileUrl && (
-                        <img
-                          src={profileUrl}
-                          alt=""
-                          loading="lazy"
-                          decoding="async"
-                          className="h-5 w-5 rounded-full object-cover"
-                        />
+                  return (
+                    <div
+                      key={member.tmdbPersonId}
+                      className="inline-flex items-center rounded border border-purple-400/40 bg-[#1B0938] text-xs font-semibold text-purple-100 transition hover:border-[#00E5FF]"
+                    >
+                      <button
+                        type="button"
+                        onClick={() => triggerFieldSearch('actor', member.name)}
+                        title={t('titleViewer.tooltip.castMemberStatic')}
+                        className="inline-flex items-center gap-1.5 px-2.5 py-1 transition hover:text-[#00E5FF]"
+                      >
+                        {profileUrl && (
+                          <img
+                            src={profileUrl}
+                            alt=""
+                            loading="lazy"
+                            decoding="async"
+                            className="h-5 w-5 rounded-full object-cover"
+                          />
+                        )}
+                        <span>{member.name}</span>
+                      </button>
+                      {personUrl && (
+                        <a
+                          href={personUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          onClick={(e) => e.stopPropagation()}
+                          title={t('titleViewer.tooltip.castMember')}
+                          aria-label={`${member.name} TMDB`}
+                          className="border-l border-purple-400/25 px-1.5 py-1 text-purple-300/75 transition hover:text-[#00E5FF]"
+                        >
+                          <ExternalLink className="h-3 w-3" aria-hidden="true" />
+                        </a>
                       )}
-                      <span>{member.name}</span>
-                    </>
-                  );
-                  return personUrl ? (
-                    <a
-                      key={member.tmdbPersonId}
-                      href={personUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      title={t('titleViewer.tooltip.castMember')}
-                      className="inline-flex items-center gap-1.5 rounded border border-purple-400/40 bg-[#1B0938] px-2.5 py-1 text-xs font-semibold text-purple-100 transition hover:border-[#00E5FF] hover:text-[#00E5FF]"
-                    >
-                      {content}
-                    </a>
-                  ) : (
-                    <span
-                      key={member.tmdbPersonId}
-                      title={t('titleViewer.tooltip.castMemberStatic')}
-                      className="inline-flex items-center gap-1.5 rounded border border-purple-400/40 bg-[#1B0938] px-2.5 py-1 text-xs font-semibold text-purple-100"
-                    >
-                      {content}
-                    </span>
+                    </div>
                   );
                 })}
               </div>
@@ -1412,27 +1448,36 @@ export function TitleViewerModal({
                       >
                         {jobLabel}
                       </div>
-                      <div className="mt-1 flex flex-wrap gap-x-2 gap-y-1">
+                      <div className="mt-1 flex flex-wrap gap-x-2.5 gap-y-1">
                         {members.map((member) => {
                           const personUrl = buildTmdbPersonUrl(member.tmdbPersonId);
-                          return personUrl ? (
-                            <a
-                              key={`${job}-${member.tmdbPersonId}`}
-                              href={personUrl}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              title={t('titleViewer.tooltip.crewMember')}
-                              className="font-semibold text-purple-100 underline decoration-purple-400/40 underline-offset-2 transition hover:text-[#00E5FF]"
-                            >
-                              {member.name}
-                            </a>
-                          ) : (
+                          const crewField = CREW_SEARCH_FIELDS[job] ?? 'person';
+                          return (
                             <span
                               key={`${job}-${member.tmdbPersonId}`}
-                              title={t('titleViewer.tooltip.crewMemberStatic')}
-                              className="font-semibold text-purple-100"
+                              className="inline-flex items-center gap-1"
                             >
-                              {member.name}
+                              <button
+                                type="button"
+                                onClick={() => triggerFieldSearch(crewField, member.name)}
+                                title={t('titleViewer.tooltip.crewMemberStatic')}
+                                className="font-semibold text-purple-100 underline decoration-purple-400/40 underline-offset-2 transition hover:text-[#00E5FF]"
+                              >
+                                {member.name}
+                              </button>
+                              {personUrl && (
+                                <a
+                                  href={personUrl}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  onClick={(e) => e.stopPropagation()}
+                                  title={t('titleViewer.tooltip.crewMember')}
+                                  aria-label={`${member.name} TMDB`}
+                                  className="text-purple-300/70 transition hover:text-[#00E5FF]"
+                                >
+                                  <ExternalLink className="h-3 w-3" aria-hidden="true" />
+                                </a>
+                              )}
                             </span>
                           );
                         })}
@@ -1453,13 +1498,15 @@ export function TitleViewerModal({
                   </div>
                   <div className="flex flex-wrap gap-1.5">
                     {productionStudios.map((studio) => (
-                      <span
+                      <button
                         key={studio.tmdbCompanyId}
+                        type="button"
+                        onClick={() => triggerFieldSearch('studio', studio.name)}
                         title={t('titleViewer.tooltip.studio')}
-                        className="rounded border border-purple-400/30 bg-[#120426] px-2 py-0.5 text-[11px]"
+                        className="rounded border border-purple-400/30 bg-[#120426] px-2 py-0.5 text-[11px] transition hover:border-[#00E5FF] hover:text-[#00E5FF]"
                       >
                         {studio.name}
-                      </span>
+                      </button>
                     ))}
                   </div>
                 </div>
@@ -1471,13 +1518,15 @@ export function TitleViewerModal({
                   </div>
                   <div className="flex flex-wrap gap-1.5">
                     {networkStudios.map((network) => (
-                      <span
+                      <button
                         key={network.tmdbCompanyId}
+                        type="button"
+                        onClick={() => triggerFieldSearch('studio', network.name)}
                         title={t('titleViewer.tooltip.network')}
-                        className="rounded border border-purple-400/30 bg-[#120426] px-2 py-0.5 text-[11px]"
+                        className="rounded border border-purple-400/30 bg-[#120426] px-2 py-0.5 text-[11px] transition hover:border-[#00E5FF] hover:text-[#00E5FF]"
                       >
                         {network.name}
-                      </span>
+                      </button>
                     ))}
                   </div>
                 </div>
@@ -1498,8 +1547,12 @@ export function TitleViewerModal({
                     type="button"
                     title={t('titleViewer.tooltip.tag', { slug: tag.slug })}
                     onClick={() => {
-                      onSelectTag?.(tag.slug);
-                      onClose();
+                      if (onSearchCatalogField) {
+                        triggerFieldSearch('tag', tag.slug);
+                      } else {
+                        onSelectTag?.(tag.slug);
+                        onClose();
+                      }
                     }}
                     className="rounded border border-purple-400/35 bg-[#1B0938] px-2.5 py-1 text-[11px] font-semibold text-purple-100 transition hover:border-[#00E5FF] hover:text-[#00E5FF]"
                   >

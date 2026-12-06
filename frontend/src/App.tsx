@@ -78,6 +78,11 @@ export function App() {
   const [detailsModalSource, setDetailsModalSource] = useState<'pick_card' | 'cinematheque' | 'search' | null>(null);
   const [catalogModalOpen, setCatalogModalOpen] = useState(false);
   const [catalogModalInitialQuery, setCatalogModalInitialQuery] = useState('');
+  const [catalogSearchRequest, setCatalogSearchRequest] = useState<{
+    query: string;
+    disableFilters?: boolean;
+    nonce: number;
+  } | null>(null);
   const [catalogModalItems, setCatalogModalItems] = useState<CatalogSearchItemResponse[]>([]);
   const [catalogWatchlistOverrides, setCatalogWatchlistOverrides] = useState<Record<string, string[]>>({});
   const [resolvingSearchKey, setResolvingSearchKey] = useState<string | null>(null);
@@ -1194,6 +1199,7 @@ export function App() {
         <Suspense fallback={null}>
           <CatalogSearchModal
             initialQuery={catalogModalInitialQuery}
+            searchRequest={catalogSearchRequest}
             isGuest={isGuest}
             resolvingKey={resolvingSearchKey}
             closeDisabled={Boolean(detailsModalItem)}
@@ -1212,7 +1218,10 @@ export function App() {
             onToggleSeen={handleToggleCatalogItemSeen}
             onItemsChange={setCatalogModalItems}
             onSelectResult={(result) => void handleSelectSearchResult(result)}
-            onClose={() => setCatalogModalOpen(false)}
+            onClose={() => {
+              setCatalogModalOpen(false);
+              setCatalogSearchRequest(null);
+            }}
           />
         </Suspense>
       )}
@@ -1279,6 +1288,16 @@ export function App() {
             onSelectTag={(slug) => {
               itemsState.setFilter((prev) => ({ ...prev, query: `tag:${slug}` }));
               setCatalogModalOpen(false);
+            }}
+            onSearchCatalogField={(fieldQuery) => {
+              setDetailsModalItem(null);
+              setDetailsModalSource(null);
+              setCatalogSearchRequest({
+                query: fieldQuery,
+                disableFilters: true,
+                nonce: Date.now(),
+              });
+              setCatalogModalOpen(true);
             }}
             ownedWatchlists={ownedWatchlists}
             selectedOwnedWatchlist={selectedOwnedWatchlist}

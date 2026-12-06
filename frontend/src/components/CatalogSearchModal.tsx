@@ -18,6 +18,7 @@ import { Modal } from './ui/Modal';
 
 interface CatalogSearchModalProps {
   initialQuery?: string;
+  searchRequest?: { query: string; disableFilters?: boolean; nonce: number } | null;
   isGuest: boolean;
   resolvingKey: string | null;
   closeDisabled?: boolean;
@@ -47,6 +48,7 @@ interface CatalogSearchModalProps {
 
 export function CatalogSearchModal({
   initialQuery = '',
+  searchRequest = null,
   isGuest,
   resolvingKey,
   closeDisabled = false,
@@ -104,6 +106,14 @@ export function CatalogSearchModal({
       setQuery(initialQuery);
     }
   }, [initialQuery, setQuery]);
+
+  useEffect(() => {
+    if (!searchRequest) return;
+    setQuery(searchRequest.query);
+    if (searchRequest.disableFilters) {
+      setApplyFilters(false);
+    }
+  }, [searchRequest, setQuery]);
 
   useEffect(() => {
     onItemsChange?.(items);
