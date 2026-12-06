@@ -77,6 +77,7 @@ export function App() {
   const [detailsModalSource, setDetailsModalSource] = useState<'pick_card' | 'cinematheque' | 'search' | null>(null);
   const [catalogModalOpen, setCatalogModalOpen] = useState(false);
   const [catalogModalInitialQuery, setCatalogModalInitialQuery] = useState('');
+  const [catalogModalItems, setCatalogModalItems] = useState<CatalogSearchItemResponse[]>([]);
   const [resolvingSearchKey, setResolvingSearchKey] = useState<string | null>(null);
   const [mobileTab, setMobileTab] = useState<MobileTab>('roulette');
   const [guestWatchRegion, setGuestWatchRegion] = useState<string | null>(() => loadGuestWatchRegion());
@@ -679,7 +680,6 @@ export function App() {
     async (result: CatalogSearchItemResponse) => {
       setError(null);
       if (result.mediaId) {
-        setCatalogModalOpen(false);
         setDetailsModalSource('search');
         setDetailsModalItem({
           id: result.mediaId,
@@ -717,7 +717,6 @@ export function App() {
           effectiveWatchRegion,
         );
         seedMediaDetailsCache(resolved, effectiveWatchRegion);
-        setCatalogModalOpen(false);
         setDetailsModalSource('search');
         setDetailsModalItem(resolved.item);
       } catch (err: unknown) {
@@ -802,16 +801,33 @@ export function App() {
     detailsModalItem && detailsModalSource === 'cinematheque'
       ? itemsState.items.findIndex((row) => row.item.id === detailsModalItem.id)
       : -1;
-  const detailsHasPrev = detailsWatchlistIndex > 0;
+  const detailsCatalogIndex =
+    detailsModalItem && detailsModalSource === 'search'
+      ? catalogModalItems.findIndex(
+          (entry) =>
+            (entry.mediaId && entry.mediaId === detailsModalItem.id) ||
+            (entry.tmdbId !== null &&
+              detailsModalItem.tmdbId !== null &&
+              entry.tmdbId === detailsModalItem.tmdbId &&
+              entry.mediaType === detailsModalItem.mediaType),
+        )
+      : -1;
+  const detailsHasPrev = detailsWatchlistIndex > 0 || detailsCatalogIndex > 0;
   const detailsHasNext =
-    detailsWatchlistIndex >= 0 && detailsWatchlistIndex < itemsState.items.length - 1;
+    (detailsWatchlistIndex >= 0 && detailsWatchlistIndex < itemsState.items.length - 1) ||
+    (detailsCatalogIndex >= 0 && detailsCatalogIndex < catalogModalItems.length - 1);
   const detailsPrefetchIds =
     detailsWatchlistIndex >= 0
       ? itemsState.items
           .slice(Math.max(0, detailsWatchlistIndex - 3), detailsWatchlistIndex + 4)
           .filter((row) => row.item.id !== detailsModalItem?.id)
           .map((row) => row.item.id)
-      : [];
+      : detailsCatalogIndex >= 0
+        ? catalogModalItems
+            .slice(Math.max(0, detailsCatalogIndex - 3), detailsCatalogIndex + 4)
+            .map((entry) => entry.mediaId)
+            .filter((id): id is string => Boolean(id) && id !== detailsModalItem?.id)
+        : [];
 
   return (
     <div className="min-h-screen touch-pan-y lg:touch-auto" {...swipeHandlers}>
@@ -1043,6 +1059,20 @@ export function App() {
         </Suspense>
       )}
 
+      {catalogModalOpen && (
+        <Suspense fallback={null}>
+          <CatalogSearchModal
+            initialQuery={catalogModalInitialQuery}
+            isGuest={isGuest}
+            resolvingKey={resolvingSearchKey}
+            closeDisabled={Boolean(detailsModalItem)}
+            onItemsChange={setCatalogModalItems}
+            onSelectResult={(result) => void handleSelectSearchResult(result)}
+            onClose={() => setCatalogModalOpen(false)}
+          />
+        </Suspense>
+      )}
+
       {detailsModalItem && (
         <Suspense fallback={null}>
           <TitleViewerModal
@@ -1065,7 +1095,13 @@ export function App() {
                       setDetailsModalItem(itemsState.items[detailsWatchlistIndex - 1].item);
                     }
                   }
-                : undefined
+                : detailsCatalogIndex >= 0
+                  ? () => {
+                      if (detailsHasPrev) {
+                        void handleSelectSearchResult(catalogModalItems[detailsCatalogIndex - 1]);
+                      }
+                    }
+                  : undefined
             }
             onNext={
               detailsWatchlistIndex >= 0
@@ -1074,7 +1110,13 @@ export function App() {
                       setDetailsModalItem(itemsState.items[detailsWatchlistIndex + 1].item);
                     }
                   }
-                : undefined
+                : detailsCatalogIndex >= 0
+                  ? () => {
+                      if (detailsHasNext) {
+                        void handleSelectSearchResult(catalogModalItems[detailsCatalogIndex + 1]);
+                      }
+                    }
+                  : undefined
             }
             prefetchIds={detailsPrefetchIds}
             onToggleSeen={(mediaId, currentlySeen) =>
@@ -1095,18 +1137,6 @@ export function App() {
             onToggleInActiveWatchlist={handleToggleItemInWatchlistWithUndo}
             onSaveWatchlistMembership={handleSaveWatchlistMembershipWithUndo}
             onCreateEmptyWatchlist={watchlistsState.createEmptyWatchlist}
-          />
-        </Suspense>
-      )}
-
-      {catalogModalOpen && (
-        <Suspense fallback={null}>
-          <CatalogSearchModal
-            initialQuery={catalogModalInitialQuery}
-            isGuest={isGuest}
-            resolvingKey={resolvingSearchKey}
-            onSelectResult={(result) => void handleSelectSearchResult(result)}
-            onClose={() => setCatalogModalOpen(false)}
           />
         </Suspense>
       )}
