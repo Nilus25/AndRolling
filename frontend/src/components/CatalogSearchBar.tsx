@@ -1,6 +1,10 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { Film, LayoutGrid, Loader2, Search, Sparkles, Star, Tv, X } from 'lucide-react';
-import { useCatalogSearch } from '../hooks/useCatalogSearch';
+import {
+  clearCatalogBrowseCache,
+  prefetchCatalogBrowse,
+  useCatalogSearch,
+} from '../hooks/useCatalogSearch';
 import { useI18n } from '../i18n';
 import { telemetry } from '../telemetry';
 import type { CatalogSearchItemResponse } from '../types/api';
@@ -38,6 +42,12 @@ export function CatalogSearchBar({
 
   const trimmed = query.trim();
   const showDropdown = open && trimmed.length >= 2;
+
+  useEffect(() => {
+    if (apiClient) return;
+    clearCatalogBrowseCache();
+    void prefetchCatalogBrowse('all', 24);
+  }, [apiClient, isGuest]);
 
   useEffect(() => {
     setActiveIndex(-1);
