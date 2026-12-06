@@ -12,6 +12,8 @@ interface CatalogSearchModalProps {
   initialQuery?: string;
   isGuest: boolean;
   resolvingKey: string | null;
+  closeDisabled?: boolean;
+  onItemsChange?: (items: CatalogSearchItemResponse[]) => void;
   onSelectResult: (item: CatalogSearchItemResponse) => void;
   onClose: () => void;
   apiClient?: ApiClient;
@@ -21,6 +23,8 @@ export function CatalogSearchModal({
   initialQuery = '',
   isGuest,
   resolvingKey,
+  closeDisabled = false,
+  onItemsChange,
   onSelectResult,
   onClose,
   apiClient,
@@ -53,6 +57,10 @@ export function CatalogSearchModal({
     }
   }, [initialQuery, setQuery]);
 
+  useEffect(() => {
+    onItemsChange?.(items);
+  }, [items, onItemsChange]);
+
   const trimmed = query.trim();
 
   const updateScrollState = useCallback(() => {
@@ -75,6 +83,7 @@ export function CatalogSearchModal({
     <Modal
       titleId="catalog-search-modal-title"
       onClose={onClose}
+      closeDisabled={closeDisabled}
       panelClassName="neo-panel-purple w-full max-w-6xl h-[85vh] border-[#00E5FF]/70"
       wrapperClassName="w-full max-w-6xl"
     >
