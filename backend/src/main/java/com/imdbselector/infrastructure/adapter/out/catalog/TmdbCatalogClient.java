@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.imdbselector.application.port.out.MediaCatalogLookupPort.CollectionDetails;
 import com.imdbselector.application.port.out.MediaCatalogLookupPort.LookupOutcome;
+import com.imdbselector.application.port.out.MediaCatalogLookupPort.TmdbSearchHit;
 import com.imdbselector.domain.model.CatalogEnrichment;
 import com.imdbselector.domain.model.MediaItem;
 import com.imdbselector.domain.valueobject.Genre;
@@ -20,9 +21,11 @@ import java.io.IOException;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.net.URI;
+import java.net.URLEncoder;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -253,6 +256,69 @@ public final class TmdbCatalogClient {
     }
 
     private record FindCandidate(long tmdbId, boolean isTv, int voteCount, double popularity) {
+    }
+
+    public List<TmdbSearchHit> searchByText(String query, int limit) {
+        if (!isConfigured() || query == null || query.isBlank() || limit <= 0) {
+            return List.of();
+        }
+        String encoded = URLEncoder.encode(query.trim(), StandardCharsets.UTF_8);
+        List<TmdbSearchHit> hits = new ArrayList<>();
+        fetchSearchPage("/search/movie?query=" + encoded + "&include_adult=false&page=1", false, limit, hits);
+        fetchSearchPage("/search/tv?query=" + encoded + "&include_adult=false&page=1", true, limit, hits);
+        return List.copyOf(hits);
+    }
+
+    private void fetchSearchPage(String path, boolean isTv, int maxPerType, List<TmdbSearchHit> target) {
+        try {
+            HttpResponse<String> response = getJson(path);
+            if (response.statusCode() < 200 || response.statusCode() >= 300) {
+                log.warn("TMDB search {} returned HTTP {}", path, response.statusCode());
+                return;
+            }
+            JsonNode results = objectMapper.readTree(response.body()).path("results");
+            if (!results.isArray()) {
+                return;
+            }
+            int added = 0;
+            for (JsonNode node : results) {
+                if (added >= maxPerType) {
+                    break;
+                }
+                if (node.path("adult").asBoolean(false)) {
+                    continue;
+                }
+                long tmdbId = node.path("id").asLong(0);
+                String title = textOrNull(node, isTv ? "name" : "title");
+                if (tmdbId <= 0 || title == null) {
+                    continue;
+                }
+                String originalTitle = textOrNull(node, isTv ? "original_name" : "original_title");
+                ReleaseYear releaseYear = parseReleaseYear(textOrNull(node, isTv ? "first_air_date" : "release_date"));
+                String posterPath = trimToLength(textOrNull(node, "poster_path"), MediaItem.MAX_POSTER_PATH_LENGTH);
+                Rating rating = parseRating(node.path("vote_average"));
+                BigDecimal popularity = node.hasNonNull("popularity")
+                        ? BigDecimal.valueOf(node.path("popularity").asDouble(0.0)).setScale(3, RoundingMode.HALF_UP)
+                        : null;
+                String overview = trimToLength(textOrNull(node, "overview"), MediaItem.MAX_OVERVIEW_LENGTH);
+                target.add(new TmdbSearchHit(
+                        tmdbId,
+                        isTv ? MediaType.TV_SERIES : MediaType.MOVIE,
+                        title,
+                        originalTitle,
+                        releaseYear == null ? null : releaseYear.value(),
+                        posterPath,
+                        rating == null ? null : rating.value(),
+                        popularity,
+                        overview
+                ));
+                added++;
+            }
+        } catch (InterruptedException ex) {
+            Thread.currentThread().interrupt();
+        } catch (IOException ex) {
+            log.warn("TMDB search failed for {}: {}", path, ex.getMessage());
+        }
     }
 
     public List<MediaItem> discoverPage(String feedName, int page, int minVotes) {

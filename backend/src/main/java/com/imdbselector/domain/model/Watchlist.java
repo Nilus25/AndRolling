@@ -140,6 +140,49 @@ public final class Watchlist {
         this.updatedAt = Objects.requireNonNull(updatedAt, "updatedAt must not be null");
     }
 
+    public boolean addItem(MediaId mediaId, Instant updatedAt) {
+        Objects.requireNonNull(mediaId, "mediaId must not be null");
+        Instant now = Objects.requireNonNull(updatedAt, "updatedAt must not be null");
+        if (official) {
+            throw new ForbiddenException("Official watchlists cannot be modified via user endpoints");
+        }
+        if (isDeleted()) {
+            throw new IllegalStateException("Deleted watchlist cannot be modified");
+        }
+        if (this.mediaItemIds.contains(mediaId)) {
+            return false;
+        }
+        List<MediaId> updated = new ArrayList<>(this.mediaItemIds.size() + 1);
+        updated.addAll(this.mediaItemIds);
+        updated.add(mediaId);
+        this.mediaItemIds = Collections.unmodifiableList(updated);
+        this.updatedAt = now;
+        return true;
+    }
+
+    public boolean removeItem(MediaId mediaId, Instant updatedAt) {
+        Objects.requireNonNull(mediaId, "mediaId must not be null");
+        Instant now = Objects.requireNonNull(updatedAt, "updatedAt must not be null");
+        if (official) {
+            throw new ForbiddenException("Official watchlists cannot be modified via user endpoints");
+        }
+        if (isDeleted()) {
+            throw new IllegalStateException("Deleted watchlist cannot be modified");
+        }
+        if (!this.mediaItemIds.contains(mediaId)) {
+            return false;
+        }
+        List<MediaId> updated = new ArrayList<>(this.mediaItemIds.size());
+        for (MediaId id : this.mediaItemIds) {
+            if (!id.equals(mediaId)) {
+                updated.add(id);
+            }
+        }
+        this.mediaItemIds = Collections.unmodifiableList(updated);
+        this.updatedAt = now;
+        return true;
+    }
+
     public void changeVisibility(WatchlistVisibility newVisibility, String newShareCode, Instant updatedAt) {
         this.visibility = Objects.requireNonNull(newVisibility, "visibility must not be null");
         this.shareCode = newShareCode;

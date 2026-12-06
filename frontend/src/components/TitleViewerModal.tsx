@@ -10,7 +10,9 @@ import {
   Eye,
   Film,
   Layers,
+  ListPlus,
   Play,
+  Plus,
   Projector,
   Star,
   Tv,
@@ -27,6 +29,7 @@ import type {
   MediaItemResponse,
   StreamingOfferResponse,
   UserSubscription,
+  WatchlistResponse,
 } from '../types/api';
 import {
   formatCountryName,
@@ -54,6 +57,21 @@ interface TitleViewerModalProps {
   onToggleSeen: (mediaId: string, currentlySeen: boolean) => Promise<void>;
   onToggleProgress?: (mediaId: string, currentlyInProgress: boolean) => Promise<void>;
   onOpenReview?: (item: MediaItemResponse) => void;
+  ownedWatchlists?: WatchlistResponse[];
+  selectedOwnedWatchlist?: WatchlistResponse | null;
+  onToggleInActiveWatchlist?: (
+    watchlist: WatchlistResponse,
+    mediaId: string,
+    title: string,
+    currentlyInList: boolean,
+  ) => Promise<boolean>;
+  onSaveWatchlistMembership?: (
+    mediaId: string,
+    title: string,
+    previousIds: string[],
+    nextIds: string[],
+  ) => Promise<string[] | null>;
+  onCreateEmptyWatchlist?: (name: string) => Promise<WatchlistResponse | null>;
   hasPrev?: boolean;
   hasNext?: boolean;
   onPrev?: () => void;
@@ -126,6 +144,11 @@ export function TitleViewerModal({
   onToggleSeen,
   onToggleProgress,
   onOpenReview,
+  ownedWatchlists = [],
+  selectedOwnedWatchlist = null,
+  onToggleInActiveWatchlist,
+  onSaveWatchlistMembership,
+  onCreateEmptyWatchlist,
   hasPrev = false,
   hasNext = false,
   onPrev,
@@ -143,6 +166,12 @@ export function TitleViewerModal({
   const [panelElement, setPanelElement] = useState<HTMLDivElement | null>(null);
   const scrollContainerRef = useRef<HTMLDivElement | null>(null);
   const [showScrollCue, setShowScrollCue] = useState(false);
+  const [containingWatchlistIds, setContainingWatchlistIds] = useState<string[]>([]);
+  const [watchlistPickerOpen, setWatchlistPickerOpen] = useState(false);
+  const [draftWatchlistIds, setDraftWatchlistIds] = useState<string[]>([]);
+  const [newWatchlistName, setNewWatchlistName] = useState('');
+  const [savingWatchlists, setSavingWatchlists] = useState(false);
+  const [creatingWatchlist, setCreatingWatchlist] = useState(false);
   const [coneGeometry, setConeGeometry] = useState<{
     vw: number;
     vh: number;
@@ -228,6 +257,21 @@ export function TitleViewerModal({
   useEffect(() => {
     setBackdropFailed(false);
     setPosterFailed(false);
+    setWatchlistPickerOpen(false);
+    setNewWatchlistName('');
+    setContainingWatchlistIds([]);
+    setDraftWatchlistIds([]);
+  }, [item.id]);
+
+  useEffect(() => {
+    const serverIds = details?.userState?.containingWatchlistIds;
+    if (serverIds) {
+      setContainingWatchlistIds(serverIds);
+      setDraftWatchlistIds(serverIds);
+    }
+  }, [details?.userState?.containingWatchlistIds]);
+
+  useEffect(() => {
     if (initialMountRef.current) {
       initialMountRef.current = false;
       return;
@@ -1196,7 +1240,191 @@ export function TitleViewerModal({
                 <span>{effectiveSeen ? t('pick.seen') : t('pick.markSeen')}</span>
               </button>
             )}
+
+            {!isGuest && selectedOwnedWatchlist && onToggleInActiveWatchlist && (
+              <button
+                type="button"
+                disabled={savingWatchlists}
+                aria-pressed={containingWatchlistIds.includes(selectedOwnedWatchlist.id)}
+                onClick={async () => {
+                  const currentlyIn = containingWatchlistIds.includes(selectedOwnedWatchlist.id);
+                  setSavingWatchlists(true);
+                  try {
+                    const ok = await onToggleInActiveWatchlist(
+                      selectedOwnedWatchlist,
+                      activeItem.id,
+                      activeItem.title,
+                      currentlyIn,
+                    );
+                    if (ok) {
+                      setContainingWatchlistIds((prev) =>
+                        currentlyIn
+                          ? prev.filter((id) => id !== selectedOwnedWatchlist.id)
+                          : [...prev, selectedOwnedWatchlist.id],
+                      );
+                    }
+                  } finally {
+                    setSavingWatchlists(false);
+                  }
+                }}
+                className={`inline-flex min-w-[140px] flex-1 items-center justify-center gap-2 rounded border-2 px-3.5 py-2 text-xs font-extrabold transition ${
+                  containingWatchlistIds.includes(selectedOwnedWatchlist.id)
+                    ? 'border-[#FF7A00] bg-[#FF7A00] text-[#090118]'
+                    : 'border-[#FF7A00]/60 bg-[#1A0801] text-orange-100 hover:border-[#FF7A00] hover:text-[#FF9E44]'
+                }`}
+              >
+                {containingWatchlistIds.includes(selectedOwnedWatchlist.id) ? (
+                  <Check className="h-4 w-4" aria-hidden="true" />
+                ) : (
+                  <Plus className="h-4 w-4" aria-hidden="true" />
+                )}
+                <span className="truncate">
+                  {t(
+                    containingWatchlistIds.includes(selectedOwnedWatchlist.id)
+                      ? 'titleViewer.inActive'
+                      : 'titleViewer.addToActive',
+                    { name: selectedOwnedWatchlist.name },
+                  )}
+                </span>
+              </button>
+            )}
+
+            {!isGuest && onSaveWatchlistMembership && (
+              <button
+                type="button"
+                aria-expanded={watchlistPickerOpen}
+                onClick={() => {
+                  setDraftWatchlistIds(containingWatchlistIds);
+                  setWatchlistPickerOpen((prev) => !prev);
+                }}
+                className="inline-flex min-w-[140px] flex-1 items-center justify-center gap-2 rounded border-2 border-[#00E5FF]/65 bg-[#061326] px-3.5 py-2 text-xs font-extrabold text-[#00E5FF] transition hover:border-[#00E5FF] hover:bg-[#00E5FF] hover:text-[#061326]"
+              >
+                <ListPlus className="h-4 w-4" aria-hidden="true" />
+                <span>{t('titleViewer.manageWatchlists')}</span>
+              </button>
+            )}
+
+            {isGuest && (
+              <p className="w-full text-center text-xs text-purple-200/75">
+                {t('titleViewer.guestBuildCta')}
+              </p>
+            )}
           </div>
+
+          {!isGuest && watchlistPickerOpen && onSaveWatchlistMembership && (
+            <div className="mt-3 rounded-lg border-2 border-[#00E5FF]/55 bg-[#061326]/95 p-3 space-y-2.5">
+              <div className="flex items-center justify-between">
+                <h3 className="text-xs font-extrabold uppercase tracking-wider text-[#00E5FF]">
+                  {t('titleViewer.watchlistPickerTitle')}
+                </h3>
+                <button
+                  type="button"
+                  onClick={() => setWatchlistPickerOpen(false)}
+                  aria-label="Close watchlist picker"
+                  className="text-purple-200/70 hover:text-white"
+                >
+                  <X className="h-4 w-4" aria-hidden="true" />
+                </button>
+              </div>
+
+              {ownedWatchlists.length === 0 ? (
+                <p className="text-xs text-purple-200/75">{t('titleViewer.noOwnedWatchlists')}</p>
+              ) : (
+                <div className="max-h-40 space-y-1 overflow-y-auto pr-1">
+                  {ownedWatchlists.map((wl) => {
+                    const checked = draftWatchlistIds.includes(wl.id);
+                    return (
+                      <label
+                        key={wl.id}
+                        className="flex cursor-pointer items-center justify-between gap-2 rounded border border-purple-500/25 bg-[#090118] px-2.5 py-1.5 text-xs text-white hover:border-[#00E5FF]/60"
+                      >
+                        <span className="flex items-center gap-2 min-w-0">
+                          <input
+                            type="checkbox"
+                            checked={checked}
+                            onChange={() =>
+                              setDraftWatchlistIds((prev) =>
+                                prev.includes(wl.id)
+                                  ? prev.filter((id) => id !== wl.id)
+                                  : [...prev, wl.id],
+                              )
+                            }
+                            className="h-3.5 w-3.5 accent-[#00E5FF]"
+                          />
+                          <span className="truncate font-semibold">{wl.name}</span>
+                        </span>
+                        <span className="shrink-0 text-[10px] text-purple-200/65">
+                          {wl.itemCount}
+                        </span>
+                      </label>
+                    );
+                  })}
+                </div>
+              )}
+
+              {onCreateEmptyWatchlist && (
+                <div className="flex items-center gap-2">
+                  <input
+                    type="text"
+                    value={newWatchlistName}
+                    onChange={(e) => setNewWatchlistName(e.target.value)}
+                    placeholder={t('titleViewer.newWatchlistPlaceholder')}
+                    aria-label={t('titleViewer.newWatchlistPlaceholder')}
+                    className="flex-1 rounded border border-[#00E5FF]/40 bg-[#090118] px-2.5 py-1 text-xs text-white placeholder:text-purple-300/40 focus:border-[#00E5FF] focus:outline-none"
+                  />
+                  <button
+                    type="button"
+                    disabled={creatingWatchlist || !newWatchlistName.trim()}
+                    onClick={async () => {
+                      if (!newWatchlistName.trim()) return;
+                      setCreatingWatchlist(true);
+                      try {
+                        const created = await onCreateEmptyWatchlist(newWatchlistName.trim());
+                        if (created) {
+                          setDraftWatchlistIds((prev) =>
+                            prev.includes(created.id) ? prev : [...prev, created.id],
+                          );
+                          setNewWatchlistName('');
+                        }
+                      } finally {
+                        setCreatingWatchlist(false);
+                      }
+                    }}
+                    className="rounded border border-[#00E5FF] bg-[#00E5FF]/15 px-2.5 py-1 text-xs font-bold text-[#00E5FF] hover:bg-[#00E5FF] hover:text-[#061326] disabled:opacity-40"
+                  >
+                    {t('titleViewer.createWatchlist')}
+                  </button>
+                </div>
+              )}
+
+              <div className="flex justify-end">
+                <button
+                  type="button"
+                  disabled={savingWatchlists}
+                  onClick={async () => {
+                    setSavingWatchlists(true);
+                    try {
+                      const updated = await onSaveWatchlistMembership(
+                        activeItem.id,
+                        activeItem.title,
+                        containingWatchlistIds,
+                        draftWatchlistIds,
+                      );
+                      if (updated) {
+                        setContainingWatchlistIds(updated);
+                        setWatchlistPickerOpen(false);
+                      }
+                    } finally {
+                      setSavingWatchlists(false);
+                    }
+                  }}
+                  className="rounded border-2 border-[#39FF14] bg-[#39FF14] px-3.5 py-1 text-xs font-extrabold text-[#090118] hover:brightness-110 disabled:opacity-40"
+                >
+                  {t('titleViewer.saveWatchlists')}
+                </button>
+              </div>
+            </div>
+          )}
         </div>
         </div>
         {showScrollCue && (

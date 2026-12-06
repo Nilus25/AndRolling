@@ -29,6 +29,15 @@ public final class WatchlistDtos {
     public record RenameWatchlistRequest(String name) {
     }
 
+    public record CreateEmptyWatchlistRequest(String name) {
+    }
+
+    public record AddWatchlistItemRequest(String mediaId) {
+    }
+
+    public record AddWatchlistItemResponse(boolean added) {
+    }
+
     public record WatchlistTagLinkDto(String parentSlug, String childSlug) {
         public static WatchlistTagLinkDto from(TagLink link) {
             return new WatchlistTagLinkDto(link.parentSlug().value(), link.childSlug().value());

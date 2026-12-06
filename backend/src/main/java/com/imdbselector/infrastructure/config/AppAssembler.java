@@ -28,6 +28,8 @@ import com.imdbselector.application.usecase.auth.RegisterUserUseCase;
 import com.imdbselector.application.usecase.catalog.GetFilterMetadataUseCase;
 import com.imdbselector.application.usecase.catalog.GetMediaDetailsUseCase;
 import com.imdbselector.application.usecase.catalog.ListWatchProvidersUseCase;
+import com.imdbselector.application.usecase.catalog.ResolveTmdbMediaUseCase;
+import com.imdbselector.application.usecase.catalog.SearchMediaCatalogUseCase;
 import com.imdbselector.application.usecase.catalog.SyncMediaCatalogUseCase;
 import com.imdbselector.application.usecase.selection.SelectRandomMediaUseCase;
 import com.imdbselector.application.usecase.telemetry.GetTelemetrySummaryUseCase;
@@ -50,8 +52,10 @@ import com.imdbselector.application.usecase.user.StartMediaProgressUseCase;
 import com.imdbselector.application.usecase.user.UnmarkMediaSeenUseCase;
 import com.imdbselector.application.usecase.user.UpdateQueryFlavorUseCase;
 import com.imdbselector.application.usecase.user.UpdateReviewUseCase;
+import com.imdbselector.application.usecase.watchlist.AddWatchlistItemUseCase;
 import com.imdbselector.application.usecase.watchlist.ChangeWatchlistVisibilityUseCase;
 import com.imdbselector.application.usecase.watchlist.CloneWatchlistUseCase;
+import com.imdbselector.application.usecase.watchlist.CreateEmptyWatchlistUseCase;
 import com.imdbselector.application.usecase.watchlist.DeleteWatchlistUseCase;
 import com.imdbselector.application.usecase.watchlist.ExportWatchlistCsvUseCase;
 import com.imdbselector.application.usecase.watchlist.GetWatchlistItemsUseCase;
@@ -62,12 +66,14 @@ import com.imdbselector.application.usecase.watchlist.ListPublicWatchlistsUseCas
 import com.imdbselector.application.usecase.watchlist.PinWatchlistUseCase;
 import com.imdbselector.application.usecase.watchlist.PreviewWatchlistUpdateUseCase;
 import com.imdbselector.application.usecase.watchlist.PurgeDeletedWatchlistsUseCase;
+import com.imdbselector.application.usecase.watchlist.RemoveWatchlistItemUseCase;
 import com.imdbselector.application.usecase.watchlist.RenameWatchlistUseCase;
 import com.imdbselector.application.usecase.watchlist.RestoreWatchlistUseCase;
 import com.imdbselector.application.usecase.watchlist.SearchPublicWatchlistsUseCase;
 import com.imdbselector.application.usecase.watchlist.SeedOfficialWatchlistsUseCase;
 import com.imdbselector.application.usecase.watchlist.SetWatchlistTagsUseCase;
 import com.imdbselector.application.usecase.watchlist.SubscribeWatchlistUseCase;
+import com.imdbselector.application.usecase.watchlist.SyncMediaWatchlistMembershipUseCase;
 import com.imdbselector.application.usecase.watchlist.UnsubscribeWatchlistUseCase;
 import com.imdbselector.application.usecase.watchlist.UpdateWatchlistUseCase;
 import com.imdbselector.domain.model.CinemaRoulette;
@@ -100,6 +106,7 @@ import com.imdbselector.infrastructure.adapter.out.csv.OpenCsvWatchlistWriter;
 import com.imdbselector.infrastructure.adapter.out.persistence.DatabaseConfig;
 import com.imdbselector.infrastructure.adapter.out.persistence.JooqCatalogEnrichmentReadAdapter;
 import com.imdbselector.infrastructure.adapter.out.persistence.JooqCatalogEnrichmentRepository;
+import com.imdbselector.infrastructure.adapter.out.persistence.JooqCatalogSearchReadAdapter;
 import com.imdbselector.infrastructure.adapter.out.persistence.JooqCatalogSyncStateRepository;
 import com.imdbselector.infrastructure.adapter.out.persistence.JooqMediaFilterLookupAdapter;
 import com.imdbselector.infrastructure.adapter.out.persistence.JooqMediaItemRepository;
@@ -217,6 +224,7 @@ public final class AppAssembler implements AutoCloseable {
         JooqMediaItemRepository mediaRepo = new JooqMediaItemRepository(dsl, clock);
         JooqCatalogEnrichmentRepository enrichmentRepo = new JooqCatalogEnrichmentRepository(dsl, clock);
         JooqCatalogEnrichmentReadAdapter enrichmentReadAdapter = new JooqCatalogEnrichmentReadAdapter(dsl, mediaRepo);
+        JooqCatalogSearchReadAdapter catalogSearchReadAdapter = new JooqCatalogSearchReadAdapter(dsl);
         JooqCatalogSyncStateRepository syncStateRepo = new JooqCatalogSyncStateRepository(dsl);
         JooqUserRepository userRepo = new JooqUserRepository(dsl, clock);
         JooqWatchlistRepository watchlistRepo = new JooqWatchlistRepository(dsl);
@@ -301,6 +309,21 @@ public final class AppAssembler implements AutoCloseable {
                 .map(RegionCode::of)
                 .orElseGet(() -> RegionCode.of("ES"));
 
+        GetMediaDetailsUseCase getMediaDetailsUseCase = new GetMediaDetailsUseCase(
+                enrichmentReadAdapter, userRepo, reviewRepo, catalogSearchReadAdapter, defaultWatchRegion);
+        SearchMediaCatalogUseCase searchMediaCatalogUseCase = new SearchMediaCatalogUseCase(
+                catalogSearchReadAdapter, catalogLookup);
+        ResolveTmdbMediaUseCase resolveTmdbMediaUseCase = new ResolveTmdbMediaUseCase(
+                mediaRepo, catalogLookup, enrichmentRepo, getMediaDetailsUseCase, txManager, clock);
+        CreateEmptyWatchlistUseCase createEmptyWatchlistUseCase = new CreateEmptyWatchlistUseCase(
+                watchlistRepo, txManager, clock);
+        AddWatchlistItemUseCase addWatchlistItemUseCase = new AddWatchlistItemUseCase(
+                watchlistRepo, mediaRepo, txManager, clock);
+        RemoveWatchlistItemUseCase removeWatchlistItemUseCase = new RemoveWatchlistItemUseCase(
+                watchlistRepo, txManager, clock);
+        SyncMediaWatchlistMembershipUseCase syncMediaWatchlistsUseCase = new SyncMediaWatchlistMembershipUseCase(
+                watchlistRepo, mediaRepo, txManager, clock);
+
         return new UseCases(
                 new RegisterUserUseCase(userRepo, passwordHasher, tokenPort, txManager, clock),
                 new LoginUserUseCase(userRepo, passwordHasher, tokenPort),
@@ -383,7 +406,13 @@ public final class AppAssembler implements AutoCloseable {
                 new RecordWebVitalUseCase(telemetryRepo, clock),
                 new GetTelemetrySummaryUseCase(userRepo, telemetryRepo, clock),
                 new PruneTelemetryUseCase(telemetryRepo, clock),
-                new GetMediaDetailsUseCase(enrichmentReadAdapter, userRepo, reviewRepo, defaultWatchRegion),
+                getMediaDetailsUseCase,
+                searchMediaCatalogUseCase,
+                resolveTmdbMediaUseCase,
+                createEmptyWatchlistUseCase,
+                addWatchlistItemUseCase,
+                removeWatchlistItemUseCase,
+                syncMediaWatchlistsUseCase,
                 catalogSettings.scoreSource()
         );
     }
@@ -443,7 +472,21 @@ public final class AppAssembler implements AutoCloseable {
                 "/api/watchlists/{watchlistId}/clone",
                 "/api/watchlists/{watchlistId}/pin",
                 "/api/watchlists/{watchlistId}/tags",
-                "/api/watchlists/{watchlistId}/restore");
+                "/api/watchlists/{watchlistId}/restore",
+                "/api/watchlists/empty",
+                "/api/watchlists/{watchlistId}/items",
+                "/api/watchlists/{watchlistId}/items/{mediaId}",
+                "/api/media/{mediaId}/watchlists");
+
+        RateLimitFilter catalogSearchRateLimiter = new RateLimitFilter(
+                40, Duration.ofMinutes(1), clock, settings.trustProxy(), RateLimitFilter.DEFAULT_MAX_TRACKED_KEYS,
+                Set.of("GET"));
+        catalogSearchRateLimiter.register(app, "/api/media/search");
+
+        RateLimitFilter resolveTmdbRateLimiter = new RateLimitFilter(
+                20, Duration.ofMinutes(1), clock, settings.trustProxy(), RateLimitFilter.DEFAULT_MAX_TRACKED_KEYS,
+                Set.of("POST"));
+        resolveTmdbRateLimiter.register(app, "/api/media/resolve-tmdb");
 
         RateLimitFilter selectRateLimiter = new RateLimitFilter(
                 30, Duration.ofMinutes(1), clock, settings.trustProxy(), RateLimitFilter.DEFAULT_MAX_TRACKED_KEYS,
@@ -511,6 +554,9 @@ public final class AppAssembler implements AutoCloseable {
                 useCases.previewWatchlistUpdate(),
                 useCases.updateWatchlist(),
                 useCases.deleteWatchlist(),
+                useCases.createEmptyWatchlist(),
+                useCases.addWatchlistItem(),
+                useCases.removeWatchlistItem(),
                 authContext,
                 settings.maxUploadBytes()
         ).registerRoutes(app);
@@ -547,6 +593,9 @@ public final class AppAssembler implements AutoCloseable {
         ).registerRoutes(app);
         new MediaController(
                 useCases.getMediaDetails(),
+                useCases.searchMediaCatalog(),
+                useCases.resolveTmdbMedia(),
+                useCases.syncMediaWatchlists(),
                 authContext,
                 useCases.scoreSource()
         ).registerRoutes(app);
@@ -671,6 +720,12 @@ public final class AppAssembler implements AutoCloseable {
             GetTelemetrySummaryUseCase getTelemetrySummary,
             PruneTelemetryUseCase pruneTelemetry,
             GetMediaDetailsUseCase getMediaDetails,
+            SearchMediaCatalogUseCase searchMediaCatalog,
+            ResolveTmdbMediaUseCase resolveTmdbMedia,
+            CreateEmptyWatchlistUseCase createEmptyWatchlist,
+            AddWatchlistItemUseCase addWatchlistItem,
+            RemoveWatchlistItemUseCase removeWatchlistItem,
+            SyncMediaWatchlistMembershipUseCase syncMediaWatchlists,
             ScoreSourcePreference scoreSource
     ) {
     }

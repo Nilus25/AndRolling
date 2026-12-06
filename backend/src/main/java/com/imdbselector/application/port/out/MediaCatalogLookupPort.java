@@ -5,6 +5,7 @@ import com.imdbselector.domain.model.MediaItem;
 import com.imdbselector.domain.valueobject.ImdbId;
 import com.imdbselector.domain.valueobject.MediaType;
 
+import java.math.BigDecimal;
 import java.util.List;
 import java.util.Optional;
 
@@ -48,6 +49,19 @@ public interface MediaCatalogLookupPort {
     record OmdbEnrichment(MediaItem item, String awardsText) {
     }
 
+    record TmdbSearchHit(
+            long tmdbId,
+            MediaType mediaType,
+            String title,
+            String originalTitle,
+            Integer releaseYear,
+            String posterPath,
+            BigDecimal tmdbRating,
+            BigDecimal popularity,
+            String overview
+    ) {
+    }
+
     LookupOutcome lookupByImdbId(ImdbId imdbId);
 
     default LookupOutcome lookupByImdbId(ImdbId imdbId, MediaType preferredType) {
@@ -60,6 +74,10 @@ public interface MediaCatalogLookupPort {
 
     default Optional<CollectionDetails> fetchCollection(long tmdbCollectionId) {
         return Optional.empty();
+    }
+
+    default List<TmdbSearchHit> searchByText(String query, int limit) {
+        return List.of();
     }
 
     List<MediaItem> discoverPage(String feedName, int page, int minVotes);

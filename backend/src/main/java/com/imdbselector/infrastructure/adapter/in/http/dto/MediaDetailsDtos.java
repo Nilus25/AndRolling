@@ -144,17 +144,22 @@ public final class MediaDetailsDtos {
             boolean seen,
             boolean inProgress,
             BigDecimal userRating,
-            LocalDate lastWatchedAt
+            LocalDate lastWatchedAt,
+            List<String> containingWatchlistIds
     ) {
         public static UserMediaRelationResponse from(MediaDetailsView.UserMediaRelation relation) {
             if (relation == null) {
                 return null;
             }
+            List<String> watchlistIds = relation.containingWatchlistIds().stream()
+                    .map(id -> id.value().toString())
+                    .toList();
             return new UserMediaRelationResponse(
                     relation.seen(),
                     relation.inProgress(),
                     relation.userRating(),
-                    relation.lastWatchedAt()
+                    relation.lastWatchedAt(),
+                    watchlistIds
             );
         }
     }

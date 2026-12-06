@@ -44,6 +44,12 @@ function makePage(
 function createMockApiClient(overrides: Partial<ApiClient> = {}): ApiClient {
   return {
     getMediaDetails: vi.fn(),
+    searchCatalog: vi.fn(),
+    resolveTmdbMedia: vi.fn(),
+    syncMediaWatchlists: vi.fn(),
+    createEmptyWatchlist: vi.fn(),
+    addWatchlistItem: vi.fn(),
+    removeWatchlistItem: vi.fn(),
     getFilterMetadata: vi.fn(),
     getWatchProviders: vi.fn(),
     me: vi.fn(),

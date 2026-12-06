@@ -1,6 +1,7 @@
 import type {
   AdminOverviewResponse,
   AdminUserResponse,
+  CatalogSearchResponse,
   CatalogSyncReportResponse,
   FilterMetadata,
   FilterState,
@@ -146,6 +147,12 @@ export interface ApiClient {
   startProgress(mediaId: string): Promise<void>;
   clearProgress(mediaId: string): Promise<void>;
   getMediaDetails(mediaId: string, region?: string, signal?: AbortSignal): Promise<MediaDetailsResponse>;
+  searchCatalog(query: string, limit?: number, signal?: AbortSignal): Promise<CatalogSearchResponse>;
+  resolveTmdbMedia(tmdbId: number, mediaType: string, region?: string): Promise<MediaDetailsResponse>;
+  syncMediaWatchlists(mediaId: string, watchlistIds: string[]): Promise<{ watchlistIds: string[] }>;
+  createEmptyWatchlist(name: string): Promise<WatchlistResponse>;
+  addWatchlistItem(watchlistId: string, mediaId: string): Promise<{ added: boolean }>;
+  removeWatchlistItem(watchlistId: string, mediaId: string): Promise<void>;
   getMediaReviews(mediaId: string, signal?: AbortSignal): Promise<MediaReviewsResponse>;
   createReview(mediaId: string, payload: UpsertReviewRequest): Promise<ReviewResponse>;
   updateReview(reviewId: string, payload: UpsertReviewRequest): Promise<ReviewResponse>;
@@ -323,6 +330,48 @@ export const api: ApiClient = {
     const query = region ? `?region=${encodeURIComponent(region)}` : '';
     return request<MediaDetailsResponse>(`/api/media/${encodeURIComponent(mediaId)}/details${query}`, { signal });
   },
+
+  searchCatalog: (query, limit, signal) => {
+    const params = new URLSearchParams({ q: query });
+    if (limit !== undefined) {
+      params.set('limit', String(limit));
+    }
+    return request<CatalogSearchResponse>(`/api/media/search?${params.toString()}`, { signal });
+  },
+
+  resolveTmdbMedia: (tmdbId, mediaType, region) =>
+    request<MediaDetailsResponse>('/api/media/resolve-tmdb', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ tmdbId, mediaType, region }),
+    }),
+
+  syncMediaWatchlists: (mediaId, watchlistIds) =>
+    request<{ watchlistIds: string[] }>(`/api/media/${encodeURIComponent(mediaId)}/watchlists`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ watchlistIds }),
+    }),
+
+  createEmptyWatchlist: (name) =>
+    request<WatchlistResponse>('/api/watchlists/empty', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name }),
+    }),
+
+  addWatchlistItem: (watchlistId, mediaId) =>
+    request<{ added: boolean }>(`/api/watchlists/${encodeURIComponent(watchlistId)}/items`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ mediaId }),
+    }),
+
+  removeWatchlistItem: (watchlistId, mediaId) =>
+    request<void>(
+      `/api/watchlists/${encodeURIComponent(watchlistId)}/items/${encodeURIComponent(mediaId)}`,
+      { method: 'DELETE' },
+    ),
 
   getMediaReviews: (mediaId, signal) =>
     request<MediaReviewsResponse>(`/api/users/me/media/${encodeURIComponent(mediaId)}/reviews`, { signal }),

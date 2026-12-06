@@ -362,6 +362,32 @@ export interface UserMediaRelationResponse {
   inProgress: boolean;
   userRating: number | null;
   lastWatchedAt: string | null;
+  containingWatchlistIds?: string[];
+}
+
+export interface CatalogSearchItemResponse {
+  mediaId: string | null;
+  tmdbId: number | null;
+  mediaType: string;
+  title: string;
+  originalTitle: string | null;
+  releaseYear: number | null;
+  posterPath: string | null;
+  rating: number | null;
+  tmdbRating: number | null;
+  imdbRating: number | null;
+  appRating: number | null;
+  appRatingCount: number | null;
+  popularity: number | null;
+  overview: string | null;
+  inLocalCatalog: boolean;
+  inOwnedWatchlistIds: string[];
+}
+
+export interface CatalogSearchResponse {
+  query: string;
+  tmdbIncluded: boolean;
+  items: CatalogSearchItemResponse[];
 }
 
 export interface MediaDetailsResponse {

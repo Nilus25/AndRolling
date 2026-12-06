@@ -51,6 +51,11 @@ public final class CompositeMediaCatalogAdapter implements MediaCatalogLookupPor
     }
 
     @Override
+    public List<TmdbSearchHit> searchByText(String query, int limit) {
+        return tmdbClient.searchByText(query, limit);
+    }
+
+    @Override
     public List<MediaItem> discoverPage(String feedName, int page, int minVotes) {
         return tmdbClient.discoverPage(feedName, page, minVotes);
     }

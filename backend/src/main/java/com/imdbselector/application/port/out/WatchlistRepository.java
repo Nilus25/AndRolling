@@ -1,6 +1,7 @@
 package com.imdbselector.application.port.out;
 
 import com.imdbselector.domain.model.Watchlist;
+import com.imdbselector.domain.valueobject.MediaId;
 import com.imdbselector.domain.valueobject.UserId;
 import com.imdbselector.domain.valueobject.WatchlistId;
 import com.imdbselector.domain.valueobject.WatchlistVisibility;
@@ -28,6 +29,32 @@ public interface WatchlistRepository {
     Optional<Watchlist> findByShareCode(String shareCode);
 
     Watchlist save(Watchlist watchlist);
+
+    default boolean addItem(WatchlistId watchlistId, MediaId mediaId, Instant updatedAt) {
+        Optional<Watchlist> existing = findById(watchlistId);
+        if (existing.isEmpty()) {
+            return false;
+        }
+        Watchlist watchlist = existing.get();
+        boolean added = watchlist.addItem(mediaId, updatedAt);
+        if (added) {
+            save(watchlist);
+        }
+        return added;
+    }
+
+    default boolean removeItem(WatchlistId watchlistId, MediaId mediaId, Instant updatedAt) {
+        Optional<Watchlist> existing = findById(watchlistId);
+        if (existing.isEmpty()) {
+            return false;
+        }
+        Watchlist watchlist = existing.get();
+        boolean removed = watchlist.removeItem(mediaId, updatedAt);
+        if (removed) {
+            save(watchlist);
+        }
+        return removed;
+    }
 
     void updateVisibility(WatchlistId id, WatchlistVisibility visibility, String shareCode, Instant updatedAt);
 

@@ -53,6 +53,7 @@ interface LibraryModalProps {
   onSelectPublicHit: (hit: PublicWatchlistHitResponse) => void;
   onPinWatchlist: (id: string, currentlyPinned: boolean) => Promise<boolean>;
   onImportWatchlist?: (name: string, file: File) => Promise<boolean>;
+  onCreateEmptyWatchlist?: (name: string) => Promise<WatchlistResponse | null>;
   onUpdateWatchlistCsv?: (id: string, file: File) => Promise<boolean>;
   onChangeVisibility?: (id: string, visibility: WatchlistVisibility) => Promise<boolean>;
   onRenameWatchlist: (id: string, currentName: string, newName: string) => Promise<boolean>;
@@ -86,6 +87,7 @@ export function LibraryModal({
   onSelectPublicHit,
   onPinWatchlist,
   onImportWatchlist,
+  onCreateEmptyWatchlist,
   onUpdateWatchlistCsv,
   onChangeVisibility,
   onRenameWatchlist,
@@ -119,6 +121,9 @@ export function LibraryModal({
   const [shareCodeInput, setShareCodeInput] = useState('');
   const [subscribingCode, setSubscribingCode] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
+  const [createEmptyOpen, setCreateEmptyOpen] = useState(false);
+  const [emptyName, setEmptyName] = useState('');
+  const [creatingEmpty, setCreatingEmpty] = useState(false);
   const [newName, setNewName] = useState('');
   const [newFile, setNewFile] = useState<File | null>(null);
   const [importing, setImporting] = useState(false);
@@ -846,22 +851,83 @@ export function LibraryModal({
             </button>
           </div>
 
-          {activeTab === 'tree' && onImportWatchlist && (
-            <button
-              type="button"
-              aria-expanded={importOpen}
-              onClick={() => setImportOpen((open) => !open)}
-              className="inline-flex items-center gap-1 rounded border-2 border-[#FF1E8A] bg-[#FF1E8A]/15 px-3 py-1 text-xs font-bold text-[#FF5CA8] transition hover:bg-[#FF1E8A] hover:text-white"
-            >
-              {importOpen ? (
-                <X className="h-3.5 w-3.5" aria-hidden="true" />
-              ) : (
-                <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+          {activeTab === 'tree' && (onImportWatchlist || onCreateEmptyWatchlist) && (
+            <div className="flex flex-wrap items-center gap-2">
+              {onCreateEmptyWatchlist && (
+                <button
+                  type="button"
+                  aria-expanded={createEmptyOpen}
+                  onClick={() => {
+                    setCreateEmptyOpen((open) => !open);
+                    setImportOpen(false);
+                  }}
+                  className="inline-flex items-center gap-1 rounded border-2 border-[#00E5FF] bg-[#00E5FF]/15 px-3 py-1 text-xs font-bold text-[#00E5FF] transition hover:bg-[#00E5FF] hover:text-[#061326]"
+                >
+                  {createEmptyOpen ? (
+                    <X className="h-3.5 w-3.5" aria-hidden="true" />
+                  ) : (
+                    <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+                  )}
+                  <span>{createEmptyOpen ? t('common.cancel') : t('library.createEmptyButton')}</span>
+                </button>
               )}
-              <span>{importOpen ? t('common.cancel') : t('watchlist.importCsv')}</span>
-            </button>
+              {onImportWatchlist && (
+                <button
+                  type="button"
+                  aria-expanded={importOpen}
+                  onClick={() => {
+                    setImportOpen((open) => !open);
+                    setCreateEmptyOpen(false);
+                  }}
+                  className="inline-flex items-center gap-1 rounded border-2 border-[#FF1E8A] bg-[#FF1E8A]/15 px-3 py-1 text-xs font-bold text-[#FF5CA8] transition hover:bg-[#FF1E8A] hover:text-white"
+                >
+                  {importOpen ? (
+                    <X className="h-3.5 w-3.5" aria-hidden="true" />
+                  ) : (
+                    <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+                  )}
+                  <span>{importOpen ? t('common.cancel') : t('watchlist.importCsv')}</span>
+                </button>
+              )}
+            </div>
           )}
         </div>
+      )}
+
+      {!isGuest && !mobileSettingsList && activeTab === 'tree' && createEmptyOpen && onCreateEmptyWatchlist && (
+        <form
+          onSubmit={async (e: FormEvent) => {
+            e.preventDefault();
+            if (!emptyName.trim() || creatingEmpty) return;
+            setCreatingEmpty(true);
+            try {
+              const created = await onCreateEmptyWatchlist(emptyName.trim());
+              if (created) {
+                setEmptyName('');
+                setCreateEmptyOpen(false);
+              }
+            } finally {
+              setCreatingEmpty(false);
+            }
+          }}
+          className="mt-3 grid gap-2 rounded border-2 border-[#00E5FF]/60 bg-[#090118] p-3 sm:grid-cols-[1fr_auto]"
+        >
+          <input
+            type="text"
+            aria-label={t('library.createEmptyPlaceholder')}
+            value={emptyName}
+            onChange={(e) => setEmptyName(e.target.value)}
+            placeholder={t('library.createEmptyPlaceholder')}
+            className="rounded border-2 border-[#00E5FF]/50 bg-[#061326] px-3 py-1.5 text-xs text-white placeholder-cyan-200/40 focus:border-[#00E5FF] focus:outline-none"
+          />
+          <button
+            type="submit"
+            disabled={creatingEmpty || !emptyName.trim()}
+            className="rounded border-2 border-[#00E5FF] bg-[#00E5FF] px-4 py-1.5 text-xs font-extrabold text-[#061326] hover:brightness-110 disabled:opacity-40"
+          >
+            {t('library.createEmptySubmit')}
+          </button>
+        </form>
       )}
 
       {!isGuest && !mobileSettingsList && activeTab === 'tree' && importOpen && onImportWatchlist && (

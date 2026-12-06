@@ -5,9 +5,37 @@ import { buildTmdbImageUrl } from '../utils/tmdb';
 
 const detailsCache = new Map<string, MediaDetailsResponse>();
 const inflightRequests = new Map<string, Promise<MediaDetailsResponse | null>>();
+const cacheListeners = new Set<(mediaId: string, updated: MediaDetailsResponse) => void>();
 
 function cacheKey(mediaId: string, region?: string): string {
   return `${mediaId}:${region ?? ''}`;
+}
+
+export function seedMediaDetailsCache(data: MediaDetailsResponse, region?: string): void {
+  detailsCache.set(cacheKey(data.item.id, region), data);
+}
+
+export function updateCachedContainingWatchlists(
+  mediaId: string,
+  updater: (prev: string[]) => string[],
+): void {
+  for (const [k, existing] of detailsCache.entries()) {
+    if (!k.startsWith(`${mediaId}:`) || !existing.userState) {
+      continue;
+    }
+    const nextIds = updater(existing.userState.containingWatchlistIds ?? []);
+    const updated: MediaDetailsResponse = {
+      ...existing,
+      userState: {
+        ...existing.userState,
+        containingWatchlistIds: nextIds,
+      },
+    };
+    detailsCache.set(k, updated);
+    for (const listener of cacheListeners) {
+      listener(mediaId, updated);
+    }
+  }
 }
 
 export function getCachedMediaDetails(
@@ -121,6 +149,21 @@ export function useMediaDetails(mediaId: string | null, region?: string) {
       controller.abort();
     };
   }, [key, mediaId, region]);
+
+  useEffect(() => {
+    if (!mediaId) {
+      return;
+    }
+    const listener = (updatedMediaId: string, updated: MediaDetailsResponse) => {
+      if (updatedMediaId === mediaId) {
+        setState({ key, data: updated, error: false });
+      }
+    };
+    cacheListeners.add(listener);
+    return () => {
+      cacheListeners.delete(listener);
+    };
+  }, [key, mediaId]);
 
   const resolvedData = cached ?? (state.key === key ? state.data : null);
   const loading = Boolean(mediaId) && !resolvedData && !(state.key === key && state.error);
