@@ -288,4 +288,131 @@ class SyncMediaCatalogUseCaseTest {
         assertEquals("R", updatedCsvRow.rated());
         assertEquals("PL, FR", updatedCsvRow.originCountry());
     }
+
+    @Test
+    void backfillAllowsSameTmdbIdAcrossDifferentMediaTypes() {
+        InMemoryMediaItemRepository repo = new InMemoryMediaItemRepository();
+        CatalogSyncStateRepository syncStateRepo = new CatalogSyncStateRepository() {
+            @Override
+            public Optional<SyncState> findByFeedName(String feedName) {
+                return Optional.empty();
+            }
+
+            @Override
+            public List<SyncState> findAll() {
+                return List.of();
+            }
+
+            @Override
+            public void save(SyncState state) {
+            }
+        };
+
+        MediaItem existingSeries = new MediaItem(
+                MediaId.random(),
+                new ImdbId("tt0101198"),
+                3114L,
+                "Silk Stalkings",
+                "Silk Stalkings",
+                null,
+                new ReleaseYear(1991),
+                Rating.of("6.8"),
+                3_000,
+                Rating.of("6.5"),
+                50,
+                null,
+                null,
+                45,
+                MediaType.TV_SERIES,
+                "/silk.jpg",
+                "en",
+                "US",
+                "TV-14",
+                "Detectives.",
+                null,
+                Set.of(Genre.DRAMA),
+                MetadataSource.TMDB,
+                Instant.parse("2026-06-01T12:00:00Z")
+        );
+        MediaItem csvMovie = new MediaItem(
+                MediaId.random(),
+                new ImdbId("tt0049730"),
+                null,
+                "The Searchers",
+                null,
+                "John Ford",
+                new ReleaseYear(1956),
+                Rating.of("7.8"),
+                104_000,
+                null,
+                null,
+                null,
+                null,
+                119,
+                MediaType.MOVIE,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                Set.of(Genre.WESTERN),
+                MetadataSource.CSV,
+                null
+        );
+        repo.insertMissing(List.of(existingSeries, csvMovie));
+
+        MediaCatalogLookupPort lookupPort = new MediaCatalogLookupPort() {
+            @Override
+            public LookupOutcome lookupByImdbId(ImdbId imdbId) {
+                return new LookupOutcome.Found(new MediaItem(
+                        MediaId.random(),
+                        imdbId,
+                        3114L,
+                        "The Searchers",
+                        "The Searchers",
+                        "John Ford",
+                        new ReleaseYear(1956),
+                        null,
+                        null,
+                        Rating.of("7.7"),
+                        1675,
+                        null,
+                        null,
+                        119,
+                        MediaType.MOVIE,
+                        "/searchers.jpg",
+                        "en",
+                        "US",
+                        "Approved",
+                        "Civil War veteran.",
+                        null,
+                        Set.of(Genre.WESTERN),
+                        MetadataSource.COMPOSITE,
+                        Instant.parse("2026-06-01T12:00:00Z")
+                ));
+            }
+
+            @Override
+            public List<MediaItem> discoverPage(String feedName, int page, int minVotes) {
+                return List.of();
+            }
+
+            @Override
+            public Optional<MediaItem> enrichFromOmdb(MediaItem existing) {
+                return Optional.empty();
+            }
+        };
+
+        Clock clock = Clock.fixed(Instant.parse("2026-06-01T12:00:00Z"), ZoneOffset.UTC);
+        SyncMediaCatalogUseCase useCase = new SyncMediaCatalogUseCase(
+                repo, lookupPort, syncStateRepo, clock, 50_000, 0);
+
+        SyncMediaCatalogUseCase.SyncReport report = useCase.execute();
+
+        assertEquals(1, report.backfilledCount());
+        MediaItem updatedMovie = repo.findById(csvMovie.id()).orElseThrow();
+        assertEquals(3114L, updatedMovie.tmdbId());
+        assertEquals(MediaType.MOVIE, updatedMovie.mediaType());
+    }
 }

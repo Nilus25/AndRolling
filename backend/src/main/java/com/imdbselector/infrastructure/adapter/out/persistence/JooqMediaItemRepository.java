@@ -16,6 +16,7 @@ import org.jooq.Condition;
 import org.jooq.DSLContext;
 import org.jooq.Query;
 import org.jooq.Record;
+import org.jooq.Record3;
 import org.jooq.SelectFieldOrAsterisk;
 import org.jooq.impl.DSL;
 
@@ -139,6 +140,16 @@ public final class JooqMediaItemRepository implements MediaItemRepository {
     }
 
     @Override
+    public Optional<MediaItem> findByTmdbId(long tmdbId, MediaType mediaType) {
+        if (mediaType == null) {
+            return findByTmdbId(tmdbId);
+        }
+        return fetchWhere(MEDIA_ITEMS.TMDB_ID.eq(tmdbId).and(MEDIA_TYPES.CODE.eq(mediaType.name())))
+                .stream()
+                .findFirst();
+    }
+
+    @Override
     public List<MediaItem> findByTmdbIds(Collection<Long> tmdbIds) {
         if (tmdbIds == null || tmdbIds.isEmpty()) {
             return List.of();
@@ -230,7 +241,7 @@ public final class JooqMediaItemRepository implements MediaItemRepository {
         OffsetDateTime now = clock.instant().atOffset(ZoneOffset.UTC);
         Condition needsBackfill = MEDIA_ITEMS.TMDB_ID.isNull()
                 .and(MEDIA_ITEMS.IMDB_ID.isNotNull())
-                .and(MEDIA_ITEMS.SOURCE.in(MetadataSource.CSV.name(), MetadataSource.OMDB.name()));
+                .and(MEDIA_ITEMS.TMDB_ENRICHED_AT.isNull());
         Condition needsV12Enrichment = MEDIA_ITEMS.TMDB_ID.isNotNull()
                 .and(MEDIA_ITEMS.TMDB_ENRICHED_AT.isNull());
         Condition unenrichedCondition = needsBackfill.or(needsV12Enrichment);
@@ -440,28 +451,29 @@ public final class JooqMediaItemRepository implements MediaItemRepository {
     ) {
         Set<UUID> existingIds = loadExistingIds(tx, chunk);
         Map<String, UUID> idByImdb = loadIdsByImdb(tx, chunk);
-        Map<Long, UUID> idByTmdb = loadIdsByTmdb(tx, chunk);
+        Map<TmdbTypeKey, UUID> idByTmdb = loadIdsByTmdb(tx, chunk);
 
         Set<UUID> seenIds = new HashSet<>(existingIds);
         Set<String> seenImdb = new HashSet<>(idByImdb.keySet());
-        Set<Long> seenTmdb = new HashSet<>(idByTmdb.keySet());
+        Set<TmdbTypeKey> seenTmdb = new HashSet<>(idByTmdb.keySet());
 
         List<MediaItem> toInsert = new ArrayList<>();
         for (MediaItem item : chunk) {
             UUID rawId = item.id().value();
             String rawImdb = item.imdbId() == null ? null : item.imdbId().value();
-            Long rawTmdb = item.tmdbId();
+            UUID mediaTypeId = requireMediaTypeId(mediaTypeIds, item.mediaType());
+            TmdbTypeKey tmdbKey = item.tmdbId() == null ? null : new TmdbTypeKey(item.tmdbId(), mediaTypeId);
             if (seenIds.contains(rawId)
                     || (rawImdb != null && seenImdb.contains(rawImdb))
-                    || (rawTmdb != null && seenTmdb.contains(rawTmdb))) {
+                    || (tmdbKey != null && seenTmdb.contains(tmdbKey))) {
                 continue;
             }
             seenIds.add(rawId);
             if (rawImdb != null) {
                 seenImdb.add(rawImdb);
             }
-            if (rawTmdb != null) {
-                seenTmdb.add(rawTmdb);
+            if (tmdbKey != null) {
+                seenTmdb.add(tmdbKey);
             }
             toInsert.add(item);
         }
@@ -512,17 +524,18 @@ public final class JooqMediaItemRepository implements MediaItemRepository {
     ) {
         Set<UUID> existingIds = loadExistingIds(tx, chunk);
         Map<String, UUID> idByImdb = new HashMap<>(loadIdsByImdb(tx, chunk));
-        Map<Long, UUID> idByTmdb = new HashMap<>(loadIdsByTmdb(tx, chunk));
+        Map<TmdbTypeKey, UUID> idByTmdb = new HashMap<>(loadIdsByTmdb(tx, chunk));
 
         Map<UUID, MediaItem> resolvedByTargetId = new LinkedHashMap<>();
         for (MediaItem item : chunk) {
-            UUID targetId = resolveCanonicalId(item, existingIds, idByImdb, idByTmdb);
+            UUID mediaTypeId = requireMediaTypeId(mediaTypeIds, item.mediaType());
+            UUID targetId = resolveCanonicalId(item, mediaTypeId, existingIds, idByImdb, idByTmdb);
             existingIds.add(targetId);
             if (item.imdbId() != null) {
                 idByImdb.putIfAbsent(item.imdbId().value(), targetId);
             }
             if (item.tmdbId() != null) {
-                idByTmdb.putIfAbsent(item.tmdbId(), targetId);
+                idByTmdb.putIfAbsent(new TmdbTypeKey(item.tmdbId(), mediaTypeId), targetId);
             }
             resolvedByTargetId.put(targetId, item);
         }
@@ -557,9 +570,10 @@ public final class JooqMediaItemRepository implements MediaItemRepository {
 
     private static UUID resolveCanonicalId(
             MediaItem item,
+            UUID mediaTypeId,
             Set<UUID> existingIds,
             Map<String, UUID> idByImdb,
-            Map<Long, UUID> idByTmdb
+            Map<TmdbTypeKey, UUID> idByTmdb
     ) {
         UUID rawId = item.id().value();
         if (existingIds.contains(rawId)) {
@@ -572,7 +586,7 @@ public final class JooqMediaItemRepository implements MediaItemRepository {
             }
         }
         if (item.tmdbId() != null) {
-            UUID byTmdb = idByTmdb.get(item.tmdbId());
+            UUID byTmdb = idByTmdb.get(new TmdbTypeKey(item.tmdbId(), mediaTypeId));
             if (byTmdb != null) {
                 return byTmdb;
             }
@@ -607,7 +621,7 @@ public final class JooqMediaItemRepository implements MediaItemRepository {
                 .fetchMap(MEDIA_ITEMS.IMDB_ID, MEDIA_ITEMS.ID);
     }
 
-    private static Map<Long, UUID> loadIdsByTmdb(DSLContext tx, List<MediaItem> chunk) {
+    private static Map<TmdbTypeKey, UUID> loadIdsByTmdb(DSLContext tx, List<MediaItem> chunk) {
         List<Long> tmdbIds = chunk.stream()
                 .map(MediaItem::tmdbId)
                 .filter(Objects::nonNull)
@@ -616,10 +630,23 @@ public final class JooqMediaItemRepository implements MediaItemRepository {
         if (tmdbIds.isEmpty()) {
             return Map.of();
         }
-        return tx.select(MEDIA_ITEMS.TMDB_ID, MEDIA_ITEMS.ID)
+        List<Record3<Long, UUID, UUID>> rows = tx.select(MEDIA_ITEMS.TMDB_ID, MEDIA_ITEMS.MEDIA_TYPE_ID, MEDIA_ITEMS.ID)
                 .from(MEDIA_ITEMS)
                 .where(MEDIA_ITEMS.TMDB_ID.in(tmdbIds))
-                .fetchMap(MEDIA_ITEMS.TMDB_ID, MEDIA_ITEMS.ID);
+                .fetch();
+        Map<TmdbTypeKey, UUID> result = new HashMap<>(rows.size());
+        for (Record3<Long, UUID, UUID> row : rows) {
+            Long tmdbId = row.value1();
+            UUID mediaTypeId = row.value2();
+            UUID id = row.value3();
+            if (tmdbId != null && mediaTypeId != null && id != null) {
+                result.put(new TmdbTypeKey(tmdbId, mediaTypeId), id);
+            }
+        }
+        return result;
+    }
+
+    private record TmdbTypeKey(long tmdbId, UUID mediaTypeId) {
     }
 
     private static Query buildInsertMissingQuery(
