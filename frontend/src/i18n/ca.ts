@@ -402,7 +402,7 @@ export const CA_TRANSLATIONS: Record<TranslationKey, string> = {
   'titleViewer.tooltip.seriesSeasons': 'Total de temporades',
   'titleViewer.tooltip.seriesEpisodes': 'Total d’episodis',
   'titleViewer.tooltip.seriesStatus': 'Estat de la sèrie',
-  'titleViewer.tooltip.franchise': 'Col·lecció o franquícia',
+  'titleViewer.tooltip.franchise': 'Franquícia',
   'titleViewer.tooltip.genre': 'Gènere',
   'titleViewer.tooltip.imdbRating': 'Puntuació d’IMDb i nombre de vots',
   'titleViewer.tooltip.tmdbRating': 'Puntuació de la comunitat TMDB i vots',

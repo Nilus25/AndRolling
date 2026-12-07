@@ -562,7 +562,7 @@ describe('F-19: In-App Title Viewer & Golden Ticket streaming badges', () => {
     expect(onSearchCatalogField).toHaveBeenLastCalledWith('studio:"20th Century Studios"');
 
     fireEvent.click(screen.getByRole('button', { name: /Predator Collection/i }));
-    expect(onSearchCatalogField).toHaveBeenLastCalledWith('collection:"Predator Collection"');
+    expect(onSearchCatalogField).toHaveBeenLastCalledWith('franchise:"Predator Collection"');
 
     fireEvent.click(screen.getByRole('button', { name: 'US' }));
     expect(onSearchCatalogField).toHaveBeenLastCalledWith('country:US');

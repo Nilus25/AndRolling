@@ -9,6 +9,7 @@ import com.imdbselector.domain.valueobject.WatchlistId;
 import org.jooq.Condition;
 import org.jooq.DSLContext;
 import org.jooq.Field;
+import org.jooq.OrderField;
 import org.jooq.Record;
 import org.jooq.Result;
 import org.jooq.impl.DSL;
@@ -48,6 +49,14 @@ public final class JooqCatalogSearchReadAdapter implements CatalogSearchReadPort
     private static final List<String> COMPOSER_ROLES = List.of("COMPOSER", "ORIGINAL_MUSIC_COMPOSER");
     private static final List<String> CINEMATOGRAPHER_ROLES = List.of("CINEMATOGRAPHER", "DIRECTOR_OF_PHOTOGRAPHY");
     private static final List<String> CREATOR_ROLES = List.of("CREATOR");
+
+    private enum FieldSearchSort {
+        POPULARITY,
+        FRANCHISE_ORDER
+    }
+
+    private record FieldSearchQuery(Condition condition, FieldSearchSort sort) {
+    }
 
     private final DSLContext dsl;
 
@@ -92,9 +101,13 @@ public final class JooqCatalogSearchReadAdapter implements CatalogSearchReadPort
         }
         Condition filterCondition = filterCondition(filterContext);
         String trimmed = query.trim();
-        Condition fieldCondition = fieldSearchCondition(trimmed);
-        if (fieldCondition != null) {
-            return fetchPopularityPage(fieldCondition.and(typeCondition(typeFilter)).and(filterCondition), offset, limit);
+        FieldSearchQuery fieldQuery = fieldSearchQuery(trimmed);
+        if (fieldQuery != null) {
+            Condition combined = fieldQuery.condition().and(typeCondition(typeFilter)).and(filterCondition);
+            if (fieldQuery.sort() == FieldSearchSort.FRANCHISE_ORDER) {
+                return fetchFranchiseOrderedPage(combined, offset, limit);
+            }
+            return fetchPopularityPage(combined, offset, limit);
         }
         String containsPattern = "%" + escapeLike(trimmed) + "%";
         String prefixPattern = escapeLike(trimmed) + "%";
@@ -133,13 +146,15 @@ public final class JooqCatalogSearchReadAdapter implements CatalogSearchReadPort
                                 .where(MEDIA_COLLECTIONS.TMDB_COLLECTION_ID.eq(MEDIA_ITEMS.TMDB_COLLECTION_ID))
                                 .and(MEDIA_COLLECTIONS.NAME.likeIgnoreCase(containsPattern, '\\'))
                 ));
+        Condition overviewMatch = overviewFtsCondition(trimmed);
 
         Condition anyMatch = titleMatch
                 .or(collectionMatch)
                 .or(directorMatch)
                 .or(peopleMatch)
                 .or(studioMatch)
-                .or(tagMatch);
+                .or(tagMatch)
+                .or(overviewMatch);
 
         Field<Integer> matchTier = DSL.case_()
                 .when(MEDIA_ITEMS.TITLE.equalIgnoreCase(trimmed)
@@ -149,7 +164,8 @@ public final class JooqCatalogSearchReadAdapter implements CatalogSearchReadPort
                 .when(wordBoundaryMatch, 2)
                 .when(collectionMatch, 3)
                 .when(titleMatch, 4)
-                .otherwise(5);
+                .when(directorMatch.or(peopleMatch).or(studioMatch).or(tagMatch), 5)
+                .otherwise(6);
 
         Result<? extends Record> rows = dsl.select(
                         MEDIA_ITEMS.ID,
@@ -193,6 +209,35 @@ public final class JooqCatalogSearchReadAdapter implements CatalogSearchReadPort
     }
 
     private LocalBrowsePage fetchPopularityPage(Condition whereCondition, int offset, int limit) {
+        return fetchPage(
+                whereCondition,
+                offset,
+                limit,
+                DSL.coalesce(MEDIA_ITEMS.TMDB_POPULARITY, BigDecimal.ZERO).desc(),
+                DSL.coalesce(MEDIA_ITEMS.IMDB_VOTES, 0).desc(),
+                MEDIA_ITEMS.ID.asc()
+        );
+    }
+
+    private LocalBrowsePage fetchFranchiseOrderedPage(Condition whereCondition, int offset, int limit) {
+        return fetchPage(
+                whereCondition,
+                offset,
+                limit,
+                MEDIA_ITEMS.TMDB_COLLECTION_ID.asc().nullsLast(),
+                MEDIA_ITEMS.COLLECTION_POSITION.asc().nullsLast(),
+                MEDIA_ITEMS.RELEASE_YEAR.asc().nullsLast(),
+                MEDIA_ITEMS.TITLE.asc(),
+                MEDIA_ITEMS.ID.asc()
+        );
+    }
+
+    private LocalBrowsePage fetchPage(
+            Condition whereCondition,
+            int offset,
+            int limit,
+            OrderField<?>... orderFields
+    ) {
         Result<? extends Record> rows = dsl.select(
                         MEDIA_ITEMS.ID,
                         MEDIA_ITEMS.TMDB_ID,
@@ -211,11 +256,7 @@ public final class JooqCatalogSearchReadAdapter implements CatalogSearchReadPort
                 .from(MEDIA_ITEMS)
                 .join(MEDIA_TYPES).on(MEDIA_ITEMS.MEDIA_TYPE_ID.eq(MEDIA_TYPES.ID))
                 .where(whereCondition)
-                .orderBy(
-                        DSL.coalesce(MEDIA_ITEMS.TMDB_POPULARITY, BigDecimal.ZERO).desc(),
-                        DSL.coalesce(MEDIA_ITEMS.IMDB_VOTES, 0).desc(),
-                        MEDIA_ITEMS.ID.asc()
-                )
+                .orderBy(orderFields)
                 .limit(limit + 1)
                 .offset(offset)
                 .fetch();
@@ -225,7 +266,16 @@ public final class JooqCatalogSearchReadAdapter implements CatalogSearchReadPort
         return new LocalBrowsePage(mapHits(rows, take), hasMore);
     }
 
-    private static Condition fieldSearchCondition(String trimmed) {
+    private static Condition overviewFtsCondition(String text) {
+        return MEDIA_ITEMS.OVERVIEW.isNotNull()
+                .and(DSL.condition(
+                        "to_tsvector('english', coalesce({0}, '')) @@ websearch_to_tsquery('english', {1})",
+                        MEDIA_ITEMS.OVERVIEW,
+                        DSL.val(text)
+                ));
+    }
+
+    private static FieldSearchQuery fieldSearchQuery(String trimmed) {
         Matcher matcher = FIELD_QUERY_PATTERN.matcher(trimmed);
         if (!matcher.matches()) {
             return null;
@@ -237,57 +287,100 @@ public final class JooqCatalogSearchReadAdapter implements CatalogSearchReadPort
         }
         String containsPattern = "%" + escapeLike(rawValue) + "%";
         return switch (field) {
-            case "tag" -> DSL.exists(
-                    DSL.selectOne()
-                            .from(TITLE_TAGS)
-                            .join(TAGS).on(TAGS.ID.eq(TITLE_TAGS.TAG_ID))
-                            .where(TITLE_TAGS.MEDIA_ID.eq(MEDIA_ITEMS.ID))
-                            .and(TAGS.SLUG.equalIgnoreCase(rawValue).or(TAGS.LABEL.equalIgnoreCase(rawValue)))
-            );
-            case "genre" -> DSL.exists(
-                    DSL.selectOne()
-                            .from(MEDIA_ITEM_GENRES)
-                            .join(GENRES).on(GENRES.ID.eq(MEDIA_ITEM_GENRES.GENRE_ID))
-                            .where(MEDIA_ITEM_GENRES.MEDIA_ID.eq(MEDIA_ITEMS.ID))
-                            .and(GENRES.CODE.equalIgnoreCase(rawValue).or(GENRES.LABEL.equalIgnoreCase(rawValue)))
-            );
-            case "person" -> MEDIA_ITEMS.DIRECTOR.likeIgnoreCase(containsPattern, '\\')
-                    .or(personRoleCondition(containsPattern, null));
-            case "actor", "cast" -> personRoleCondition(containsPattern, ACTOR_ROLES);
-            case "director" -> MEDIA_ITEMS.DIRECTOR.likeIgnoreCase(containsPattern, '\\')
-                    .or(personRoleCondition(containsPattern, DIRECTOR_ROLES));
-            case "writer" -> personRoleCondition(containsPattern, WRITER_ROLES);
-            case "composer" -> personRoleCondition(containsPattern, COMPOSER_ROLES);
-            case "cinematographer" -> personRoleCondition(containsPattern, CINEMATOGRAPHER_ROLES);
-            case "creator" -> personRoleCondition(containsPattern, CREATOR_ROLES);
-            case "studio", "network" -> DSL.exists(
-                    DSL.selectOne()
-                            .from(MEDIA_STUDIOS)
-                            .join(STUDIOS).on(STUDIOS.ID.eq(MEDIA_STUDIOS.STUDIO_ID))
-                            .where(MEDIA_STUDIOS.MEDIA_ID.eq(MEDIA_ITEMS.ID))
-                            .and(STUDIOS.NAME.likeIgnoreCase(containsPattern, '\\'))
-            );
-            case "collection", "franchise" -> MEDIA_ITEMS.TMDB_COLLECTION_ID.isNotNull()
-                    .and(DSL.exists(
+            case "tag" -> new FieldSearchQuery(
+                    DSL.exists(
                             DSL.selectOne()
-                                    .from(MEDIA_COLLECTIONS)
-                                    .where(MEDIA_COLLECTIONS.TMDB_COLLECTION_ID.eq(MEDIA_ITEMS.TMDB_COLLECTION_ID))
-                                    .and(MEDIA_COLLECTIONS.NAME.likeIgnoreCase(containsPattern, '\\'))
-                    ));
-            case "country" -> MEDIA_ITEMS.ORIGIN_COUNTRY.isNotNull()
-                    .and(DSL.trim(MEDIA_ITEMS.ORIGIN_COUNTRY).ne(""))
-                    .and(DSL.exists(
+                                    .from(TITLE_TAGS)
+                                    .join(TAGS).on(TAGS.ID.eq(TITLE_TAGS.TAG_ID))
+                                    .where(TITLE_TAGS.MEDIA_ID.eq(MEDIA_ITEMS.ID))
+                                    .and(TAGS.SLUG.equalIgnoreCase(rawValue).or(TAGS.LABEL.equalIgnoreCase(rawValue)))
+                    ),
+                    FieldSearchSort.POPULARITY
+            );
+            case "genre" -> new FieldSearchQuery(
+                    DSL.exists(
                             DSL.selectOne()
-                                    .from(DSL.table(
-                                            "unnest(string_to_array({0}, ',')) AS tok(val)",
-                                            MEDIA_ITEMS.ORIGIN_COUNTRY
-                                    ))
-                                    .where(DSL.upper(DSL.trim(DSL.field("tok.val", String.class)))
-                                            .eq(rawValue.toUpperCase(Locale.ROOT)))
-                    ));
-            case "lang", "language" -> MEDIA_ITEMS.ORIGINAL_LANGUAGE.isNotNull()
-                    .and(DSL.lower(DSL.trim(MEDIA_ITEMS.ORIGINAL_LANGUAGE))
-                            .eq(rawValue.toLowerCase(Locale.ROOT)));
+                                    .from(MEDIA_ITEM_GENRES)
+                                    .join(GENRES).on(GENRES.ID.eq(MEDIA_ITEM_GENRES.GENRE_ID))
+                                    .where(MEDIA_ITEM_GENRES.MEDIA_ID.eq(MEDIA_ITEMS.ID))
+                                    .and(GENRES.CODE.equalIgnoreCase(rawValue).or(GENRES.LABEL.equalIgnoreCase(rawValue)))
+                    ),
+                    FieldSearchSort.POPULARITY
+            );
+            case "person" -> new FieldSearchQuery(
+                    MEDIA_ITEMS.DIRECTOR.likeIgnoreCase(containsPattern, '\\')
+                            .or(personRoleCondition(containsPattern, null)),
+                    FieldSearchSort.POPULARITY
+            );
+            case "actor", "cast" -> new FieldSearchQuery(
+                    personRoleCondition(containsPattern, ACTOR_ROLES),
+                    FieldSearchSort.POPULARITY
+            );
+            case "director" -> new FieldSearchQuery(
+                    MEDIA_ITEMS.DIRECTOR.likeIgnoreCase(containsPattern, '\\')
+                            .or(personRoleCondition(containsPattern, DIRECTOR_ROLES)),
+                    FieldSearchSort.POPULARITY
+            );
+            case "writer" -> new FieldSearchQuery(
+                    personRoleCondition(containsPattern, WRITER_ROLES),
+                    FieldSearchSort.POPULARITY
+            );
+            case "composer" -> new FieldSearchQuery(
+                    personRoleCondition(containsPattern, COMPOSER_ROLES),
+                    FieldSearchSort.POPULARITY
+            );
+            case "cinematographer" -> new FieldSearchQuery(
+                    personRoleCondition(containsPattern, CINEMATOGRAPHER_ROLES),
+                    FieldSearchSort.POPULARITY
+            );
+            case "creator" -> new FieldSearchQuery(
+                    personRoleCondition(containsPattern, CREATOR_ROLES),
+                    FieldSearchSort.POPULARITY
+            );
+            case "studio", "network" -> new FieldSearchQuery(
+                    DSL.exists(
+                            DSL.selectOne()
+                                    .from(MEDIA_STUDIOS)
+                                    .join(STUDIOS).on(STUDIOS.ID.eq(MEDIA_STUDIOS.STUDIO_ID))
+                                    .where(MEDIA_STUDIOS.MEDIA_ID.eq(MEDIA_ITEMS.ID))
+                                    .and(STUDIOS.NAME.likeIgnoreCase(containsPattern, '\\'))
+                    ),
+                    FieldSearchSort.POPULARITY
+            );
+            case "collection", "franchise" -> new FieldSearchQuery(
+                    MEDIA_ITEMS.TMDB_COLLECTION_ID.isNotNull()
+                            .and(DSL.exists(
+                                    DSL.selectOne()
+                                            .from(MEDIA_COLLECTIONS)
+                                            .where(MEDIA_COLLECTIONS.TMDB_COLLECTION_ID.eq(MEDIA_ITEMS.TMDB_COLLECTION_ID))
+                                            .and(MEDIA_COLLECTIONS.NAME.likeIgnoreCase(containsPattern, '\\'))
+                            )),
+                    FieldSearchSort.FRANCHISE_ORDER
+            );
+            case "country" -> new FieldSearchQuery(
+                    MEDIA_ITEMS.ORIGIN_COUNTRY.isNotNull()
+                            .and(DSL.trim(MEDIA_ITEMS.ORIGIN_COUNTRY).ne(""))
+                            .and(DSL.exists(
+                                    DSL.selectOne()
+                                            .from(DSL.table(
+                                                    "unnest(string_to_array({0}, ',')) AS tok(val)",
+                                                    MEDIA_ITEMS.ORIGIN_COUNTRY
+                                            ))
+                                            .where(DSL.upper(DSL.trim(DSL.field("tok.val", String.class)))
+                                                    .eq(rawValue.toUpperCase(Locale.ROOT)))
+                            )),
+                    FieldSearchSort.POPULARITY
+            );
+            case "lang", "language" -> new FieldSearchQuery(
+                    MEDIA_ITEMS.ORIGINAL_LANGUAGE.isNotNull()
+                            .and(DSL.lower(DSL.trim(MEDIA_ITEMS.ORIGINAL_LANGUAGE))
+                                    .eq(rawValue.toLowerCase(Locale.ROOT))),
+                    FieldSearchSort.POPULARITY
+            );
+            case "plot", "synopsis" -> new FieldSearchQuery(
+                    overviewFtsCondition(rawValue),
+                    FieldSearchSort.POPULARITY
+            );
             default -> null;
         };
     }

@@ -402,7 +402,7 @@ export const EN_TRANSLATIONS: Record<TranslationKey, string> = {
   'titleViewer.tooltip.seriesSeasons': 'Total seasons',
   'titleViewer.tooltip.seriesEpisodes': 'Total episodes',
   'titleViewer.tooltip.seriesStatus': 'Series production status',
-  'titleViewer.tooltip.franchise': 'Collection or franchise',
+  'titleViewer.tooltip.franchise': 'Franchise',
   'titleViewer.tooltip.genre': 'Genre',
   'titleViewer.tooltip.imdbRating': 'IMDb rating and vote count',
   'titleViewer.tooltip.tmdbRating': 'TMDB community rating and vote count',

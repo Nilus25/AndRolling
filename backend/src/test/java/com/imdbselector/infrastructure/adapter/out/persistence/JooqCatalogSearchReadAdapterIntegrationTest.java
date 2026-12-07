@@ -229,7 +229,23 @@ class JooqCatalogSearchReadAdapterIntegrationTest extends PostgresTestBase {
 
         assertThat(searchAdapter.searchLocalCatalog("collection:\"Predator Collection\"", CatalogSearchReadPort.MediaTypeFilter.ALL, 10))
                 .extracting(CatalogSearchReadPort.LocalSearchHit::title)
-                .containsExactly("Prey", "Predator");
+                .containsExactly("Predator", "Prey");
+
+        assertThat(searchAdapter.searchLocalCatalog("franchise:\"Predator Collection\"", CatalogSearchReadPort.MediaTypeFilter.ALL, 10))
+                .extracting(CatalogSearchReadPort.LocalSearchHit::title)
+                .containsExactly("Predator", "Prey");
+
+        assertThat(searchAdapter.searchLocalCatalog("Comanche", CatalogSearchReadPort.MediaTypeFilter.ALL, 10))
+                .extracting(CatalogSearchReadPort.LocalSearchHit::title)
+                .containsExactly("Prey");
+
+        assertThat(searchAdapter.searchLocalCatalog("plot:Comanche", CatalogSearchReadPort.MediaTypeFilter.ALL, 10))
+                .extracting(CatalogSearchReadPort.LocalSearchHit::title)
+                .containsExactly("Prey");
+
+        assertThat(searchAdapter.searchLocalCatalog("synopsis:\"Comanche Nation\"", CatalogSearchReadPort.MediaTypeFilter.ALL, 10))
+                .extracting(CatalogSearchReadPort.LocalSearchHit::title)
+                .containsExactly("Prey");
 
         assertThat(searchAdapter.searchLocalCatalog("director:\"Dan Trachtenberg\"", CatalogSearchReadPort.MediaTypeFilter.ALL, 10))
                 .extracting(CatalogSearchReadPort.LocalSearchHit::title)

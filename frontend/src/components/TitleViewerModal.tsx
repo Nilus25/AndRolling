@@ -829,7 +829,7 @@ export function TitleViewerModal({
               {details?.franchise && (
                 <button
                   type="button"
-                  onClick={() => triggerFieldSearch('collection', details.franchise!.name)}
+                  onClick={() => triggerFieldSearch('franchise', details.franchise!.name)}
                   title={t('titleViewer.tooltip.franchise')}
                   className="inline-flex items-center gap-1.5 rounded border border-[#FFE600]/45 bg-[#1B0938]/90 px-2.5 py-0.5 text-xs font-bold text-[#FFE600] transition hover:border-[#FFE600] hover:bg-[#FFE600]/15"
                 >
