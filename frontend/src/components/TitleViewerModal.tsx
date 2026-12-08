@@ -583,30 +583,86 @@ export function TitleViewerModal({
       }
       sideControls={sideControls}
     >
-      <div className="flex min-h-0 flex-1 overflow-hidden">
-        <div className="relative flex min-h-0 min-w-0 flex-1 flex-col">
-          <div
-            ref={scrollContainerRef}
-            onScroll={scheduleScrollCueUpdate}
-            className="scrollbar-none relative overflow-y-auto"
-          >
-          <div className="relative min-h-[150px] overflow-hidden border-b border-purple-500/35 bg-gradient-to-br from-[#230B47] via-[#13052B] to-[#090118] sm:min-h-[190px]">
-            {backdropUrl && !backdropFailed && (
-              <img
-                src={backdropUrl}
-                alt={t('titleViewer.backdropAlt', { title: activeItem.title })}
-                loading="eager"
-                decoding="async"
-                onError={() => setBackdropFailed(true)}
-                className="absolute inset-0 h-full w-full object-cover opacity-45"
-              />
-            )}
-            <div
-              aria-hidden="true"
-              className="absolute inset-0 bg-gradient-to-t from-[#090118] via-[#090118]/70 to-transparent"
+      <div className="relative flex min-h-0 flex-col">
+        <div
+          ref={scrollContainerRef}
+          onScroll={scheduleScrollCueUpdate}
+          className="scrollbar-none relative overflow-y-auto"
+        >
+        <div className="relative min-h-[150px] overflow-hidden border-b border-purple-500/35 bg-gradient-to-br from-[#230B47] via-[#13052B] to-[#090118] sm:min-h-[190px]">
+          {backdropUrl && !backdropFailed && (
+            <img
+              src={backdropUrl}
+              alt={t('titleViewer.backdropAlt', { title: activeItem.title })}
+              loading="eager"
+              decoding="async"
+              onError={() => setBackdropFailed(true)}
+              className="absolute inset-0 h-full w-full object-cover opacity-45"
             />
+          )}
+          <div
+            aria-hidden="true"
+            className="absolute inset-0 bg-gradient-to-t from-[#090118] via-[#090118]/70 to-transparent"
+          />
 
-            <div className="relative z-10 flex flex-col gap-4 p-5 pt-6 sm:flex-row sm:items-end">
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label={t('titleViewer.close')}
+            className="absolute right-3 top-3 z-20 flex h-8 w-8 items-center justify-center rounded border border-[#39FF14]/45 bg-[#090118]/90 text-purple-200 transition hover:border-[#FF2E54] hover:text-[#FF2E54]"
+          >
+            <X className="h-4 w-4" aria-hidden="true" />
+          </button>
+
+          {!isGuest && selectedOwnedWatchlist && onToggleInActiveWatchlist && (() => {
+            const inActiveList = containingWatchlistIds.includes(selectedOwnedWatchlist.id);
+            const activeLabel = t(
+              inActiveList ? 'titleViewer.removeFromActive' : 'titleViewer.addToActive',
+              { name: selectedOwnedWatchlist.name },
+            );
+            return (
+              <button
+                type="button"
+                disabled={savingWatchlists}
+                aria-pressed={inActiveList}
+                aria-label={activeLabel}
+                title={activeLabel}
+                onClick={async () => {
+                  setSavingWatchlists(true);
+                  try {
+                    const ok = await onToggleInActiveWatchlist(
+                      selectedOwnedWatchlist,
+                      activeItem.id,
+                      activeItem.title,
+                      inActiveList,
+                    );
+                    if (ok) {
+                      setContainingWatchlistIds((prev) =>
+                        inActiveList
+                          ? prev.filter((id) => id !== selectedOwnedWatchlist.id)
+                          : [...prev, selectedOwnedWatchlist.id],
+                      );
+                    }
+                  } finally {
+                    setSavingWatchlists(false);
+                  }
+                }}
+                className={`absolute bottom-3 right-3 z-20 flex h-8 w-8 items-center justify-center rounded border transition disabled:opacity-50 ${
+                  inActiveList
+                    ? 'border-[#FF7A00] bg-[#FF7A00] text-[#090118] shadow-[0_0_12px_rgba(255,122,0,0.45)] hover:bg-[#FF9E44]'
+                    : 'border-[#FF7A00]/65 bg-[#090118]/90 text-[#FF9E44] hover:border-[#FF7A00] hover:bg-[#FF7A00]/20'
+                }`}
+              >
+                {inActiveList ? (
+                  <Minus className="h-4 w-4" aria-hidden="true" />
+                ) : (
+                  <Plus className="h-4 w-4" aria-hidden="true" />
+                )}
+              </button>
+            );
+          })()}
+
+          <div className="relative z-10 flex flex-col gap-4 px-14 pt-6 pb-5 sm:flex-row sm:items-end sm:pl-5 sm:pr-14">
             <div className="aspect-[2/3] w-24 shrink-0 self-center overflow-hidden rounded border-2 border-[#FFE600]/50 bg-[#1B0938] shadow-[0_6px_20px_rgba(0,0,0,0.75)] sm:w-32 sm:self-end">
               {posterUrl && !posterFailed ? (
                 <img
@@ -1495,75 +1551,15 @@ export function TitleViewerModal({
             <p className="text-xs text-purple-300/75">{t('titleViewer.detailsUnavailable')}</p>
           )}
         </div>
-          </div>
-          {showScrollCue && (
-            <div
-              aria-hidden="true"
-              className="pointer-events-none absolute inset-x-0 bottom-0 z-20 flex h-9 items-end justify-center bg-gradient-to-t from-[#090118] via-[#090118]/85 to-transparent pb-1.5"
-            >
-              <ChevronDown className="h-4 w-4 animate-bounce text-[#9B6BFF]" />
-            </div>
-          )}
         </div>
-
-        <div className="flex w-11 shrink-0 flex-col items-center justify-start gap-2 border-l border-purple-500/25 bg-[#070114]/90 py-3">
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label={t('titleViewer.close')}
-            className="flex h-8 w-8 items-center justify-center rounded border border-[#39FF14]/45 bg-[#090118] text-purple-200 transition hover:border-[#FF2E54] hover:text-[#FF2E54]"
+        {showScrollCue && (
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-x-0 bottom-0 z-20 flex h-9 items-end justify-center bg-gradient-to-t from-[#090118] via-[#090118]/85 to-transparent pb-1.5"
           >
-            <X className="h-4 w-4" aria-hidden="true" />
-          </button>
-
-          {!isGuest && selectedOwnedWatchlist && onToggleInActiveWatchlist && (() => {
-            const inActiveList = containingWatchlistIds.includes(selectedOwnedWatchlist.id);
-            const activeLabel = t(
-              inActiveList ? 'titleViewer.removeFromActive' : 'titleViewer.addToActive',
-              { name: selectedOwnedWatchlist.name },
-            );
-            return (
-              <button
-                type="button"
-                disabled={savingWatchlists}
-                aria-pressed={inActiveList}
-                aria-label={activeLabel}
-                title={activeLabel}
-                onClick={async () => {
-                  setSavingWatchlists(true);
-                  try {
-                    const ok = await onToggleInActiveWatchlist(
-                      selectedOwnedWatchlist,
-                      activeItem.id,
-                      activeItem.title,
-                      inActiveList,
-                    );
-                    if (ok) {
-                      setContainingWatchlistIds((prev) =>
-                        inActiveList
-                          ? prev.filter((id) => id !== selectedOwnedWatchlist.id)
-                          : [...prev, selectedOwnedWatchlist.id],
-                      );
-                    }
-                  } finally {
-                    setSavingWatchlists(false);
-                  }
-                }}
-                className={`flex h-8 w-8 items-center justify-center rounded border transition disabled:opacity-50 ${
-                  inActiveList
-                    ? 'border-[#FF7A00] bg-[#FF7A00] text-[#090118] shadow-[0_0_12px_rgba(255,122,0,0.45)] hover:bg-[#FF9E44]'
-                    : 'border-[#FF7A00]/65 bg-[#090118] text-[#FF9E44] hover:border-[#FF7A00] hover:bg-[#FF7A00]/20'
-                }`}
-              >
-                {inActiveList ? (
-                  <Minus className="h-4 w-4" aria-hidden="true" />
-                ) : (
-                  <Plus className="h-4 w-4" aria-hidden="true" />
-                )}
-              </button>
-            );
-          })()}
-        </div>
+            <ChevronDown className="h-4 w-4 animate-bounce text-[#9B6BFF]" />
+          </div>
+        )}
       </div>
     </Modal>
   );
