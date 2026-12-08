@@ -701,7 +701,6 @@ export function TitleViewerModal({
             </div>
 
             <div className="min-w-0 flex-1 space-y-2 text-center sm:text-left">
-              <div className="flex flex-wrap items-start justify-center gap-2 sm:justify-between">
               <div className="flex flex-wrap items-center justify-center gap-1.5 sm:justify-start">
                 <span
                   title={t('titleViewer.tooltip.formatYear')}
@@ -772,24 +771,24 @@ export function TitleViewerModal({
                 })()}
               </div>
 
-              {formattedRating !== null && (
-                <div
-                  data-testid="hero-main-rating"
-                  title={t(resolveScoreTooltipKey(activeItem))}
-                  className="inline-flex shrink-0 items-center gap-1.5 self-center rounded border-2 border-[#FFE600] bg-[#FFE600] px-3 py-1 text-base font-extrabold text-[#090118] shadow-[3px_3px_0px_rgba(255,230,0,0.35)] sm:self-start"
+              <div className="flex flex-wrap items-center justify-center gap-3 sm:justify-start">
+                <h2
+                  id={titleId}
+                  className="font-display text-xl font-extrabold leading-tight text-white sm:text-2xl"
                 >
-                  <Star className="h-4 w-4 fill-[#090118]" aria-hidden="true" />
-                  <span>{formattedRating}</span>
-                </div>
-              )}
+                  {activeItem.title}
+                </h2>
+                {formattedRating !== null && (
+                  <div
+                    data-testid="hero-main-rating"
+                    title={t(resolveScoreTooltipKey(activeItem))}
+                    className="inline-flex shrink-0 items-center gap-1.5 rounded border-2 border-[#FFE600] bg-[#FFE600] px-3 py-1 text-lg font-black leading-none text-[#090118] shadow-[0_0_18px_rgba(255,230,0,0.45),3px_3px_0px_rgba(255,230,0,0.3)]"
+                  >
+                    <Star className="h-5 w-5 fill-[#090118]" aria-hidden="true" />
+                    <span>{formattedRating}</span>
+                  </div>
+                )}
               </div>
-
-              <h2
-                id={titleId}
-                className="font-display text-xl font-extrabold leading-tight text-white sm:text-2xl"
-              >
-                {activeItem.title}
-              </h2>
 
               {activeItem.originalTitle &&
                 activeItem.originalTitle.toLowerCase() !== activeItem.title.toLowerCase() && (
