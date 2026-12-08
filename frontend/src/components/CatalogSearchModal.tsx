@@ -20,6 +20,7 @@ import { buildTmdbImageUrl } from '../utils/tmdb';
 import { getSearchItemKey } from './CatalogSearchBar';
 import { countActiveFilters, FilterPanel } from './FilterPanel';
 import { Modal } from './ui/Modal';
+import { WatchlistTreeSelector } from './WatchlistTreeSelector';
 
 const UNFILTERED_WATCHLIST_STATE: FilterState = {
   ...EMPTY_FILTER,
@@ -133,7 +134,7 @@ export function CatalogSearchModal({
   onClose,
   apiClient,
 }: CatalogSearchModalProps) {
-  const { t, translateGenre, translateWatchlistName } = useI18n();
+  const { t, translateGenre } = useI18n();
   const client = apiClient ?? api;
   const [activeTab, setActiveTab] = useState<'catalog' | 'watchlist'>('catalog');
   const [typeFilter, setTypeFilter] = useState<CatalogTypeFilter>('all');
@@ -471,11 +472,6 @@ export function CatalogSearchModal({
     : WATCHLIST_SORT_OPTIONS;
   const activeSortOption = sortOptions.find((o) => o.value === watchlistSortBy);
   const activeSortLabel = activeSortOption ? t(activeSortOption.labelKey) : t('browser.sortDefault');
-  const virtualLabel = (kind: VirtualWatchlistResponse['kind']) => {
-    if (kind === 'SEEN') return t('watchlist.virtualSeen');
-    if (kind === 'IN_PROGRESS') return t('watchlist.virtualInProgress');
-    return t('watchlist.virtualReviewed');
-  };
 
   return (
     <>
@@ -549,63 +545,26 @@ export function CatalogSearchModal({
       {activeTab === 'watchlist' && (
         <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-md border border-[#FF7A00]/40 bg-[#090118]/90 px-3 py-2">
           <div className="flex min-w-0 flex-1 items-center gap-2">
-            <label
-              htmlFor="catalog-watchlist-select"
+            <span
               className="shrink-0 text-xs font-bold text-[#FF9E44]"
             >
               {t('catalogSearch.watchlistSelectLabel')}
-            </label>
-            <select
+            </span>
+            <WatchlistTreeSelector
               id="catalog-watchlist-select"
-              aria-label={t('catalogSearch.watchlistSelectLabel')}
-              value={effectiveWatchlistId ?? ''}
-              onChange={(e) => setTabWatchlistId(e.target.value || null)}
+              ariaLabel={t('catalogSearch.watchlistSelectLabel')}
+              listboxAriaLabel={`${t('catalogSearch.watchlistSelectLabel')} options`}
+              watchlists={watchlists}
+              publicWatchlists={publicWatchlists}
+              virtualLists={virtualLists}
+              selectedWatchlistId={effectiveWatchlistId}
+              isGuest={isGuest}
+              onSelectWatchlist={(id) => setTabWatchlistId(id || null)}
+              placeholder={allSelectableIds.length === 0 ? t('catalogSearch.noWatchlists') : undefined}
               disabled={allSelectableIds.length === 0}
-              className="min-w-[180px] max-w-sm flex-1 rounded border border-[#FF7A00]/55 bg-[#070214] px-2.5 py-1.5 text-xs font-semibold text-white focus:border-[#FF7A00] focus:outline-none disabled:opacity-50"
-            >
-              {allSelectableIds.length === 0 ? (
-                <option value="">{t('catalogSearch.noWatchlists')}</option>
-              ) : (
-                <>
-                  {ownedLists.length > 0 && (
-                    <optgroup label={t('library.sourceMine')}>
-                      {ownedLists.map((list) => (
-                        <option key={list.id} value={list.id}>
-                          {translateWatchlistName(list.name, list.official)}
-                        </option>
-                      ))}
-                    </optgroup>
-                  )}
-                  {followingLists.length > 0 && (
-                    <optgroup label={t('catalogSearch.groupFollowing')}>
-                      {followingLists.map((list) => (
-                        <option key={list.id} value={list.id}>
-                          {translateWatchlistName(list.name, list.official)}
-                        </option>
-                      ))}
-                    </optgroup>
-                  )}
-                  {officialLists.length > 0 && (
-                    <optgroup label={t('library.sourceOfficial')}>
-                      {officialLists.map((list) => (
-                        <option key={list.id} value={list.id}>
-                          {translateWatchlistName(list.name, list.official)}
-                        </option>
-                      ))}
-                    </optgroup>
-                  )}
-                  {availableVirtualLists.length > 0 && (
-                    <optgroup label={t('library.sourceVirtual')}>
-                      {availableVirtualLists.map((list) => (
-                        <option key={list.id} value={list.id}>
-                          {virtualLabel(list.kind)} ({list.itemCount})
-                        </option>
-                      ))}
-                    </optgroup>
-                  )}
-                </>
-              )}
-            </select>
+              accent="orange"
+              className="relative min-w-[180px] max-w-sm flex-1"
+            />
             {watchlistTotalItems !== null && (
               <span className="shrink-0 rounded bg-[#FF7A00] px-2 py-0.5 text-[11px] font-extrabold text-[#090118]">
                 {watchlistTotalItems}
