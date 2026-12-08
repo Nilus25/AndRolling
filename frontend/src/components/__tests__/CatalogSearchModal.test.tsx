@@ -248,7 +248,11 @@ describe('CatalogSearchModal', () => {
         shareCode: null,
         official: false,
         pinned: true,
-        tags: [],
+        tags: [
+          { slug: 'scifi', label: 'scifi', curated: true },
+          { slug: 'cyberpunk', label: 'cyberpunk', curated: false },
+        ],
+        tagLinks: [{ parentSlug: 'scifi', childSlug: 'cyberpunk' }],
       },
       {
         id: 'wl-follow',
@@ -334,12 +338,20 @@ describe('CatalogSearchModal', () => {
 
     expect(await screen.findByText('The Matrix')).toBeInTheDocument();
 
-    const select = screen.getByLabelText(/^watchlist$/i) as HTMLSelectElement;
-    expect(select.value).toBe('wl-mine');
-    expect(select.querySelector('optgroup[label="Mine"]')).not.toBeNull();
-    expect(select.querySelector('optgroup[label="Following"]')).not.toBeNull();
-    expect(select.querySelector('optgroup[label="Official"]')).not.toBeNull();
-    expect(select.querySelector('optgroup[label="Virtual"]')).not.toBeNull();
+    const selectorButton = screen.getByRole('button', { name: /^watchlist$/i });
+    expect(selectorButton).toHaveTextContent('My Sci-Fi (1)');
+    fireEvent.click(selectorButton);
+
+    expect(screen.getByRole('button', { name: /pinned/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /mine/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /followed/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /official/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /virtual/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /scifi/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /cyberpunk/i })).toBeInTheDocument();
+    expect(screen.getAllByRole('option', { name: 'My Sci-Fi (1)' }).length).toBeGreaterThan(0);
+
+    fireEvent.click(selectorButton);
 
     fireEvent.click(screen.getByText('The Matrix'));
     expect(onSelectResult).toHaveBeenCalledWith(
@@ -379,7 +391,10 @@ describe('CatalogSearchModal', () => {
       );
     });
 
-    fireEvent.change(select, { target: { value: 'wl-follow' } });
+    fireEvent.click(selectorButton);
+    fireEvent.click(screen.getByRole('button', { name: /followed/i }));
+    fireEvent.click(screen.getByRole('button', { name: /general/i }));
+    fireEvent.click(screen.getByRole('option', { name: /Friend Picks/i }));
     await waitFor(() => {
       expect(getWatchlistItems).toHaveBeenLastCalledWith(
         'wl-follow',

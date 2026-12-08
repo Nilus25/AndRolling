@@ -484,7 +484,7 @@ class JooqCatalogSearchReadAdapterIntegrationTest extends PostgresTestBase {
                 "Ken Loch", CatalogSearchReadPort.MediaTypeFilter.ALL, 0, 10);
         assertThat(fuzzyTypoPage.hits())
                 .extracting(CatalogSearchReadPort.LocalSearchHit::title)
-                .contains("I, Daniel Blake");
+                .containsExactly("I, Daniel Blake", "Play for Today");
     }
 
     @Test
