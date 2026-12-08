@@ -1204,6 +1204,10 @@ export function App() {
             isGuest={isGuest}
             resolvingKey={resolvingSearchKey}
             closeDisabled={Boolean(detailsModalItem)}
+            watchlists={watchlistsState.watchlists}
+            publicWatchlists={watchlistsState.publicWatchlists}
+            virtualLists={watchlistsState.virtualLists}
+            selectedWatchlistId={watchlistsState.selectedWatchlistId}
             selectedOwnedWatchlist={selectedOwnedWatchlist}
             watchlistOverrides={catalogWatchlistOverrides}
             seenSet={seenSet}

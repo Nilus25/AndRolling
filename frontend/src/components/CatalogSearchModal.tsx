@@ -1,20 +1,70 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { Check, ChevronDown, Eye, Film, Loader2, Minus, Plus, Search, SlidersHorizontal, Sparkles, Star, Tv, X } from 'lucide-react';
-import type { ApiClient } from '../api/client';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { Check, ChevronDown, Eye, Film, ListVideo, Loader2, Minus, Plus, Search, SlidersHorizontal, Sparkles, Star, Tv, X } from 'lucide-react';
+import { api, type ApiClient } from '../api/client';
 import { useCatalogSearch } from '../hooks/useCatalogSearch';
-import { useI18n } from '../i18n';
+import { useI18n, type TranslationKey } from '../i18n';
 import type {
   CatalogSearchItemResponse,
   CatalogTypeFilter,
   FilterMetadata,
   FilterState,
   QueryFlavor,
+  SortBy,
+  SortDirection,
+  VirtualWatchlistResponse,
+  WatchlistItemResponse,
   WatchlistResponse,
 } from '../types/api';
+import { EMPTY_FILTER } from '../utils/constants';
 import { buildTmdbImageUrl } from '../utils/tmdb';
 import { getSearchItemKey } from './CatalogSearchBar';
 import { countActiveFilters, FilterPanel } from './FilterPanel';
 import { Modal } from './ui/Modal';
+
+const WATCHLIST_SORT_OPTIONS: {
+  value: SortBy;
+  labelKey: TranslationKey;
+  defaultDir: SortDirection;
+  authOnly?: boolean;
+}[] = [
+  { value: 'ADDED_AT', labelKey: 'browser.sortAddedAtDesc', defaultDir: 'DESC' },
+  { value: 'RATING', labelKey: 'browser.sortRatingDesc', defaultDir: 'DESC' },
+  { value: 'APP_RATING', labelKey: 'browser.sortAppRatingDesc', defaultDir: 'DESC' },
+  { value: 'MY_RATING', labelKey: 'browser.sortMyRatingDesc', defaultDir: 'DESC', authOnly: true },
+  { value: 'WATCHED_AT', labelKey: 'browser.sortWatchedAtDesc', defaultDir: 'DESC', authOnly: true },
+  { value: 'YEAR', labelKey: 'browser.sortYearDesc', defaultDir: 'DESC' },
+  { value: 'RUNTIME', labelKey: 'browser.sortRuntimeAsc', defaultDir: 'ASC' },
+  { value: 'VOTES', labelKey: 'browser.sortVotesDesc', defaultDir: 'DESC' },
+  { value: 'TITLE', labelKey: 'browser.sortTitleAsc', defaultDir: 'ASC' },
+  { value: 'UNSEEN', labelKey: 'browser.sortUnseenFirst', defaultDir: 'DESC', authOnly: true },
+  { value: 'STARTED', labelKey: 'browser.sortStartedFirst', defaultDir: 'DESC', authOnly: true },
+];
+
+function mapWatchlistRowToCatalogItem(
+  row: WatchlistItemResponse,
+  ownedWatchlistId: string | null,
+): CatalogSearchItemResponse {
+  const { item } = row;
+  return {
+    mediaId: item.id,
+    tmdbId: item.tmdbId ?? null,
+    mediaType: item.mediaType,
+    title: item.title,
+    originalTitle: item.originalTitle,
+    releaseYear: item.releaseYear,
+    posterPath: item.posterPath ?? null,
+    rating: item.rating,
+    tmdbRating: item.tmdbRating ?? null,
+    imdbRating: item.imdbRating ?? null,
+    appRating: item.appRating ?? null,
+    appRatingCount: item.appRatingCount ?? 0,
+    popularity: item.numVotes ?? null,
+    overview: item.overview ?? null,
+    genres: item.genres ?? [],
+    inLocalCatalog: true,
+    inOwnedWatchlistIds: ownedWatchlistId ? [ownedWatchlistId] : [],
+  };
+}
 
 interface CatalogSearchModalProps {
   initialQuery?: string;
@@ -22,6 +72,10 @@ interface CatalogSearchModalProps {
   isGuest: boolean;
   resolvingKey: string | null;
   closeDisabled?: boolean;
+  watchlists?: WatchlistResponse[];
+  publicWatchlists?: WatchlistResponse[];
+  virtualLists?: VirtualWatchlistResponse[];
+  selectedWatchlistId?: string | null;
   selectedOwnedWatchlist?: WatchlistResponse | null;
   watchlistOverrides?: Record<string, string[]>;
   seenSet?: Set<string>;
@@ -52,6 +106,10 @@ export function CatalogSearchModal({
   isGuest,
   resolvingKey,
   closeDisabled = false,
+  watchlists = [],
+  publicWatchlists = [],
+  virtualLists = [],
+  selectedWatchlistId = null,
   selectedOwnedWatchlist = null,
   watchlistOverrides,
   seenSet,
@@ -70,7 +128,9 @@ export function CatalogSearchModal({
   onClose,
   apiClient,
 }: CatalogSearchModalProps) {
-  const { t, translateGenre } = useI18n();
+  const { t, translateGenre, translateWatchlistName } = useI18n();
+  const client = apiClient ?? api;
+  const [activeTab, setActiveTab] = useState<'catalog' | 'watchlist'>('catalog');
   const [typeFilter, setTypeFilter] = useState<CatalogTypeFilter>('all');
   const [applyFilters, setApplyFilters] = useState(false);
   const [filterModalOpen, setFilterModalOpen] = useState(false);
@@ -98,6 +158,249 @@ export function CatalogSearchModal({
     activeFilter,
     apiClient,
   });
+
+  const ownedLists = useMemo(() => watchlists.filter((w) => w.owned), [watchlists]);
+  const followingLists = useMemo(() => watchlists.filter((w) => !w.owned), [watchlists]);
+  const officialLists = useMemo(
+    () =>
+      isGuest
+        ? publicWatchlists
+        : publicWatchlists.filter(
+            (pub) => pub.official && !watchlists.some((mine) => mine.id === pub.id),
+          ),
+    [isGuest, publicWatchlists, watchlists],
+  );
+  const availableVirtualLists = useMemo(
+    () => (isGuest ? [] : virtualLists),
+    [isGuest, virtualLists],
+  );
+  const allSelectableIds = useMemo(
+    () => [
+      ...ownedLists.map((w) => w.id),
+      ...followingLists.map((w) => w.id),
+      ...officialLists.map((w) => w.id),
+      ...availableVirtualLists.map((v) => v.id),
+    ],
+    [ownedLists, followingLists, officialLists, availableVirtualLists],
+  );
+  const [tabWatchlistId, setTabWatchlistId] = useState<string | null>(() => selectedWatchlistId ?? null);
+  const effectiveWatchlistId = useMemo(() => {
+    if (tabWatchlistId && allSelectableIds.includes(tabWatchlistId)) {
+      return tabWatchlistId;
+    }
+    if (selectedWatchlistId && allSelectableIds.includes(selectedWatchlistId)) {
+      return selectedWatchlistId;
+    }
+    return allSelectableIds[0] ?? null;
+  }, [allSelectableIds, selectedWatchlistId, tabWatchlistId]);
+  const isSelectedTabWatchlistOwned = useMemo(
+    () => Boolean(effectiveWatchlistId && ownedLists.some((w) => w.id === effectiveWatchlistId)),
+    [effectiveWatchlistId, ownedLists],
+  );
+
+  const [watchlistQuery, setWatchlistQuery] = useState('');
+  const [debouncedWatchlistQuery, setDebouncedWatchlistQuery] = useState('');
+  const [watchlistSortBy, setWatchlistSortBy] = useState<SortBy>('ADDED_AT');
+  const [watchlistSortDir, setWatchlistSortDir] = useState<SortDirection>('DESC');
+  const [sortMenuOpen, setSortMenuOpen] = useState(false);
+  const sortMenuRef = useRef<HTMLDivElement | null>(null);
+  const sortOptionRefs = useRef<(HTMLButtonElement | null)[]>([]);
+
+  const [watchlistItems, setWatchlistItems] = useState<CatalogSearchItemResponse[]>([]);
+  const [watchlistPage, setWatchlistPage] = useState(0);
+  const [watchlistTotalItems, setWatchlistTotalItems] = useState<number | null>(null);
+  const [watchlistHasMore, setWatchlistHasMore] = useState(false);
+  const [watchlistLoading, setWatchlistLoading] = useState(false);
+  const [watchlistLoadingMore, setWatchlistLoadingMore] = useState(false);
+  const [watchlistError, setWatchlistError] = useState<string | null>(null);
+  const loadMoreAbortRef = useRef<AbortController | null>(null);
+
+  useEffect(() => {
+    const trimmedWatchlist = watchlistQuery.trim();
+    if (!trimmedWatchlist) {
+      setDebouncedWatchlistQuery('');
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      setDebouncedWatchlistQuery(trimmedWatchlist);
+    }, 250);
+    return () => window.clearTimeout(timer);
+  }, [watchlistQuery]);
+
+  useEffect(() => {
+    if (!sortMenuOpen) return;
+    const handleOutside = (e: MouseEvent) => {
+      if (sortMenuRef.current && !sortMenuRef.current.contains(e.target as Node)) {
+        setSortMenuOpen(false);
+      }
+    };
+    const handleKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setSortMenuOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleOutside);
+    document.addEventListener('keydown', handleKey);
+    return () => {
+      document.removeEventListener('mousedown', handleOutside);
+      document.removeEventListener('keydown', handleKey);
+    };
+  }, [sortMenuOpen]);
+
+  const effectiveWatchlistFilter = useMemo<FilterState>(() => {
+    const base: FilterState = applyFilters && filter ? filter : EMPTY_FILTER;
+    if (typeFilter === 'movie') {
+      const allowed = new Set(['Movie', 'TV Movie']);
+      const nextTypes =
+        base.mediaTypes.length > 0
+          ? base.mediaTypes.filter((m) => allowed.has(m))
+          : ['Movie', 'TV Movie'];
+      return { ...base, mediaTypes: nextTypes.length > 0 ? nextTypes : ['__none__'] };
+    }
+    if (typeFilter === 'tv') {
+      const allowed = new Set(['TV Series', 'TV Mini Series']);
+      const nextTypes =
+        base.mediaTypes.length > 0
+          ? base.mediaTypes.filter((m) => allowed.has(m))
+          : ['TV Series', 'TV Mini Series'];
+      return { ...base, mediaTypes: nextTypes.length > 0 ? nextTypes : ['__none__'] };
+    }
+    return base;
+  }, [applyFilters, filter, typeFilter]);
+
+  useEffect(() => {
+    if (activeTab !== 'watchlist') return;
+    if (!effectiveWatchlistId) {
+      setWatchlistItems([]);
+      setWatchlistTotalItems(null);
+      setWatchlistHasMore(false);
+      setWatchlistLoading(false);
+      setWatchlistError(null);
+      return;
+    }
+    loadMoreAbortRef.current?.abort();
+    const controller = new AbortController();
+    setWatchlistLoading(true);
+    setWatchlistError(null);
+    setWatchlistPage(0);
+
+    client
+      .getWatchlistItems(
+        effectiveWatchlistId,
+        effectiveWatchlistFilter,
+        watchlistSortBy,
+        watchlistSortDir,
+        0,
+        24,
+        debouncedWatchlistQuery || undefined,
+        controller.signal,
+      )
+      .then((res) => {
+        if (controller.signal.aborted) return;
+        const ownedId = isSelectedTabWatchlistOwned ? effectiveWatchlistId : null;
+        setWatchlistItems(res.items.map((row) => mapWatchlistRowToCatalogItem(row, ownedId)));
+        setWatchlistTotalItems(res.totalItems);
+        setWatchlistHasMore(res.hasMore);
+      })
+      .catch((err: unknown) => {
+        if (controller.signal.aborted) return;
+        const message = err instanceof Error ? err.message : 'Failed to load watchlist items.';
+        setWatchlistError(message);
+        setWatchlistItems([]);
+        setWatchlistHasMore(false);
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) {
+          setWatchlistLoading(false);
+        }
+      });
+
+    return () => {
+      controller.abort();
+    };
+  }, [
+    activeTab,
+    client,
+    debouncedWatchlistQuery,
+    effectiveWatchlistFilter,
+    effectiveWatchlistId,
+    isSelectedTabWatchlistOwned,
+    watchlistSortBy,
+    watchlistSortDir,
+  ]);
+
+  const loadMoreWatchlist = useCallback(() => {
+    if (
+      activeTab !== 'watchlist' ||
+      !effectiveWatchlistId ||
+      !watchlistHasMore ||
+      watchlistLoading ||
+      watchlistLoadingMore
+    ) {
+      return;
+    }
+    loadMoreAbortRef.current?.abort();
+    const controller = new AbortController();
+    loadMoreAbortRef.current = controller;
+    const nextPage = watchlistPage + 1;
+    setWatchlistLoadingMore(true);
+
+    client
+      .getWatchlistItems(
+        effectiveWatchlistId,
+        effectiveWatchlistFilter,
+        watchlistSortBy,
+        watchlistSortDir,
+        nextPage,
+        24,
+        debouncedWatchlistQuery || undefined,
+        controller.signal,
+      )
+      .then((res) => {
+        if (controller.signal.aborted) return;
+        const ownedId = isSelectedTabWatchlistOwned ? effectiveWatchlistId : null;
+        const nextMapped = res.items.map((row) => mapWatchlistRowToCatalogItem(row, ownedId));
+        setWatchlistItems((prev) => {
+          const seenKeys = new Set(prev.map(getSearchItemKey));
+          const merged = [...prev];
+          for (const entry of nextMapped) {
+            const key = getSearchItemKey(entry);
+            if (!seenKeys.has(key)) {
+              seenKeys.add(key);
+              merged.push(entry);
+            }
+          }
+          return merged;
+        });
+        setWatchlistPage(nextPage);
+        setWatchlistTotalItems(res.totalItems);
+        setWatchlistHasMore(res.hasMore);
+      })
+      .catch((err: unknown) => {
+        if (controller.signal.aborted) return;
+        const message = err instanceof Error ? err.message : 'Failed to load more titles.';
+        setWatchlistError(message);
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) {
+          setWatchlistLoadingMore(false);
+        }
+      });
+  }, [
+    activeTab,
+    client,
+    debouncedWatchlistQuery,
+    effectiveWatchlistFilter,
+    effectiveWatchlistId,
+    isSelectedTabWatchlistOwned,
+    watchlistHasMore,
+    watchlistLoading,
+    watchlistLoadingMore,
+    watchlistPage,
+    watchlistSortBy,
+    watchlistSortDir,
+  ]);
+
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const [atBottom, setAtBottom] = useState(true);
 
@@ -109,15 +412,37 @@ export function CatalogSearchModal({
 
   useEffect(() => {
     if (!searchRequest) return;
+    setActiveTab('catalog');
     setQuery(searchRequest.query);
     if (searchRequest.disableFilters) {
       setApplyFilters(false);
     }
   }, [searchRequest, setQuery]);
 
+  const displayedItems = activeTab === 'catalog' ? items : watchlistItems;
+  const displayedLoading = activeTab === 'catalog' ? loading : watchlistLoading;
+  const displayedLoadingMore = activeTab === 'catalog' ? loadingMore : watchlistLoadingMore;
+  const displayedHasMore = activeTab === 'catalog' ? hasMore : watchlistHasMore;
+  const displayedError = activeTab === 'catalog' ? error : watchlistError;
+  const loadMoreActive = activeTab === 'catalog' ? loadMore : loadMoreWatchlist;
+
+  const updateDisplayedItem = useCallback(
+    (target: CatalogSearchItemResponse, updated: CatalogSearchItemResponse) => {
+      if (activeTab === 'catalog') {
+        updateItem(target, updated);
+        return;
+      }
+      const targetKey = getSearchItemKey(target);
+      setWatchlistItems((prev) =>
+        prev.map((entry) => (getSearchItemKey(entry) === targetKey ? updated : entry)),
+      );
+    },
+    [activeTab, updateItem],
+  );
+
   useEffect(() => {
-    onItemsChange?.(items);
-  }, [items, onItemsChange]);
+    onItemsChange?.(displayedItems);
+  }, [displayedItems, onItemsChange]);
 
   const trimmed = query.trim();
 
@@ -126,16 +451,26 @@ export function CatalogSearchModal({
     if (!el) return;
     const distanceToBottom = el.scrollHeight - el.scrollTop - el.clientHeight;
     setAtBottom(distanceToBottom <= 8);
-    if (hasMore && !loadingMore && distanceToBottom < 160) {
-      loadMore();
+    if (displayedHasMore && !displayedLoadingMore && distanceToBottom < 160) {
+      loadMoreActive();
     }
-  }, [hasMore, loadMore, loadingMore]);
+  }, [displayedHasMore, displayedLoadingMore, loadMoreActive]);
 
   useLayoutEffect(() => {
     updateScrollState();
-  }, [items.length, hasMore, updateScrollState]);
+  }, [displayedItems.length, displayedHasMore, updateScrollState]);
 
-  const showScrollCue = hasMore || !atBottom;
+  const showScrollCue = displayedHasMore || !atBottom;
+  const sortOptions = isGuest
+    ? WATCHLIST_SORT_OPTIONS.filter((opt) => !opt.authOnly)
+    : WATCHLIST_SORT_OPTIONS;
+  const activeSortOption = sortOptions.find((o) => o.value === watchlistSortBy);
+  const activeSortLabel = activeSortOption ? t(activeSortOption.labelKey) : t('browser.sortDefault');
+  const virtualLabel = (kind: VirtualWatchlistResponse['kind']) => {
+    if (kind === 'SEEN') return t('watchlist.virtualSeen');
+    if (kind === 'IN_PROGRESS') return t('watchlist.virtualInProgress');
+    return t('watchlist.virtualReviewed');
+  };
 
   return (
     <>
@@ -155,19 +490,182 @@ export function CatalogSearchModal({
             {t('catalogSearch.modalSubtitle')}
           </p>
         </div>
-        <button
-          type="button"
-          onClick={onClose}
-          aria-label="Close"
-          className="rounded-md border border-purple-400/30 p-1.5 text-purple-200 transition hover:border-[#FF2E54] hover:text-[#FF2E54]"
-        >
-          <X className="h-4 w-4" aria-hidden="true" />
-        </button>
+        <div className="flex items-center gap-2">
+          <div
+            role="tablist"
+            aria-label={t('catalogSearch.modalTitle')}
+            className="flex shrink-0 items-center gap-1 rounded-md border border-purple-400/35 bg-[#090118] p-1"
+          >
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeTab === 'catalog'}
+              onClick={() => setActiveTab('catalog')}
+              className={`rounded px-3 py-1 text-xs font-bold transition ${
+                activeTab === 'catalog'
+                  ? 'bg-[#00E5FF] text-[#061326]'
+                  : 'text-purple-200/80 hover:text-white'
+              }`}
+            >
+              {t('catalogSearch.tabCatalog')}
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeTab === 'watchlist'}
+              onClick={() => setActiveTab('watchlist')}
+              className={`inline-flex items-center gap-1.5 rounded px-3 py-1 text-xs font-bold transition ${
+                activeTab === 'watchlist'
+                  ? 'bg-[#FF7A00] text-[#090118]'
+                  : 'text-purple-200/80 hover:text-white'
+              }`}
+            >
+              <ListVideo className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>{t('catalogSearch.tabWatchlist')}</span>
+            </button>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close"
+            className="rounded-md border border-purple-400/30 p-1.5 text-purple-200 transition hover:border-[#FF2E54] hover:text-[#FF2E54]"
+          >
+            <X className="h-4 w-4" aria-hidden="true" />
+          </button>
+        </div>
       </div>
 
-      {isGuest && (
+      {isGuest && activeTab === 'catalog' && (
         <div className="mt-3 rounded-md border border-[#00E5FF]/40 bg-[#061326] px-3 py-2 text-xs text-cyan-100">
           {t('catalogSearch.guestNotice')}
+        </div>
+      )}
+
+      {activeTab === 'watchlist' && (
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-md border border-[#FF7A00]/40 bg-[#090118]/90 px-3 py-2">
+          <div className="flex min-w-0 flex-1 items-center gap-2">
+            <label
+              htmlFor="catalog-watchlist-select"
+              className="shrink-0 text-xs font-bold text-[#FF9E44]"
+            >
+              {t('catalogSearch.watchlistSelectLabel')}
+            </label>
+            <select
+              id="catalog-watchlist-select"
+              aria-label={t('catalogSearch.watchlistSelectLabel')}
+              value={effectiveWatchlistId ?? ''}
+              onChange={(e) => setTabWatchlistId(e.target.value || null)}
+              disabled={allSelectableIds.length === 0}
+              className="min-w-[180px] max-w-sm flex-1 rounded border border-[#FF7A00]/55 bg-[#070214] px-2.5 py-1.5 text-xs font-semibold text-white focus:border-[#FF7A00] focus:outline-none disabled:opacity-50"
+            >
+              {allSelectableIds.length === 0 ? (
+                <option value="">{t('catalogSearch.noWatchlists')}</option>
+              ) : (
+                <>
+                  {ownedLists.length > 0 && (
+                    <optgroup label={t('library.sourceMine')}>
+                      {ownedLists.map((list) => (
+                        <option key={list.id} value={list.id}>
+                          {translateWatchlistName(list.name, list.official)}
+                        </option>
+                      ))}
+                    </optgroup>
+                  )}
+                  {followingLists.length > 0 && (
+                    <optgroup label={t('catalogSearch.groupFollowing')}>
+                      {followingLists.map((list) => (
+                        <option key={list.id} value={list.id}>
+                          {translateWatchlistName(list.name, list.official)}
+                        </option>
+                      ))}
+                    </optgroup>
+                  )}
+                  {officialLists.length > 0 && (
+                    <optgroup label={t('library.sourceOfficial')}>
+                      {officialLists.map((list) => (
+                        <option key={list.id} value={list.id}>
+                          {translateWatchlistName(list.name, list.official)}
+                        </option>
+                      ))}
+                    </optgroup>
+                  )}
+                  {availableVirtualLists.length > 0 && (
+                    <optgroup label={t('library.sourceVirtual')}>
+                      {availableVirtualLists.map((list) => (
+                        <option key={list.id} value={list.id}>
+                          {virtualLabel(list.kind)} ({list.itemCount})
+                        </option>
+                      ))}
+                    </optgroup>
+                  )}
+                </>
+              )}
+            </select>
+            {watchlistTotalItems !== null && (
+              <span className="shrink-0 rounded bg-[#FF7A00] px-2 py-0.5 text-[11px] font-extrabold text-[#090118]">
+                {watchlistTotalItems}
+              </span>
+            )}
+          </div>
+
+          <div ref={sortMenuRef} className="relative shrink-0">
+            <button
+              type="button"
+              aria-haspopup="listbox"
+              aria-expanded={sortMenuOpen}
+              aria-label={`${t('browser.sortLabel')}: ${activeSortLabel}`}
+              onClick={() => setSortMenuOpen((prev) => !prev)}
+              className="inline-flex items-center gap-1.5 rounded border border-[#FF7A00]/60 bg-[#14062B] px-2.5 py-1.5 text-xs font-bold text-[#FF9E44] transition hover:border-[#FF7A00] hover:text-white"
+            >
+              <span>{t('browser.sortLabel')}: {activeSortLabel}</span>
+              <ChevronDown className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+            </button>
+
+            {sortMenuOpen && (
+              <div
+                role="listbox"
+                aria-label="Sort watchlist items"
+                className="absolute right-0 top-full z-20 mt-1.5 w-48 rounded border-2 border-[#FF7A00] bg-[#090118] p-1 shadow-[0_8px_24px_rgba(0,0,0,0.75)]"
+              >
+                {sortOptions.map((opt, idx) => {
+                  const selected = watchlistSortBy === opt.value;
+                  return (
+                    <button
+                      key={opt.value}
+                      ref={(el) => {
+                        sortOptionRefs.current[idx] = el;
+                      }}
+                      type="button"
+                      role="option"
+                      aria-selected={selected}
+                      onKeyDown={(e) => {
+                        if (e.key === 'ArrowDown') {
+                          e.preventDefault();
+                          sortOptionRefs.current[(idx + 1) % sortOptions.length]?.focus();
+                        } else if (e.key === 'ArrowUp') {
+                          e.preventDefault();
+                          sortOptionRefs.current[(idx - 1 + sortOptions.length) % sortOptions.length]?.focus();
+                        }
+                      }}
+                      onClick={() => {
+                        setWatchlistSortBy(opt.value);
+                        setWatchlistSortDir(opt.defaultDir);
+                        setSortMenuOpen(false);
+                      }}
+                      className={`flex w-full items-center justify-between rounded px-2.5 py-1.5 text-left text-xs font-bold transition ${
+                        selected
+                          ? 'bg-[#FF7A00] text-[#090118]'
+                          : 'text-orange-100 hover:bg-[#1E0B3B] hover:text-[#39FF14]'
+                      }`}
+                    >
+                      <span>{t(opt.labelKey)}</span>
+                      {selected && <Check className="h-3.5 w-3.5" aria-hidden="true" />}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </div>
         </div>
       )}
 
@@ -223,7 +721,7 @@ export function CatalogSearchModal({
 
       <div className="mt-3 flex flex-col gap-2 sm:flex-row sm:items-center">
         <div className="relative flex-1">
-          {loading ? (
+          {displayedLoading ? (
             <Loader2
               className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 animate-spin text-[#00E5FF]"
               aria-hidden="true"
@@ -237,17 +735,35 @@ export function CatalogSearchModal({
           <input
             type="text"
             role="searchbox"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder={isGuest ? t('catalogSearch.guestPlaceholder') : t('catalogSearch.placeholder')}
+            value={activeTab === 'catalog' ? query : watchlistQuery}
+            onChange={(e) => {
+              if (activeTab === 'catalog') {
+                setQuery(e.target.value);
+              } else {
+                setWatchlistQuery(e.target.value);
+              }
+            }}
+            placeholder={
+              activeTab === 'watchlist'
+                ? t('catalogSearch.watchlistPlaceholder')
+                : isGuest
+                  ? t('catalogSearch.guestPlaceholder')
+                  : t('catalogSearch.placeholder')
+            }
             aria-label={t('catalogSearch.modalTitle')}
             className="w-full rounded-md border border-[#00E5FF]/50 bg-[#070214] py-2 pl-9 pr-9 text-sm text-white placeholder:text-purple-300/50 focus:border-[#00E5FF] focus:outline-none"
           />
-          {query && (
+          {(activeTab === 'catalog' ? query : watchlistQuery) && (
             <button
               type="button"
               aria-label="Clear search"
-              onClick={() => setQuery('')}
+              onClick={() => {
+                if (activeTab === 'catalog') {
+                  setQuery('');
+                } else {
+                  setWatchlistQuery('');
+                }
+              }}
               className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded p-0.5 text-purple-300/70 hover:text-white"
             >
               <X className="h-4 w-4" aria-hidden="true" />
@@ -285,17 +801,23 @@ export function CatalogSearchModal({
           onScroll={updateScrollState}
           className="scrollbar-none min-h-0 flex-1 overflow-y-auto pr-1"
         >
-          {loading && items.length === 0 ? (
+          {displayedLoading && displayedItems.length === 0 ? (
             <div className="flex items-center justify-center gap-2 py-10 text-xs font-semibold text-[#00E5FF]">
               <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
               <span>{t('common.loading')}</span>
             </div>
-          ) : error ? (
-            <p className="py-6 text-center text-xs font-semibold text-[#FF2E54]">{error}</p>
-          ) : items.length === 0 ? (
+          ) : displayedError ? (
+            <p className="py-6 text-center text-xs font-semibold text-[#FF2E54]">{displayedError}</p>
+          ) : displayedItems.length === 0 ? (
             <div className="flex flex-col items-center justify-center gap-3 py-10 text-center">
-              <p className="text-xs text-purple-200/70">{t('catalogSearch.empty')}</p>
-              {!isGuest && trimmed.length >= 2 && !tmdbIncluded && (
+              <p className="text-xs text-purple-200/70">
+                {activeTab === 'watchlist'
+                  ? effectiveWatchlistId
+                    ? t('catalogSearch.watchlistEmpty')
+                    : t('catalogSearch.noWatchlists')
+                  : t('catalogSearch.empty')}
+              </p>
+              {activeTab === 'catalog' && !isGuest && trimmed.length >= 2 && !tmdbIncluded && (
                 <button
                   type="button"
                   onClick={searchTmdbMore}
@@ -308,14 +830,14 @@ export function CatalogSearchModal({
             </div>
           ) : (
             <>
-              {loading && (
+              {displayedLoading && (
                 <div className="mb-3 flex items-center gap-2 rounded-md border border-[#00E5FF]/35 bg-[#00E5FF]/10 px-3 py-1.5 text-xs font-semibold text-[#00E5FF]">
                   <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
                   <span>{t('common.loading')}</span>
                 </div>
               )}
-              <div className={`grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 transition-opacity ${loading ? 'opacity-60' : ''}`}>
-                {items.map((item) => {
+              <div className={`grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 transition-opacity ${displayedLoading ? 'opacity-60' : ''}`}>
+                {displayedItems.map((item) => {
                   const key = getSearchItemKey(item);
                   const posterUrl = buildTmdbImageUrl(item.posterPath, 'w185');
                   const isTv = item.mediaType === 'TV Series' || item.mediaType === 'TV Mini Series';
@@ -428,7 +950,7 @@ export function CatalogSearchModal({
                                 try {
                                   const updated = await onToggleInActiveWatchlist(item);
                                   if (updated) {
-                                    updateItem(item, updated);
+                                    updateDisplayedItem(item, updated);
                                   }
                                 } finally {
                                   setTogglingKey(null);
@@ -463,7 +985,7 @@ export function CatalogSearchModal({
                                 try {
                                   const updated = await onToggleSeen(item, isSeen);
                                   if (updated) {
-                                    updateItem(item, updated);
+                                    updateDisplayedItem(item, updated);
                                   }
                                 } finally {
                                   setTogglingSeenKey(null);
@@ -491,7 +1013,7 @@ export function CatalogSearchModal({
                 })}
               </div>
 
-              {!isGuest && trimmed.length >= 2 && !tmdbIncluded && (
+              {activeTab === 'catalog' && !isGuest && trimmed.length >= 2 && !tmdbIncluded && (
                 <div className="mt-4 flex justify-center">
                   <button
                     type="button"
@@ -504,7 +1026,7 @@ export function CatalogSearchModal({
                 </div>
               )}
 
-              {loadingMore && (
+              {displayedLoadingMore && (
                 <div className="flex items-center justify-center gap-2 py-3 text-xs font-semibold text-[#00E5FF]">
                   <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
                   <span>{t('catalogSearch.loadingMore')}</span>
@@ -514,7 +1036,7 @@ export function CatalogSearchModal({
           )}
         </div>
 
-        {showScrollCue && items.length > 0 && (
+        {showScrollCue && displayedItems.length > 0 && (
           <>
             <div
               aria-hidden="true"
