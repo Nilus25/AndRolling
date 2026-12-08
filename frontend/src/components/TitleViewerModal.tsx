@@ -701,24 +701,25 @@ export function TitleViewerModal({
             </div>
 
             <div className="min-w-0 flex-1 space-y-2 text-center sm:text-left">
-              <div className="flex flex-col items-center gap-2 sm:grid sm:grid-cols-[minmax(0,30rem)_auto] sm:items-start sm:justify-start sm:gap-4">
-                <h2
-                  id={titleId}
-                  className="min-w-0 font-display text-xl font-extrabold leading-tight text-white sm:text-2xl"
-                >
-                  {activeItem.title}
-                </h2>
-                {formattedRating !== null && (
+              {formattedRating !== null && (
+                <div className="flex justify-center sm:justify-start">
                   <div
                     data-testid="hero-main-rating"
                     title={t(resolveScoreTooltipKey(activeItem))}
-                    className="inline-flex shrink-0 items-center gap-1.5 rounded border-2 border-[#FFE600] bg-[#FFE600] px-3 py-1 text-lg font-black leading-none text-[#090118] shadow-[0_0_18px_rgba(255,230,0,0.45),3px_3px_0px_rgba(255,230,0,0.3)] sm:mt-0.5"
+                    className="inline-flex items-center gap-1.5 rounded border-2 border-[#FFE600] bg-[#FFE600] px-3 py-1 text-lg font-black leading-none text-[#090118] shadow-[0_0_18px_rgba(255,230,0,0.45),3px_3px_0px_rgba(255,230,0,0.3)]"
                   >
                     <Star className="h-5 w-5 fill-[#090118]" aria-hidden="true" />
                     <span>{formattedRating}</span>
                   </div>
-                )}
-              </div>
+                </div>
+              )}
+
+              <h2
+                id={titleId}
+                className="min-w-0 font-display text-xl font-extrabold leading-tight text-white sm:text-2xl"
+              >
+                {activeItem.title}
+              </h2>
 
               {activeItem.originalTitle &&
                 activeItem.originalTitle.toLowerCase() !== activeItem.title.toLowerCase() && (
