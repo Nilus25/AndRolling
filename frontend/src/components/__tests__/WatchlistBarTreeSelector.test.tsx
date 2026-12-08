@@ -136,4 +136,56 @@ describe('WatchlistBar tree selector', () => {
     });
     expect(screen.getByText('No matching watchlists')).toBeInTheDocument();
   });
+
+  it('keeps Mine visible with its tag tree even when all owned watchlists are pinned', () => {
+    const pinnedMine = makeWatchlist({
+      id: 'mine-pinned',
+      name: 'All-Time Sci-Fi',
+      pinned: true,
+      owned: true,
+      itemCount: 15,
+      tags: [{ slug: 'sci-fi', label: 'sci-fi', curated: true }],
+    });
+
+    renderBar({
+      watchlists: [pinnedMine],
+      selectedWatchlistId: 'mine-pinned',
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Active watchlist' }));
+
+    expect(screen.getByRole('button', { name: /Mine/i })).toBeInTheDocument();
+    expect(screen.getByText('sci-fi')).toBeInTheDocument();
+    expect(screen.getAllByRole('option', { name: 'All-Time Sci-Fi (15)' })).toHaveLength(2);
+  });
+
+  it('renders Official tag tree nodes when official watchlists include tags and tagLinks', () => {
+    const official = makeWatchlist({
+      id: 'off-1',
+      name: 'Criterion Sci-Fi',
+      official: true,
+      owned: false,
+      itemCount: 50,
+      tags: [
+        { slug: 'awards', label: 'awards', curated: true },
+        { slug: 'criterion', label: 'criterion', curated: true },
+      ],
+      tagLinks: [{ parentSlug: 'awards', childSlug: 'criterion' }],
+    });
+
+    renderBar({
+      watchlists: [],
+      publicWatchlists: [official],
+      selectedWatchlistId: null,
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Active watchlist' }));
+    fireEvent.click(screen.getByRole('button', { name: /Official/i }));
+
+    expect(screen.getByText('awards')).toBeInTheDocument();
+    fireEvent.click(screen.getByText('awards'));
+    expect(screen.getByText('criterion')).toBeInTheDocument();
+    fireEvent.click(screen.getByText('criterion'));
+    expect(screen.getByRole('option', { name: 'Criterion Sci-Fi (50)' })).toBeInTheDocument();
+  });
 });

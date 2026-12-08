@@ -355,7 +355,7 @@ public final class AppAssembler implements AutoCloseable {
                 new DeleteWatchlistUseCase(watchlistRepo, subscriptionRepo, txManager, clock),
                 new ChangeWatchlistVisibilityUseCase(watchlistRepo, txManager, clock),
                 new ListAccessibleWatchlistsUseCase(watchlistRepo, subscriptionRepo, userRepo, pinRepo, tagRepo),
-                new ListPublicWatchlistsUseCase(watchlistRepo, userRepo),
+                new ListPublicWatchlistsUseCase(watchlistRepo, userRepo, tagRepo),
                 new GetWatchlistLibraryUseCase(watchlistRepo, subscriptionRepo, pinRepo, tagRepo, virtualReadAdapter, userRepo),
                 new SearchPublicWatchlistsUseCase(publicSearchAdapter),
                 new RenameWatchlistUseCase(watchlistRepo, pinRepo, tagRepo, userRepo, txManager, clock),
