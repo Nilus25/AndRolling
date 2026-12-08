@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { api } from '../../api/client';
-import { clearMediaDetailsCache } from '../../hooks/useMediaDetails';
+import { clearMediaDetailsCache, updateCachedUserState } from '../../hooks/useMediaDetails';
 import { I18nProvider } from '../../i18n';
 import type { MediaDetailsResponse, MediaItemResponse } from '../../types/api';
 import { buildTmdbPersonUrl, buildYoutubeWatchUrl } from '../../utils/tmdb';
@@ -575,5 +575,47 @@ describe('F-19: In-App Title Viewer & Golden Ticket streaming badges', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Time Loop' }));
     expect(onSearchCatalogField).toHaveBeenLastCalledWith('tag:time-loop');
+  });
+
+  it('toggles the Seen button immediately when updateCachedUserState updates cached userState', async () => {
+    vi.spyOn(api, 'getMediaDetails').mockResolvedValueOnce({
+      ...sampleDetails,
+      userState: {
+        seen: false,
+        inProgress: false,
+        userRating: null,
+        lastWatchedAt: null,
+        containingWatchlistIds: [],
+      },
+    });
+
+    const onToggleSeen = vi.fn(async (mediaId: string, currentlySeen: boolean) => {
+      updateCachedUserState(mediaId, { seen: !currentlySeen, inProgress: false });
+    });
+
+    render(
+      <I18nProvider>
+        <TitleViewerModal
+          item={sampleItem}
+          seen={false}
+          inProgress={false}
+          isGuest={false}
+          watchRegion="ES"
+          onClose={vi.fn()}
+          onToggleSeen={onToggleSeen}
+        />
+      </I18nProvider>,
+    );
+
+    const markSeenBtn = await screen.findByRole('button', { name: /mark as seen/i });
+    expect(markSeenBtn).toHaveAttribute('aria-pressed', 'false');
+
+    fireEvent.click(markSeenBtn);
+
+    await waitFor(() => {
+      expect(onToggleSeen).toHaveBeenCalledWith(sampleItem.id, false);
+    });
+    const seenBtn = await screen.findByRole('button', { name: /^seen$/i });
+    expect(seenBtn).toHaveAttribute('aria-pressed', 'true');
   });
 });

@@ -15,27 +15,43 @@ export function seedMediaDetailsCache(data: MediaDetailsResponse, region?: strin
   detailsCache.set(cacheKey(data.item.id, region), data);
 }
 
-export function updateCachedContainingWatchlists(
+function patchCachedUserState(
   mediaId: string,
-  updater: (prev: string[]) => string[],
+  updater: (prev: NonNullable<MediaDetailsResponse['userState']>) => NonNullable<MediaDetailsResponse['userState']>,
 ): void {
   for (const [k, existing] of detailsCache.entries()) {
     if (!k.startsWith(`${mediaId}:`) || !existing.userState) {
       continue;
     }
-    const nextIds = updater(existing.userState.containingWatchlistIds ?? []);
     const updated: MediaDetailsResponse = {
       ...existing,
-      userState: {
-        ...existing.userState,
-        containingWatchlistIds: nextIds,
-      },
+      userState: updater(existing.userState),
     };
     detailsCache.set(k, updated);
     for (const listener of cacheListeners) {
       listener(mediaId, updated);
     }
   }
+}
+
+export function updateCachedContainingWatchlists(
+  mediaId: string,
+  updater: (prev: string[]) => string[],
+): void {
+  patchCachedUserState(mediaId, (prev) => ({
+    ...prev,
+    containingWatchlistIds: updater(prev.containingWatchlistIds ?? []),
+  }));
+}
+
+export function updateCachedUserState(
+  mediaId: string,
+  patch: { seen?: boolean; inProgress?: boolean },
+): void {
+  patchCachedUserState(mediaId, (prev) => ({
+    ...prev,
+    ...patch,
+  }));
 }
 
 export function getCachedMediaDetails(

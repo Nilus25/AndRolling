@@ -4,7 +4,12 @@ import { CatalogSearchModal } from '../CatalogSearchModal';
 import { I18nProvider } from '../../i18n';
 import type { ApiClient } from '../../api/client';
 import { clearCatalogBrowseCache } from '../../hooks/useCatalogSearch';
-import type { CatalogSearchItemResponse, FilterState } from '../../types/api';
+import type {
+  CatalogSearchItemResponse,
+  FilterState,
+  VirtualWatchlistResponse,
+  WatchlistResponse,
+} from '../../types/api';
 import { EMPTY_FILTER } from '../../utils/constants';
 
 const tmdbOnlyHit: CatalogSearchItemResponse = {
@@ -180,6 +185,206 @@ describe('CatalogSearchModal', () => {
         24,
         expect.any(AbortSignal),
         { type: 'all', includeTmdb: false, filter: undefined },
+      );
+    });
+  });
+
+  it('switches to Watchlist tab, groups watchlists, supports sort/type/filters, and selects a title', async () => {
+    const browseCatalog = vi.fn().mockResolvedValue({
+      typeFilter: 'all',
+      offset: 0,
+      limit: 24,
+      hasMore: false,
+      nextOffset: null,
+      items: [],
+    });
+    const getWatchlistItems = vi.fn().mockResolvedValue({
+      items: [
+        {
+          item: {
+            id: 'media-1',
+            imdbId: 'tt0133093',
+            tmdbId: 603,
+            title: 'The Matrix',
+            originalTitle: 'The Matrix',
+            director: 'Lana Wachowski',
+            releaseYear: 1999,
+            rating: 8.7,
+            runtimeMinutes: 136,
+            numVotes: 2000000,
+            imdbRating: 8.7,
+            tmdbRating: 8.2,
+            appRating: 9.0,
+            appRatingCount: 4,
+            posterPath: '/matrix.jpg',
+            overview: 'A hacker discovers reality is a simulation.',
+            mediaType: 'Movie',
+            imdbUrl: 'https://www.imdb.com/title/tt0133093/',
+            genres: ['Action', 'Sci-Fi'],
+          },
+          seen: false,
+        },
+      ],
+      page: 0,
+      size: 24,
+      totalItems: 1,
+      totalPages: 1,
+      hasMore: false,
+      unseenCount: 1,
+      avgRating: 8.7,
+      topGenre: 'Action',
+    });
+    const mockApi = { browseCatalog, getWatchlistItems } as unknown as ApiClient;
+
+    const watchlists: WatchlistResponse[] = [
+      {
+        id: 'wl-mine',
+        name: 'My Sci-Fi',
+        itemCount: 1,
+        updatedAt: '2026-01-01T00:00:00Z',
+        owned: true,
+        ownerName: 'nil',
+        visibility: 'PRIVATE',
+        shareCode: null,
+        official: false,
+        pinned: true,
+        tags: [],
+      },
+      {
+        id: 'wl-follow',
+        name: 'Friend Picks',
+        itemCount: 12,
+        updatedAt: '2026-01-01T00:00:00Z',
+        owned: false,
+        ownerName: 'alex',
+        visibility: 'SHARED',
+        shareCode: null,
+        official: false,
+        pinned: false,
+        tags: [],
+      },
+    ];
+    const publicWatchlists: WatchlistResponse[] = [
+      {
+        id: 'wl-official',
+        name: 'IMDB Top 250',
+        itemCount: 250,
+        updatedAt: '2026-01-01T00:00:00Z',
+        owned: false,
+        ownerName: 'androlling',
+        visibility: 'PUBLIC',
+        shareCode: null,
+        official: true,
+        pinned: false,
+        tags: [],
+      },
+    ];
+    const virtualLists: VirtualWatchlistResponse[] = [
+      {
+        id: 'virtual:seen',
+        kind: 'SEEN',
+        itemCount: 42,
+      },
+    ];
+
+    const onSelectResult = vi.fn();
+    const onItemsChange = vi.fn();
+    const activeFilter: FilterState = { ...EMPTY_FILTER, minRating: '8.0' };
+
+    render(
+      <I18nProvider>
+        <CatalogSearchModal
+          isGuest={false}
+          resolvingKey={null}
+          watchlists={watchlists}
+          publicWatchlists={publicWatchlists}
+          virtualLists={virtualLists}
+          selectedWatchlistId="wl-mine"
+          selectedOwnedWatchlist={watchlists[0]}
+          filter={activeFilter}
+          onFilterChange={vi.fn()}
+          onFilterReset={vi.fn()}
+          onItemsChange={onItemsChange}
+          onSelectResult={onSelectResult}
+          onClose={vi.fn()}
+          apiClient={mockApi}
+        />
+      </I18nProvider>,
+    );
+
+    fireEvent.click(screen.getByRole('tab', { name: /watchlist/i }));
+
+    await waitFor(() => {
+      expect(getWatchlistItems).toHaveBeenCalledWith(
+        'wl-mine',
+        EMPTY_FILTER,
+        'ADDED_AT',
+        'DESC',
+        0,
+        24,
+        undefined,
+        expect.any(AbortSignal),
+      );
+    });
+
+    expect(await screen.findByText('The Matrix')).toBeInTheDocument();
+
+    const select = screen.getByLabelText(/^watchlist$/i) as HTMLSelectElement;
+    expect(select.value).toBe('wl-mine');
+    expect(select.querySelector('optgroup[label="Mine"]')).not.toBeNull();
+    expect(select.querySelector('optgroup[label="Following"]')).not.toBeNull();
+    expect(select.querySelector('optgroup[label="Official"]')).not.toBeNull();
+    expect(select.querySelector('optgroup[label="Virtual"]')).not.toBeNull();
+
+    fireEvent.click(screen.getByText('The Matrix'));
+    expect(onSelectResult).toHaveBeenCalledWith(
+      expect.objectContaining({
+        mediaId: 'media-1',
+        title: 'The Matrix',
+        inOwnedWatchlistIds: ['wl-mine'],
+      }),
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: /sort:/i }));
+    fireEvent.click(screen.getByRole('option', { name: /^rating$/i }));
+    await waitFor(() => {
+      expect(getWatchlistItems).toHaveBeenLastCalledWith(
+        'wl-mine',
+        EMPTY_FILTER,
+        'RATING',
+        'DESC',
+        0,
+        24,
+        undefined,
+        expect.any(AbortSignal),
+      );
+    });
+
+    fireEvent.click(screen.getByRole('switch', { name: /apply current filters/i }));
+    await waitFor(() => {
+      expect(getWatchlistItems).toHaveBeenLastCalledWith(
+        'wl-mine',
+        activeFilter,
+        'RATING',
+        'DESC',
+        0,
+        24,
+        undefined,
+        expect.any(AbortSignal),
+      );
+    });
+
+    fireEvent.change(select, { target: { value: 'wl-follow' } });
+    await waitFor(() => {
+      expect(getWatchlistItems).toHaveBeenLastCalledWith(
+        'wl-follow',
+        activeFilter,
+        'RATING',
+        'DESC',
+        0,
+        24,
+        undefined,
+        expect.any(AbortSignal),
       );
     });
   });
