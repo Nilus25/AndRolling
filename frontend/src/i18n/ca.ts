@@ -269,6 +269,7 @@ export const CA_TRANSLATIONS: Record<TranslationKey, string> = {
   'browser.countSummary': '{shown} de {total} títols',
   'browser.sortLabel': 'Ordena',
   'browser.sortDefault': 'Per defecte',
+  'browser.sortAddedAtDesc': 'Data d\'afegit',
   'browser.sortTitleAsc': 'Títol (A–Z)',
   'browser.sortRatingDesc': 'Puntuació',
   'browser.sortYearDesc': 'Any d’estrena',

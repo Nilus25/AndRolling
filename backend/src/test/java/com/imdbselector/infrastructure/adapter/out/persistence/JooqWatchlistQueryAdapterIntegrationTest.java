@@ -54,6 +54,7 @@ import java.util.Set;
 import java.util.UUID;
 
 import static com.imdbselector.infrastructure.jooq.Tables.MEDIA_ITEMS;
+import static com.imdbselector.infrastructure.jooq.Tables.WATCHLIST_ITEMS;
 import static org.assertj.core.api.Assertions.assertThat;
 
 class JooqWatchlistQueryAdapterIntegrationTest extends PostgresTestBase {
@@ -300,6 +301,27 @@ class JooqWatchlistQueryAdapterIntegrationTest extends PostgresTestBase {
         );
         watchlistRepo.save(watchlist);
 
+        dsl.update(WATCHLIST_ITEMS)
+                .set(WATCHLIST_ITEMS.ADDED_AT, FIXED_NOW.minus(4, ChronoUnit.DAYS).atOffset(ZoneOffset.UTC))
+                .where(WATCHLIST_ITEMS.WATCHLIST_ID.eq(watchlist.id().value()))
+                .and(WATCHLIST_ITEMS.MEDIA_ID.eq(item1.id().value()))
+                .execute();
+        dsl.update(WATCHLIST_ITEMS)
+                .set(WATCHLIST_ITEMS.ADDED_AT, FIXED_NOW.minus(2, ChronoUnit.DAYS).atOffset(ZoneOffset.UTC))
+                .where(WATCHLIST_ITEMS.WATCHLIST_ID.eq(watchlist.id().value()))
+                .and(WATCHLIST_ITEMS.MEDIA_ID.eq(item2.id().value()))
+                .execute();
+        dsl.update(WATCHLIST_ITEMS)
+                .set(WATCHLIST_ITEMS.ADDED_AT, FIXED_NOW.minus(1, ChronoUnit.DAYS).atOffset(ZoneOffset.UTC))
+                .where(WATCHLIST_ITEMS.WATCHLIST_ID.eq(watchlist.id().value()))
+                .and(WATCHLIST_ITEMS.MEDIA_ID.eq(item3.id().value()))
+                .execute();
+        dsl.update(WATCHLIST_ITEMS)
+                .set(WATCHLIST_ITEMS.ADDED_AT, FIXED_NOW.minus(3, ChronoUnit.DAYS).atOffset(ZoneOffset.UTC))
+                .where(WATCHLIST_ITEMS.WATCHLIST_ID.eq(watchlist.id().value()))
+                .and(WATCHLIST_ITEMS.MEDIA_ID.eq(item4.id().value()))
+                .execute();
+
         GetWatchlistItemsUseCase inMemoryUseCase = new GetWatchlistItemsUseCase(
                 watchlistRepo,
                 subscriptionRepo,
@@ -325,6 +347,14 @@ class JooqWatchlistQueryAdapterIntegrationTest extends PostgresTestBase {
         );
 
         assertParity(inMemoryUseCase, sqlUseCase, userId, watchlist.id(), FilterCriteria.unfiltered(), SortBy.DEFAULT, SortDirection.DESC);
+        assertParity(inMemoryUseCase, sqlUseCase, userId, watchlist.id(), FilterCriteria.unfiltered(), SortBy.ADDED_AT, SortDirection.DESC);
+        assertParity(inMemoryUseCase, sqlUseCase, userId, watchlist.id(), FilterCriteria.unfiltered(), SortBy.ADDED_AT, SortDirection.ASC);
+        assertThat(sqlUseCase.executePaged(userId, watchlist.id(), FilterCriteria.unfiltered(), SortBy.ADDED_AT, SortDirection.DESC, 0, 10)
+                .items()
+                .stream()
+                .map(v -> v.item().id())
+                .toList())
+                .containsExactly(item3.id(), item2.id(), item4.id(), item1.id());
         assertParity(inMemoryUseCase, sqlUseCase, userId, watchlist.id(), FilterCriteria.unfiltered(), SortBy.RATING, SortDirection.DESC);
         assertParity(inMemoryUseCase, sqlUseCase, userId, watchlist.id(),
                 new FilterCriteria(null, null, null, null, null, null, null, null,

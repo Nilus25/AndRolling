@@ -74,7 +74,7 @@ export function useWatchlistItems({
   buildReviewAction,
 }: UseWatchlistItemsOptions) {
   const [filter, setFilter] = useState<FilterState>(EMPTY_FILTER);
-  const [sortBy, setSortBy] = useState<SortBy>('DEFAULT');
+  const [sortBy, setSortBy] = useState<SortBy>('ADDED_AT');
   const [sortDir, setSortDir] = useState<SortDirection>('DESC');
   const [quickSearch, setQuickSearch] = useState('');
 
@@ -128,7 +128,7 @@ export function useWatchlistItems({
     [debouncedFilter, isGuest, watchRegion, subscriptions],
   );
   const effectiveSortBy: SortBy =
-    isGuest && (sortBy === 'UNSEEN' || sortBy === 'STARTED') ? 'DEFAULT' : sortBy;
+    isGuest && (sortBy === 'UNSEEN' || sortBy === 'STARTED') ? 'ADDED_AT' : sortBy;
 
   const immediateQueryValidation = useMemo(
     () => validateQuerySyntax(effectiveFilter.query, metadata),
@@ -501,7 +501,7 @@ export function useWatchlistItems({
   const resetItemsAndFilters = useCallback(() => {
     activeAbortRef.current?.abort();
     setFilter(EMPTY_FILTER);
-    setSortBy('DEFAULT');
+    setSortBy('ADDED_AT');
     setSortDir('DESC');
     setQuickSearch('');
     setItems([]);
@@ -559,7 +559,7 @@ export function useWatchlistItems({
             nextSortBy === 'STARTED' ||
             nextSortBy === 'MY_RATING' ||
             nextSortBy === 'WATCHED_AT')
-          ? 'DEFAULT'
+          ? 'ADDED_AT'
           : nextSortBy,
       );
       setSortDir(nextSortDir);

@@ -170,11 +170,13 @@ public final class GetWatchlistItemsUseCase {
             SortDirection sortDirection
     ) {
         List<MediaId> targetMediaIds;
+        Map<MediaId, java.time.Instant> addedAtByMediaId = Map.of();
         switch (target) {
             case WatchlistTarget.Persisted persisted -> {
                 Watchlist watchlist = WatchlistAccess.findViewableOrThrow(
                         watchlistRepository, subscriptionRepository, actorId, persisted.id());
                 targetMediaIds = watchlist.mediaItemIds();
+                addedAtByMediaId = watchlistRepository.findAddedAtByWatchlist(persisted.id());
             }
             case WatchlistTarget.Virtual virtual -> {
                 if (actorId == null) {
@@ -211,6 +213,7 @@ public final class GetWatchlistItemsUseCase {
                 scoreSourcePreference,
                 signalsByMediaId);
 
+        final Map<MediaId, java.time.Instant> addedAtLookup = addedAtByMediaId;
         List<WatchlistItemView> views = filtered.stream()
                 .filter(item -> effectiveCriteria == null || !effectiveCriteria.excludeSeen() || !seenIds.contains(item.id()))
                 .map(item -> {
@@ -224,7 +227,8 @@ public final class GetWatchlistItemsUseCase {
                             inProgressIds.contains(item.id()),
                             userRating == null ? null : userRating.value(),
                             lastWatchedDates.get(item.id()),
-                            offers
+                            offers,
+                            addedAtLookup.get(item.id())
                     );
                 })
                 .toList();

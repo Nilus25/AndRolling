@@ -269,6 +269,7 @@ export const EN_TRANSLATIONS: Record<TranslationKey, string> = {
   'browser.countSummary': '{shown} of {total} titles',
   'browser.sortLabel': 'Sort',
   'browser.sortDefault': 'Default',
+  'browser.sortAddedAtDesc': 'Date added',
   'browser.sortTitleAsc': 'Title (A–Z)',
   'browser.sortRatingDesc': 'Rating',
   'browser.sortYearDesc': 'Release Year',

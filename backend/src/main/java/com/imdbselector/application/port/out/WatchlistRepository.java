@@ -9,6 +9,7 @@ import com.imdbselector.domain.valueobject.WatchlistVisibility;
 import java.time.Instant;
 import java.util.Collection;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 public interface WatchlistRepository {
@@ -29,6 +30,10 @@ public interface WatchlistRepository {
     Optional<Watchlist> findByShareCode(String shareCode);
 
     Watchlist save(Watchlist watchlist);
+
+    default Map<MediaId, Instant> findAddedAtByWatchlist(WatchlistId id) {
+        return Map.of();
+    }
 
     default boolean addItem(WatchlistId watchlistId, MediaId mediaId, Instant updatedAt) {
         Optional<Watchlist> existing = findById(watchlistId);

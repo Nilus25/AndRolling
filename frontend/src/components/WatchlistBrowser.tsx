@@ -47,7 +47,7 @@ interface WatchlistBrowserProps {
 }
 
 const SORT_OPTIONS: { value: SortBy; labelKey: TranslationKey; defaultDir: SortDirection; authOnly?: boolean }[] = [
-  { value: 'DEFAULT', labelKey: 'browser.sortDefault', defaultDir: 'DESC' },
+  { value: 'ADDED_AT', labelKey: 'browser.sortAddedAtDesc', defaultDir: 'DESC' },
   { value: 'RATING', labelKey: 'browser.sortRatingDesc', defaultDir: 'DESC' },
   { value: 'APP_RATING', labelKey: 'browser.sortAppRatingDesc', defaultDir: 'DESC' },
   { value: 'MY_RATING', labelKey: 'browser.sortMyRatingDesc', defaultDir: 'DESC', authOnly: true },

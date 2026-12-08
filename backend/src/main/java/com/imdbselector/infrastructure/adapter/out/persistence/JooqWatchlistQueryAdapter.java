@@ -33,6 +33,7 @@ import org.jooq.impl.DSL;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDate;
+import java.time.OffsetDateTime;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
@@ -139,6 +140,7 @@ public final class JooqWatchlistQueryAdapter implements WatchlistQueryReadPort {
         );
 
         List<OrderField<?>> orderFields = buildOrderFields(
+                target,
                 sortBy,
                 sortDirection,
                 effectivePreference,
@@ -365,6 +367,7 @@ public final class JooqWatchlistQueryAdapter implements WatchlistQueryReadPort {
     }
 
     private static List<OrderField<?>> buildOrderFields(
+            WatchlistTarget target,
             SortBy sortBy,
             SortDirection sortDirection,
             ScoreSourcePreference preference,
@@ -372,11 +375,11 @@ public final class JooqWatchlistQueryAdapter implements WatchlistQueryReadPort {
             Field<Boolean> filteredIsSeen,
             Field<Boolean> filteredIsInProgress
     ) {
-        SortBy effectiveSort = sortBy == null ? SortBy.DEFAULT : sortBy;
-        if (effectiveSort == SortBy.DEFAULT) {
-            return List.of(MEDIA_ITEMS.ID.asc());
-        }
-        SortDirection effectiveDir = sortDirection == null ? defaultDirection(effectiveSort) : sortDirection;
+        SortBy rawSort = sortBy == null ? SortBy.DEFAULT : sortBy;
+        SortBy effectiveSort = rawSort == SortBy.DEFAULT ? SortBy.ADDED_AT : rawSort;
+        SortDirection effectiveDir = rawSort == SortBy.DEFAULT
+                ? SortDirection.DESC
+                : (sortDirection == null ? defaultDirection(effectiveSort) : sortDirection);
         boolean asc = effectiveDir == SortDirection.ASC;
         SortField<String> titleTieBreaker = DSL.lower(MEDIA_ITEMS.TITLE).asc();
 
@@ -427,6 +430,18 @@ public final class JooqWatchlistQueryAdapter implements WatchlistQueryReadPort {
                 ).otherwise((BigDecimal) null);
                 yield directionalNullsLast(appRating, asc);
             }
+            case ADDED_AT -> {
+                Field<OffsetDateTime> addedAtSubquery = target instanceof WatchlistTarget.Persisted persisted
+                        ? DSL.field(
+                                DSL.select(WATCHLIST_ITEMS.ADDED_AT)
+                                        .from(WATCHLIST_ITEMS)
+                                        .where(WATCHLIST_ITEMS.WATCHLIST_ID.eq(persisted.id().value()))
+                                        .and(WATCHLIST_ITEMS.MEDIA_ID.eq(MEDIA_ITEMS.ID))
+                                        .limit(1)
+                        )
+                        : DSL.inline((OffsetDateTime) null, OffsetDateTime.class);
+                yield directionalNullsLast(addedAtSubquery, asc);
+            }
         };
 
         return List.of(primary, titleTieBreaker, MEDIA_ITEMS.ID.asc());
@@ -439,7 +454,7 @@ public final class JooqWatchlistQueryAdapter implements WatchlistQueryReadPort {
     private static SortDirection defaultDirection(SortBy sortBy) {
         return switch (sortBy) {
             case TITLE -> SortDirection.ASC;
-            case DEFAULT, RATING, YEAR, RUNTIME, VOTES, UNSEEN, STARTED, MY_RATING, WATCHED_AT, APP_RATING ->
+            case DEFAULT, RATING, YEAR, RUNTIME, VOTES, UNSEEN, STARTED, MY_RATING, WATCHED_AT, APP_RATING, ADDED_AT ->
                     SortDirection.DESC;
         };
     }
