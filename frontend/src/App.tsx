@@ -75,7 +75,7 @@ export function App() {
   const [libraryModalOpen, setLibraryModalOpen] = useState(false);
   const [reviewModalItem, setReviewModalItem] = useState<MediaItemResponse | null>(null);
   const [detailsModalItem, setDetailsModalItem] = useState<MediaItemResponse | null>(null);
-  const [detailsModalSource, setDetailsModalSource] = useState<'pick_card' | 'cinematheque' | 'search' | null>(null);
+  const [detailsModalSource, setDetailsModalSource] = useState<'pick_card' | 'cinematheque' | 'search' | 'profile' | null>(null);
   const [catalogModalOpen, setCatalogModalOpen] = useState(false);
   const [catalogModalInitialQuery, setCatalogModalInitialQuery] = useState('');
   const [catalogSearchRequest, setCatalogSearchRequest] = useState<{
@@ -103,7 +103,7 @@ export function App() {
   const [adminPath, setAdminPath] = useState(() => window.location.pathname);
   const isAdminRoute = adminPath.startsWith('/admin');
 
-  const handleOpenDetails = useCallback((item: MediaItemResponse, surface: 'pick_card' | 'cinematheque') => {
+  const handleOpenDetails = useCallback((item: MediaItemResponse, surface: 'pick_card' | 'cinematheque' | 'profile') => {
     telemetry.trackEvent('title_action', { action: 'open_details', surface });
     setDetailsModalSource(surface);
     setDetailsModalItem(item);
@@ -1028,6 +1028,7 @@ export function App() {
                 recentSeen={auth.userDetails.seenItems.slice(0, 5)}
                 onMarkLastSeen={handleMarkLastSeen}
                 onDismissPrompt={() => auth.setLastGeneratedPrompt(null)}
+                onOpenDetails={(item) => handleOpenDetails(item, 'profile')}
                 stats={{
                   totalSeen: auth.userDetails.seenItems.length,
                   seenInWatchlist: Math.max(0, itemsState.totalItems - itemsState.unseenCount),
