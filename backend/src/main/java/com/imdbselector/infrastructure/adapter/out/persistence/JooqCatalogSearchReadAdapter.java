@@ -258,14 +258,14 @@ public final class JooqCatalogSearchReadAdapter implements CatalogSearchReadPort
         SelectConditionStep<Record2<UUID, Double>> titleFuzzy = dsl
                 .select(
                         MEDIA_ITEMS.ID.as("media_id"),
-                        DSL.field("word_similarity({0}, {1})", Double.class, queryVal, MEDIA_ITEMS.TITLE).as("sim")
+                        fuzzyScoreField(queryVal, MEDIA_ITEMS.TITLE, 0.12).as("sim")
                 )
                 .from(MEDIA_ITEMS)
                 .where(DSL.condition("{0} <% {1}", queryVal, MEDIA_ITEMS.TITLE));
         SelectConditionStep<Record2<UUID, Double>> originalTitleFuzzy = dsl
                 .select(
                         MEDIA_ITEMS.ID.as("media_id"),
-                        DSL.field("word_similarity({0}, {1})", Double.class, queryVal, MEDIA_ITEMS.ORIGINAL_TITLE).as("sim")
+                        fuzzyScoreField(queryVal, MEDIA_ITEMS.ORIGINAL_TITLE, 0.12).as("sim")
                 )
                 .from(MEDIA_ITEMS)
                 .where(MEDIA_ITEMS.ORIGINAL_TITLE.isNotNull())
@@ -273,14 +273,15 @@ public final class JooqCatalogSearchReadAdapter implements CatalogSearchReadPort
         SelectConditionStep<Record2<UUID, Double>> directorFuzzy = dsl
                 .select(
                         MEDIA_ITEMS.ID.as("media_id"),
-                        DSL.field("word_similarity({0}, {1})", Double.class, queryVal, MEDIA_ITEMS.DIRECTOR).as("sim")
+                        fuzzyScoreField(queryVal, MEDIA_ITEMS.DIRECTOR, 0.08).as("sim")
                 )
                 .from(MEDIA_ITEMS)
                 .where(DSL.condition("{0} <% {1}", queryVal, MEDIA_ITEMS.DIRECTOR));
+        Field<Double> peopleBonus = DSL.when(MEDIA_CREDITS.ROLE.eq("CREATOR"), 0.08).otherwise(0.0);
         SelectConditionStep<Record2<UUID, Double>> peopleFuzzy = dsl
                 .select(
                         MEDIA_CREDITS.MEDIA_ID.as("media_id"),
-                        DSL.field("word_similarity({0}, {1})", Double.class, queryVal, PEOPLE.NAME).as("sim")
+                        fuzzyScoreField(queryVal, PEOPLE.NAME, peopleBonus).as("sim")
                 )
                 .from(MEDIA_CREDITS)
                 .join(PEOPLE).on(PEOPLE.ID.eq(MEDIA_CREDITS.PERSON_ID))
@@ -288,7 +289,7 @@ public final class JooqCatalogSearchReadAdapter implements CatalogSearchReadPort
         SelectConditionStep<Record2<UUID, Double>> collectionFuzzy = dsl
                 .select(
                         MEDIA_ITEMS.ID.as("media_id"),
-                        DSL.field("word_similarity({0}, {1})", Double.class, queryVal, MEDIA_COLLECTIONS.NAME).as("sim")
+                        fuzzyScoreField(queryVal, MEDIA_COLLECTIONS.NAME, 0.06).as("sim")
                 )
                 .from(MEDIA_ITEMS)
                 .join(MEDIA_COLLECTIONS).on(MEDIA_COLLECTIONS.TMDB_COLLECTION_ID.eq(MEDIA_ITEMS.TMDB_COLLECTION_ID))
@@ -347,6 +348,20 @@ public final class JooqCatalogSearchReadAdapter implements CatalogSearchReadPort
 
         List<LocalSearchHit> hits = mapHits(rows, rows.size(), fuzzyTierField);
         return new LocalBrowsePage(hits, false);
+    }
+
+    private static Field<Double> fuzzyScoreField(Field<String> queryVal, Field<String> targetCol, double bonus) {
+        return fuzzyScoreField(queryVal, targetCol, DSL.inline(bonus));
+    }
+
+    private static Field<Double> fuzzyScoreField(Field<String> queryVal, Field<String> targetCol, Field<Double> bonus) {
+        return DSL.field(
+                "(0.5 * word_similarity({0}, {1}) + 0.5 * similarity({0}, {1}) + {2})",
+                Double.class,
+                queryVal,
+                targetCol,
+                bonus
+        );
     }
 
     @Override
