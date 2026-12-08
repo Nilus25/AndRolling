@@ -317,12 +317,17 @@ describe('CatalogSearchModal', () => {
     );
 
     fireEvent.click(screen.getByRole('tab', { name: /browse watchlist/i }));
-    expect(screen.getByRole('heading', { name: /^browse$/i })).toBeInTheDocument();
+    const hiddenHeading = screen.getByRole('heading', { name: /^browse$/i });
+    expect(hiddenHeading).toHaveClass('sr-only');
     expect(screen.getByRole('tab', { name: /catalog search/i })).toBeInTheDocument();
 
+    const typeAllBtn = screen.getByRole('button', { name: /^all$/i });
     const searchbox = screen.getByRole('searchbox');
     const applySwitch = screen.getByRole('switch', { name: /apply current filters/i });
     const selectorBeforeLoad = screen.getByRole('button', { name: /^watchlist$/i });
+    expect(
+      typeAllBtn.compareDocumentPosition(searchbox) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
     expect(
       searchbox.compareDocumentPosition(applySwitch) & Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
