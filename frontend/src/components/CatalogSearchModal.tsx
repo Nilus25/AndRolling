@@ -108,6 +108,7 @@ interface CatalogSearchModalProps {
   ) => Promise<CatalogSearchItemResponse | null>;
   onItemsChange?: (items: CatalogSearchItemResponse[]) => void;
   onSelectResult: (item: CatalogSearchItemResponse) => void;
+  onClearCatalogQuery?: () => void;
   onClose: () => void;
   apiClient?: ApiClient;
 }
@@ -153,6 +154,7 @@ export const CatalogSearchModal = memo(function CatalogSearchModal({
   onToggleSeen,
   onItemsChange,
   onSelectResult,
+  onClearCatalogQuery,
   onClose,
   apiClient,
 }: CatalogSearchModalProps) {
@@ -714,7 +716,11 @@ export const CatalogSearchModal = memo(function CatalogSearchModal({
             value={activeTab === 'catalog' ? query : watchlistQuery}
             onChange={(e) => {
               if (activeTab === 'catalog') {
-                setQuery(e.target.value);
+                const nextValue = e.target.value;
+                setQuery(nextValue);
+                if (nextValue === '' && query !== '') {
+                  onClearCatalogQuery?.();
+                }
               } else {
                 setWatchlistQuery(e.target.value);
               }
@@ -740,6 +746,7 @@ export const CatalogSearchModal = memo(function CatalogSearchModal({
               onClick={() => {
                 if (activeTab === 'catalog') {
                   setQuery('');
+                  onClearCatalogQuery?.();
                 } else {
                   setWatchlistQuery('');
                 }

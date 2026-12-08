@@ -98,7 +98,7 @@ describe('QoL improvements', () => {
                 nextOffset: null,
                 items: [catalogItem],
               }),
-            50,
+            300,
           );
         }),
     );
@@ -286,5 +286,81 @@ describe('QoL improvements', () => {
 
     expect(onSave).toHaveBeenCalledWith('media-1', 'The Matrix', ['wl-1'], ['wl-1', 'wl-2']);
     expect(onClose).toHaveBeenCalled();
+  });
+
+  it('calls onClearCatalogQuery when clearing Browse search and clears CatalogSearchBar via clearQueryNonce', async () => {
+    const browseCatalog = vi.fn().mockResolvedValue({
+      type: 'all',
+      offset: 0,
+      limit: 24,
+      hasMore: false,
+      nextOffset: null,
+      items: [catalogItem],
+    });
+    const searchCatalog = vi.fn().mockResolvedValue({
+      query: 'matrix',
+      tmdbIncluded: false,
+      hasMore: false,
+      nextOffset: null,
+      items: [catalogItem],
+    });
+    const mockApi = { browseCatalog, searchCatalog } as unknown as ApiClient;
+    const onClearCatalogQuery = vi.fn();
+
+    render(
+      <I18nProvider>
+        <CatalogSearchModal
+          initialQuery="matrix"
+          isGuest={false}
+          resolvingKey={null}
+          onClearCatalogQuery={onClearCatalogQuery}
+          onSelectResult={vi.fn()}
+          onClose={vi.fn()}
+          apiClient={mockApi}
+        />
+      </I18nProvider>,
+    );
+
+    const modalInput = screen.getByRole('searchbox');
+    expect(modalInput).toHaveValue('matrix');
+    fireEvent.click(screen.getByRole('button', { name: 'Clear search' }));
+    expect(modalInput).toHaveValue('');
+    expect(onClearCatalogQuery).toHaveBeenCalledTimes(1);
+
+    fireEvent.change(modalInput, { target: { value: 'inception' } });
+    fireEvent.change(modalInput, { target: { value: '' } });
+    expect(onClearCatalogQuery).toHaveBeenCalledTimes(2);
+
+    const { rerender } = render(
+      <I18nProvider>
+        <CatalogSearchBar
+          isGuest={false}
+          resolvingKey={null}
+          onSelectResult={vi.fn()}
+          onOpenModal={vi.fn()}
+          clearQueryNonce={0}
+          apiClient={mockApi}
+        />
+      </I18nProvider>,
+    );
+
+    const barSearchboxes = screen.getAllByRole('searchbox');
+    const barInput = barSearchboxes[barSearchboxes.length - 1];
+    fireEvent.change(barInput, { target: { value: 'matrix' } });
+    expect(barInput).toHaveValue('matrix');
+
+    rerender(
+      <I18nProvider>
+        <CatalogSearchBar
+          isGuest={false}
+          resolvingKey={null}
+          onSelectResult={vi.fn()}
+          onOpenModal={vi.fn()}
+          clearQueryNonce={1}
+          apiClient={mockApi}
+        />
+      </I18nProvider>,
+    );
+    expect(barInput).toHaveValue('');
   });
 });

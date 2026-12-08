@@ -29,6 +29,7 @@ interface CatalogSearchBarProps {
   ) => Promise<CatalogSearchItemResponse | null>;
   onSelectResult: (item: CatalogSearchItemResponse) => void;
   onOpenModal: (initialQuery: string) => void;
+  clearQueryNonce?: number;
   apiClient?: ApiClient;
 }
 
@@ -48,6 +49,7 @@ export const CatalogSearchBar = memo(function CatalogSearchBar({
   onToggleSeen,
   onSelectResult,
   onOpenModal,
+  clearQueryNonce = 0,
   apiClient,
 }: CatalogSearchBarProps) {
   const { t } = useI18n();
@@ -60,6 +62,15 @@ export const CatalogSearchBar = memo(function CatalogSearchBar({
   const [togglingKey, setTogglingKey] = useState<string | null>(null);
   const [togglingSeenKey, setTogglingSeenKey] = useState<string | null>(null);
   const containerRef = useRef<HTMLDivElement | null>(null);
+  const lastClearNonceRef = useRef(clearQueryNonce);
+
+  useEffect(() => {
+    if (clearQueryNonce !== lastClearNonceRef.current) {
+      lastClearNonceRef.current = clearQueryNonce;
+      clear();
+      setOpen(false);
+    }
+  }, [clear, clearQueryNonce]);
 
   const trimmed = query.trim();
   const showDropdown = open && trimmed.length >= 2;
