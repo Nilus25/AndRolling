@@ -1,8 +1,12 @@
 package com.imdbselector.application.usecase.catalog;
 
+import com.imdbselector.application.port.out.CatalogEnrichmentRepositoryPort;
 import com.imdbselector.application.port.out.CatalogSyncStateRepository;
 import com.imdbselector.application.port.out.MediaCatalogLookupPort;
+import com.imdbselector.domain.model.CatalogEnrichment;
+import com.imdbselector.domain.model.Franchise;
 import com.imdbselector.domain.model.MediaItem;
+import com.imdbselector.domain.valueobject.FranchisePlacement;
 import com.imdbselector.domain.valueobject.Genre;
 import com.imdbselector.domain.valueobject.ImdbId;
 import com.imdbselector.domain.valueobject.MediaId;
@@ -16,11 +20,14 @@ import org.junit.jupiter.api.Test;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
+import java.time.temporal.ChronoUnit;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -414,5 +421,194 @@ class SyncMediaCatalogUseCaseTest {
         MediaItem updatedMovie = repo.findById(csvMovie.id()).orElseThrow();
         assertEquals(3114L, updatedMovie.tmdbId());
         assertEquals(MediaType.MOVIE, updatedMovie.mediaType());
+    }
+
+    @Test
+    void backfillResolvesCollectionPositionEvenWhenFranchiseIsAlreadyCached() {
+        Instant now = Instant.parse("2026-06-01T12:00:00Z");
+        InMemoryMediaItemRepository repo = new InMemoryMediaItemRepository();
+        CatalogSyncStateRepository syncStateRepo = new CatalogSyncStateRepository() {
+            @Override
+            public Optional<SyncState> findByFeedName(String feedName) {
+                return Optional.empty();
+            }
+
+            @Override
+            public List<SyncState> findAll() {
+                return List.of();
+            }
+
+            @Override
+            public void save(SyncState state) {
+            }
+        };
+
+        MediaItem partTwo = new MediaItem(
+                MediaId.random(),
+                new ImdbId("tt0080684"),
+                null,
+                "The Empire Strikes Back",
+                null,
+                null,
+                new ReleaseYear(1980),
+                Rating.of("8.7"),
+                1_400_000,
+                null,
+                null,
+                null,
+                null,
+                124,
+                MediaType.MOVIE,
+                null,
+                "en",
+                "US",
+                null,
+                null,
+                null,
+                Set.of(Genre.SCI_FI),
+                MetadataSource.CSV,
+                null
+        );
+        MediaItem partThree = new MediaItem(
+                MediaId.random(),
+                new ImdbId("tt0086190"),
+                null,
+                "Return of the Jedi",
+                null,
+                null,
+                new ReleaseYear(1983),
+                Rating.of("8.3"),
+                1_100_000,
+                null,
+                null,
+                null,
+                null,
+                131,
+                MediaType.MOVIE,
+                null,
+                "en",
+                "US",
+                null,
+                null,
+                null,
+                Set.of(Genre.SCI_FI),
+                MetadataSource.CSV,
+                null
+        );
+        repo.upsertAuthoritative(List.of(partTwo, partThree));
+
+        Franchise cachedFranchise = new Franchise(
+                10L,
+                "Star Wars Collection",
+                "/sw.jpg",
+                3,
+                now.minus(1, ChronoUnit.DAYS),
+                now.plus(30, ChronoUnit.DAYS)
+        );
+        Map<MediaId, CatalogEnrichment> savedEnrichments = new HashMap<>();
+        CatalogEnrichmentRepositoryPort enrichmentRepo = new CatalogEnrichmentRepositoryPort() {
+            @Override
+            public void saveEnrichment(MediaId mediaId, CatalogEnrichment enrichment) {
+                savedEnrichments.put(mediaId, enrichment);
+            }
+
+            @Override
+            public void saveOmdbAwards(MediaId mediaId, String awardsText) {
+            }
+
+            @Override
+            public Optional<Franchise> findFranchise(long tmdbCollectionId) {
+                return tmdbCollectionId == 10L ? Optional.of(cachedFranchise) : Optional.empty();
+            }
+
+            @Override
+            public void saveFranchise(Franchise franchise) {
+            }
+        };
+
+        AtomicInteger collectionFetchCount = new AtomicInteger();
+        MediaCatalogLookupPort lookupPort = new MediaCatalogLookupPort() {
+            @Override
+            public LookupOutcome lookupByImdbId(ImdbId imdbId) {
+                long tmdbId = imdbId.value().equals("tt0080684") ? 1891L : 1892L;
+                MediaItem item = new MediaItem(
+                        MediaId.random(),
+                        imdbId,
+                        tmdbId,
+                        imdbId.value().equals("tt0080684") ? "The Empire Strikes Back" : "Return of the Jedi",
+                        null,
+                        null,
+                        new ReleaseYear(imdbId.value().equals("tt0080684") ? 1980 : 1983),
+                        null,
+                        null,
+                        Rating.of("8.4"),
+                        15_000,
+                        null,
+                        null,
+                        124,
+                        MediaType.MOVIE,
+                        "/poster.jpg",
+                        "en",
+                        "US",
+                        null,
+                        "Overview",
+                        null,
+                        Set.of(Genre.SCI_FI),
+                        MetadataSource.TMDB,
+                        now
+                );
+                CatalogEnrichment enrichment = new CatalogEnrichment(
+                        null,
+                        null,
+                        null,
+                        null,
+                        null,
+                        null,
+                        cachedFranchise,
+                        new FranchisePlacement(10L, null),
+                        List.of(),
+                        List.of(),
+                        List.of(),
+                        List.of(),
+                        List.of(),
+                        now,
+                        now.plus(30, ChronoUnit.DAYS)
+                );
+                return new LookupOutcome.Found(item, enrichment);
+            }
+
+            @Override
+            public Optional<CollectionDetails> fetchCollection(long tmdbCollectionId) {
+                collectionFetchCount.incrementAndGet();
+                return Optional.of(new CollectionDetails(
+                        10L,
+                        "Star Wars Collection",
+                        "/sw.jpg",
+                        3,
+                        List.of(11L, 1891L, 1892L)
+                ));
+            }
+
+            @Override
+            public List<MediaItem> discoverPage(String feedName, int page, int minVotes) {
+                return List.of();
+            }
+
+            @Override
+            public Optional<MediaItem> enrichFromOmdb(MediaItem existing) {
+                return Optional.empty();
+            }
+        };
+
+        Clock clock = Clock.fixed(now, ZoneOffset.UTC);
+        SyncMediaCatalogUseCase useCase = new SyncMediaCatalogUseCase(
+                repo, lookupPort, syncStateRepo, enrichmentRepo, clock, 50_000, 0);
+
+        SyncMediaCatalogUseCase.TmdbSyncReport report = useCase.executeTmdbPass();
+
+        assertEquals(2, report.backfilledCount());
+        assertEquals(1, collectionFetchCount.get());
+        assertEquals(2, savedEnrichments.get(partTwo.id()).franchisePlacement().partNumber());
+        assertEquals(3, savedEnrichments.get(partThree.id()).franchisePlacement().partNumber());
     }
 }

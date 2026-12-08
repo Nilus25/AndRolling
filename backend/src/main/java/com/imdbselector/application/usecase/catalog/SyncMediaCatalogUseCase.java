@@ -209,13 +209,14 @@ public final class SyncMediaCatalogUseCase {
                 continue;
             }
             Long movieTmdbId = match.fetched().tmdbId() != null ? match.fetched().tmdbId() : match.existing().tmdbId();
-            CatalogEnrichment resolved = resolveCollectionPosition(enrichment, movieTmdbId, batchCollections, now);
+            CatalogEnrichment resolved = resolveCollectionPosition(enrichment, match.existing(), movieTmdbId, batchCollections, now);
             enrichmentRepository.saveEnrichment(match.existing().id(), resolved);
         }
     }
 
     private CatalogEnrichment resolveCollectionPosition(
             CatalogEnrichment enrichment,
+            MediaItem existing,
             Long movieTmdbId,
             Map<Long, CollectionDetails> batchCollections,
             Instant now
@@ -224,38 +225,42 @@ public final class SyncMediaCatalogUseCase {
         if (ref == null || movieTmdbId == null) {
             return enrichment;
         }
+        Integer existingPart = existing != null
+                && existing.franchise() != null
+                && existing.franchise().franchiseTmdbId() == ref.tmdbCollectionId()
+                ? existing.franchise().partNumber()
+                : null;
+        Integer currentPart = enrichment.franchisePlacement() != null
+                && enrichment.franchisePlacement().partNumber() != null
+                ? enrichment.franchisePlacement().partNumber()
+                : existingPart;
         CollectionDetails details = batchCollections.get(ref.tmdbCollectionId());
         if (details == null) {
             Optional<Franchise> cached = enrichmentRepository.findFranchise(ref.tmdbCollectionId());
             boolean needsFetch = cached.isEmpty()
                     || cached.get().totalParts() == null
-                    || cached.get().expiresAt().isBefore(now);
-            if (needsFetch) {
-                Optional<CollectionDetails> fetched = catalogLookup.fetchCollection(ref.tmdbCollectionId());
-                if (fetched.isPresent()) {
-                    details = fetched.get();
-                    batchCollections.put(ref.tmdbCollectionId(), details);
-                    enrichmentRepository.saveFranchise(new Franchise(
-                            details.tmdbCollectionId(),
-                            details.name(),
-                            details.posterPath(),
-                            details.totalParts(),
-                            now,
-                            now.plus(180L, ChronoUnit.DAYS)
-                    ));
-                }
-            } else {
-                Integer currentPart = enrichment.franchisePlacement() != null
-                        ? enrichment.franchisePlacement().partNumber()
-                        : null;
+                    || cached.get().expiresAt().isBefore(now)
+                    || currentPart == null;
+            if (!needsFetch) {
                 return enrichment.withFranchise(cached.get(), currentPart);
             }
-        }
-        if (details == null) {
-            return enrichment;
+            Optional<CollectionDetails> fetched = catalogLookup.fetchCollection(ref.tmdbCollectionId());
+            if (fetched.isEmpty()) {
+                return cached.map(franchise -> enrichment.withFranchise(franchise, currentPart)).orElse(enrichment);
+            }
+            details = fetched.get();
+            batchCollections.put(ref.tmdbCollectionId(), details);
+            enrichmentRepository.saveFranchise(new Franchise(
+                    details.tmdbCollectionId(),
+                    details.name(),
+                    details.posterPath(),
+                    details.totalParts(),
+                    now,
+                    now.plus(180L, ChronoUnit.DAYS)
+            ));
         }
         int index = details.orderedMovieTmdbIds().indexOf(movieTmdbId);
-        Integer position = index >= 0 ? index + 1 : null;
+        Integer position = index >= 0 ? index + 1 : currentPart;
         return enrichment.withFranchise(
                 new Franchise(
                         details.tmdbCollectionId(),

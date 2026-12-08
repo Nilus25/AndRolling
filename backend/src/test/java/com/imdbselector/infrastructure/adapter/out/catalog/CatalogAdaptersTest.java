@@ -1,6 +1,7 @@
 package com.imdbselector.infrastructure.adapter.out.catalog;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.imdbselector.application.port.out.MediaCatalogLookupPort.CollectionDetails;
 import com.imdbselector.application.port.out.MediaCatalogLookupPort.LookupOutcome;
 import com.imdbselector.domain.model.MediaItem;
 import com.imdbselector.domain.valueobject.Genre;
@@ -316,6 +317,33 @@ class CatalogAdaptersTest {
         Optional<MediaItem> second = omdb.enrichFromOmdb(existing);
         assertTrue(second.isEmpty());
         assertEquals(1, calls.get());
+    }
+
+    @Test
+    void tmdb_fetch_collection_sorts_blank_and_null_release_dates_last() {
+        respond(server, "/3/collection/10", 200, """
+                {
+                  "id": 10,
+                  "name": "Star Wars Collection",
+                  "poster_path": "/sw.jpg",
+                  "parts": [
+                    {"id": 999, "title": "Untitled Spin-off", "release_date": ""},
+                    {"id": 1891, "title": "The Empire Strikes Back", "release_date": "1980-05-20"},
+                    {"id": 998, "title": "Announced Sequel", "release_date": null},
+                    {"id": 11, "title": "Star Wars", "release_date": "1977-05-25"}
+                  ]
+                }
+                """);
+
+        TmdbCatalogClient client = new TmdbCatalogClient(httpClient, objectMapper, baseUrl + "/3", "test-token");
+        Optional<CollectionDetails> result = client.fetchCollection(10L);
+
+        assertTrue(result.isPresent());
+        CollectionDetails details = result.get();
+        assertEquals(10L, details.tmdbCollectionId());
+        assertEquals("Star Wars Collection", details.name());
+        assertEquals(4, details.totalParts());
+        assertEquals(List.of(11L, 1891L, 998L, 999L), details.orderedMovieTmdbIds());
     }
 
     private static void respond(HttpServer server, String pathPrefix, int status, String json) {
