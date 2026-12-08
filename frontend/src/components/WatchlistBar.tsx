@@ -52,7 +52,7 @@ export function WatchlistBar({
   const [open, setOpen] = useState(false);
   const [filterQuery, setFilterQuery] = useState('');
   const [expandedCategories, setExpandedCategories] = useState<Set<SelectorCategoryKey>>(
-    () => new Set<SelectorCategoryKey>(['pinned']),
+    () => new Set<SelectorCategoryKey>(['pinned', 'mine']),
   );
   const [expandedTagKeys, setExpandedTagKeys] = useState<Set<string>>(() => new Set());
   const dropdownRef = useRef<HTMLDivElement>(null);
@@ -80,19 +80,17 @@ export function WatchlistBar({
     ],
     [watchlists, publicWatchlists],
   );
-  const ownedLists = useMemo(() => watchlists.filter((w) => w.owned && !w.pinned), [watchlists]);
+  const ownedLists = useMemo(() => watchlists.filter((w) => w.owned), [watchlists]);
   const subscribedLists = useMemo(
-    () => watchlists.filter((w) => !w.owned && !w.pinned),
+    () => watchlists.filter((w) => !w.owned),
     [watchlists],
   );
   const officialPublic = useMemo(
     () =>
       isGuest
         ? publicWatchlists
-        : publicWatchlists.filter(
-            (pub) => pub.official && !pub.pinned && !watchlists.some((mine) => mine.id === pub.id),
-          ),
-    [isGuest, publicWatchlists, watchlists],
+        : publicWatchlists.filter((pub) => pub.official),
+    [isGuest, publicWatchlists],
   );
 
   const virtualLabel = (kind: VirtualWatchlistResponse['kind']) => {
@@ -158,12 +156,16 @@ export function WatchlistBar({
 
   const openDropdown = () => {
     const nextCategories = new Set<SelectorCategoryKey>(['pinned']);
+    if (ownedLists.length > 0) {
+      nextCategories.add('mine');
+    }
     const nextTagKeys = new Set<string>();
 
     if (selectedWatchlistId) {
       if (pinnedLists.some((w) => w.id === selectedWatchlistId)) {
         nextCategories.add('pinned');
-      } else if (ownedLists.some((w) => w.id === selectedWatchlistId)) {
+      }
+      if (ownedLists.some((w) => w.id === selectedWatchlistId)) {
         nextCategories.add('mine');
         for (const key of findTagNodeKeysForList(
           buildTagTree(ownedLists, generalLabel),
