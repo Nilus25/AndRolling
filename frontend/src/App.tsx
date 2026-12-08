@@ -82,6 +82,7 @@ export function App() {
   const [detailsModalSource, setDetailsModalSource] = useState<'pick_card' | 'cinematheque' | 'search' | 'profile' | null>(null);
   const [catalogModalOpen, setCatalogModalOpen] = useState(false);
   const [catalogModalInitialQuery, setCatalogModalInitialQuery] = useState('');
+  const [catalogClearQueryNonce, setCatalogClearQueryNonce] = useState(0);
   const [catalogSearchRequest, setCatalogSearchRequest] = useState<{
     query: string;
     disableFilters?: boolean;
@@ -1130,6 +1131,10 @@ export function App() {
     setCatalogModalInitialQuery(initialQ);
     setCatalogModalOpen(true);
   }, []);
+  const handleClearCatalogQuery = useCallback(() => {
+    setCatalogModalInitialQuery('');
+    setCatalogClearQueryNonce((n) => n + 1);
+  }, []);
   const handleCloseCatalogModal = useCallback(() => {
     setCatalogModalOpen(false);
     setCatalogSearchRequest(null);
@@ -1320,6 +1325,7 @@ export function App() {
           onToggleSeen={handleToggleCatalogItemSeen}
           onSelectResult={handleSelectCatalogResultSync}
           onOpenModal={handleOpenCatalogModal}
+          clearQueryNonce={catalogClearQueryNonce}
         />
 
         <div className="grid grid-cols-1 lg:grid-cols-[270px_1fr_310px] gap-6 items-start">
@@ -1503,6 +1509,7 @@ export function App() {
             onToggleSeen={handleToggleCatalogItemSeen}
             onItemsChange={setCatalogModalItems}
             onSelectResult={handleSelectCatalogResultSync}
+            onClearCatalogQuery={handleClearCatalogQuery}
             onClose={handleCloseCatalogModal}
           />
         </Suspense>
