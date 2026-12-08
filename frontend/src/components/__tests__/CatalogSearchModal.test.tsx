@@ -314,10 +314,15 @@ describe('CatalogSearchModal', () => {
 
     fireEvent.click(screen.getByRole('tab', { name: /watchlist/i }));
 
+    const unfilteredWatchlistFilter: FilterState = {
+      ...EMPTY_FILTER,
+      excludeSequels: false,
+    };
+
     await waitFor(() => {
       expect(getWatchlistItems).toHaveBeenCalledWith(
         'wl-mine',
-        EMPTY_FILTER,
+        unfilteredWatchlistFilter,
         'ADDED_AT',
         'DESC',
         0,
@@ -350,7 +355,7 @@ describe('CatalogSearchModal', () => {
     await waitFor(() => {
       expect(getWatchlistItems).toHaveBeenLastCalledWith(
         'wl-mine',
-        EMPTY_FILTER,
+        unfilteredWatchlistFilter,
         'RATING',
         'DESC',
         0,

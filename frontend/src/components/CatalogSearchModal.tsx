@@ -21,6 +21,11 @@ import { getSearchItemKey } from './CatalogSearchBar';
 import { countActiveFilters, FilterPanel } from './FilterPanel';
 import { Modal } from './ui/Modal';
 
+const UNFILTERED_WATCHLIST_STATE: FilterState = {
+  ...EMPTY_FILTER,
+  excludeSequels: false,
+};
+
 const WATCHLIST_SORT_OPTIONS: {
   value: SortBy;
   labelKey: TranslationKey;
@@ -248,7 +253,7 @@ export function CatalogSearchModal({
   }, [sortMenuOpen]);
 
   const effectiveWatchlistFilter = useMemo<FilterState>(() => {
-    const base: FilterState = applyFilters && filter ? filter : EMPTY_FILTER;
+    const base: FilterState = applyFilters && filter ? filter : UNFILTERED_WATCHLIST_STATE;
     if (typeFilter === 'movie') {
       const allowed = new Set(['Movie', 'TV Movie']);
       const nextTypes =
