@@ -27,6 +27,8 @@ import java.math.RoundingMode;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.EnumMap;
 import java.util.HashSet;
 import java.util.Iterator;
 import java.util.LinkedHashMap;
@@ -38,6 +40,7 @@ import java.util.regex.Pattern;
 
 final class TmdbPayloadExtractor {
     static final int MAX_CAST_COUNT = 8;
+    static final int MAX_TV_CREW_PER_ROLE = 5;
     static final int MAX_KEYWORDS_COUNT = 15;
     static final long CACHE_TTL_DAYS = 180L;
     private static final Pattern NON_SLUG_CHARS = Pattern.compile("[^a-z0-9]+");
@@ -220,19 +223,56 @@ final class TmdbPayloadExtractor {
         addTopCast(aggregateCredits.path("cast"), cast);
         JsonNode crewNode = aggregateCredits.path("crew");
         if (crewNode.isArray()) {
+            Map<CrewJob, Map<Long, TvCrewCandidate>> candidatesByJob = new EnumMap<>(CrewJob.class);
+            int orderIndex = 0;
             for (JsonNode member : crewNode) {
+                Person person = extractPerson(member);
+                if (person == null) {
+                    continue;
+                }
                 JsonNode jobs = member.path("jobs");
-                if (jobs.isArray()) {
-                    for (JsonNode jobEntry : jobs) {
-                        CrewJob job = mapCrewJob(textOrNull(jobEntry, "job"));
-                        if (job != null) {
-                            addCrewIfValid(member, job, crew);
-                        }
+                if (!jobs.isArray()) {
+                    continue;
+                }
+                for (JsonNode jobEntry : jobs) {
+                    CrewJob job = mapCrewJob(textOrNull(jobEntry, "job"));
+                    if (job == null) {
+                        continue;
                     }
+                    int episodes = Math.max(0, jobEntry.path("episode_count").asInt(0));
+                    Map<Long, TvCrewCandidate> byPerson =
+                            candidatesByJob.computeIfAbsent(job, ignored -> new LinkedHashMap<>());
+                    TvCrewCandidate existing = byPerson.get(person.tmdbPersonId());
+                    if (existing == null) {
+                        byPerson.put(person.tmdbPersonId(), new TvCrewCandidate(person, episodes, orderIndex));
+                        orderIndex++;
+                    } else {
+                        byPerson.put(
+                                person.tmdbPersonId(),
+                                new TvCrewCandidate(existing.person(), existing.episodeCount() + episodes, existing.orderIndex())
+                        );
+                    }
+                }
+            }
+            Comparator<TvCrewCandidate> byEpisodesThenOrder = Comparator
+                    .comparingInt(TvCrewCandidate::episodeCount).reversed()
+                    .thenComparingInt(TvCrewCandidate::orderIndex);
+            for (Map.Entry<CrewJob, Map<Long, TvCrewCandidate>> entry : candidatesByJob.entrySet()) {
+                CrewJob job = entry.getKey();
+                List<TvCrewCandidate> sorted = new ArrayList<>(entry.getValue().values());
+                sorted.sort(byEpisodesThenOrder);
+                int limit = Math.min(sorted.size(), MAX_TV_CREW_PER_ROLE);
+                for (int i = 0; i < limit; i++) {
+                    Person person = sorted.get(i).person();
+                    CrewKey key = new CrewKey(person.tmdbPersonId(), job);
+                    crew.putIfAbsent(key, new CrewMember(person, job));
                 }
             }
         }
         return new ExtractedCredits(List.copyOf(cast.values()), List.copyOf(crew.values()));
+    }
+
+    private record TvCrewCandidate(Person person, int episodeCount, int orderIndex) {
     }
 
     private static void addTopCast(JsonNode castNode, Map<Long, CastMember> collected) {

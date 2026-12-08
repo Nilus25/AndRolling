@@ -331,7 +331,7 @@ public final class SearchMediaCatalogUseCase {
         if (title.contains(lowerQuery) || (!original.isEmpty() && original.contains(lowerQuery))) {
             return 5;
         }
-        return 6;
+        return 7;
     }
 
     private record RankedCandidate(CatalogSearchItem item, int tier) {

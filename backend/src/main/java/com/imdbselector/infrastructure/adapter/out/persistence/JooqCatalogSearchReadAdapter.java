@@ -168,18 +168,19 @@ public final class JooqCatalogSearchReadAdapter implements CatalogSearchReadPort
                 .select(MEDIA_ITEMS.ID.as("media_id"), DSL.inline(6).as("tier"))
                 .from(MEDIA_ITEMS)
                 .where(directorMatch);
+        Field<Integer> peopleTier = DSL.when(MEDIA_CREDITS.ROLE.eq("CREATOR"), 6).otherwise(7);
         SelectConditionStep<Record2<UUID, Integer>> peopleBranch = dsl
-                .select(MEDIA_CREDITS.MEDIA_ID.as("media_id"), DSL.inline(6).as("tier"))
+                .select(MEDIA_CREDITS.MEDIA_ID.as("media_id"), peopleTier.as("tier"))
                 .from(MEDIA_CREDITS)
                 .join(PEOPLE).on(PEOPLE.ID.eq(MEDIA_CREDITS.PERSON_ID))
                 .where(peopleMatch);
         SelectConditionStep<Record2<UUID, Integer>> studioBranch = dsl
-                .select(MEDIA_STUDIOS.MEDIA_ID.as("media_id"), DSL.inline(6).as("tier"))
+                .select(MEDIA_STUDIOS.MEDIA_ID.as("media_id"), DSL.inline(7).as("tier"))
                 .from(MEDIA_STUDIOS)
                 .join(STUDIOS).on(STUDIOS.ID.eq(MEDIA_STUDIOS.STUDIO_ID))
                 .where(studioMatch);
         SelectConditionStep<Record2<UUID, Integer>> tagBranch = dsl
-                .select(TITLE_TAGS.MEDIA_ID.as("media_id"), DSL.inline(6).as("tier"))
+                .select(TITLE_TAGS.MEDIA_ID.as("media_id"), DSL.inline(7).as("tier"))
                 .from(TITLE_TAGS)
                 .join(TAGS).on(TAGS.ID.eq(TITLE_TAGS.TAG_ID))
                 .where(tagMatch);
@@ -237,10 +238,115 @@ public final class JooqCatalogSearchReadAdapter implements CatalogSearchReadPort
                 .offset(offset)
                 .fetch();
 
+        if (rows.isEmpty() && offset == 0 && trimmed.length() >= 4) {
+            return searchLocalCatalogFuzzy(trimmed, typeFilter, filterCondition, limit);
+        }
+
         boolean hasMore = rows.size() > limit;
         int take = Math.min(rows.size(), limit);
         List<LocalSearchHit> hits = mapHits(rows, take, bestTierField);
         return new LocalBrowsePage(hits, hasMore);
+    }
+
+    private LocalBrowsePage searchLocalCatalogFuzzy(
+            String trimmed,
+            MediaTypeFilter typeFilter,
+            Condition filterCondition,
+            int limit
+    ) {
+        Field<String> queryVal = DSL.val(trimmed);
+        SelectConditionStep<Record2<UUID, Double>> titleFuzzy = dsl
+                .select(
+                        MEDIA_ITEMS.ID.as("media_id"),
+                        DSL.field("word_similarity({0}, {1})", Double.class, queryVal, MEDIA_ITEMS.TITLE).as("sim")
+                )
+                .from(MEDIA_ITEMS)
+                .where(DSL.condition("{0} <% {1}", queryVal, MEDIA_ITEMS.TITLE));
+        SelectConditionStep<Record2<UUID, Double>> originalTitleFuzzy = dsl
+                .select(
+                        MEDIA_ITEMS.ID.as("media_id"),
+                        DSL.field("word_similarity({0}, {1})", Double.class, queryVal, MEDIA_ITEMS.ORIGINAL_TITLE).as("sim")
+                )
+                .from(MEDIA_ITEMS)
+                .where(MEDIA_ITEMS.ORIGINAL_TITLE.isNotNull())
+                .and(DSL.condition("{0} <% {1}", queryVal, MEDIA_ITEMS.ORIGINAL_TITLE));
+        SelectConditionStep<Record2<UUID, Double>> directorFuzzy = dsl
+                .select(
+                        MEDIA_ITEMS.ID.as("media_id"),
+                        DSL.field("word_similarity({0}, {1})", Double.class, queryVal, MEDIA_ITEMS.DIRECTOR).as("sim")
+                )
+                .from(MEDIA_ITEMS)
+                .where(DSL.condition("{0} <% {1}", queryVal, MEDIA_ITEMS.DIRECTOR));
+        SelectConditionStep<Record2<UUID, Double>> peopleFuzzy = dsl
+                .select(
+                        MEDIA_CREDITS.MEDIA_ID.as("media_id"),
+                        DSL.field("word_similarity({0}, {1})", Double.class, queryVal, PEOPLE.NAME).as("sim")
+                )
+                .from(MEDIA_CREDITS)
+                .join(PEOPLE).on(PEOPLE.ID.eq(MEDIA_CREDITS.PERSON_ID))
+                .where(DSL.condition("{0} <% {1}", queryVal, PEOPLE.NAME));
+        SelectConditionStep<Record2<UUID, Double>> collectionFuzzy = dsl
+                .select(
+                        MEDIA_ITEMS.ID.as("media_id"),
+                        DSL.field("word_similarity({0}, {1})", Double.class, queryVal, MEDIA_COLLECTIONS.NAME).as("sim")
+                )
+                .from(MEDIA_ITEMS)
+                .join(MEDIA_COLLECTIONS).on(MEDIA_COLLECTIONS.TMDB_COLLECTION_ID.eq(MEDIA_ITEMS.TMDB_COLLECTION_ID))
+                .where(DSL.condition("{0} <% {1}", queryVal, MEDIA_COLLECTIONS.NAME));
+
+        CommonTableExpression<Record2<UUID, Double>> fuzzyCandidates = DSL.name("fuzzy_candidates")
+                .fields("media_id", "sim")
+                .as(titleFuzzy
+                        .unionAll(originalTitleFuzzy)
+                        .unionAll(directorFuzzy)
+                        .unionAll(peopleFuzzy)
+                        .unionAll(collectionFuzzy));
+        Field<UUID> candMediaId = fuzzyCandidates.field("media_id", UUID.class);
+        Field<Double> candSim = fuzzyCandidates.field("sim", Double.class);
+
+        CommonTableExpression<Record2<UUID, Double>> fuzzyRanked = DSL.name("fuzzy_ranked")
+                .fields("media_id", "best_sim")
+                .as(dsl.select(candMediaId, DSL.max(candSim).as("best_sim"))
+                        .from(fuzzyCandidates)
+                        .groupBy(candMediaId));
+        Field<UUID> rankedMediaId = fuzzyRanked.field("media_id", UUID.class);
+        Field<Double> bestSimField = fuzzyRanked.field("best_sim", Double.class);
+        Field<Integer> fuzzyTierField = DSL.inline(7).as("best_tier");
+
+        Result<? extends Record> rows = dsl.with(fuzzyCandidates)
+                .with(fuzzyRanked)
+                .select(
+                        MEDIA_ITEMS.ID,
+                        MEDIA_ITEMS.TMDB_ID,
+                        MEDIA_TYPES.CODE,
+                        MEDIA_ITEMS.TITLE,
+                        MEDIA_ITEMS.ORIGINAL_TITLE,
+                        MEDIA_ITEMS.RELEASE_YEAR,
+                        MEDIA_ITEMS.POSTER_PATH,
+                        MEDIA_ITEMS.IMDB_RATING,
+                        MEDIA_ITEMS.TMDB_RATING,
+                        MEDIA_ITEMS.APP_RATING_SUM,
+                        MEDIA_ITEMS.APP_RATING_COUNT,
+                        MEDIA_ITEMS.TMDB_POPULARITY,
+                        MEDIA_ITEMS.OVERVIEW,
+                        fuzzyTierField
+                )
+                .from(fuzzyRanked)
+                .join(MEDIA_ITEMS).on(MEDIA_ITEMS.ID.eq(rankedMediaId))
+                .join(MEDIA_TYPES).on(MEDIA_ITEMS.MEDIA_TYPE_ID.eq(MEDIA_TYPES.ID))
+                .where(typeCondition(typeFilter))
+                .and(filterCondition)
+                .orderBy(
+                        bestSimField.desc(),
+                        DSL.coalesce(MEDIA_ITEMS.TMDB_POPULARITY, BigDecimal.ZERO).desc(),
+                        DSL.coalesce(MEDIA_ITEMS.IMDB_VOTES, 0).desc(),
+                        MEDIA_ITEMS.TITLE.asc()
+                )
+                .limit(limit)
+                .fetch();
+
+        List<LocalSearchHit> hits = mapHits(rows, rows.size(), fuzzyTierField);
+        return new LocalBrowsePage(hits, false);
     }
 
     @Override

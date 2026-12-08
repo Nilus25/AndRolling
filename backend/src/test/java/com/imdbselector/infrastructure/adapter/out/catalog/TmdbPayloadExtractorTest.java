@@ -185,4 +185,48 @@ class TmdbPayloadExtractorTest {
                 .singleElement()
                 .satisfies(t -> assertThat(t.slug().value()).isEqualTo("drug-lord"));
     }
+
+    @Test
+    void tvExtractionCapsAggregateCrewToTopFiveByEpisodeCountPerRole() throws Exception {
+        String json = """
+                {
+                  "created_by": [
+                    {"id": 1, "name": "Creator One"},
+                    {"id": 2, "name": "Creator Two"}
+                  ],
+                  "aggregate_credits": {
+                    "cast": [],
+                    "crew": [
+                      {"id": 10, "name": "One Episode Dir", "jobs": [{"job": "Director", "episode_count": 1}]},
+                      {"id": 11, "name": "Dir Twelve", "jobs": [{"job": "Director", "episode_count": 12}]},
+                      {"id": 12, "name": "Dir Eight", "jobs": [{"job": "Director", "episode_count": 8}]},
+                      {"id": 13, "name": "Dir Twenty", "jobs": [{"job": "Director", "episode_count": 20}]},
+                      {"id": 14, "name": "Dir Five", "jobs": [{"job": "Director", "episode_count": 5}]},
+                      {"id": 15, "name": "Dir Fifteen", "jobs": [{"job": "Director", "episode_count": 15}]},
+                      {"id": 16, "name": "Dir Two", "jobs": [{"job": "Director", "episode_count": 2}]},
+                      {"id": 20, "name": "Writer Multi", "jobs": [
+                        {"job": "Writer", "episode_count": 4},
+                        {"job": "Screenplay", "episode_count": 6}
+                      ]}
+                    ]
+                  }
+                }
+                """;
+
+        JsonNode root = OBJECT_MAPPER.readTree(json);
+        CatalogEnrichment enrichment = TmdbPayloadExtractor.extractTvEnrichment(root, FIXED_NOW);
+
+        assertThat(enrichment.crew())
+                .filteredOn(c -> c.job() == CrewJob.CREATOR)
+                .extracting(c -> c.person().name())
+                .containsExactly("Creator One", "Creator Two");
+        assertThat(enrichment.crew())
+                .filteredOn(c -> c.job() == CrewJob.DIRECTOR)
+                .extracting(c -> c.person().name())
+                .containsExactly("Dir Twenty", "Dir Fifteen", "Dir Twelve", "Dir Eight", "Dir Five");
+        assertThat(enrichment.crew())
+                .filteredOn(c -> c.job() == CrewJob.WRITER)
+                .extracting(c -> c.person().name())
+                .containsExactly("Writer Multi");
+    }
 }
