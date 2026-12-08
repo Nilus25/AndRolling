@@ -142,7 +142,7 @@ export const WatchlistRow = memo(function WatchlistRow({
                   className={`inline-flex shrink-0 self-end items-center gap-1 rounded-full border px-2 py-0 text-[9px] font-extrabold uppercase tracking-widest leading-[15px] transition ${
                     inProgress
                       ? 'border-[#9B6BFF] bg-[#9B6BFF] text-[#090118] shadow-[0_0_8px_rgba(155,107,255,0.5)]'
-                      : 'border-[#9B6BFF]/50 bg-[#090118] text-[#C8B2FF]/80 hover:border-[#9B6BFF] hover:text-[#9B6BFF]'
+                      : 'border-[#9B6BFF]/35 bg-[#090118] text-[#C8B2FF]/65 opacity-60 hover:border-[#9B6BFF] hover:text-[#9B6BFF] hover:opacity-100'
                   }`}
                 >
                   <Play className={`h-2 w-2 ${inProgress ? 'fill-[#090118]' : ''}`} aria-hidden="true" />

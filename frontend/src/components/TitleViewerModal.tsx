@@ -903,7 +903,7 @@ export function TitleViewerModal({
                 className={`inline-flex min-w-[120px] flex-1 items-center justify-center gap-2 rounded border-2 px-3.5 py-2 text-xs font-extrabold transition ${
                   effectiveInProgress
                     ? 'border-[#9B6BFF] bg-[#9B6BFF] text-[#090118] shadow-[0_0_12px_rgba(155,107,255,0.45)]'
-                    : 'border-[#9B6BFF]/60 bg-[#14062B] text-[#C8B2FF] hover:border-[#9B6BFF] hover:text-white'
+                    : 'border-[#9B6BFF]/40 bg-[#14062B] text-[#C8B2FF]/70 opacity-65 hover:border-[#9B6BFF] hover:text-white hover:opacity-100'
                 }`}
               >
                 <Play
