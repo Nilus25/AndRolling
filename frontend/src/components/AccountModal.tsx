@@ -1,9 +1,14 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
-import { Check, ChevronDown, Download, Globe, KeyRound, Search, Sparkles, Tv, X } from 'lucide-react';
+import { Check, ChevronDown, Download, Globe, KeyRound, Projector, Search, Sparkles, Tv, X } from 'lucide-react';
 import { api, type ApiClient } from '../api/client';
 import type { QueryFlavor, UserSubscription, WatchProviderOption } from '../types/api';
 import { MIN_PASSWORD_LENGTH } from '../utils/constants';
 import { triggerBlobDownload } from '../utils/download';
+import {
+  readProjectorEnabled,
+  subscribeProjectorEnabled,
+  writeProjectorEnabled,
+} from '../utils/displayPreferences';
 import { getErrorMessage } from '../utils/errors';
 import { QUERY_FLAVORS } from '../utils/query';
 import {
@@ -46,7 +51,10 @@ export function AccountModal({
 }: AccountModalProps) {
   const { t, translateGenre, translateMediaType } = useI18n();
   const [selectedFlavor, setSelectedFlavor] = useState<QueryFlavor>(queryFlavor);
+  const [projectorEnabled, setProjectorEnabled] = useState<boolean>(readProjectorEnabled);
   const [savingFlavor, setSavingFlavor] = useState(false);
+
+  useEffect(() => subscribeProjectorEnabled(setProjectorEnabled), []);
   const [flavorError, setFlavorError] = useState<string | null>(null);
   const [flavorSaved, setFlavorSaved] = useState(false);
 
@@ -303,6 +311,46 @@ export function AccountModal({
               {t('account.languageSection')}
             </span>
             <LocaleSwitcher direction="down" />
+          </section>
+
+          <section className="flex items-center justify-between gap-3 rounded-lg border border-purple-500/30 bg-[#090118]/75 p-4">
+            <div className="min-w-0 space-y-0.5">
+              <div className="flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider text-[#00E5FF]">
+                <Projector className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                <span>{t('account.projectorTitle')}</span>
+              </div>
+              <p className="text-[11px] text-purple-200/70">
+                {t('account.projectorDesc')}
+              </p>
+            </div>
+            <button
+              type="button"
+              role="switch"
+              aria-checked={projectorEnabled}
+              aria-label={
+                projectorEnabled
+                  ? t('titleViewer.toggleProjectorOff')
+                  : t('titleViewer.toggleProjectorOn')
+              }
+              onClick={() => {
+                const next = !projectorEnabled;
+                setProjectorEnabled(next);
+                writeProjectorEnabled(next);
+              }}
+              className={`relative inline-flex h-5 w-9 shrink-0 items-center rounded-full border transition ${
+                projectorEnabled
+                  ? 'border-[#39FF14] bg-[#39FF14]/25'
+                  : 'border-purple-400/50 bg-[#14062B]'
+              }`}
+            >
+              <span
+                className={`inline-block h-3.5 w-3.5 rounded-full transition-transform ${
+                  projectorEnabled
+                    ? 'translate-x-4 bg-[#39FF14]'
+                    : 'translate-x-0.5 bg-purple-300/80'
+                }`}
+              />
+            </button>
           </section>
 
         {!isGuest && (

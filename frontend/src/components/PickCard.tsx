@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { memo, useEffect, useState } from 'react';
 import { Check, Clock, Eye, Film, History, Info, Play, Star, Ticket, Tv, Users } from 'lucide-react';
 import { prefetchMediaDetails, useMediaDetails } from '../hooks/useMediaDetails';
 import { useI18n } from '../i18n';
@@ -500,7 +500,7 @@ function GoldenTicketStub({
   );
 }
 
-export function PickCard({
+export const PickCard = memo(function PickCard({
   hasWatchlist,
   queryValid,
   isGuest = false,
@@ -622,4 +622,4 @@ export function PickCard({
       )}
     </div>
   );
-}
+});

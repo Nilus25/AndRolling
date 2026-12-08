@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { memo, useEffect, useRef, useState } from 'react';
 import { Check, Clapperboard, Eye, LogOut, Popcorn, Settings, Sparkles } from 'lucide-react';
 import { useI18n } from '../i18n';
 import type { MediaItemResponse } from '../types/api';
@@ -22,7 +22,7 @@ interface ProfileBarProps {
   stats: ProfileStats;
 }
 
-export function ProfileBar({
+export const ProfileBar = memo(function ProfileBar({
   username,
   onOpenAccount,
   onLogout,
@@ -230,4 +230,4 @@ export function ProfileBar({
       )}
     </div>
   );
-}
+});

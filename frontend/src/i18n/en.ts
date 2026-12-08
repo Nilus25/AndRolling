@@ -309,6 +309,8 @@ export const EN_TRANSLATIONS: Record<TranslationKey, string> = {
   'account.profileSection': 'Profile',
   'account.username': 'Username',
   'account.languageSection': 'Language',
+  'account.projectorTitle': 'Projector beam',
+  'account.projectorDesc': 'Show a green cinema light beam below the detailed title view.',
   'account.dangerZone': 'Danger zone',
   'account.deleteAccount': 'Delete account',
   'account.deleteConfirmTitle': 'Delete your account?',

@@ -1,9 +1,19 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { api } from '../../api/client';
-import { clearMediaDetailsCache, updateCachedUserState } from '../../hooks/useMediaDetails';
+import {
+  clearMediaDetailsCache,
+  DETAILS_CACHE_TTL_MS,
+  getCachedMediaDetails,
+  getMediaDetailsCacheSize,
+  MAX_DETAILS_CACHE_ENTRIES,
+  prefetchMediaDetails,
+  seedMediaDetailsCache,
+  updateCachedUserState,
+} from '../../hooks/useMediaDetails';
 import { I18nProvider } from '../../i18n';
 import type { MediaDetailsResponse, MediaItemResponse } from '../../types/api';
+import { PROJECTOR_STORAGE_KEY } from '../../utils/displayPreferences';
 import { buildTmdbPersonUrl, buildYoutubeWatchUrl } from '../../utils/tmdb';
 import { PickCard } from '../PickCard';
 import { TitleViewerModal } from '../TitleViewerModal';
@@ -106,6 +116,7 @@ const sampleDetails: MediaDetailsResponse = {
 describe('F-19: In-App Title Viewer & Golden Ticket streaming badges', () => {
   beforeEach(() => {
     clearMediaDetailsCache();
+    window.localStorage.removeItem(PROJECTOR_STORAGE_KEY);
     vi.restoreAllMocks();
   });
 
@@ -208,7 +219,7 @@ describe('F-19: In-App Title Viewer & Golden Ticket streaming badges', () => {
     );
 
     await waitFor(() => {
-      expect(detailsSpy).toHaveBeenCalledWith(sampleItem.id, undefined);
+      expect(detailsSpy).toHaveBeenCalledWith(sampleItem.id, undefined, expect.any(AbortSignal));
     });
 
     rerender(
@@ -242,12 +253,12 @@ describe('F-19: In-App Title Viewer & Golden Ticket streaming badges', () => {
     expect(onOpenDetails).toHaveBeenCalledWith(sampleItem);
   });
 
-  it('renders projector cone, neon traversal arrows, and prefetches neighbor watchlist items', async () => {
+  it('keeps projector cone off by default with green frame, toggles via corner icon, and debounces neighbor prefetch', async () => {
     const detailsSpy = vi.spyOn(api, 'getMediaDetails').mockResolvedValue(sampleDetails);
     const onPrev = vi.fn();
     const onNext = vi.fn();
 
-    const { container } = render(
+    const { container, unmount } = render(
       <I18nProvider>
         <TitleViewerModal
           item={sampleItem}
@@ -261,17 +272,28 @@ describe('F-19: In-App Title Viewer & Golden Ticket streaming badges', () => {
           hasNext
           onPrev={onPrev}
           onNext={onNext}
-          prefetchIds={['prev-1', 'prev-2', 'next-1', 'next-2']}
+          prefetchIds={['prev-1', 'next-1']}
         />
       </I18nProvider>,
     );
 
-    expect(container.querySelector('.projector-cone')).toBeInTheDocument();
     expect(container.querySelector('.neo-panel-projector')).toBeInTheDocument();
+    expect(container.querySelector('.projector-cone')).not.toBeInTheDocument();
+
+    const projectorToggle = screen.getByRole('button', { name: 'Turn projector light on' });
+    expect(projectorToggle).toHaveAttribute('aria-pressed', 'false');
+    expect(projectorToggle.textContent).toBe('');
+    fireEvent.click(projectorToggle);
+
+    expect(window.localStorage.getItem(PROJECTOR_STORAGE_KEY)).toBe('1');
+    expect(screen.getByRole('button', { name: 'Turn projector light off' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
 
     await waitFor(() => {
-      expect(detailsSpy).toHaveBeenCalledWith('prev-1', 'ES');
-      expect(detailsSpy).toHaveBeenCalledWith('next-2', 'ES');
+      expect(detailsSpy).toHaveBeenCalledWith('prev-1', 'ES', expect.any(AbortSignal));
+      expect(detailsSpy).toHaveBeenCalledWith('next-1', 'ES', expect.any(AbortSignal));
     });
 
     fireEvent.click(screen.getByRole('button', { name: /Previous title in watchlist/i }));
@@ -281,6 +303,65 @@ describe('F-19: In-App Title Viewer & Golden Ticket streaming badges', () => {
 
     expect(onPrev).toHaveBeenCalledTimes(2);
     expect(onNext).toHaveBeenCalledTimes(2);
+    unmount();
+  });
+
+  it('evicts oldest entries from detailsCache (LRU), expires TTL entries, preloads only primary images, and aborts cancelled prefetches', async () => {
+    for (let i = 0; i < MAX_DETAILS_CACHE_ENTRIES + 5; i++) {
+      seedMediaDetailsCache(
+        {
+          ...sampleDetails,
+          item: { ...sampleItem, id: `movie-${i}` },
+        },
+        'ES',
+      );
+    }
+
+    expect(getMediaDetailsCacheSize()).toBe(MAX_DETAILS_CACHE_ENTRIES);
+    expect(getCachedMediaDetails('movie-0', 'ES')).toBeNull();
+    expect(getCachedMediaDetails(`movie-${MAX_DETAILS_CACHE_ENTRIES + 4}`, 'ES')).not.toBeNull();
+
+    const nowSpy = vi.spyOn(Date, 'now').mockReturnValue(1_000_000);
+    seedMediaDetailsCache({ ...sampleDetails, item: { ...sampleItem, id: 'ttl-item' } }, 'ES');
+    nowSpy.mockReturnValue(1_000_000 + DETAILS_CACHE_TTL_MS + 1);
+    expect(getCachedMediaDetails('ttl-item', 'ES')).toBeNull();
+    nowSpy.mockRestore();
+
+    const createdImageSrcs: string[] = [];
+    const OriginalImage = globalThis.Image;
+    class MockImage {
+      set src(value: string) {
+        createdImageSrcs.push(value);
+      }
+    }
+    globalThis.Image = MockImage as unknown as typeof Image;
+
+    try {
+      vi.spyOn(api, 'getMediaDetails').mockResolvedValueOnce({
+        ...sampleDetails,
+        item: { ...sampleItem, id: 'img-check' },
+      });
+      await act(async () => {
+        await prefetchMediaDetails('img-check', 'ES');
+      });
+      expect(createdImageSrcs).toHaveLength(2);
+      expect(createdImageSrcs[0]).toContain(sampleItem.posterPath!);
+      expect(createdImageSrcs[1]).toContain(sampleItem.backdropPath!);
+    } finally {
+      globalThis.Image = OriginalImage;
+    }
+
+    let capturedSignal: AbortSignal | undefined;
+    vi.spyOn(api, 'getMediaDetails').mockImplementationOnce((_id, _region, signal) => {
+      capturedSignal = signal;
+      return new Promise(() => {});
+    });
+    const controller = new AbortController();
+    const pending = prefetchMediaDetails('abort-check', 'ES', controller.signal);
+    expect(capturedSignal?.aborted).toBe(false);
+    controller.abort();
+    expect(capturedSignal?.aborted).toBe(true);
+    void pending;
   });
 
   it('renders explanatory hover titles on detailed view metadata, ratings, offers, cast, crew, and studios', async () => {

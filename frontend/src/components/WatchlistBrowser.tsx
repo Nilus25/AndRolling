@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { memo, useCallback, useEffect, useRef, useState } from 'react';
 import { useVirtualizer } from '@tanstack/react-virtual';
 import {
   ArrowDown,
@@ -60,7 +60,7 @@ const SORT_OPTIONS: { value: SortBy; labelKey: TranslationKey; defaultDir: SortD
   { value: 'STARTED', labelKey: 'browser.sortStartedFirst', defaultDir: 'DESC', authOnly: true },
 ];
 
-export function WatchlistBrowser({
+export const WatchlistBrowser = memo(function WatchlistBrowser({
   listTitle,
   listOwner,
   items,
@@ -90,6 +90,7 @@ export function WatchlistBrowser({
   const menuRef = useRef<HTMLDivElement | null>(null);
   const scrollParentRef = useRef<HTMLDivElement | null>(null);
   const optionRefs = useRef<(HTMLButtonElement | null)[]>([]);
+  const scrollCueRafRef = useRef<number | null>(null);
   const { isDragging, dragHandlers } = useDragScroll(scrollParentRef);
 
   const rowVirtualizer = useVirtualizer({
@@ -124,7 +125,24 @@ export function WatchlistBrowser({
     const el = scrollParentRef.current;
     if (!el) return;
     const isNearBottom = el.scrollTop + el.clientHeight >= el.scrollHeight - 8;
-    setAtBottom(isNearBottom);
+    setAtBottom((prev) => (prev === isNearBottom ? prev : isNearBottom));
+  }, []);
+
+  const scheduleScrollCueUpdate = useCallback(() => {
+    if (scrollCueRafRef.current !== null) return;
+    scrollCueRafRef.current = requestAnimationFrame(() => {
+      scrollCueRafRef.current = null;
+      updateScrollCue();
+    });
+  }, [updateScrollCue]);
+
+  useEffect(() => {
+    return () => {
+      if (scrollCueRafRef.current !== null) {
+        cancelAnimationFrame(scrollCueRafRef.current);
+        scrollCueRafRef.current = null;
+      }
+    };
   }, []);
 
   useEffect(() => {
@@ -139,7 +157,7 @@ export function WatchlistBrowser({
     });
     observer.observe(el);
     return () => observer.disconnect();
-  }, [items.length, updateScrollCue]);
+  }, [updateScrollCue]);
 
   useEffect(() => {
     if (!sortMenuOpen) return;
@@ -305,7 +323,7 @@ export function WatchlistBrowser({
           <div className="relative">
             <div
               ref={scrollParentRef}
-              onScroll={updateScrollCue}
+              onScroll={scheduleScrollCueUpdate}
               {...dragHandlers}
               className={`scrollbar-none max-h-[420px] overflow-y-auto ${
                 isDragging ? 'cursor-grabbing select-none' : 'cursor-grab'
@@ -395,4 +413,4 @@ export function WatchlistBrowser({
       )}
     </section>
   );
-}
+});

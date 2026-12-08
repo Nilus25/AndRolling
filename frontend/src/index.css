@@ -98,10 +98,9 @@
   border: 2px solid rgba(57, 255, 20, 0.78);
   border-radius: 6px;
   box-shadow:
-    0 0 24px rgba(57, 255, 20, 0.22),
-    0 0 54px rgba(57, 255, 20, 0.08),
-    inset 0 0 18px rgba(57, 255, 20, 0.06);
-  animation: projector-screen-open 260ms cubic-bezier(0.16, 1, 0.3, 1);
+    0 0 20px rgba(57, 255, 20, 0.2),
+    0 14px 36px rgba(0, 0, 0, 0.72),
+    inset 0 0 16px rgba(57, 255, 20, 0.06);
 }
 
 .projector-cone {
@@ -110,124 +109,84 @@
   pointer-events: none;
   z-index: 5;
   transform-origin: bottom center;
+  will-change: transform, opacity;
   transition:
-    opacity 240ms cubic-bezier(0.22, 1, 0.36, 1),
-    transform 260ms cubic-bezier(0.22, 1, 0.36, 1);
-  animation:
-    projector-beam-open 340ms cubic-bezier(0.16, 1, 0.3, 1),
-    projector-hum-flicker 2.6s ease-in-out 340ms infinite;
+    opacity 180ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 200ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .projector-cone-charging {
-  opacity: 0.15;
-  transform: scaleX(0.3) scaleY(0.92);
+  opacity: 0.22;
+  transform: scaleX(0.45) scaleY(0.95);
 }
 
-.projector-grain-layer {
+.projector-beam-outer {
   position: absolute;
   inset: 0;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='120' height='120' filter='url(%23n)' opacity='0.24'/%3E%3C/svg%3E");
-  mix-blend-mode: screen;
-  filter: blur(0.4px);
-  animation: projector-grain-drift 0.32s steps(5) infinite;
+  background: linear-gradient(
+    to bottom,
+    rgba(57, 255, 20, 0.03) 0%,
+    rgba(57, 255, 20, 0.11) 60%,
+    rgba(57, 255, 20, 0.22) 100%
+  );
+  -webkit-mask-image: linear-gradient(
+    to right,
+    transparent 0%,
+    rgba(0, 0, 0, 0.32) 22%,
+    rgba(0, 0, 0, 0.92) 50%,
+    rgba(0, 0, 0, 0.32) 78%,
+    transparent 100%
+  );
+  mask-image: linear-gradient(
+    to right,
+    transparent 0%,
+    rgba(0, 0, 0, 0.32) 22%,
+    rgba(0, 0, 0, 0.92) 50%,
+    rgba(0, 0, 0, 0.32) 78%,
+    transparent 100%
+  );
 }
 
-@keyframes projector-hum-flicker {
-  0%, 100% {
-    opacity: 0.94;
-  }
-  18% {
-    opacity: 0.84;
-  }
-  36% {
-    opacity: 0.96;
-  }
-  54% {
-    opacity: 0.82;
-  }
-  74% {
-    opacity: 1;
-  }
-  88% {
-    opacity: 0.87;
-  }
+.projector-beam-core {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    to bottom,
+    rgba(57, 255, 20, 0.04) 0%,
+    rgba(57, 255, 20, 0.16) 65%,
+    rgba(160, 255, 130, 0.32) 100%
+  );
+  -webkit-mask-image: linear-gradient(
+    to right,
+    transparent 18%,
+    rgba(0, 0, 0, 0.4) 36%,
+    rgba(0, 0, 0, 1) 50%,
+    rgba(0, 0, 0, 0.4) 64%,
+    transparent 82%
+  );
+  mask-image: linear-gradient(
+    to right,
+    transparent 18%,
+    rgba(0, 0, 0, 0.4) 36%,
+    rgba(0, 0, 0, 1) 50%,
+    rgba(0, 0, 0, 0.4) 64%,
+    transparent 82%
+  );
 }
 
-@keyframes projector-grain-drift {
-  0% {
-    background-position: 0 0;
-  }
-  25% {
-    background-position: 22px -14px;
-  }
-  50% {
-    background-position: -18px 24px;
-  }
-  75% {
-    background-position: 14px 10px;
-  }
-  100% {
-    background-position: 0 0;
-  }
-}
-
-@keyframes projector-beam-open {
-  0% {
-    opacity: 0;
-    transform: scaleX(0.25) scaleY(0.8);
-  }
-  100% {
-    opacity: 1;
-    transform: scaleX(1) scaleY(1);
-  }
-}
-
-@keyframes projector-screen-open {
-  0% {
-    opacity: 0;
-    transform: translateY(8px) scale(0.98);
-  }
-  100% {
-    opacity: 1;
-    transform: translateY(0) scale(1);
-  }
-}
-
-.neon-arrow-left {
-  animation: neon-nudge-left 1.6s ease-in-out infinite;
-  filter: drop-shadow(0 0 8px rgba(57, 255, 20, 0.75));
-}
-
+.neon-arrow-left,
 .neon-arrow-right {
-  animation: neon-nudge-right 1.6s ease-in-out infinite;
-  filter: drop-shadow(0 0 8px rgba(57, 255, 20, 0.75));
+  filter: drop-shadow(0 0 6px rgba(57, 255, 20, 0.7));
 }
 
-@keyframes neon-nudge-left {
-  0%, 100% {
-    transform: translateX(0);
-  }
-  50% {
-    transform: translateX(-5px);
-  }
-}
-
-@keyframes neon-nudge-right {
-  0%, 100% {
-    transform: translateX(0);
-  }
-  50% {
-    transform: translateX(5px);
-  }
+body[data-modal-open="true"] .golden-ticket-frame,
+body[data-modal-open="true"] .animate-bounce {
+  animation-play-state: paused;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .neo-panel-projector,
-  .projector-cone,
-  .projector-grain-layer,
-  .neon-arrow-left,
-  .neon-arrow-right {
-    animation: none;
+  .projector-cone {
+    transition: none;
   }
 }
 

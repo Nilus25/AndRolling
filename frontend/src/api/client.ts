@@ -159,7 +159,12 @@ export interface ApiClient {
     signal?: AbortSignal,
     options?: { type?: CatalogTypeFilter; includeTmdb?: boolean; offset?: number; filter?: FilterState },
   ): Promise<CatalogSearchResponse>;
-  resolveTmdbMedia(tmdbId: number, mediaType: string, region?: string): Promise<MediaDetailsResponse>;
+  resolveTmdbMedia(
+    tmdbId: number,
+    mediaType: string,
+    region?: string,
+    signal?: AbortSignal,
+  ): Promise<MediaDetailsResponse>;
   syncMediaWatchlists(mediaId: string, watchlistIds: string[]): Promise<{ watchlistIds: string[] }>;
   createEmptyWatchlist(name: string): Promise<WatchlistResponse>;
   addWatchlistItem(watchlistId: string, mediaId: string): Promise<{ added: boolean }>;
@@ -381,11 +386,12 @@ export const api: ApiClient = {
     return request<CatalogSearchResponse>(`/api/media/search?${params.toString()}`, { signal });
   },
 
-  resolveTmdbMedia: (tmdbId, mediaType, region) =>
+  resolveTmdbMedia: (tmdbId, mediaType, region, signal) =>
     request<MediaDetailsResponse>('/api/media/resolve-tmdb', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ tmdbId, mediaType, region }),
+      signal,
     }),
 
   syncMediaWatchlists: (mediaId, watchlistIds) =>

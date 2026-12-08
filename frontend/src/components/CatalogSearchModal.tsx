@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useVirtualizer } from '@tanstack/react-virtual';
 import { Check, ChevronDown, Eye, Film, ListVideo, Loader2, Minus, Plus, Search, SlidersHorizontal, Sparkles, Star, Tv, X } from 'lucide-react';
 import { api, type ApiClient } from '../api/client';
 import { useCatalogSearch } from '../hooks/useCatalogSearch';
@@ -106,7 +107,22 @@ interface CatalogSearchModalProps {
   apiClient?: ApiClient;
 }
 
-export function CatalogSearchModal({
+function computeColumnCount(containerWidth: number): number {
+  const effectiveWidth =
+    containerWidth > 0
+      ? containerWidth
+      : typeof window !== 'undefined'
+        ? window.innerWidth * 0.9
+        : 1024;
+  if (effectiveWidth >= 1180) return 4;
+  if (effectiveWidth >= 900) return 3;
+  if (effectiveWidth >= 560) return 2;
+  return 1;
+}
+
+const CATALOG_ROW_ESTIMATE_PX = 148;
+
+export const CatalogSearchModal = memo(function CatalogSearchModal({
   initialQuery = '',
   searchRequest = null,
   isGuest,
@@ -408,7 +424,9 @@ export function CatalogSearchModal({
   ]);
 
   const scrollRef = useRef<HTMLDivElement | null>(null);
+  const scrollRafRef = useRef<number | null>(null);
   const [atBottom, setAtBottom] = useState(true);
+  const [columnCount, setColumnCount] = useState<number>(() => computeColumnCount(0));
 
   useEffect(() => {
     if (initialQuery) {
@@ -451,16 +469,104 @@ export function CatalogSearchModal({
   }, [displayedItems, onItemsChange]);
 
   const trimmed = query.trim();
+  const rowCount = Math.ceil(displayedItems.length / columnCount);
+
+  useEffect(() => {
+    const el = scrollRef.current;
+    if (!el) return;
+    const updateCols = () => {
+      const next = computeColumnCount(el.clientWidth);
+      setColumnCount((prev) => (prev === next ? prev : next));
+    };
+    updateCols();
+    if (typeof ResizeObserver === 'undefined') {
+      window.addEventListener('resize', updateCols);
+      return () => window.removeEventListener('resize', updateCols);
+    }
+    const observer = new ResizeObserver(updateCols);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
+
+  const observeElementRect = useCallback(
+    (
+      instance: { scrollElement: HTMLDivElement | null },
+      cb: (rect: { width: number; height: number }) => void,
+    ) => {
+      const el = instance.scrollElement;
+      if (!el) return;
+      const emit = () => {
+        const rect = el.getBoundingClientRect();
+        cb(
+          rect.height > 0
+            ? { width: rect.width, height: rect.height }
+            : { width: 960, height: 640 },
+        );
+      };
+      emit();
+      if (typeof ResizeObserver === 'undefined') {
+        window.addEventListener('resize', emit);
+        return () => window.removeEventListener('resize', emit);
+      }
+      const observer = new ResizeObserver(emit);
+      observer.observe(el);
+      return () => observer.disconnect();
+    },
+    [],
+  );
+
+  const rowVirtualizer = useVirtualizer({
+    count: rowCount,
+    getScrollElement: () => scrollRef.current,
+    estimateSize: () => CATALOG_ROW_ESTIMATE_PX,
+    overscan: 3,
+    initialRect: { width: 960, height: 640 },
+    observeElementRect,
+    getItemKey: (rowIndex) => {
+      const firstItem = displayedItems[rowIndex * columnCount];
+      return firstItem ? `${columnCount}:${getSearchItemKey(firstItem)}` : `${columnCount}:${rowIndex}`;
+    },
+  });
+
+  const virtualRows = rowVirtualizer.getVirtualItems();
+
+  useEffect(() => {
+    if (!displayedHasMore || displayedLoading || displayedLoadingMore || virtualRows.length === 0) {
+      return;
+    }
+    const lastVirtual = virtualRows[virtualRows.length - 1];
+    if (lastVirtual.index >= rowCount - 2) {
+      loadMoreActive();
+    }
+  }, [displayedHasMore, displayedLoading, displayedLoadingMore, loadMoreActive, rowCount, virtualRows]);
 
   const updateScrollState = useCallback(() => {
     const el = scrollRef.current;
     if (!el) return;
     const distanceToBottom = el.scrollHeight - el.scrollTop - el.clientHeight;
-    setAtBottom(distanceToBottom <= 8);
+    const nextAtBottom = distanceToBottom <= 8;
+    setAtBottom((prev) => (prev === nextAtBottom ? prev : nextAtBottom));
     if (displayedHasMore && !displayedLoadingMore && distanceToBottom < 160) {
       loadMoreActive();
     }
   }, [displayedHasMore, displayedLoadingMore, loadMoreActive]);
+
+  const scheduleScrollStateUpdate = useCallback(() => {
+    if (scrollRafRef.current !== null) return;
+    scrollRafRef.current = requestAnimationFrame(() => {
+      scrollRafRef.current = null;
+      updateScrollState();
+    });
+  }, [updateScrollState]);
+
+  useEffect(() => {
+    return () => {
+      if (scrollRafRef.current !== null) {
+        cancelAnimationFrame(scrollRafRef.current);
+        scrollRafRef.current = null;
+      }
+    };
+  }, []);
 
   useLayoutEffect(() => {
     updateScrollState();
@@ -762,7 +868,7 @@ export function CatalogSearchModal({
       <div className="relative mt-4 min-h-0 flex-1 flex flex-col">
         <div
           ref={scrollRef}
-          onScroll={updateScrollState}
+          onScroll={scheduleScrollStateUpdate}
           className="scrollbar-none min-h-0 flex-1 overflow-y-auto pr-1"
         >
           {displayedLoading && displayedItems.length === 0 ? (
@@ -800,8 +906,29 @@ export function CatalogSearchModal({
                   <span>{t('common.loading')}</span>
                 </div>
               )}
-              <div className={`grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 transition-opacity ${displayedLoading ? 'opacity-60' : ''}`}>
-                {displayedItems.map((item) => {
+              <div
+                className={`relative w-full transition-opacity ${displayedLoading ? 'opacity-60' : ''}`}
+                style={{ height: `${rowVirtualizer.getTotalSize()}px` }}
+              >
+                {virtualRows.map((virtualRow) => {
+                  const startIndex = virtualRow.index * columnCount;
+                  const rowItems = displayedItems.slice(startIndex, startIndex + columnCount);
+                  return (
+                    <div
+                      key={virtualRow.key}
+                      ref={rowVirtualizer.measureElement}
+                      data-index={virtualRow.index}
+                      className="grid gap-3 pb-3"
+                      style={{
+                        position: 'absolute',
+                        top: 0,
+                        left: 0,
+                        width: '100%',
+                        gridTemplateColumns: `repeat(${columnCount}, minmax(0, 1fr))`,
+                        transform: `translateY(${virtualRow.start}px)`,
+                      }}
+                    >
+                      {rowItems.map((item) => {
                   const key = getSearchItemKey(item);
                   const posterUrl = buildTmdbImageUrl(item.posterPath, 'w185');
                   const isTv = item.mediaType === 'TV Series' || item.mediaType === 'TV Mini Series';
@@ -833,6 +960,7 @@ export function CatalogSearchModal({
                             src={posterUrl}
                             alt={item.title}
                             loading="lazy"
+                            decoding="async"
                             className="h-24 w-16 shrink-0 rounded border border-purple-400/30 object-cover"
                           />
                         ) : (
@@ -975,6 +1103,9 @@ export function CatalogSearchModal({
                     </div>
                   );
                 })}
+                    </div>
+                  );
+                })}
               </div>
 
               {activeTab === 'catalog' && !isGuest && trimmed.length >= 2 && !tmdbIncluded && (
@@ -1056,4 +1187,4 @@ export function CatalogSearchModal({
     )}
     </>
   );
-}
+});

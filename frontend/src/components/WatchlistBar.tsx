@@ -1,3 +1,4 @@
+import { memo } from 'react';
 import { FolderOpen, Search, Star, Ticket } from 'lucide-react';
 import { useI18n } from '../i18n';
 import type { VirtualWatchlistResponse, WatchlistResponse } from '../types/api';
@@ -23,7 +24,7 @@ type WatchlistBarProps = {
   stats: WatchlistStats | null;
 };
 
-export function WatchlistBar({
+export const WatchlistBar = memo(function WatchlistBar({
   watchlists,
   publicWatchlists,
   virtualLists = [],
@@ -128,4 +129,4 @@ export function WatchlistBar({
       )}
     </div>
   );
-}
+});

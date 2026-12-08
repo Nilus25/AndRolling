@@ -47,17 +47,38 @@ function resolveIntlDisplayLocale(locale: string): string {
   return locale === 'ca' ? 'ca-ES' : 'en-US';
 }
 
+const displayNamesCache = new Map<string, Intl.DisplayNames | null>();
+
+function getDisplayNames(
+  locale: string,
+  type: 'region' | 'language',
+): Intl.DisplayNames | null {
+  const intlLocale = resolveIntlDisplayLocale(locale);
+  const key = `${intlLocale}:${type}`;
+  if (displayNamesCache.has(key)) {
+    return displayNamesCache.get(key) ?? null;
+  }
+  if (typeof Intl === 'undefined' || typeof Intl.DisplayNames !== 'function') {
+    displayNamesCache.set(key, null);
+    return null;
+  }
+  try {
+    const instance = new Intl.DisplayNames([intlLocale], { type });
+    displayNamesCache.set(key, instance);
+    return instance;
+  } catch {
+    displayNamesCache.set(key, null);
+    return null;
+  }
+}
+
 export function formatCountryName(code: string | null | undefined, locale = 'en'): string | null {
   if (!code) return null;
   const normalized = code.trim().toUpperCase();
   if (!/^[A-Z]{2}$/.test(normalized)) return null;
   try {
-    if (typeof Intl === 'undefined' || typeof Intl.DisplayNames !== 'function') {
-      return null;
-    }
-    const displayNames = new Intl.DisplayNames([resolveIntlDisplayLocale(locale)], {
-      type: 'region',
-    });
+    const displayNames = getDisplayNames(locale, 'region');
+    if (!displayNames) return null;
     const resolved = displayNames.of(normalized);
     if (!resolved || resolved.toUpperCase() === normalized) {
       return null;
@@ -73,12 +94,8 @@ export function formatLanguageName(code: string | null | undefined, locale = 'en
   const normalized = code.trim().toLowerCase();
   if (!/^[a-z]{2,3}$/.test(normalized)) return null;
   try {
-    if (typeof Intl === 'undefined' || typeof Intl.DisplayNames !== 'function') {
-      return null;
-    }
-    const displayNames = new Intl.DisplayNames([resolveIntlDisplayLocale(locale)], {
-      type: 'language',
-    });
+    const displayNames = getDisplayNames(locale, 'language');
+    if (!displayNames) return null;
     const resolved = displayNames.of(normalized);
     if (!resolved || resolved.toLowerCase() === normalized) {
       return null;

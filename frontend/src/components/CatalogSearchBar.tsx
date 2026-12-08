@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
+import { memo, useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { Check, Eye, Film, LayoutGrid, Loader2, Minus, Plus, Search, Sparkles, Star, Tv, X } from 'lucide-react';
 import {
   clearCatalogBrowseCache,
@@ -34,7 +34,7 @@ export function getSearchItemKey(item: CatalogSearchItemResponse): string {
   return `tmdb:${item.mediaType}:${item.tmdbId ?? item.title}`;
 }
 
-export function CatalogSearchBar({
+export const CatalogSearchBar = memo(function CatalogSearchBar({
   isGuest,
   resolvingKey,
   selectedOwnedWatchlist = null,
@@ -376,4 +376,4 @@ export function CatalogSearchBar({
       )}
     </div>
   );
-}
+});

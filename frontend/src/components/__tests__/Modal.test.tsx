@@ -39,4 +39,27 @@ describe('Modal', () => {
     fireEvent.mouseDown(dialog);
     expect(onClose).not.toHaveBeenCalled();
   });
+
+  it('ref-counts body scroll lock and data-modal-open across nested modals', () => {
+    const { unmount: unmountOuter } = render(
+      <Modal titleId="outer-title" onClose={vi.fn()}>
+        <h2 id="outer-title">Outer</h2>
+      </Modal>,
+    );
+    expect(document.body.style.overflow).toBe('hidden');
+    expect(document.body.dataset.modalOpen).toBe('true');
+
+    const { unmount: unmountInner } = render(
+      <Modal titleId="inner-title" onClose={vi.fn()}>
+        <h2 id="inner-title">Inner</h2>
+      </Modal>,
+    );
+    unmountInner();
+    expect(document.body.style.overflow).toBe('hidden');
+    expect(document.body.dataset.modalOpen).toBe('true');
+
+    unmountOuter();
+    expect(document.body.style.overflow).toBe('');
+    expect(document.body.dataset.modalOpen).toBeUndefined();
+  });
 });
