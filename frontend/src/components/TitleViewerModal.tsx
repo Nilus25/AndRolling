@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   Award,
+  BookmarkCheck,
+  BookmarkPlus,
   Check,
   ChevronDown,
   ChevronLeft,
@@ -11,9 +13,7 @@ import {
   Film,
   Layers,
   ListPlus,
-  Minus,
   Play,
-  Plus,
   Projector,
   Star,
   Tag,
@@ -667,9 +667,9 @@ export function TitleViewerModal({
                 }`}
               >
                 {inActiveList ? (
-                  <Minus className="h-4 w-4" aria-hidden="true" />
+                  <BookmarkCheck className="h-4 w-4" aria-hidden="true" />
                 ) : (
-                  <Plus className="h-4 w-4" aria-hidden="true" />
+                  <BookmarkPlus className="h-4 w-4" aria-hidden="true" />
                 )}
               </button>
             );

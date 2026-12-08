@@ -137,6 +137,7 @@ describe('QoL improvements', () => {
       expect(openSpy).toHaveBeenCalledWith('/?title=media-1', '_blank', 'noopener,noreferrer');
 
       const addButton = screen.getByRole('button', { name: 'Add to Weekend Picks' });
+      expect(addButton.querySelector('svg')).toHaveClass('lucide-bookmark-plus');
       fireEvent.contextMenu(addButton);
       expect(onOpenWatchlistPicker).toHaveBeenCalledWith(catalogItem);
 

@@ -1,6 +1,6 @@
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useVirtualizer } from '@tanstack/react-virtual';
-import { Check, ChevronDown, Clock, Eye, Film, ListVideo, Loader2, Minus, Plus, Search, SlidersHorizontal, Sparkles, Star, Tv, X } from 'lucide-react';
+import { BookmarkCheck, BookmarkPlus, Check, ChevronDown, Clock, Eye, Film, ListVideo, Loader2, Search, SlidersHorizontal, Sparkles, Star, Tv, X } from 'lucide-react';
 import { api, type ApiClient } from '../api/client';
 import { useCatalogSearch } from '../hooks/useCatalogSearch';
 import { useI18n, type TranslationKey } from '../i18n';
@@ -1137,9 +1137,9 @@ export const CatalogSearchModal = memo(function CatalogSearchModal({
                               {isToggling ? (
                                 <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
                               ) : inActiveList ? (
-                                <Minus className="h-3.5 w-3.5" aria-hidden="true" />
+                                <BookmarkCheck className="h-3.5 w-3.5" aria-hidden="true" />
                               ) : (
-                                <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+                                <BookmarkPlus className="h-3.5 w-3.5" aria-hidden="true" />
                               )}
                             </button>
                           )}
