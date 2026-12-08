@@ -5,7 +5,6 @@ import {
   CheckCircle2,
   ChevronDown,
   ChevronUp,
-  Code2,
   GripVertical,
   HelpCircle,
   Plus,
@@ -37,41 +36,70 @@ interface QueryConstructorProps {
 
 const COMPARATORS = ['>=', '>', '<=', '<', '==', '!='] as const;
 const NUMERIC_FIELDS = [
-  { value: 'rating', label: 'rating', placeholder: '8.0', step: '0.1' },
-  { value: 'imdb', label: 'imdb', placeholder: '8.0', step: '0.1' },
-  { value: 'tmdb', label: 'tmdb', placeholder: '7.5', step: '0.1' },
-  { value: 'rt', label: 'rt (%)', placeholder: '85', step: '1' },
-  { value: 'mc', label: 'mc (%)', placeholder: '75', step: '1' },
-  { value: 'app_rating', label: 'app_rating', placeholder: '8.0', step: '0.1' },
-  { value: 'popularity', label: 'popularity', placeholder: '25', step: '1' },
-  { value: 'year', label: 'year', placeholder: '2000', step: '1' },
-  { value: 'runtime', label: 'runtime (min)', placeholder: '110', step: '5' },
-  { value: 'votes', label: 'votes', placeholder: '50000', step: '1000' },
-  { value: 'seasons', label: 'seasons', placeholder: '2', step: '1' },
-  { value: 'episodes', label: 'episodes', placeholder: '12', step: '1' },
+  { value: 'rating', en: 'rating · Score', ca: 'rating · Puntuació', placeholder: '8.0', step: '0.1' },
+  { value: 'imdb', en: 'imdb · IMDb (0-10)', ca: 'imdb · IMDb (0-10)', placeholder: '8.0', step: '0.1' },
+  { value: 'tmdb', en: 'tmdb · TMDB (0-10)', ca: 'tmdb · TMDB (0-10)', placeholder: '7.5', step: '0.1' },
+  { value: 'rt', en: 'rt · Rotten Tomatoes (%)', ca: 'rt · Rotten Tomatoes (%)', placeholder: '85', step: '1' },
+  { value: 'mc', en: 'mc · Metacritic (%)', ca: 'mc · Metacritic (%)', placeholder: '75', step: '1' },
+  { value: 'app_rating', en: 'app_rating · App rating', ca: 'app_rating · Puntuació app', placeholder: '8.0', step: '0.1' },
+  { value: 'popularity', en: 'popularity · TMDB trend', ca: 'popularity · Popularitat TMDB', placeholder: '25', step: '1' },
+  { value: 'year', en: 'year · Release year', ca: 'year · Any d’estrena', placeholder: '2000', step: '1' },
+  { value: 'runtime', en: 'runtime · Duration (min)', ca: 'runtime · Durada (min)', placeholder: '110', step: '5' },
+  { value: 'votes', en: 'votes · Vote count', ca: 'votes · Nombre de vots', placeholder: '50000', step: '1000' },
+  { value: 'seasons', en: 'seasons · TV seasons', ca: 'seasons · Temporades', placeholder: '2', step: '1' },
+  { value: 'episodes', en: 'episodes · TV episodes', ca: 'episodes · Episodis', placeholder: '12', step: '1' },
 ] as const;
 
 const TEXT_FIELD_OPTIONS = [
-  'director',
-  'title',
-  'keyword',
-  'person',
-  'actor',
-  'writer',
-  'composer',
-  'dop',
-  'creator',
-  'studio',
-  'tag',
-  'provider',
-  'country',
-  'lang',
-  'cert',
-  'status',
-  'awards',
+  { value: 'director', en: 'director: · Director', ca: 'director: · Direcció' },
+  { value: 'title', en: 'title: · Title', ca: 'title: · Títol' },
+  { value: 'keyword', en: 'keyword: · Plot keyword', ca: 'keyword: · Paraula clau' },
+  { value: 'person', en: 'person: · Cast or crew', ca: 'person: · Repartiment o equip' },
+  { value: 'actor', en: 'actor: · Cast member', ca: 'actor: · Actor/actriu' },
+  { value: 'writer', en: 'writer: · Screenwriter', ca: 'writer: · Guionista' },
+  { value: 'composer', en: 'composer: · Composer', ca: 'composer: · Compositor/a' },
+  { value: 'dop', en: 'dop: · Cinematographer', ca: 'dop: · Fotografia' },
+  { value: 'creator', en: 'creator: · Series creator', ca: 'creator: · Creador/a' },
+  { value: 'studio', en: 'studio: · Production studio', ca: 'studio: · Estudi' },
+  { value: 'tag', en: 'tag: · Custom tag', ca: 'tag: · Etiqueta' },
+  { value: 'provider', en: 'provider: · Streaming service', ca: 'provider: · Plataforma' },
+  { value: 'country', en: 'country: · Country (ES, US)', ca: 'country: · País (ES, US)' },
+  { value: 'lang', en: 'lang: · Language (en, ja)', ca: 'lang: · Idioma (en, ja)' },
+  { value: 'cert', en: 'cert: · Age rating (PG-13, R)', ca: 'cert: · Classificació (PG-13, R)' },
+  { value: 'status', en: 'status: · Series status (Ended)', ca: 'status: · Estat sèrie (Ended)' },
+  { value: 'awards', en: 'awards: · Awards & noms', ca: 'awards: · Premis i nominacions' },
 ] as const;
 
-type TextFieldOption = (typeof TEXT_FIELD_OPTIONS)[number];
+type TextFieldOption = (typeof TEXT_FIELD_OPTIONS)[number]['value'];
+
+const LOGIC_TOOLTIPS: Record<'en' | 'ca', Record<string, string>> = {
+  en: {
+    AND: 'Insert AND: both conditions must match',
+    OR: 'Insert OR: either condition can match',
+    '(': 'Insert (: open a grouped sub-expression',
+    ')': 'Insert ): close a grouped sub-expression',
+    NOT: 'Insert NOT: exclude titles matching the next condition',
+    no_sequels: 'Exclude sequels and follow-up installments',
+    subscriptions: 'Only titles available on your streaming subscriptions',
+    unseen: 'Only titles you have not watched yet',
+    seen: 'Only titles you have already watched',
+    started: 'Only series or titles you have started watching',
+    rated: 'Only titles you have rated',
+  },
+  ca: {
+    AND: 'Insereix AND: s’han de complir totes dues condicions',
+    OR: 'Insereix OR: n’hi ha prou amb una de les condicions',
+    '(': 'Insereix (: obre un grup de condicions',
+    ')': 'Insereix ): tanca un grup de condicions',
+    NOT: 'Insereix NOT: exclou títols que compleixin la condició següent',
+    no_sequels: 'Exclou seqüeles i continuacions',
+    subscriptions: 'Només títols disponibles a les teves subscripcions',
+    unseen: 'Només títols que encara no has vist',
+    seen: 'Només títols que ja has vist',
+    started: 'Només sèries o títols que ja has començat',
+    rated: 'Només títols que has valorat',
+  },
+};
 
 function chipClassName(chip: QueryChip): string {
   switch (chip.kind) {
@@ -119,7 +147,6 @@ export function QueryConstructor({
   const { t, locale } = useI18n();
   const [open, setOpen] = useState(false);
   const [guideOpen, setGuideOpen] = useState(false);
-  const [textMode, setTextMode] = useState(false);
   const [dragIndex, setDragIndex] = useState<number | null>(null);
   const [dragOverIndex, setDragOverIndex] = useState<number | null>(null);
 
@@ -134,9 +161,10 @@ export function QueryConstructor({
   const chips = useMemo(() => parseQueryChips(query, metadata), [query, metadata]);
   const flavorDesc = getFlavorDescriptor(flavor);
   const englishPreview = useMemo(
-    () => (validation.valid ? chipsToPlainEnglishPreview(chips) : ''),
-    [chips, validation.valid],
+    () => (validation.valid ? chipsToPlainEnglishPreview(chips, locale) : ''),
+    [chips, locale, validation.valid],
   );
+  const tooltips = LOGIC_TOOLTIPS[locale];
 
   const insertToken = (rawToken: string) => {
     const current = query.trim();
@@ -241,20 +269,6 @@ export function QueryConstructor({
                 <span>{t('query.syntaxGuide')}</span>
               </button>
 
-              <button
-                type="button"
-                aria-pressed={textMode}
-                onClick={() => setTextMode((v) => !v)}
-                className={`inline-flex items-center gap-1 rounded border px-2 py-0.5 text-[11px] font-bold transition ${
-                  textMode
-                    ? 'border-[#00E5FF] bg-[#00E5FF] text-[#061326]'
-                    : 'border-[#00E5FF]/40 bg-[#091B33] text-cyan-200 hover:border-[#00E5FF] hover:text-[#00E5FF]'
-                }`}
-              >
-                <Code2 className="h-3 w-3" aria-hidden="true" />
-                <span>{textMode ? t('query.visualMode') : t('query.textMode')}</span>
-              </button>
-
               {query.trim() && (
                 <button
                   type="button"
@@ -352,7 +366,7 @@ export function QueryConstructor({
                 key={op}
                 type="button"
                 onClick={() => insertToken(op)}
-                title={`Insert ${op}`}
+                title={tooltips[op]}
                 className="rounded border border-[#00E5FF]/55 bg-[#00E5FF]/10 px-2 py-0.5 font-mono text-[11px] font-extrabold text-[#00E5FF] transition hover:bg-[#00E5FF] hover:text-[#061326]"
               >
                 {op === 'AND' || op === 'OR' ? formatOperatorLabel(op, flavor) : op}
@@ -361,7 +375,7 @@ export function QueryConstructor({
             <button
               type="button"
               onClick={() => insertToken('NOT')}
-              title="Insert NOT"
+              title={tooltips.NOT}
               className="rounded border border-[#FF2E54]/65 bg-[#FF2E54]/15 px-2 py-0.5 font-mono text-[11px] font-extrabold text-[#FF6B8A] transition hover:bg-[#FF2E54] hover:text-white"
             >
               {formatOperatorLabel('NOT', flavor)}
@@ -369,6 +383,7 @@ export function QueryConstructor({
             <button
               type="button"
               onClick={() => onChange(appendClauseToQuery(query, 'no_sequels', 'AND', metadata))}
+              title={tooltips.no_sequels}
               className="rounded border border-[#39FF14]/45 bg-[#39FF14]/10 px-2 py-0.5 font-mono text-[11px] font-bold text-[#39FF14] transition hover:bg-[#39FF14] hover:text-[#061326]"
             >
               no_sequels
@@ -376,6 +391,7 @@ export function QueryConstructor({
             <button
               type="button"
               onClick={() => onChange(appendClauseToQuery(query, 'subscriptions', 'AND', metadata))}
+              title={tooltips.subscriptions}
               className="rounded border border-[#00E5FF]/45 bg-[#00E5FF]/10 px-2 py-0.5 font-mono text-[11px] font-bold text-[#00E5FF] transition hover:bg-[#00E5FF] hover:text-[#061326]"
             >
               subscriptions
@@ -385,6 +401,7 @@ export function QueryConstructor({
                 <button
                   type="button"
                   onClick={() => onChange(appendClauseToQuery(query, 'unseen', 'AND', metadata))}
+                  title={tooltips.unseen}
                   className="rounded border border-[#39FF14]/55 bg-[#39FF14]/10 px-2 py-0.5 font-mono text-[11px] font-extrabold text-[#39FF14] transition hover:bg-[#39FF14] hover:text-[#061326]"
                 >
                   unseen
@@ -392,6 +409,7 @@ export function QueryConstructor({
                 <button
                   type="button"
                   onClick={() => onChange(appendClauseToQuery(query, 'seen', 'AND', metadata))}
+                  title={tooltips.seen}
                   className="rounded border border-[#39FF14]/35 bg-[#39FF14]/10 px-2 py-0.5 font-mono text-[11px] font-bold text-[#39FF14]/85 transition hover:bg-[#39FF14] hover:text-[#061326]"
                 >
                   seen
@@ -399,6 +417,7 @@ export function QueryConstructor({
                 <button
                   type="button"
                   onClick={() => onChange(appendClauseToQuery(query, 'started', 'AND', metadata))}
+                  title={tooltips.started}
                   className="rounded border border-[#9B6BFF]/60 bg-[#9B6BFF]/15 px-2 py-0.5 font-mono text-[11px] font-bold text-[#C8B2FF] transition hover:bg-[#9B6BFF] hover:text-[#061326]"
                 >
                   started
@@ -406,6 +425,7 @@ export function QueryConstructor({
                 <button
                   type="button"
                   onClick={() => onChange(appendClauseToQuery(query, 'rated', 'AND', metadata))}
+                  title={tooltips.rated}
                   className="rounded border border-[#D946EF]/60 bg-[#D946EF]/15 px-2 py-0.5 font-mono text-[11px] font-bold text-[#F5D0FE] transition hover:bg-[#D946EF] hover:text-[#061326]"
                 >
                   rated
@@ -426,7 +446,7 @@ export function QueryConstructor({
               >
                 {NUMERIC_FIELDS.map((f) => (
                   <option key={f.value} value={f.value}>
-                    {f.label}
+                    {f[locale]}
                   </option>
                 ))}
               </select>
@@ -477,8 +497,8 @@ export function QueryConstructor({
                 className="rounded bg-[#061326] px-1.5 py-1 font-mono text-[11px] font-bold text-cyan-100 focus:outline-none"
               >
                 {TEXT_FIELD_OPTIONS.map((opt) => (
-                  <option key={opt} value={opt}>
-                    {opt}:
+                  <option key={opt.value} value={opt.value}>
+                    {opt[locale]}
                   </option>
                 ))}
               </select>
@@ -508,30 +528,29 @@ export function QueryConstructor({
             </div>
           </div>
 
-          {textMode ? (
-            <input
-              type="text"
-              aria-label="Raw boolean filter query"
-              value={query}
-              onChange={(e) => onChange(e.target.value)}
-              placeholder='e.g. (Movie AND (Horror AND Drama) AND NOT Romance) OR "TV Series"'
-              className={`w-full rounded border-2 bg-[#091B33] px-3 py-2 font-mono text-xs font-bold focus:outline-none ${
-                validation.valid
-                  ? 'border-[#00E5FF]/55 text-cyan-100 focus:border-[#00E5FF]'
-                  : 'border-[#FF2E54] text-[#FF6B8A] focus:border-[#FF2E54]'
-              }`}
-            />
-          ) : (
-            <div
-              className={`min-h-[46px] rounded border-2 bg-[#091B33] p-2 transition ${
-                validation.valid ? 'border-[#00E5FF]/30' : 'border-[#FF2E54]/80'
-              }`}
-            >
-              {chips.length === 0 ? (
-                <p className="py-1 text-center font-mono text-[11px] text-cyan-200/45">
-                  Click genres/types above (adds as {flavorDesc.orLabel}), add rules, or switch to Edit text...
-                </p>
-              ) : (
+          <input
+            type="text"
+            aria-label="Raw boolean filter query"
+            value={query}
+            onChange={(e) => onChange(e.target.value)}
+            placeholder='e.g. (Movie AND (Horror AND Drama) AND NOT Romance) OR "TV Series"'
+            className={`w-full rounded border-2 bg-[#091B33] px-3 py-2 font-mono text-xs font-bold focus:outline-none ${
+              validation.valid
+                ? 'border-[#00E5FF]/55 text-cyan-100 focus:border-[#00E5FF]'
+                : 'border-[#FF2E54] text-[#FF6B8A] focus:border-[#FF2E54]'
+            }`}
+          />
+
+          <div
+            className={`min-h-[46px] rounded border-2 bg-[#091B33] p-2 transition ${
+              validation.valid ? 'border-[#00E5FF]/30' : 'border-[#FF2E54]/80'
+            }`}
+          >
+            {chips.length === 0 ? (
+              <p className="py-1 text-center font-mono text-[11px] text-cyan-200/45">
+                {t('query.emptyChips', { orLabel: flavorDesc.orLabel })}
+              </p>
+            ) : (
                 <div className="flex flex-wrap items-center gap-1.5">
                   {chips.map((chip, idx) => (
                     <div
@@ -575,10 +594,9 @@ export function QueryConstructor({
                       </button>
                     </div>
                   ))}
-                </div>
-              )}
-            </div>
-          )}
+              </div>
+            )}
+          </div>
 
           {englishPreview && (
             <p className="rounded border border-[#00E5FF]/20 bg-[#091B33]/80 px-2.5 py-1.5 text-[11px] italic text-cyan-100/85">

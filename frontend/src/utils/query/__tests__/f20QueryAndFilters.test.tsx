@@ -49,7 +49,7 @@ describe('F-20 query syntax and metadata/subscription UI', () => {
 
     const chips = parseQueryChips('Horror AND "stanley kubrick" AND no_sequels', METADATA);
     expect(chips.map((c) => c.kind)).toEqual(['genre', 'operator', 'text', 'operator', 'sequel']);
-    expect(toPlainEnglishPreview('stanley kubrick', METADATA)).toContain('matches "stanley kubrick"');
+    expect(toPlainEnglishPreview('"stanley kubrick"', METADATA)).toContain('matches "stanley kubrick"');
   });
 
   it('renders No sequels (default ON), My subscriptions, and collapsible Catalog & metadata drawer', () => {

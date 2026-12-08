@@ -113,4 +113,54 @@ describe('query builder & compiler parity', () => {
     const chips = parseQueryChips('NOT Drama AND unseen', METADATA);
     expect(chipsToPlainEnglishPreview(chips)).toBe('Titles where not Drama and unseen');
   });
+
+  it('keeps adjacent operators, keywords, and unrelated words as independent chips', () => {
+    const adjacentOps = parseQueryChips('AND OR NOT ( )', METADATA);
+    expect(adjacentOps.map((c) => `${c.kind}:${c.raw}`)).toEqual([
+      'operator:AND',
+      'operator:OR',
+      'not:NOT',
+      'paren:(',
+      'paren:)',
+    ]);
+
+    const adjacentGenres = parseQueryChips('Horror Drama', METADATA);
+    expect(adjacentGenres.map((c) => `${c.kind}:${c.raw}`)).toEqual([
+      'genre:Horror',
+      'genre:Drama',
+    ]);
+
+    const multiWordType = parseQueryChips('TV Series Drama', METADATA);
+    expect(multiWordType.map((c) => `${c.kind}:${c.raw}`)).toEqual([
+      'mediaType:"TV Series"',
+      'genre:Drama',
+    ]);
+
+    const flags = parseQueryChips('no_sequels subscriptions unseen', METADATA);
+    expect(flags.map((c) => `${c.kind}:${c.raw}`)).toEqual([
+      'sequel:no_sequels',
+      'subscriptions:subscriptions',
+      'seen:unseen',
+    ]);
+  });
+
+  it('formats spoken-language previews in English and Catalan for flags and fields', () => {
+    const enPreview = toPlainEnglishPreview(
+      'no_sequels AND subscriptions AND director:"Nolan" AND imdb >= 8',
+      METADATA,
+      'en',
+    );
+    expect(enPreview).toBe(
+      'Titles where no sequels and on my subscriptions and director matches "Nolan" and IMDb rating is at least 8',
+    );
+
+    const caPreview = toPlainEnglishPreview(
+      'no_sequels AND subscriptions AND director:"Nolan" AND imdb >= 8',
+      METADATA,
+      'ca',
+    );
+    expect(caPreview).toBe(
+      'Títols on sense seqüeles i a les meves subscripcions i direcció coincideix amb "Nolan" i puntuació IMDb és com a mínim 8',
+    );
+  });
 });

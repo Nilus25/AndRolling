@@ -28,6 +28,7 @@ function isTextValueToken(token: RawToken | undefined): boolean {
 function consumePhraseFrom(
   tokens: RawToken[],
   startIndex: number,
+  lookupKeys: Set<string>,
 ): { rawValue: string; nextIndex: number } | null {
   const first = tokens[startIndex];
   if (!first) return null;
@@ -37,13 +38,21 @@ function consumePhraseFrom(
   if (first.type !== 'WORD') {
     return null;
   }
-  const words: string[] = [first.text];
-  let idx = startIndex + 1;
-  while (idx < tokens.length && tokens[idx].type === 'WORD') {
-    words.push(tokens[idx].text);
-    idx++;
+  let matchedLen = 1;
+  const maxWords = 4;
+  for (let len = 2; len <= maxWords && startIndex + len - 1 < tokens.length; len++) {
+    const slice = tokens.slice(startIndex, startIndex + len);
+    if (slice.some((t) => t.type !== 'WORD')) break;
+    const candidateKey = normalizeKey(slice.map((t) => t.text).join(' '));
+    if (lookupKeys.has(candidateKey)) {
+      matchedLen = len;
+    }
   }
-  return { rawValue: formatTerm(words.join(' ')), nextIndex: idx };
+  const phrase = tokens
+    .slice(startIndex, startIndex + matchedLen)
+    .map((t) => t.text)
+    .join(' ');
+  return { rawValue: formatTerm(phrase), nextIndex: startIndex + matchedLen };
 }
 
 export function parseQueryChips(query: string, metadata: FilterMetadata | null): QueryChip[] {
@@ -98,9 +107,9 @@ export function parseQueryChips(query: string, metadata: FilterMetadata | null):
         continue;
       }
       if ((lower === 'genre' || MEDIA_TYPE_FIELD_NAMES.has(lower)) && isAssignmentToken(next)) {
-        const consumed = consumePhraseFrom(tokens, i + 2);
+        const isGenre = lower === 'genre';
+        const consumed = consumePhraseFrom(tokens, i + 2, isGenre ? genreKeys : typeKeys);
         if (consumed) {
-          const isGenre = lower === 'genre';
           chips.push({
             id: `c-${i}`,
             kind: isGenre ? 'genre' : 'mediaType',
@@ -208,20 +217,38 @@ export function parseQueryChips(query: string, metadata: FilterMetadata | null):
       }
 
       const startIdx = i;
-      const words: string[] = [tok.text];
-      i++;
-      while (i < tokens.length && tokens[i].type === 'WORD') {
-        words.push(tokens[i].text);
-        i++;
+      const maxWords = 4;
+      let matchedLen = 1;
+      let matchedKind: ChipKind | null = null;
+      for (let len = 2; len <= maxWords && i + len - 1 < tokens.length; len++) {
+        const slice = tokens.slice(i, i + len);
+        if (slice.some((t) => t.type !== 'WORD')) break;
+        const candidateKey = normalizeKey(slice.map((t) => t.text).join(' '));
+        if (typeKeys.has(candidateKey)) {
+          matchedLen = len;
+          matchedKind = 'mediaType';
+        } else if (genreKeys.has(candidateKey)) {
+          matchedLen = len;
+          matchedKind = 'genre';
+        }
       }
-      const phrase = words.join(' ');
-      const key = normalizeKey(phrase);
-      const kind: ChipKind = typeKeys.has(key)
+      if (matchedKind !== null) {
+        const phrase = tokens
+          .slice(i, i + matchedLen)
+          .map((t) => t.text)
+          .join(' ');
+        chips.push({ id: `c-${startIdx}`, kind: matchedKind, raw: formatTerm(phrase) });
+        i += matchedLen;
+        continue;
+      }
+      const singleKey = normalizeKey(tok.text);
+      const kind: ChipKind = typeKeys.has(singleKey)
         ? 'mediaType'
-        : genreKeys.has(key)
+        : genreKeys.has(singleKey)
           ? 'genre'
           : 'text';
-      chips.push({ id: `c-${startIdx}`, kind, raw: formatTerm(phrase) });
+      chips.push({ id: `c-${startIdx}`, kind, raw: formatTerm(tok.text) });
+      i++;
       continue;
     }
     if (tok.type === 'STRING') {
