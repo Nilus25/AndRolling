@@ -491,6 +491,7 @@ export const CA_TRANSLATIONS: Record<TranslationKey, string> = {
   'catalogSearch.watchlistEmpty': 'Cap títol d’aquesta llista coincideix amb els filtres.',
   'catalogSearch.noWatchlists': 'Encara no hi ha cap llista disponible.',
   'catalogSearch.groupFollowing': 'Seguint',
+  'catalogSearch.rightClickSaveHint': 'Clic dret per triar llistes',
   'titleViewer.addToActive': 'Afegeix a {name}',
   'titleViewer.removeFromActive': 'Elimina de {name}',
   'titleViewer.inActive': 'A {name}',

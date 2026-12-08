@@ -4,6 +4,7 @@ import { useI18n } from '../i18n';
 import { telemetry } from '../telemetry';
 import type { MatchedStreamingOfferResponse, MediaItemResponse } from '../types/api';
 import { isEpisodicMediaType, sanitizeExternalUrl } from '../utils/formatters';
+import { handleMiddleClickNewTab, preventMiddleClickScroll } from '../utils/titleLink';
 import { TitleMetaPreview, TitleOriginalSubtitle } from './TitleMetaPreview';
 
 interface WatchlistRowProps {
@@ -46,9 +47,26 @@ export const WatchlistRow = memo(function WatchlistRow({
     window.open(safeHref, '_blank', 'noopener,noreferrer');
   };
 
+  const handleRowMouseDown = (event: MouseEvent<HTMLDivElement>) => {
+    if (event.button !== 1) return;
+    if ((event.target as HTMLElement | null)?.closest('a')) return;
+    if (onOpenDetails) {
+      event.preventDefault();
+    }
+  };
+
+  const handleRowAuxClick = (event: MouseEvent<HTMLDivElement>) => {
+    if (event.button !== 1) return;
+    if ((event.target as HTMLElement | null)?.closest('a, button')) return;
+    if (!onOpenDetails) return;
+    handleMiddleClickNewTab(event, { mediaId: item.id }, isGuest);
+  };
+
   return (
     <div
       onClick={handleRowClick}
+      onMouseDown={handleRowMouseDown}
+      onAuxClick={handleRowAuxClick}
       className={`film-cell group flex items-stretch select-none caret-transparent ${
         seen ? 'film-cell-seen' : inProgress ? 'film-cell-started' : ''
       }`}
@@ -62,6 +80,8 @@ export const WatchlistRow = memo(function WatchlistRow({
               <button
                 type="button"
                 onClick={() => onOpenDetails(item)}
+                onMouseDown={preventMiddleClickScroll}
+                onAuxClick={(e) => handleMiddleClickNewTab(e, { mediaId: item.id }, isGuest)}
                 className="inline-flex max-w-full items-center gap-1.5 text-left text-sm font-bold text-white transition group-hover:text-[#FFE600] hover:text-[#FFE600] focus:outline-none focus-visible:text-[#FFE600]"
               >
                 <span className="truncate">{item.title}</span>

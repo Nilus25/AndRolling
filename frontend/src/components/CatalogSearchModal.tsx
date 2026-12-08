@@ -1,6 +1,6 @@
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useVirtualizer } from '@tanstack/react-virtual';
-import { Check, ChevronDown, Eye, Film, ListVideo, Loader2, Minus, Plus, Search, SlidersHorizontal, Sparkles, Star, Tv, X } from 'lucide-react';
+import { Check, ChevronDown, Clock, Eye, Film, ListVideo, Loader2, Minus, Plus, Search, SlidersHorizontal, Sparkles, Star, Tv, X } from 'lucide-react';
 import { api, type ApiClient } from '../api/client';
 import { useCatalogSearch } from '../hooks/useCatalogSearch';
 import { useI18n, type TranslationKey } from '../i18n';
@@ -17,6 +17,8 @@ import type {
   WatchlistResponse,
 } from '../types/api';
 import { EMPTY_FILTER } from '../utils/constants';
+import { formatRuntime } from '../utils/formatters';
+import { handleMiddleClickNewTab, preventMiddleClickScroll } from '../utils/titleLink';
 import { buildTmdbImageUrl } from '../utils/tmdb';
 import { getSearchItemKey } from './CatalogSearchBar';
 import { countActiveFilters, FilterPanel } from './FilterPanel';
@@ -59,12 +61,14 @@ function mapWatchlistRowToCatalogItem(
     title: item.title,
     originalTitle: item.originalTitle,
     releaseYear: item.releaseYear,
+    runtimeMinutes: item.runtimeMinutes ?? null,
     posterPath: item.posterPath ?? null,
     rating: item.rating,
     tmdbRating: item.tmdbRating ?? null,
     imdbRating: item.imdbRating ?? null,
     appRating: item.appRating ?? null,
     appRatingCount: item.appRatingCount ?? 0,
+    userRating: item.userRating ?? null,
     popularity: item.numVotes ?? null,
     overview: item.overview ?? null,
     genres: item.genres ?? [],
@@ -97,6 +101,7 @@ interface CatalogSearchModalProps {
   onToggleInActiveWatchlist?: (
     item: CatalogSearchItemResponse,
   ) => Promise<CatalogSearchItemResponse | null>;
+  onOpenWatchlistPicker?: (item: CatalogSearchItemResponse) => void;
   onToggleSeen?: (
     item: CatalogSearchItemResponse,
     currentlySeen: boolean,
@@ -144,6 +149,7 @@ export const CatalogSearchModal = memo(function CatalogSearchModal({
   onFilterReset,
   onOpenWatchSettings,
   onToggleInActiveWatchlist,
+  onOpenWatchlistPicker,
   onToggleSeen,
   onItemsChange,
   onSelectResult,
@@ -683,12 +689,17 @@ export const CatalogSearchModal = memo(function CatalogSearchModal({
 
         <div className="relative min-w-0 flex-1">
           {displayedLoading ? (
-            <Loader2
-              className={`pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 animate-spin ${
-                isWatchlistMode ? 'text-[#FF9E44]' : 'text-[#00E5FF]'
-              }`}
-              aria-hidden="true"
-            />
+            <>
+              <Loader2
+                className={`pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 animate-spin ${
+                  isWatchlistMode ? 'text-[#FF9E44]' : 'text-[#00E5FF]'
+                }`}
+                aria-hidden="true"
+              />
+              <span role="status" className="sr-only">
+                {t('common.loading')}
+              </span>
+            </>
           ) : (
             <Search
               className={`pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 ${
@@ -923,18 +934,6 @@ export const CatalogSearchModal = memo(function CatalogSearchModal({
             </div>
           ) : (
             <>
-              {displayedLoading && (
-                <div
-                  className={`mb-3 flex items-center gap-2 rounded-md border px-3 py-1.5 text-xs font-semibold ${
-                    isWatchlistMode
-                      ? 'border-[#FF7A00]/40 bg-[#FF7A00]/10 text-[#FF9E44]'
-                      : 'border-[#00E5FF]/35 bg-[#00E5FF]/10 text-[#00E5FF]'
-                  }`}
-                >
-                  <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
-                  <span>{t('common.loading')}</span>
-                </div>
-              )}
               <div
                 className={`relative w-full transition-opacity ${displayedLoading ? 'opacity-60' : ''}`}
                 style={{ height: `${rowVirtualizer.getTotalSize()}px` }}
@@ -985,6 +984,14 @@ export const CatalogSearchModal = memo(function CatalogSearchModal({
                       <button
                         type="button"
                         disabled={Boolean(resolvingKey)}
+                        onMouseDown={preventMiddleClickScroll}
+                        onAuxClick={(e) =>
+                          handleMiddleClickNewTab(
+                            e,
+                            { mediaId: item.mediaId, tmdbId: item.tmdbId, mediaType: item.mediaType },
+                            isGuest,
+                          )
+                        }
                         onClick={() => onSelectResult(item)}
                         className="flex min-w-0 flex-1 items-start gap-3 text-left disabled:opacity-60"
                       >
@@ -1024,10 +1031,25 @@ export const CatalogSearchModal = memo(function CatalogSearchModal({
                           <div className="flex flex-wrap items-center gap-2 text-[11px] text-purple-200/80">
                             {item.releaseYear && <span>{item.releaseYear}</span>}
                             <span>{item.mediaType}</span>
+                            {item.runtimeMinutes !== null && item.runtimeMinutes !== undefined && (
+                              <span className="inline-flex items-center gap-0.5 text-purple-200/80">
+                                <Clock className="h-3 w-3" aria-hidden="true" />
+                                {formatRuntime(item.runtimeMinutes)}
+                              </span>
+                            )}
                             {item.rating !== null && (
                               <span className="inline-flex items-center gap-0.5 font-bold text-[#FFE600]">
                                 <Star className="h-3 w-3 fill-[#FFE600]" aria-hidden="true" />
                                 {item.rating.toFixed(1)}
+                              </span>
+                            )}
+                            {item.userRating !== null && item.userRating !== undefined && (
+                              <span
+                                title={`${t('review.ratingLabel')}: ${item.userRating.toFixed(1)}`}
+                                className="inline-flex items-center gap-0.5 rounded bg-[#9B6BFF] px-1.5 py-0.5 text-[10px] font-extrabold leading-none text-[#090118]"
+                              >
+                                <Star className="h-2.5 w-2.5 fill-[#090118]" aria-hidden="true" />
+                                {item.userRating.toFixed(1)}
                               </span>
                             )}
                           </div>
@@ -1070,10 +1092,19 @@ export const CatalogSearchModal = memo(function CatalogSearchModal({
                                 inActiveList ? 'titleViewer.removeFromActive' : 'titleViewer.addToActive',
                                 { name: selectedOwnedWatchlist.name },
                               )}
-                              title={t(
-                                inActiveList ? 'titleViewer.removeFromActive' : 'titleViewer.addToActive',
-                                { name: selectedOwnedWatchlist.name },
-                              )}
+                              title={
+                                onOpenWatchlistPicker
+                                  ? `${t(inActiveList ? 'titleViewer.removeFromActive' : 'titleViewer.addToActive', { name: selectedOwnedWatchlist.name })} · ${t('catalogSearch.rightClickSaveHint')}`
+                                  : t(inActiveList ? 'titleViewer.removeFromActive' : 'titleViewer.addToActive', {
+                                      name: selectedOwnedWatchlist.name,
+                                    })
+                              }
+                              onContextMenu={(e) => {
+                                if (!onOpenWatchlistPicker) return;
+                                e.preventDefault();
+                                e.stopPropagation();
+                                onOpenWatchlistPicker(item);
+                              }}
                               onClick={async (e) => {
                                 e.stopPropagation();
                                 setTogglingKey(key);

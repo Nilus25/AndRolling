@@ -81,6 +81,7 @@ class F21SearchAndBuilderUseCasesTest {
                                 "The Matrix",
                                 "The Matrix",
                                 1999,
+                                136,
                                 "/matrix.jpg",
                                 new BigDecimal("8.7"),
                                 new BigDecimal("8.2"),
@@ -88,7 +89,8 @@ class F21SearchAndBuilderUseCasesTest {
                                 0,
                                 new BigDecimal("95.0"),
                                 "Neo awakens.",
-                                List.of("Action", "Sci-Fi")
+                                List.of("Action", "Sci-Fi"),
+                                null
                         )
                 );
             }
@@ -99,6 +101,11 @@ class F21SearchAndBuilderUseCasesTest {
                     Collection<MediaId> mediaIds
             ) {
                 return Map.of(localMatrixId, List.of(ownedListId));
+            }
+
+            @Override
+            public Map<MediaId, BigDecimal> findUserRatings(UserId ownerId, Collection<MediaId> mediaIds) {
+                return Map.of(localMatrixId, new BigDecimal("9.5"));
             }
         };
 
@@ -141,11 +148,15 @@ class F21SearchAndBuilderUseCasesTest {
         assertEquals(0, tmdbCalls.get());
         assertEquals(1, guestResponse.items().size());
         assertEquals(localMatrixId, guestResponse.items().getFirst().mediaId());
+        assertEquals(136, guestResponse.items().getFirst().runtimeMinutes());
+        assertNull(guestResponse.items().getFirst().userRating());
 
         SearchMediaCatalogUseCase.SearchResponse localFirstAuthResponse = useCase.execute(userId, "matrix", 10);
         assertFalse(localFirstAuthResponse.tmdbIncluded());
         assertEquals(0, tmdbCalls.get());
         assertEquals(1, localFirstAuthResponse.items().size());
+        assertEquals(136, localFirstAuthResponse.items().getFirst().runtimeMinutes());
+        assertEquals(new BigDecimal("9.5"), localFirstAuthResponse.items().getFirst().userRating());
 
         SearchMediaCatalogUseCase.SearchResponse explicitTmdbResponse = useCase.execute(
                 userId, "matrix", CatalogSearchReadPort.MediaTypeFilter.ALL, true, 10);

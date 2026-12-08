@@ -373,12 +373,14 @@ export interface CatalogSearchItemResponse {
   title: string;
   originalTitle: string | null;
   releaseYear: number | null;
+  runtimeMinutes?: number | null;
   posterPath: string | null;
   rating: number | null;
   tmdbRating: number | null;
   imdbRating: number | null;
   appRating: number | null;
   appRatingCount: number | null;
+  userRating?: number | null;
   popularity: number | null;
   overview: string | null;
   genres: string[];

@@ -4,6 +4,7 @@ import { api } from './api/client';
 import { AuthPanel } from './components/AuthPanel';
 import { CatalogSearchBar, getSearchItemKey } from './components/CatalogSearchBar';
 import { FilterPanel } from './components/FilterPanel';
+import { WatchlistMembershipModal } from './components/WatchlistMembershipPicker';
 import { GuestInfoPanel } from './components/GuestInfoPanel';
 import { PickCard } from './components/PickCard';
 import { ProfileBar } from './components/ProfileBar';
@@ -88,6 +89,11 @@ export function App() {
   } | null>(null);
   const [catalogModalItems, setCatalogModalItems] = useState<CatalogSearchItemResponse[]>([]);
   const [catalogWatchlistOverrides, setCatalogWatchlistOverrides] = useState<Record<string, string[]>>({});
+  const [watchlistPickerTarget, setWatchlistPickerTarget] = useState<{
+    mediaId: string;
+    title: string;
+    containingWatchlistIds: string[];
+  } | null>(null);
   const [resolvingSearchKey, setResolvingSearchKey] = useState<string | null>(null);
   const [mobileTab, setMobileTab] = useState<MobileTab>('roulette');
   const [guestWatchRegion, setGuestWatchRegion] = useState<string | null>(() => loadGuestWatchRegion());
@@ -116,6 +122,7 @@ export function App() {
     clearMediaDetailsCache();
     clearCatalogBrowseCache();
     setCatalogWatchlistOverrides({});
+    setWatchlistPickerTarget(null);
     setCatalogModalItems([]);
     setDetailsModalItem(null);
     setDetailsModalSource(null);
@@ -493,18 +500,57 @@ export function App() {
     const params = new URLSearchParams(window.location.search);
     const wantsGuest = params.get('guest') === '1';
     const wantsRegister = params.get('mode') === 'register';
+    const deepTitleId = params.get('title');
+    const deepTmdbIdRaw = params.get('tmdbId');
+    const deepTmdbType = params.get('tmdbType');
     const locale = window.location.pathname.startsWith('/ca/') ? 'ca' : 'en';
     const entry = wantsGuest ? 'guest_param' : wantsRegister ? 'register_param' : 'direct';
     telemetry.trackEvent('landing_entry', { entry, locale });
     if (wantsGuest) {
       telemetry.trackEvent('guest_pass_activated');
     }
-    if (!wantsGuest && !wantsRegister) return;
-    window.history.replaceState(null, '', '/');
+    const cleanPath = window.location.pathname || '/';
+    const validUuid =
+      deepTitleId &&
+      /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(deepTitleId);
+    const parsedTmdbId = deepTmdbIdRaw ? Number(deepTmdbIdRaw) : NaN;
+    const validTmdb =
+      !validUuid &&
+      Boolean(auth.userDetails) &&
+      Number.isInteger(parsedTmdbId) &&
+      parsedTmdbId > 0 &&
+      Boolean(deepTmdbType);
+    const canOpenDeepTitle = (validUuid && (Boolean(auth.userDetails) || wantsGuest)) || validTmdb;
+
+    if (!wantsGuest && !wantsRegister && !canOpenDeepTitle) return;
+    window.history.replaceState(null, '', cleanPath);
     if (wantsGuest && !auth.userDetails) {
       void refreshPublicOnly();
     }
-  }, [auth.authChecked, auth.userDetails, isAdminRoute, refreshPublicOnly]);
+    if (validUuid && (auth.userDetails || wantsGuest) && deepTitleId) {
+      void api
+        .getMediaDetails(deepTitleId, effectiveWatchRegion)
+        .then((resolved) => {
+          seedMediaDetailsCache(resolved, effectiveWatchRegion);
+          setDetailsModalSource('profile');
+          setDetailsModalItem(resolved.item);
+        })
+        .catch((err) => {
+          setError(getErrorMessage(err));
+        });
+    } else if (validTmdb && deepTmdbType) {
+      void api
+        .resolveTmdbMedia(parsedTmdbId, deepTmdbType, effectiveWatchRegion)
+        .then((resolved) => {
+          seedMediaDetailsCache(resolved, effectiveWatchRegion);
+          setDetailsModalSource('profile');
+          setDetailsModalItem(resolved.item);
+        })
+        .catch((err) => {
+          setError(getErrorMessage(err));
+        });
+    }
+  }, [auth.authChecked, auth.userDetails, effectiveWatchRegion, isAdminRoute, refreshPublicOnly]);
 
   const lastTrackedWatchlistRef = useRef<string | null>(null);
   useEffect(() => {
@@ -725,6 +771,60 @@ export function App() {
     [applyWatchlistUpdateToCaches, isGuest, pushUndo, reloadActiveWatchlistIfAffected, selectedOwnedWatchlist, t, watchlistsState],
   );
 
+  const handleOpenCatalogWatchlistPicker = useCallback(
+    async (item: CatalogSearchItemResponse) => {
+      if (isGuest) return;
+      let mediaId = item.mediaId;
+      let containingIds: string[];
+      if (mediaId) {
+        containingIds = catalogWatchlistOverrides[mediaId] ?? item.inOwnedWatchlistIds;
+      } else {
+        if (!item.tmdbId) return;
+        const key = getSearchItemKey(item);
+        setResolvingSearchKey(key);
+        try {
+          telemetry.trackEvent('title_action', { action: 'resolve_tmdb', surface: 'catalog_search' });
+          const resolved = await api.resolveTmdbMedia(
+            item.tmdbId,
+            item.mediaType,
+            effectiveWatchRegion,
+          );
+          seedMediaDetailsCache(resolved, effectiveWatchRegion);
+          mediaId = resolved.item.id;
+          containingIds =
+            catalogWatchlistOverrides[mediaId] ??
+            resolved.userState?.containingWatchlistIds ??
+            [];
+          setCatalogModalItems((prev) =>
+            prev.map((entry) =>
+              entry.mediaId === null &&
+              entry.tmdbId === item.tmdbId &&
+              entry.mediaType === item.mediaType
+                ? {
+                    ...entry,
+                    mediaId,
+                    inLocalCatalog: true,
+                    inOwnedWatchlistIds: containingIds,
+                  }
+                : entry,
+            ),
+          );
+        } catch (err) {
+          setError(getErrorMessage(err));
+          return;
+        } finally {
+          setResolvingSearchKey(null);
+        }
+      }
+      setWatchlistPickerTarget({
+        mediaId,
+        title: item.title,
+        containingWatchlistIds: containingIds,
+      });
+    },
+    [catalogWatchlistOverrides, effectiveWatchRegion, isGuest],
+  );
+
   const handleToggleCatalogItemInWatchlist = useCallback(
     async (item: CatalogSearchItemResponse): Promise<CatalogSearchItemResponse | null> => {
       if (isGuest || !selectedOwnedWatchlist) return null;
@@ -848,12 +948,13 @@ export function App() {
           director: '',
           releaseYear: result.releaseYear,
           rating: result.rating,
-          runtimeMinutes: null,
+          runtimeMinutes: result.runtimeMinutes ?? null,
           numVotes: null,
           imdbRating: result.imdbRating,
           tmdbRating: result.tmdbRating,
           appRating: result.appRating,
           appRatingCount: result.appRatingCount ?? undefined,
+          userRating: result.userRating ?? null,
           posterPath: result.posterPath,
           overview: result.overview,
           mediaType: result.mediaType,
@@ -1215,6 +1316,7 @@ export function App() {
           watchlistOverrides={catalogWatchlistOverrides}
           seenSet={seenSet}
           onToggleInActiveWatchlist={handleToggleCatalogItemInWatchlist}
+          onOpenWatchlistPicker={handleOpenCatalogWatchlistPicker}
           onToggleSeen={handleToggleCatalogItemSeen}
           onSelectResult={handleSelectCatalogResultSync}
           onOpenModal={handleOpenCatalogModal}
@@ -1380,7 +1482,7 @@ export function App() {
             searchRequest={catalogSearchRequest}
             isGuest={isGuest}
             resolvingKey={resolvingSearchKey}
-            closeDisabled={Boolean(detailsModalItem)}
+            closeDisabled={Boolean(detailsModalItem) || Boolean(watchlistPickerTarget)}
             watchlists={watchlistsState.watchlists}
             publicWatchlists={watchlistsState.publicWatchlists}
             virtualLists={watchlistsState.virtualLists}
@@ -1397,12 +1499,28 @@ export function App() {
             onFilterReset={itemsState.resetFilter}
             onOpenWatchSettings={handleOpenAccountModal}
             onToggleInActiveWatchlist={handleToggleCatalogItemInWatchlist}
+            onOpenWatchlistPicker={handleOpenCatalogWatchlistPicker}
             onToggleSeen={handleToggleCatalogItemSeen}
             onItemsChange={setCatalogModalItems}
             onSelectResult={handleSelectCatalogResultSync}
             onClose={handleCloseCatalogModal}
           />
         </Suspense>
+      )}
+
+      {!isGuest && watchlistPickerTarget && (
+        <WatchlistMembershipModal
+          title={watchlistPickerTarget.title}
+          mediaId={watchlistPickerTarget.mediaId}
+          ownedWatchlists={ownedWatchlists}
+          containingWatchlistIds={
+            catalogWatchlistOverrides[watchlistPickerTarget.mediaId] ??
+            watchlistPickerTarget.containingWatchlistIds
+          }
+          onSave={handleSaveWatchlistMembershipWithUndo}
+          onCreateEmptyWatchlist={watchlistsState.createEmptyWatchlist}
+          onClose={() => setWatchlistPickerTarget(null)}
+        />
       )}
 
       {detailsModalItem && (
@@ -1476,6 +1594,19 @@ export function App() {
                     }
                   : prev,
               );
+              setCatalogModalItems((prev) =>
+                prev.map((entry) =>
+                  entry.mediaId === mediaId
+                    ? {
+                        ...entry,
+                        appRating: summary.appRating,
+                        appRatingCount: summary.appRatingCount,
+                        userRating: summary.userRating,
+                      }
+                    : entry,
+                ),
+              );
+              clearCatalogBrowseCache();
               void auth.refreshMe();
             }}
           />

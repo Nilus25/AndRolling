@@ -491,6 +491,7 @@ export const EN_TRANSLATIONS: Record<TranslationKey, string> = {
   'catalogSearch.watchlistEmpty': 'No titles in this watchlist match your filters.',
   'catalogSearch.noWatchlists': 'No watchlists available yet.',
   'catalogSearch.groupFollowing': 'Following',
+  'catalogSearch.rightClickSaveHint': 'Right-click to choose watchlists',
   'titleViewer.addToActive': 'Add to {name}',
   'titleViewer.removeFromActive': 'Remove from {name}',
   'titleViewer.inActive': 'In {name}',

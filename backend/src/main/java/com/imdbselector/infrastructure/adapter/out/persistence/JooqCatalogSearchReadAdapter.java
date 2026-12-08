@@ -41,6 +41,7 @@ import static com.imdbselector.infrastructure.jooq.Tables.PEOPLE;
 import static com.imdbselector.infrastructure.jooq.Tables.STUDIOS;
 import static com.imdbselector.infrastructure.jooq.Tables.TAGS;
 import static com.imdbselector.infrastructure.jooq.Tables.TITLE_TAGS;
+import static com.imdbselector.infrastructure.jooq.Tables.USER_MEDIA_RATINGS;
 import static com.imdbselector.infrastructure.jooq.Tables.WATCHLISTS;
 import static com.imdbselector.infrastructure.jooq.Tables.WATCHLIST_ITEMS;
 
@@ -214,6 +215,7 @@ public final class JooqCatalogSearchReadAdapter implements CatalogSearchReadPort
                         MEDIA_ITEMS.TITLE,
                         MEDIA_ITEMS.ORIGINAL_TITLE,
                         MEDIA_ITEMS.RELEASE_YEAR,
+                        MEDIA_ITEMS.RUNTIME_MINS,
                         MEDIA_ITEMS.POSTER_PATH,
                         MEDIA_ITEMS.IMDB_RATING,
                         MEDIA_ITEMS.TMDB_RATING,
@@ -323,6 +325,7 @@ public final class JooqCatalogSearchReadAdapter implements CatalogSearchReadPort
                         MEDIA_ITEMS.TITLE,
                         MEDIA_ITEMS.ORIGINAL_TITLE,
                         MEDIA_ITEMS.RELEASE_YEAR,
+                        MEDIA_ITEMS.RUNTIME_MINS,
                         MEDIA_ITEMS.POSTER_PATH,
                         MEDIA_ITEMS.IMDB_RATING,
                         MEDIA_ITEMS.TMDB_RATING,
@@ -406,6 +409,7 @@ public final class JooqCatalogSearchReadAdapter implements CatalogSearchReadPort
                         MEDIA_ITEMS.TITLE,
                         MEDIA_ITEMS.ORIGINAL_TITLE,
                         MEDIA_ITEMS.RELEASE_YEAR,
+                        MEDIA_ITEMS.RUNTIME_MINS,
                         MEDIA_ITEMS.POSTER_PATH,
                         MEDIA_ITEMS.IMDB_RATING,
                         MEDIA_ITEMS.TMDB_RATING,
@@ -647,6 +651,7 @@ public final class JooqCatalogSearchReadAdapter implements CatalogSearchReadPort
                 row.get(MEDIA_ITEMS.TITLE),
                 row.get(MEDIA_ITEMS.ORIGINAL_TITLE),
                 row.get(MEDIA_ITEMS.RELEASE_YEAR),
+                row.get(MEDIA_ITEMS.RUNTIME_MINS),
                 row.get(MEDIA_ITEMS.POSTER_PATH),
                 row.get(MEDIA_ITEMS.IMDB_RATING),
                 row.get(MEDIA_ITEMS.TMDB_RATING),
@@ -680,6 +685,30 @@ public final class JooqCatalogSearchReadAdapter implements CatalogSearchReadPort
             MediaId mediaId = new MediaId(row.get(WATCHLIST_ITEMS.MEDIA_ID));
             WatchlistId watchlistId = new WatchlistId(row.get(WATCHLISTS.ID));
             result.computeIfAbsent(mediaId, ignored -> new ArrayList<>()).add(watchlistId);
+        }
+        return result;
+    }
+
+    @Override
+    public Map<MediaId, BigDecimal> findUserRatings(UserId userId, Collection<MediaId> mediaIds) {
+        if (userId == null || mediaIds == null || mediaIds.isEmpty()) {
+            return Map.of();
+        }
+        List<UUID> rawMediaIds = mediaIds.stream().map(MediaId::value).toList();
+        Result<? extends Record> rows = dsl.select(USER_MEDIA_RATINGS.MEDIA_ID, USER_MEDIA_RATINGS.RATING)
+                .from(USER_MEDIA_RATINGS)
+                .where(USER_MEDIA_RATINGS.USER_ID.eq(userId.value()))
+                .and(USER_MEDIA_RATINGS.MEDIA_ID.in(rawMediaIds))
+                .and(USER_MEDIA_RATINGS.RATING.isNotNull())
+                .fetch();
+
+        Map<MediaId, BigDecimal> result = new HashMap<>();
+        for (Record row : rows) {
+            MediaId mediaId = new MediaId(row.get(USER_MEDIA_RATINGS.MEDIA_ID));
+            BigDecimal rating = row.get(USER_MEDIA_RATINGS.RATING);
+            if (rating != null) {
+                result.put(mediaId, rating);
+            }
         }
         return result;
     }
