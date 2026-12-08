@@ -1,5 +1,5 @@
 import { memo, useEffect, useRef, useState, type KeyboardEvent } from 'react';
-import { Check, Clock, Eye, Film, LayoutGrid, Loader2, Minus, Plus, Search, Sparkles, Star, Tv, X } from 'lucide-react';
+import { BookmarkCheck, BookmarkPlus, Check, Clock, Eye, Film, LayoutGrid, Loader2, Search, Sparkles, Star, Tv, X } from 'lucide-react';
 import {
   clearCatalogBrowseCache,
   prefetchCatalogBrowse,
@@ -371,9 +371,9 @@ export const CatalogSearchBar = memo(function CatalogSearchBar({
                           {isToggling ? (
                             <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
                           ) : inActiveList ? (
-                            <Minus className="h-3.5 w-3.5" aria-hidden="true" />
+                            <BookmarkCheck className="h-3.5 w-3.5" aria-hidden="true" />
                           ) : (
-                            <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+                            <BookmarkPlus className="h-3.5 w-3.5" aria-hidden="true" />
                           )}
                         </button>
                       )}
