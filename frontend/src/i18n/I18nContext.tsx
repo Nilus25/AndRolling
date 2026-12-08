@@ -98,14 +98,29 @@ export interface I18nContextValue {
   translateWatchlistName: (name: string, official?: boolean) => string;
 }
 
+const DEFAULT_NUMBER_FORMATTERS: Record<Locale, Intl.NumberFormat> = {
+  en: new Intl.NumberFormat('en-US'),
+  ca: new Intl.NumberFormat('ca-ES'),
+};
+
+const DEFAULT_DATE_FORMATTERS: Record<Locale, Intl.DateTimeFormat> = {
+  en: new Intl.DateTimeFormat('en-US'),
+  ca: new Intl.DateTimeFormat('ca-ES'),
+};
+
 const DEFAULT_I18N_VALUE: I18nContextValue = {
   locale: 'en',
   setLocale: () => {},
   t: (key, params) => interpolate(EN_TRANSLATIONS[key], params),
-  formatNumber: (value, options) => new Intl.NumberFormat('en-US', options).format(value),
+  formatNumber: (value, options) =>
+    options
+      ? new Intl.NumberFormat('en-US', options).format(value)
+      : DEFAULT_NUMBER_FORMATTERS.en.format(value),
   formatDate: (value, options) => {
     const date = value instanceof Date ? value : new Date(value);
-    return new Intl.DateTimeFormat('en-US', options).format(date);
+    return options
+      ? new Intl.DateTimeFormat('en-US', options).format(date)
+      : DEFAULT_DATE_FORMATTERS.en.format(date);
   },
   translateGenre: (genre) => genre,
   translateMediaType: (mediaType) => mediaType,
@@ -150,6 +165,9 @@ export function I18nProvider({ children }: { children: ReactNode }) {
 
   const formatNumber = useCallback(
     (value: number, options?: Intl.NumberFormatOptions) => {
+      if (!options) {
+        return DEFAULT_NUMBER_FORMATTERS[locale].format(value);
+      }
       return new Intl.NumberFormat(locale === 'ca' ? 'ca-ES' : 'en-US', options).format(value);
     },
     [locale],
@@ -158,6 +176,9 @@ export function I18nProvider({ children }: { children: ReactNode }) {
   const formatDate = useCallback(
     (value: Date | number | string, options?: Intl.DateTimeFormatOptions) => {
       const date = value instanceof Date ? value : new Date(value);
+      if (!options) {
+        return DEFAULT_DATE_FORMATTERS[locale].format(date);
+      }
       return new Intl.DateTimeFormat(locale === 'ca' ? 'ca-ES' : 'en-US', options).format(date);
     },
     [locale],

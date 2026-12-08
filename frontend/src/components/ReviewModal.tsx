@@ -5,6 +5,7 @@ import { telemetry } from '../telemetry';
 import type { ApiClient } from '../api/client';
 import type { MediaItemResponse, MediaReviewsResponse, ReviewResponse } from '../types/api';
 import { TitleMetaPreview, TitleOriginalSubtitle } from './TitleMetaPreview';
+import { acquireModalBackdropLock } from './ui/Modal';
 import { ConfirmDialog } from './ui/ConfirmDialog';
 
 const MAX_REVIEW_CHARS = 1000;
@@ -140,13 +141,17 @@ export function ReviewModal({ item, apiClient, onClose, onUpdated }: ReviewModal
 
   useEffect(() => {
     if (!item) return;
+    const releaseLock = acquireModalBackdropLock();
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
         onClose();
       }
     };
     window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
+    return () => {
+      window.removeEventListener('keydown', handleKeyDown);
+      releaseLock();
+    };
   }, [item, onClose]);
 
   if (!item) return null;
@@ -245,7 +250,7 @@ export function ReviewModal({ item, apiClient, onClose, onUpdated }: ReviewModal
       role="dialog"
       aria-modal="true"
       aria-label={`${t('review.modalTitle')}: ${item.title}`}
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[#04010C]/85 p-4"
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}

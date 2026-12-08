@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { memo, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { ChevronDown, ChevronUp, EyeOff, Film, Play, RotateCcw, Search, SlidersHorizontal, Tv } from 'lucide-react';
 import { useI18n } from '../i18n';
 import type { FilterMetadata, FilterState, QueryFlavor } from '../types/api';
@@ -118,7 +118,7 @@ function FadedScrollChips({ children, itemCount }: { children: ReactNode; itemCo
   );
 }
 
-export function FilterPanel({
+export const FilterPanel = memo(function FilterPanel({
   metadata,
   filter,
   flavor,
@@ -634,4 +634,4 @@ export function FilterPanel({
       )}
     </div>
   );
-}
+});

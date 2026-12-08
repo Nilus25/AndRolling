@@ -309,6 +309,8 @@ export const CA_TRANSLATIONS: Record<TranslationKey, string> = {
   'account.profileSection': 'Perfil',
   'account.username': 'Nom d’usuari',
   'account.languageSection': 'Idioma',
+  'account.projectorTitle': 'Feix de projector',
+  'account.projectorDesc': 'Mostra un feix de llum verda de cinema sota la vista detallada del títol.',
   'account.dangerZone': 'Zona de perill',
   'account.deleteAccount': 'Elimina el compte',
   'account.deleteConfirmTitle': 'Vols eliminar el teu compte?',

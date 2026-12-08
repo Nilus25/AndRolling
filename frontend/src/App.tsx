@@ -14,8 +14,9 @@ import { BrandHeader } from './components/ui/BrandHeader';
 import { ErrorBanner } from './components/ui/ErrorBanner';
 import { GlobalFooter } from './components/GlobalFooter';
 import { useAuth } from './hooks/useAuth';
-import { syncCatalogBrowseWatchlists } from './hooks/useCatalogSearch';
+import { clearCatalogBrowseCache, syncCatalogBrowseWatchlists } from './hooks/useCatalogSearch';
 import {
+  clearMediaDetailsCache,
   seedMediaDetailsCache,
   updateCachedContainingWatchlists,
 } from './hooks/useMediaDetails';
@@ -31,6 +32,7 @@ import { initWebVitals } from './telemetry/webVitals';
 import type {
   CatalogSearchItemResponse,
   MediaItemResponse,
+  UserSubscription,
   WatchlistResponse,
   WatchlistTagLinkResponse,
   WatchlistTagResponse,
@@ -67,6 +69,7 @@ const AdminPage = lazy(() =>
 
 const MOBILE_TAB_ORDER = ['profile', 'roulette', 'watchlist'] as const;
 type MobileTab = (typeof MOBILE_TAB_ORDER)[number];
+const EMPTY_SUBSCRIPTIONS: UserSubscription[] = [];
 
 export function App() {
   const { t } = useI18n();
@@ -107,6 +110,23 @@ export function App() {
     telemetry.trackEvent('title_action', { action: 'open_details', surface });
     setDetailsModalSource(surface);
     setDetailsModalItem(item);
+  }, []);
+
+  const clearSessionCaches = useCallback(() => {
+    clearMediaDetailsCache();
+    clearCatalogBrowseCache();
+    setCatalogWatchlistOverrides({});
+    setCatalogModalItems([]);
+    setDetailsModalItem(null);
+    setDetailsModalSource(null);
+    setReviewModalItem(null);
+  }, []);
+
+  const resolveSearchAbortRef = useRef<AbortController | null>(null);
+  useEffect(() => {
+    return () => {
+      resolveSearchAbortRef.current?.abort();
+    };
   }, []);
 
   useEffect(() => {
@@ -204,7 +224,7 @@ export function App() {
     : (auth.userDetails?.watchRegion ?? detectBrowserWatchRegion());
   const effectiveSubscriptions = isGuest
     ? guestSubscriptions
-    : (auth.userDetails?.subscriptions ?? []);
+    : (auth.userDetails?.subscriptions ?? EMPTY_SUBSCRIPTIONS);
   const filterSubscriptionRegionLabel = useMemo(() => {
     if (effectiveSubscriptions.length === 0) return effectiveWatchRegion;
     const regions = Array.from(new Set(effectiveSubscriptions.map((s) => s.regionCode)));
@@ -252,14 +272,16 @@ export function App() {
 
   useEffect(() => {
     sessionLoadedRef.current = async (loadedUserId: string) => {
+      clearSessionCaches();
       setGuestMode(false);
       hydrateFilterForUser(loadedUserId);
       await refreshWatchlists();
     };
-  }, [hydrateFilterForUser, refreshWatchlists]);
+  }, [clearSessionCaches, hydrateFilterForUser, refreshWatchlists]);
 
   useEffect(() => {
     unauthorizedRef.current = () => {
+      clearSessionCaches();
       setGuestMode(false);
       clearLocalSession();
       resetWatchlists();
@@ -267,7 +289,7 @@ export function App() {
       resetRoulette();
       setAccountModalOpen(false);
     };
-  }, [clearLocalSession, resetItemsAndFilters, resetRoulette, resetWatchlists]);
+  }, [clearLocalSession, clearSessionCaches, resetItemsAndFilters, resetRoulette, resetWatchlists]);
 
   useEffect(() => {
     afterSpinRef.current = () => {
@@ -378,6 +400,7 @@ export function App() {
 
   const handleEnterAsGuest = useCallback(() => {
     setError(null);
+    clearSessionCaches();
     clearAuthError();
     resetWatchlists();
     resetItemsAndFilters();
@@ -386,11 +409,12 @@ export function App() {
     setGuestMode(true);
     telemetry.trackEvent('guest_pass_activated');
     void refreshPublicOnly();
-  }, [clearAuthError, refreshPublicOnly, resetItemsAndFilters, resetRoulette, resetWatchlists]);
+  }, [clearAuthError, clearSessionCaches, refreshPublicOnly, resetItemsAndFilters, resetRoulette, resetWatchlists]);
 
   const handleExitGuestToAuth = useCallback(
     (mode: 'login' | 'register') => {
       setError(null);
+      clearSessionCaches();
       clearAuthError();
       resetWatchlists();
       resetItemsAndFilters();
@@ -398,17 +422,18 @@ export function App() {
       setAuthInitialMode(mode);
       setGuestMode(false);
     },
-    [clearAuthError, resetItemsAndFilters, resetRoulette, resetWatchlists],
+    [clearAuthError, clearSessionCaches, resetItemsAndFilters, resetRoulette, resetWatchlists],
   );
 
   const handleLogout = useCallback(async () => {
     await auth.logout();
+    clearSessionCaches();
     setGuestMode(false);
     watchlistsState.resetWatchlists();
     itemsState.resetItemsAndFilters();
     roulette.resetRoulette();
     setAccountModalOpen(false);
-  }, [auth, itemsState, roulette, watchlistsState]);
+  }, [auth, clearSessionCaches, itemsState, roulette, watchlistsState]);
 
   const handleMarkLastSeen = useCallback(
     async (imdbId: string) => {
@@ -810,6 +835,8 @@ export function App() {
   const handleSelectSearchResult = useCallback(
     async (result: CatalogSearchItemResponse) => {
       setError(null);
+      resolveSearchAbortRef.current?.abort();
+      resolveSearchAbortRef.current = null;
       if (result.mediaId) {
         setDetailsModalSource('search');
         setDetailsModalItem({
@@ -839,6 +866,8 @@ export function App() {
         return;
       }
       const key = getSearchItemKey(result);
+      const controller = new AbortController();
+      resolveSearchAbortRef.current = controller;
       setResolvingSearchKey(key);
       try {
         telemetry.trackEvent('title_action', { action: 'resolve_tmdb', surface: 'catalog_search' });
@@ -846,16 +875,23 @@ export function App() {
           result.tmdbId,
           result.mediaType,
           effectiveWatchRegion,
+          controller.signal,
         );
+        if (controller.signal.aborted) {
+          return;
+        }
         seedMediaDetailsCache(resolved, effectiveWatchRegion);
         setDetailsModalSource('search');
         setDetailsModalItem(resolved.item);
       } catch (err: unknown) {
-        if (!isAbortError(err)) {
+        if (!isAbortError(err) && !controller.signal.aborted) {
           setError(getErrorMessage(err));
         }
       } finally {
-        setResolvingSearchKey(null);
+        if (resolveSearchAbortRef.current === controller) {
+          resolveSearchAbortRef.current = null;
+          setResolvingSearchKey(null);
+        }
       }
     },
     [effectiveWatchRegion, isGuest],
@@ -880,6 +916,219 @@ export function App() {
     onSwipeRight: handleSwipeRight,
     disabled: roulette.reelSpinning,
   });
+
+  const seenItemsList = auth.userDetails?.seenItems;
+  const inProgressItemsList = auth.userDetails?.inProgressItems;
+
+  const seenSet = useMemo(
+    () => new Set(seenItemsList?.map((item) => item.id) ?? []),
+    [seenItemsList],
+  );
+  const inProgressSet = useMemo(
+    () => new Set(inProgressItemsList?.map((item) => item.id) ?? []),
+    [inProgressItemsList],
+  );
+  const recentSeen = useMemo(() => seenItemsList?.slice(0, 5) ?? [], [seenItemsList]);
+
+  const totalSeenCount = seenItemsList?.length ?? 0;
+  const profileStats = useMemo(
+    () => ({
+      totalSeen: totalSeenCount,
+      seenInWatchlist: Math.max(0, itemsState.totalItems - itemsState.unseenCount),
+      watchlistTotal: itemsState.totalItems,
+      topGenre: itemsState.topGenre,
+    }),
+    [itemsState.topGenre, itemsState.totalItems, itemsState.unseenCount, totalSeenCount],
+  );
+
+  const watchlistBarStats = useMemo(
+    () =>
+      watchlistsState.selectedWatchlistId
+        ? {
+            total: itemsState.totalItems,
+            unseenCount: itemsState.unseenCount,
+            avgRating: itemsState.avgRating !== null ? itemsState.avgRating.toFixed(1) : null,
+            topGenre: itemsState.topGenre,
+          }
+        : null,
+    [
+      itemsState.avgRating,
+      itemsState.topGenre,
+      itemsState.totalItems,
+      itemsState.unseenCount,
+      watchlistsState.selectedWatchlistId,
+    ],
+  );
+
+  const fallbackCandidates = useMemo(
+    () => itemsState.items.map((row) => row.item),
+    [itemsState.items],
+  );
+  const pickCardCandidates =
+    roulette.reelCandidates.length > 0 ? roulette.reelCandidates : fallbackCandidates;
+
+  const detailsWatchlistIndex = useMemo(
+    () =>
+      detailsModalItem && detailsModalSource === 'cinematheque'
+        ? itemsState.items.findIndex((row) => row.item.id === detailsModalItem.id)
+        : -1,
+    [detailsModalItem, detailsModalSource, itemsState.items],
+  );
+  const detailsCatalogIndex = useMemo(
+    () =>
+      detailsModalItem && detailsModalSource === 'search'
+        ? catalogModalItems.findIndex(
+            (entry) =>
+              (entry.mediaId && entry.mediaId === detailsModalItem.id) ||
+              (entry.tmdbId !== null &&
+                detailsModalItem.tmdbId !== null &&
+                entry.tmdbId === detailsModalItem.tmdbId &&
+                entry.mediaType === detailsModalItem.mediaType),
+          )
+        : -1,
+    [catalogModalItems, detailsModalItem, detailsModalSource],
+  );
+  const detailsHasPrev = detailsWatchlistIndex > 0 || detailsCatalogIndex > 0;
+  const detailsHasNext =
+    (detailsWatchlistIndex >= 0 && detailsWatchlistIndex < itemsState.items.length - 1) ||
+    (detailsCatalogIndex >= 0 && detailsCatalogIndex < catalogModalItems.length - 1);
+
+  const detailsPrefetchIds = useMemo(() => {
+    if (detailsWatchlistIndex >= 0) {
+      return itemsState.items
+        .slice(Math.max(0, detailsWatchlistIndex - 1), detailsWatchlistIndex + 2)
+        .filter((row) => row.item.id !== detailsModalItem?.id)
+        .map((row) => row.item.id);
+    }
+    if (detailsCatalogIndex >= 0) {
+      return catalogModalItems
+        .slice(Math.max(0, detailsCatalogIndex - 1), detailsCatalogIndex + 2)
+        .map((entry) => entry.mediaId)
+        .filter((id): id is string => Boolean(id) && id !== detailsModalItem?.id);
+    }
+    return [];
+  }, [catalogModalItems, detailsCatalogIndex, detailsModalItem?.id, detailsWatchlistIndex, itemsState.items]);
+
+  const handleOpenProfileDetails = useCallback(
+    (item: MediaItemResponse) => handleOpenDetails(item, 'profile'),
+    [handleOpenDetails],
+  );
+  const handleOpenPickDetails = useCallback(
+    (item: MediaItemResponse) => handleOpenDetails(item, 'pick_card'),
+    [handleOpenDetails],
+  );
+  const handleOpenCinemathequeDetails = useCallback(
+    (item: MediaItemResponse) => handleOpenDetails(item, 'cinematheque'),
+    [handleOpenDetails],
+  );
+  const handleDismissError = useCallback(() => setError(null), []);
+  const handleOpenAccountModal = useCallback(() => setAccountModalOpen(true), []);
+  const handleOpenLibraryModal = useCallback(() => setLibraryModalOpen(true), []);
+  const handleDismissPrompt = useCallback(() => setLastGeneratedPrompt(null), [setLastGeneratedPrompt]);
+  const handleOpenCatalogModal = useCallback((initialQ: string) => {
+    setCatalogModalInitialQuery(initialQ);
+    setCatalogModalOpen(true);
+  }, []);
+  const handleCloseCatalogModal = useCallback(() => {
+    setCatalogModalOpen(false);
+    setCatalogSearchRequest(null);
+  }, []);
+  const handleSelectWatchlistFromBar = useCallback(
+    (id: string | null) => {
+      watchlistsState.setSelectedWatchlistId(id);
+      roulette.setPicked(null);
+    },
+    [roulette, watchlistsState],
+  );
+  const handleUnsubscribeFromBar = useCallback(
+    (id: string) => watchlistsState.unsubscribe(id, () => roulette.setPicked(null)),
+    [roulette, watchlistsState],
+  );
+  const handleSelectCatalogResultSync = useCallback(
+    (result: CatalogSearchItemResponse) => {
+      void handleSelectSearchResult(result);
+    },
+    [handleSelectSearchResult],
+  );
+
+  const pickedIsSeen = roulette.picked ? seenSet.has(roulette.picked.id) : false;
+  const pickedIsInProgress = roulette.picked ? inProgressSet.has(roulette.picked.id) : false;
+
+  const handlePickToggleSeen = useCallback(
+    (id: string, currentlySeen: boolean) =>
+      itemsState.toggleSeen(id, currentlySeen, {
+        title: roulette.picked?.title,
+        item: roulette.picked,
+        wasInProgress: pickedIsInProgress,
+      }),
+    [itemsState, pickedIsInProgress, roulette.picked],
+  );
+  const handlePickToggleProgress = useCallback(
+    (id: string, currentlyInProgress: boolean) =>
+      itemsState.toggleProgress(id, currentlyInProgress, {
+        title: roulette.picked?.title,
+      }),
+    [itemsState, roulette.picked?.title],
+  );
+
+  const handleCloseDetails = useCallback(() => {
+    setDetailsModalItem(null);
+    setDetailsModalSource(null);
+  }, []);
+  const handlePrevWatchlistDetails = useCallback(() => {
+    if (detailsWatchlistIndex > 0) {
+      setDetailsModalItem(itemsState.items[detailsWatchlistIndex - 1].item);
+    }
+  }, [detailsWatchlistIndex, itemsState.items]);
+  const handleNextWatchlistDetails = useCallback(() => {
+    if (detailsWatchlistIndex >= 0 && detailsWatchlistIndex < itemsState.items.length - 1) {
+      setDetailsModalItem(itemsState.items[detailsWatchlistIndex + 1].item);
+    }
+  }, [detailsWatchlistIndex, itemsState.items]);
+  const handlePrevCatalogDetails = useCallback(() => {
+    if (detailsCatalogIndex > 0) {
+      void handleSelectSearchResult(catalogModalItems[detailsCatalogIndex - 1]);
+    }
+  }, [catalogModalItems, detailsCatalogIndex, handleSelectSearchResult]);
+  const handleNextCatalogDetails = useCallback(() => {
+    if (detailsCatalogIndex >= 0 && detailsCatalogIndex < catalogModalItems.length - 1) {
+      void handleSelectSearchResult(catalogModalItems[detailsCatalogIndex + 1]);
+    }
+  }, [catalogModalItems, detailsCatalogIndex, handleSelectSearchResult]);
+
+  const handleDetailsToggleSeen = useCallback(
+    (mediaId: string, currentlySeen: boolean) =>
+      itemsState.toggleSeen(mediaId, currentlySeen, {
+        title: detailsModalItem?.title,
+        item: detailsModalItem,
+        wasInProgress: detailsModalItem ? inProgressSet.has(detailsModalItem.id) : false,
+      }),
+    [detailsModalItem, inProgressSet, itemsState],
+  );
+  const handleDetailsToggleProgress = useCallback(
+    (mediaId: string, currentlyInProgress: boolean) =>
+      itemsState.toggleProgress(mediaId, currentlyInProgress, {
+        title: detailsModalItem?.title,
+      }),
+    [detailsModalItem?.title, itemsState],
+  );
+  const handleSelectTagFromViewer = useCallback(
+    (slug: string) => {
+      itemsState.setFilter((prev) => ({ ...prev, query: `tag:${slug}` }));
+      setCatalogModalOpen(false);
+    },
+    [itemsState],
+  );
+  const handleSearchCatalogFieldFromViewer = useCallback((fieldQuery: string) => {
+    setDetailsModalItem(null);
+    setDetailsModalSource(null);
+    setCatalogSearchRequest({
+      query: fieldQuery,
+      disableFilters: true,
+      nonce: Date.now(),
+    });
+    setCatalogModalOpen(true);
+  }, []);
 
   if (!auth.authChecked) {
     return (
@@ -923,47 +1172,10 @@ export function App() {
     );
   }
 
-  const seenSet = new Set(auth.userDetails?.seenItems.map((item) => item.id) ?? []);
-  const inProgressSet = new Set(auth.userDetails?.inProgressItems?.map((item) => item.id) ?? []);
-  const pickedIsSeen = roulette.picked ? seenSet.has(roulette.picked.id) : false;
-  const pickedIsInProgress = roulette.picked ? inProgressSet.has(roulette.picked.id) : false;
-
-  const detailsWatchlistIndex =
-    detailsModalItem && detailsModalSource === 'cinematheque'
-      ? itemsState.items.findIndex((row) => row.item.id === detailsModalItem.id)
-      : -1;
-  const detailsCatalogIndex =
-    detailsModalItem && detailsModalSource === 'search'
-      ? catalogModalItems.findIndex(
-          (entry) =>
-            (entry.mediaId && entry.mediaId === detailsModalItem.id) ||
-            (entry.tmdbId !== null &&
-              detailsModalItem.tmdbId !== null &&
-              entry.tmdbId === detailsModalItem.tmdbId &&
-              entry.mediaType === detailsModalItem.mediaType),
-        )
-      : -1;
-  const detailsHasPrev = detailsWatchlistIndex > 0 || detailsCatalogIndex > 0;
-  const detailsHasNext =
-    (detailsWatchlistIndex >= 0 && detailsWatchlistIndex < itemsState.items.length - 1) ||
-    (detailsCatalogIndex >= 0 && detailsCatalogIndex < catalogModalItems.length - 1);
-  const detailsPrefetchIds =
-    detailsWatchlistIndex >= 0
-      ? itemsState.items
-          .slice(Math.max(0, detailsWatchlistIndex - 3), detailsWatchlistIndex + 4)
-          .filter((row) => row.item.id !== detailsModalItem?.id)
-          .map((row) => row.item.id)
-      : detailsCatalogIndex >= 0
-        ? catalogModalItems
-            .slice(Math.max(0, detailsCatalogIndex - 3), detailsCatalogIndex + 4)
-            .map((entry) => entry.mediaId)
-            .filter((id): id is string => Boolean(id) && id !== detailsModalItem?.id)
-        : [];
-
   return (
     <div className="min-h-screen touch-pan-y lg:touch-auto" {...swipeHandlers}>
       <div className="mx-auto max-w-[1680px] px-4 sm:px-6 lg:px-8 pt-6 pb-24 lg:pb-6 space-y-4">
-        {error && <ErrorBanner message={error} onDismiss={() => setError(null)} />}
+        {error && <ErrorBanner message={error} onDismiss={handleDismissError} />}
         {watchlistsState.lastImportReport && watchlistsState.lastImportReport.skippedItems.length > 0 && (
           <div className="flex items-start justify-between gap-3 rounded-md border-2 border-[#FF7A00] bg-[#240D02] px-4 py-3 text-xs text-orange-100 shadow-[4px_4px_0px_#FF7A00]">
             <div className="space-y-1">
@@ -1004,11 +1216,8 @@ export function App() {
           seenSet={seenSet}
           onToggleInActiveWatchlist={handleToggleCatalogItemInWatchlist}
           onToggleSeen={handleToggleCatalogItemSeen}
-          onSelectResult={(result) => void handleSelectSearchResult(result)}
-          onOpenModal={(initialQ) => {
-            setCatalogModalInitialQuery(initialQ);
-            setCatalogModalOpen(true);
-          }}
+          onSelectResult={handleSelectCatalogResultSync}
+          onOpenModal={handleOpenCatalogModal}
         />
 
         <div className="grid grid-cols-1 lg:grid-cols-[270px_1fr_310px] gap-6 items-start">
@@ -1016,25 +1225,20 @@ export function App() {
             {isGuest || !auth.userDetails ? (
               <GuestInfoPanel
                 onOpenAuth={handleExitGuestToAuth}
-                onOpenWatchSettings={() => setAccountModalOpen(true)}
+                onOpenWatchSettings={handleOpenAccountModal}
                 watchRegion={effectiveWatchRegion}
               />
             ) : (
               <ProfileBar
                 username={auth.userDetails.name}
-                onOpenAccount={() => setAccountModalOpen(true)}
+                onOpenAccount={handleOpenAccountModal}
                 onLogout={handleLogout}
                 lastGeneratedPrompt={auth.lastGeneratedPrompt}
-                recentSeen={auth.userDetails.seenItems.slice(0, 5)}
+                recentSeen={recentSeen}
                 onMarkLastSeen={handleMarkLastSeen}
-                onDismissPrompt={() => auth.setLastGeneratedPrompt(null)}
-                onOpenDetails={(item) => handleOpenDetails(item, 'profile')}
-                stats={{
-                  totalSeen: auth.userDetails.seenItems.length,
-                  seenInWatchlist: Math.max(0, itemsState.totalItems - itemsState.unseenCount),
-                  watchlistTotal: itemsState.totalItems,
-                  topGenre: itemsState.topGenre,
-                }}
+                onDismissPrompt={handleDismissPrompt}
+                onOpenDetails={handleOpenProfileDetails}
+                stats={profileStats}
               />
             )}
           </aside>
@@ -1050,7 +1254,7 @@ export function App() {
                 isGuest={isGuest}
                 effectiveWatchRegion={filterSubscriptionRegionLabel}
                 subscriptionCount={effectiveSubscriptions.length}
-                onOpenWatchSettings={() => setAccountModalOpen(true)}
+                onOpenWatchSettings={handleOpenAccountModal}
                 onChange={itemsState.setFilter}
                 onReset={itemsState.resetFilter}
               />
@@ -1063,11 +1267,7 @@ export function App() {
                   effectiveWatchRegion={effectiveWatchRegion}
                   subscriptions={effectiveSubscriptions}
                   matchedOffers={roulette.pickedMatchedOffers}
-                  candidates={
-                    roulette.reelCandidates.length > 0
-                      ? roulette.reelCandidates
-                      : itemsState.items.map((row) => row.item)
-                  }
+                  candidates={pickCardCandidates}
                   candidateCount={itemsState.totalItems}
                   loading={roulette.picking}
                   spinning={roulette.reelSpinning}
@@ -1080,20 +1280,10 @@ export function App() {
                   onPick={roulette.spin}
                   onSpinComplete={roulette.handleSpinComplete}
                   onSelectFromHistory={roulette.selectFromHistory}
-                  onToggleSeen={(id, currentlySeen) =>
-                    itemsState.toggleSeen(id, currentlySeen, {
-                      title: roulette.picked?.title,
-                      item: roulette.picked,
-                      wasInProgress: pickedIsInProgress,
-                    })
-                  }
-                  onToggleProgress={(id, currentlyInProgress) =>
-                    itemsState.toggleProgress(id, currentlyInProgress, {
-                      title: roulette.picked?.title,
-                    })
-                  }
+                  onToggleSeen={handlePickToggleSeen}
+                  onToggleProgress={handlePickToggleProgress}
                   onOpenReview={!isGuest ? setReviewModalItem : undefined}
-                  onOpenDetails={(item) => handleOpenDetails(item, 'pick_card')}
+                  onOpenDetails={handleOpenPickDetails}
                 />
               </div>
             </section>
@@ -1106,24 +1296,11 @@ export function App() {
               virtualLists={watchlistsState.virtualLists}
               selectedWatchlistId={watchlistsState.selectedWatchlistId}
               isGuest={isGuest}
-              onSelectWatchlist={(id) => {
-                watchlistsState.setSelectedWatchlistId(id);
-                roulette.setPicked(null);
-              }}
-              onOpenLibrary={() => setLibraryModalOpen(true)}
+              onSelectWatchlist={handleSelectWatchlistFromBar}
+              onOpenLibrary={handleOpenLibraryModal}
               onSubscribePublic={watchlistsState.subscribePublic}
-              onUnsubscribe={(id) => watchlistsState.unsubscribe(id, () => roulette.setPicked(null))}
-              stats={
-                watchlistsState.selectedWatchlistId
-                  ? {
-                      total: itemsState.totalItems,
-                      unseenCount: itemsState.unseenCount,
-                      avgRating:
-                        itemsState.avgRating !== null ? itemsState.avgRating.toFixed(1) : null,
-                      topGenre: itemsState.topGenre,
-                    }
-                  : null
-              }
+              onUnsubscribe={handleUnsubscribeFromBar}
+              stats={watchlistBarStats}
             />
 
             {watchlistsState.selectedWatchlistId && (
@@ -1148,7 +1325,7 @@ export function App() {
                 onToggleSeen={itemsState.toggleSeen}
                 onToggleProgress={itemsState.toggleProgress}
                 onOpenReview={!isGuest ? setReviewModalItem : undefined}
-                onOpenDetails={(item) => handleOpenDetails(item, 'cinematheque')}
+                onOpenDetails={handleOpenCinemathequeDetails}
                 onRemoveItem={
                   !isGuest && selectedOwnedWatchlist ? handleRemoveWatchlistItemWithUndo : undefined
                 }
@@ -1218,15 +1395,12 @@ export function App() {
             subscriptionCount={effectiveSubscriptions.length}
             onFilterChange={itemsState.setFilter}
             onFilterReset={itemsState.resetFilter}
-            onOpenWatchSettings={() => setAccountModalOpen(true)}
+            onOpenWatchSettings={handleOpenAccountModal}
             onToggleInActiveWatchlist={handleToggleCatalogItemInWatchlist}
             onToggleSeen={handleToggleCatalogItemSeen}
             onItemsChange={setCatalogModalItems}
-            onSelectResult={(result) => void handleSelectSearchResult(result)}
-            onClose={() => {
-              setCatalogModalOpen(false);
-              setCatalogSearchRequest(null);
-            }}
+            onSelectResult={handleSelectCatalogResultSync}
+            onClose={handleCloseCatalogModal}
           />
         </Suspense>
       )}
@@ -1240,70 +1414,29 @@ export function App() {
             isGuest={isGuest}
             watchRegion={effectiveWatchRegion}
             subscriptions={effectiveSubscriptions}
-            onClose={() => {
-              setDetailsModalItem(null);
-              setDetailsModalSource(null);
-            }}
+            onClose={handleCloseDetails}
             hasPrev={detailsHasPrev}
             hasNext={detailsHasNext}
             onPrev={
               detailsWatchlistIndex >= 0
-                ? () => {
-                    if (detailsHasPrev) {
-                      setDetailsModalItem(itemsState.items[detailsWatchlistIndex - 1].item);
-                    }
-                  }
+                ? handlePrevWatchlistDetails
                 : detailsCatalogIndex >= 0
-                  ? () => {
-                      if (detailsHasPrev) {
-                        void handleSelectSearchResult(catalogModalItems[detailsCatalogIndex - 1]);
-                      }
-                    }
+                  ? handlePrevCatalogDetails
                   : undefined
             }
             onNext={
               detailsWatchlistIndex >= 0
-                ? () => {
-                    if (detailsHasNext) {
-                      setDetailsModalItem(itemsState.items[detailsWatchlistIndex + 1].item);
-                    }
-                  }
+                ? handleNextWatchlistDetails
                 : detailsCatalogIndex >= 0
-                  ? () => {
-                      if (detailsHasNext) {
-                        void handleSelectSearchResult(catalogModalItems[detailsCatalogIndex + 1]);
-                      }
-                    }
+                  ? handleNextCatalogDetails
                   : undefined
             }
             prefetchIds={detailsPrefetchIds}
-            onToggleSeen={(mediaId, currentlySeen) =>
-              itemsState.toggleSeen(mediaId, currentlySeen, {
-                title: detailsModalItem.title,
-                item: detailsModalItem,
-                wasInProgress: inProgressSet.has(detailsModalItem.id),
-              })
-            }
-            onToggleProgress={(mediaId, currentlyInProgress) =>
-              itemsState.toggleProgress(mediaId, currentlyInProgress, {
-                title: detailsModalItem.title,
-              })
-            }
+            onToggleSeen={handleDetailsToggleSeen}
+            onToggleProgress={handleDetailsToggleProgress}
             onOpenReview={!isGuest ? setReviewModalItem : undefined}
-            onSelectTag={(slug) => {
-              itemsState.setFilter((prev) => ({ ...prev, query: `tag:${slug}` }));
-              setCatalogModalOpen(false);
-            }}
-            onSearchCatalogField={(fieldQuery) => {
-              setDetailsModalItem(null);
-              setDetailsModalSource(null);
-              setCatalogSearchRequest({
-                query: fieldQuery,
-                disableFilters: true,
-                nonce: Date.now(),
-              });
-              setCatalogModalOpen(true);
-            }}
+            onSelectTag={handleSelectTagFromViewer}
+            onSearchCatalogField={handleSearchCatalogFieldFromViewer}
             ownedWatchlists={ownedWatchlists}
             selectedOwnedWatchlist={selectedOwnedWatchlist}
             onToggleInActiveWatchlist={handleToggleItemInWatchlistWithUndo}

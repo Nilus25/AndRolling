@@ -15,6 +15,40 @@ interface ModalProps {
 const FOCUSABLE_SELECTOR =
   'a[href], button:not([disabled]), textarea:not([disabled]), input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
+let openModalCount = 0;
+let savedOverflow: { body: string; html: string } | null = null;
+
+export function acquireModalBackdropLock(): () => void {
+  if (typeof document === 'undefined') {
+    return () => {};
+  }
+  if (openModalCount === 0) {
+    savedOverflow = {
+      body: document.body.style.overflow,
+      html: document.documentElement.style.overflow,
+    };
+    document.body.style.overflow = 'hidden';
+    document.documentElement.style.overflow = 'hidden';
+    document.body.dataset.modalOpen = 'true';
+  }
+  openModalCount += 1;
+
+  let released = false;
+  return () => {
+    if (released) return;
+    released = true;
+    openModalCount = Math.max(0, openModalCount - 1);
+    if (openModalCount === 0) {
+      if (savedOverflow) {
+        document.body.style.overflow = savedOverflow.body;
+        document.documentElement.style.overflow = savedOverflow.html;
+        savedOverflow = null;
+      }
+      delete document.body.dataset.modalOpen;
+    }
+  };
+}
+
 export function Modal({
   titleId,
   onClose,
@@ -45,10 +79,7 @@ export function Modal({
 
   useEffect(() => {
     const previousFocus = document.activeElement as HTMLElement | null;
-    const prevBodyOverflow = document.body.style.overflow;
-    const prevHtmlOverflow = document.documentElement.style.overflow;
-    document.body.style.overflow = 'hidden';
-    document.documentElement.style.overflow = 'hidden';
+    const releaseLock = acquireModalBackdropLock();
 
     const panel = panelRef.current;
     if (panel) {
@@ -84,15 +115,14 @@ export function Modal({
     document.addEventListener('keydown', handleKeyDown);
     return () => {
       document.removeEventListener('keydown', handleKeyDown);
-      document.body.style.overflow = prevBodyOverflow;
-      document.documentElement.style.overflow = prevHtmlOverflow;
+      releaseLock();
       previousFocus?.focus?.();
     };
   }, [closeDisabled]);
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-start justify-center overflow-hidden bg-black/80 p-4 pt-6 sm:pt-10 backdrop-blur-sm"
+      className="fixed inset-0 z-50 flex items-start justify-center overflow-hidden bg-[#04010C]/85 p-4 pt-6 sm:pt-10"
       role="dialog"
       aria-modal="true"
       aria-labelledby={titleId}

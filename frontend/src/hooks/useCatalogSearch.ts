@@ -8,8 +8,21 @@ import type {
 } from '../types/api';
 import { getErrorMessage, isAbortError } from '../utils/errors';
 
+const MAX_BROWSE_CACHE_ENTRIES = 12;
 const browseCache = new Map<string, CatalogBrowseResponse>();
 const browseInflight = new Map<string, Promise<CatalogBrowseResponse | null>>();
+
+function setBrowseCacheEntry(key: string, res: CatalogBrowseResponse): void {
+  if (browseCache.has(key)) {
+    browseCache.delete(key);
+  }
+  browseCache.set(key, res);
+  while (browseCache.size > MAX_BROWSE_CACHE_ENTRIES) {
+    const oldestKey = browseCache.keys().next().value;
+    if (oldestKey === undefined) break;
+    browseCache.delete(oldestKey);
+  }
+}
 
 function browseCacheKey(type: CatalogTypeFilter, limit: number): string {
   return `${type}:${limit}`;
@@ -51,7 +64,7 @@ export async function prefetchCatalogBrowse(
   const promise = apiClient
     .browseCatalog({ type, offset: 0, limit })
     .then((res) => {
-      browseCache.set(key, res);
+      setBrowseCacheEntry(key, res);
       return res;
     })
     .catch(() => null)
@@ -152,7 +165,7 @@ export function useCatalogSearch({
         .then((res) => {
           if (controller.signal.aborted) return;
           if (useSharedCache) {
-            browseCache.set(cacheKey, res);
+            setBrowseCacheEntry(cacheKey, res);
           }
           setItems(res.items);
           setTmdbIncluded(false);

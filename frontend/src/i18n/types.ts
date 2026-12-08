@@ -350,6 +350,8 @@ export type TranslationKey =
   | 'account.profileSection'
   | 'account.username'
   | 'account.languageSection'
+  | 'account.projectorTitle'
+  | 'account.projectorDesc'
   | 'account.dangerZone'
   | 'account.deleteAccount'
   | 'account.deleteConfirmTitle'

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   Award,
   Check,
@@ -42,6 +42,11 @@ import {
   isEpisodicMediaType,
   sanitizeExternalUrl,
 } from '../utils/formatters';
+import {
+  readProjectorEnabled,
+  subscribeProjectorEnabled,
+  writeProjectorEnabled,
+} from '../utils/displayPreferences';
 import {
   buildTmdbImageUrl,
   buildTmdbPersonUrl,
@@ -125,18 +130,7 @@ function OfferChip({
   );
 }
 
-const PROJECTOR_STORAGE_KEY = 'androlling_projector_beam';
-
-function readInitialProjectorEnabled(): boolean {
-  try {
-    const stored = window.localStorage.getItem(PROJECTOR_STORAGE_KEY);
-    if (stored === '0') return false;
-    if (stored === '1') return true;
-  } catch {
-    // ignore storage errors
-  }
-  return typeof window !== 'undefined' ? window.innerWidth >= 640 : true;
-}
+const PREFETCH_DEBOUNCE_MS = 150;
 
 const CREW_SEARCH_FIELDS: Record<string, string> = {
   CREATOR: 'creator',
@@ -204,11 +198,12 @@ export function TitleViewerModal({
     appRating: item.appRating,
     appRatingCount: item.appRatingCount,
   });
-  const [projectorEnabled, setProjectorEnabled] = useState(readInitialProjectorEnabled);
+  const [projectorEnabled, setProjectorEnabled] = useState(readProjectorEnabled);
   const [shuttering, setShuttering] = useState(false);
   const initialMountRef = useRef(true);
   const [panelElement, setPanelElement] = useState<HTMLDivElement | null>(null);
   const scrollContainerRef = useRef<HTMLDivElement | null>(null);
+  const scrollRafRef = useRef<number | null>(null);
   const [showScrollCue, setShowScrollCue] = useState(false);
   const [containingWatchlistIds, setContainingWatchlistIds] = useState<string[]>([]);
   const [watchlistPickerOpen, setWatchlistPickerOpen] = useState(false);
@@ -230,6 +225,8 @@ export function TitleViewerModal({
     bottom: typeof window !== 'undefined' ? window.innerHeight * 0.72 : 576,
   }));
 
+  useEffect(() => subscribeProjectorEnabled(setProjectorEnabled), []);
+
   const updateScrollCue = useCallback(() => {
     const el = scrollContainerRef.current;
     if (!el) {
@@ -237,7 +234,29 @@ export function TitleViewerModal({
     }
     const scrollable = el.scrollHeight > el.clientHeight + 8;
     const atBottom = el.scrollTop + el.clientHeight >= el.scrollHeight - 8;
-    setShowScrollCue(scrollable && !atBottom);
+    setShowScrollCue((prev) => {
+      const next = scrollable && !atBottom;
+      return prev === next ? prev : next;
+    });
+  }, []);
+
+  const scheduleScrollCueUpdate = useCallback(() => {
+    if (scrollRafRef.current !== null) {
+      return;
+    }
+    scrollRafRef.current = requestAnimationFrame(() => {
+      scrollRafRef.current = null;
+      updateScrollCue();
+    });
+  }, [updateScrollCue]);
+
+  useEffect(() => {
+    return () => {
+      if (scrollRafRef.current !== null) {
+        cancelAnimationFrame(scrollRafRef.current);
+        scrollRafRef.current = null;
+      }
+    };
   }, []);
 
   useLayoutEffect(() => {
@@ -248,33 +267,37 @@ export function TitleViewerModal({
     updateScrollCue();
   }, [item.id, details, updateScrollCue]);
 
+  const updateGeometry = useCallback(() => {
+    if (!panelElement) {
+      return;
+    }
+    const vw = window.innerWidth || 1200;
+    const vh = window.innerHeight || 800;
+    const rect = panelElement.getBoundingClientRect();
+    if (rect.width > 0 && rect.height > 0) {
+      setConeGeometry((prev) =>
+        prev.vw === vw &&
+        prev.vh === vh &&
+        prev.left === rect.left &&
+        prev.right === rect.right &&
+        prev.bottom === rect.bottom
+          ? prev
+          : {
+              vw,
+              vh,
+              left: rect.left,
+              right: rect.right,
+              bottom: rect.bottom,
+            },
+      );
+    }
+    updateScrollCue();
+  }, [panelElement, updateScrollCue]);
+
   useLayoutEffect(() => {
     if (!panelElement) {
       return;
     }
-    const updateGeometry = () => {
-      const vw = window.innerWidth || 1200;
-      const vh = window.innerHeight || 800;
-      const rect = panelElement.getBoundingClientRect();
-      if (rect.width > 0 && rect.height > 0) {
-        setConeGeometry((prev) =>
-          prev.vw === vw &&
-          prev.vh === vh &&
-          prev.left === rect.left &&
-          prev.right === rect.right &&
-          prev.bottom === rect.bottom
-            ? prev
-            : {
-                vw,
-                vh,
-                left: rect.left,
-                right: rect.right,
-                bottom: rect.bottom,
-              },
-        );
-      }
-      updateScrollCue();
-    };
     updateGeometry();
     const observer =
       typeof ResizeObserver !== 'undefined' ? new ResizeObserver(updateGeometry) : null;
@@ -284,19 +307,19 @@ export function TitleViewerModal({
       observer?.disconnect();
       window.removeEventListener('resize', updateGeometry);
     };
-  }, [panelElement, item.id, details, updateScrollCue]);
+  }, [panelElement, updateGeometry]);
 
-  const toggleProjector = () => {
+  useLayoutEffect(() => {
+    updateGeometry();
+  }, [projectorEnabled, updateGeometry]);
+
+  const toggleProjector = useCallback(() => {
     setProjectorEnabled((prev) => {
       const next = !prev;
-      try {
-        window.localStorage.setItem(PROJECTOR_STORAGE_KEY, next ? '1' : '0');
-      } catch {
-        // ignore storage errors
-      }
+      writeProjectorEnabled(next);
       return next;
     });
-  };
+  }, []);
 
   useEffect(() => {
     setBackdropFailed(false);
@@ -363,31 +386,46 @@ export function TitleViewerModal({
     return () => window.clearTimeout(timer);
   }, [item.id]);
 
-  useEffect(() => {
-    if (!prefetchIds || prefetchIds.length === 0) {
-      return;
-    }
-    for (const id of prefetchIds) {
-      void prefetchMediaDetails(id, activeRegion);
-    }
-  }, [prefetchIds, activeRegion]);
+  const prefetchKey = prefetchIds?.join(',') ?? '';
 
   useEffect(() => {
-    if (!onPrev && !onNext) {
+    if (!prefetchKey) {
+      return;
+    }
+    const ids = prefetchKey.split(',').filter(Boolean);
+    const controller = new AbortController();
+    const timer = window.setTimeout(() => {
+      for (const id of ids) {
+        void prefetchMediaDetails(id, activeRegion, controller.signal);
+      }
+    }, PREFETCH_DEBOUNCE_MS);
+    return () => {
+      window.clearTimeout(timer);
+      controller.abort();
+    };
+  }, [prefetchKey, activeRegion]);
+
+  const navStateRef = useRef({ hasPrev, hasNext, onPrev, onNext });
+  navStateRef.current = { hasPrev, hasNext, onPrev, onNext };
+  const hasNavHandlers = Boolean(onPrev || onNext);
+
+  useEffect(() => {
+    if (!hasNavHandlers) {
       return;
     }
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'ArrowLeft' && hasPrev && onPrev) {
+      const current = navStateRef.current;
+      if (event.key === 'ArrowLeft' && current.hasPrev && current.onPrev) {
         event.preventDefault();
-        onPrev();
-      } else if (event.key === 'ArrowRight' && hasNext && onNext) {
+        current.onPrev();
+      } else if (event.key === 'ArrowRight' && current.hasNext && current.onNext) {
         event.preventDefault();
-        onNext();
+        current.onNext();
       }
     };
     document.addEventListener('keydown', handleKeyDown);
     return () => document.removeEventListener('keydown', handleKeyDown);
-  }, [hasPrev, hasNext, onPrev, onNext]);
+  }, [hasNavHandlers]);
 
   const titleId = `title-viewer-${item.id}`;
   const activeItem = details?.item ?? item;
@@ -416,36 +454,61 @@ export function TitleViewerModal({
   const trailerHref = buildYoutubeWatchUrl(details?.trailerYoutubeKey);
   const justWatchHref = sanitizeExternalUrl(details?.availability?.justWatchLink);
 
-  const offers = details?.availability?.offers ?? [];
-  const streamOffers = offers.filter((o) => o.offerType === 'SUBSCRIPTION');
-  const freeOffers = offers.filter(
-    (o) => o.offerType === 'FREE' || o.offerType === 'WITH_ADS',
-  );
-  const rentBuyOffers = offers.filter(
-    (o) => o.offerType === 'RENT' || o.offerType === 'BUY',
+  const offers = details?.availability?.offers;
+  const { streamOffers, freeOffers, rentBuyOffers } = useMemo(() => {
+    const list = offers ?? [];
+    return {
+      streamOffers: list.filter((o) => o.offerType === 'SUBSCRIPTION'),
+      freeOffers: list.filter((o) => o.offerType === 'FREE' || o.offerType === 'WITH_ADS'),
+      rentBuyOffers: list.filter((o) => o.offerType === 'RENT' || o.offerType === 'BUY'),
+    };
+  }, [offers]);
+
+  const studios = details?.studios;
+  const { productionStudios, networkStudios } = useMemo(() => {
+    const visible = (studios ?? []).filter((s) => !isIgnoredStudioName(s.name));
+    return {
+      productionStudios: visible.filter((s) => s.kind !== 'NETWORK'),
+      networkStudios: visible.filter((s) => s.kind === 'NETWORK'),
+    };
+  }, [studios]);
+
+  const crew = details?.crew;
+  const crewByRole = useMemo(
+    () =>
+      (crew ?? []).reduce<Record<string, CrewMemberResponse[]>>((acc, member) => {
+        const list = acc[member.job] ?? [];
+        list.push(member);
+        acc[member.job] = list;
+        return acc;
+      }, {}),
+    [crew],
   );
 
-  const visibleStudios = (details?.studios ?? []).filter((s) => !isIgnoredStudioName(s.name));
-  const productionStudios = visibleStudios.filter((s) => s.kind !== 'NETWORK');
-  const networkStudios = visibleStudios.filter((s) => s.kind === 'NETWORK');
-
-  const crewByRole = (details?.crew ?? []).reduce<Record<string, CrewMemberResponse[]>>(
-    (acc, member) => {
-      const list = acc[member.job] ?? [];
-      list.push(member);
-      acc[member.job] = list;
-      return acc;
-    },
-    {},
+  const effectiveAvailabilityRegion = activeRegion ?? details?.availability?.region ?? 'ES';
+  const subscribedIdsInRegion = useMemo(
+    () =>
+      new Set(
+        subscriptions
+          .filter((s) => s.regionCode === effectiveAvailabilityRegion)
+          .map((s) => s.providerId),
+      ),
+    [effectiveAvailabilityRegion, subscriptions],
+  );
+  const subscriptionRegions = useMemo(
+    () => Array.from(new Set(subscriptions.map((s) => s.regionCode))),
+    [subscriptions],
   );
 
   const { vw, vh, left, right, bottom } = coneGeometry;
   const centerX = (left + right) / 2;
   const coneTopY = Math.max(0, bottom - 2);
   const apexHalfWidth = Math.max(20, (right - left) * 0.036);
-  const coneClipPolygon = `polygon(${left}px ${coneTopY}px, ${right}px ${coneTopY}px, ${centerX + apexHalfWidth}px ${vh}px, ${centerX - apexHalfWidth}px ${vh}px)`;
+  const coneOuterPolygon = `polygon(${left}px ${coneTopY}px, ${right}px ${coneTopY}px, ${centerX + apexHalfWidth}px ${vh}px, ${centerX - apexHalfWidth}px ${vh}px)`;
+  const coneInset = (right - left) * 0.14;
+  const coneCorePolygon = `polygon(${left + coneInset}px ${coneTopY}px, ${right - coneInset}px ${coneTopY}px, ${centerX + apexHalfWidth * 0.65}px ${vh}px, ${centerX - apexHalfWidth * 0.65}px ${vh}px)`;
 
-  const sideControls = (onPrev || onNext) ? (
+  const sideControls = (
     <>
       {onPrev && (
         <button
@@ -471,8 +534,30 @@ export function TitleViewerModal({
           <ChevronRight className="neon-arrow-right h-12 w-12 sm:h-14 sm:w-14" aria-hidden="true" />
         </button>
       )}
+      <button
+        type="button"
+        aria-pressed={projectorEnabled}
+        onClick={toggleProjector}
+        aria-label={
+          projectorEnabled
+            ? t('titleViewer.toggleProjectorOff')
+            : t('titleViewer.toggleProjectorOn')
+        }
+        title={
+          projectorEnabled
+            ? t('titleViewer.toggleProjectorOff')
+            : t('titleViewer.toggleProjectorOn')
+        }
+        className={`fixed bottom-4 right-4 z-30 hidden rounded-full border p-2 transition sm:inline-flex ${
+          projectorEnabled
+            ? 'border-[#39FF14]/75 bg-[#090118]/95 text-[#39FF14] shadow-[0_0_12px_rgba(57,255,20,0.22)] hover:bg-[#39FF14]/15'
+            : 'border-purple-400/40 bg-[#090118]/90 text-purple-300/75 hover:border-[#39FF14]/60 hover:text-[#39FF14]'
+        }`}
+      >
+        <Projector className="h-4 w-4" aria-hidden="true" />
+      </button>
     </>
-  ) : undefined;
+  );
 
   return (
     <Modal
@@ -483,7 +568,7 @@ export function TitleViewerModal({
       panelClassName={
         projectorEnabled
           ? 'neo-panel-projector w-full max-w-3xl !max-h-[72vh] !p-0'
-          : 'neo-panel-purple w-full max-w-3xl !p-0'
+          : 'neo-panel-projector w-full max-w-3xl !p-0'
       }
       backdropOverlay={
         projectorEnabled && bottom < vh - 8 ? (
@@ -491,182 +576,37 @@ export function TitleViewerModal({
             aria-hidden="true"
             className={`projector-cone ${loading || shuttering ? 'projector-cone-charging' : ''}`}
           >
-            <svg
-              viewBox={`0 0 ${vw} ${vh}`}
-              preserveAspectRatio="none"
-              className="h-full w-full"
-            >
-              <defs>
-                <linearGradient id="projector-outer-cone-h" x1="0%" y1="0%" x2="100%" y2="0%">
-                  <stop offset="0%" stopColor="#39FF14" stopOpacity="0" />
-                  <stop offset="22%" stopColor="#39FF14" stopOpacity="0.05" />
-                  <stop offset="50%" stopColor="#39FF14" stopOpacity="0.11" />
-                  <stop offset="78%" stopColor="#39FF14" stopOpacity="0.05" />
-                  <stop offset="100%" stopColor="#39FF14" stopOpacity="0" />
-                </linearGradient>
-                <linearGradient id="projector-core-beam-h" x1="0%" y1="0%" x2="100%" y2="0%">
-                  <stop offset="0%" stopColor="#39FF14" stopOpacity="0" />
-                  <stop offset="20%" stopColor="#39FF14" stopOpacity="0.07" />
-                  <stop offset="50%" stopColor="#39FF14" stopOpacity="0.16" />
-                  <stop offset="80%" stopColor="#39FF14" stopOpacity="0.07" />
-                  <stop offset="100%" stopColor="#39FF14" stopOpacity="0" />
-                </linearGradient>
-                <linearGradient id="projector-beam-fade-v" x1="0%" y1="0%" x2="0%" y2="100%">
-                  <stop offset="0%" stopColor="white" stopOpacity="0.65" />
-                  <stop offset="55%" stopColor="white" stopOpacity="0.78" />
-                  <stop offset="100%" stopColor="white" stopOpacity="0.92" />
-                </linearGradient>
-                <mask id="projector-beam-mask">
-                  <rect
-                    x="0"
-                    y={coneTopY}
-                    width={vw}
-                    height={Math.max(1, vh - coneTopY)}
-                    fill="url(#projector-beam-fade-v)"
-                  />
-                </mask>
-                <clipPath id="projector-exact-cone">
-                  <polygon
-                    points={`${left},${coneTopY} ${right},${coneTopY} ${centerX + apexHalfWidth},${vh} ${centerX - apexHalfWidth},${vh}`}
-                  />
-                </clipPath>
-                <filter id="projector-cone-blur-soft" x="-20%" y="-5%" width="140%" height="115%">
-                  <feGaussianBlur stdDeviation="28 6" />
-                </filter>
-                <filter id="projector-cone-blur-core" x="-20%" y="-5%" width="140%" height="115%">
-                  <feGaussianBlur stdDeviation="16 4" />
-                </filter>
-              </defs>
-              <g clipPath="url(#projector-exact-cone)" mask="url(#projector-beam-mask)">
-                <polygon
-                  points={`${left},${coneTopY} ${right},${coneTopY} ${centerX + apexHalfWidth},${vh} ${centerX - apexHalfWidth},${vh}`}
-                  fill="url(#projector-outer-cone-h)"
-                  filter="url(#projector-cone-blur-soft)"
-                />
-                <polygon
-                  points={`${left + (right - left) * 0.14},${coneTopY} ${right - (right - left) * 0.14},${coneTopY} ${centerX + apexHalfWidth * 0.65},${vh} ${centerX - apexHalfWidth * 0.65},${vh}`}
-                  fill="url(#projector-core-beam-h)"
-                  filter="url(#projector-cone-blur-core)"
-                />
-              </g>
-            </svg>
-            <div
-              className="projector-grain-layer"
-              style={{
-                clipPath: coneClipPolygon,
-                WebkitMaskImage: `radial-gradient(ellipse 52% 95% at 50% 65%, black 25%, transparent 92%)`,
-                maskImage: `radial-gradient(ellipse 52% 95% at 50% 65%, black 25%, transparent 92%)`,
-              }}
-            />
+            <div className="projector-beam-outer" style={{ clipPath: coneOuterPolygon }} />
+            <div className="projector-beam-core" style={{ clipPath: coneCorePolygon }} />
           </div>
         ) : undefined
       }
       sideControls={sideControls}
     >
-      <div className="relative flex min-h-0 flex-col">
-        <div
-          ref={scrollContainerRef}
-          onScroll={updateScrollCue}
-          className="scrollbar-none relative overflow-y-auto"
-        >
-        <div className="relative min-h-[150px] overflow-hidden border-b border-purple-500/35 bg-gradient-to-br from-[#230B47] via-[#13052B] to-[#090118] sm:min-h-[190px]">
-          {backdropUrl && !backdropFailed && (
-            <img
-              src={backdropUrl}
-              alt={t('titleViewer.backdropAlt', { title: activeItem.title })}
-              loading="eager"
-              decoding="async"
-              onError={() => setBackdropFailed(true)}
-              className="absolute inset-0 h-full w-full object-cover opacity-45"
-            />
-          )}
+      <div className="flex min-h-0 flex-1 overflow-hidden">
+        <div className="relative flex min-h-0 min-w-0 flex-1 flex-col">
           <div
-            aria-hidden="true"
-            className="absolute inset-0 bg-gradient-to-t from-[#090118] via-[#090118]/70 to-transparent"
-          />
+            ref={scrollContainerRef}
+            onScroll={scheduleScrollCueUpdate}
+            className="scrollbar-none relative overflow-y-auto"
+          >
+          <div className="relative min-h-[150px] overflow-hidden border-b border-purple-500/35 bg-gradient-to-br from-[#230B47] via-[#13052B] to-[#090118] sm:min-h-[190px]">
+            {backdropUrl && !backdropFailed && (
+              <img
+                src={backdropUrl}
+                alt={t('titleViewer.backdropAlt', { title: activeItem.title })}
+                loading="eager"
+                decoding="async"
+                onError={() => setBackdropFailed(true)}
+                className="absolute inset-0 h-full w-full object-cover opacity-45"
+              />
+            )}
+            <div
+              aria-hidden="true"
+              className="absolute inset-0 bg-gradient-to-t from-[#090118] via-[#090118]/70 to-transparent"
+            />
 
-          {!isGuest && selectedOwnedWatchlist && onToggleInActiveWatchlist && (() => {
-            const inActiveList = containingWatchlistIds.includes(selectedOwnedWatchlist.id);
-            const activeLabel = t(
-              inActiveList ? 'titleViewer.removeFromActive' : 'titleViewer.addToActive',
-              { name: selectedOwnedWatchlist.name },
-            );
-            return (
-              <button
-                type="button"
-                disabled={savingWatchlists}
-                aria-pressed={inActiveList}
-                aria-label={activeLabel}
-                title={activeLabel}
-                onClick={async () => {
-                  setSavingWatchlists(true);
-                  try {
-                    const ok = await onToggleInActiveWatchlist(
-                      selectedOwnedWatchlist,
-                      activeItem.id,
-                      activeItem.title,
-                      inActiveList,
-                    );
-                    if (ok) {
-                      setContainingWatchlistIds((prev) =>
-                        inActiveList
-                          ? prev.filter((id) => id !== selectedOwnedWatchlist.id)
-                          : [...prev, selectedOwnedWatchlist.id],
-                      );
-                    }
-                  } finally {
-                    setSavingWatchlists(false);
-                  }
-                }}
-                className={`absolute bottom-3 right-3 z-20 flex h-8 w-8 items-center justify-center rounded border transition disabled:opacity-50 ${
-                  inActiveList
-                    ? 'border-[#FF7A00] bg-[#FF7A00] text-[#090118] shadow-[0_0_12px_rgba(255,122,0,0.45)] hover:bg-[#FF9E44]'
-                    : 'border-[#FF7A00]/65 bg-[#090118]/90 text-[#FF9E44] hover:border-[#FF7A00] hover:bg-[#FF7A00]/20'
-                }`}
-              >
-                {inActiveList ? (
-                  <Minus className="h-4 w-4" aria-hidden="true" />
-                ) : (
-                  <Plus className="h-4 w-4" aria-hidden="true" />
-                )}
-              </button>
-            );
-          })()}
-
-          <div className="absolute right-3 top-3 z-20 flex items-center gap-1.5">
-            <button
-              type="button"
-              aria-pressed={projectorEnabled}
-              onClick={toggleProjector}
-              aria-label={
-                projectorEnabled
-                  ? t('titleViewer.toggleProjectorOff')
-                  : t('titleViewer.toggleProjectorOn')
-              }
-              title={
-                projectorEnabled
-                  ? t('titleViewer.toggleProjectorOff')
-                  : t('titleViewer.toggleProjectorOn')
-              }
-              className={`rounded border p-1.5 transition ${
-                projectorEnabled
-                  ? 'border-[#39FF14]/65 bg-[#090118]/90 text-[#39FF14] hover:bg-[#39FF14]/15'
-                  : 'border-purple-400/40 bg-[#090118]/90 text-purple-300/70 hover:border-[#39FF14]/50 hover:text-[#39FF14]'
-              }`}
-            >
-              <Projector className="h-4 w-4" aria-hidden="true" />
-            </button>
-            <button
-              type="button"
-              onClick={onClose}
-              aria-label={t('titleViewer.close')}
-              className="rounded border border-[#39FF14]/45 bg-[#090118]/90 p-1.5 text-purple-200 transition hover:border-[#FF2E54] hover:text-[#FF2E54]"
-            >
-              <X className="h-4 w-4" aria-hidden="true" />
-            </button>
-          </div>
-
-          <div className="relative z-10 flex flex-col gap-4 p-5 pt-8 sm:flex-row sm:items-end">
+            <div className="relative z-10 flex flex-col gap-4 p-5 pt-6 sm:flex-row sm:items-end">
             <div className="aspect-[2/3] w-24 shrink-0 self-center overflow-hidden rounded border-2 border-[#FFE600]/50 bg-[#1B0938] shadow-[0_6px_20px_rgba(0,0,0,0.75)] sm:w-32 sm:self-end">
               {posterUrl && !posterFailed ? (
                 <img
@@ -1218,18 +1158,7 @@ export function TitleViewerModal({
             </section>
           )}
 
-          {details && (() => {
-            const effectiveAvailabilityRegion =
-              activeRegion ?? details.availability?.region ?? 'ES';
-            const subscribedIdsInRegion = new Set(
-              subscriptions
-                .filter((s) => s.regionCode === effectiveAvailabilityRegion)
-                .map((s) => s.providerId),
-            );
-            const subscriptionRegions = Array.from(
-              new Set(subscriptions.map((s) => s.regionCode)),
-            );
-            return (
+          {details && (
               <section className="space-y-2 rounded border border-purple-500/35 bg-[#0D0620]/90 p-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex flex-wrap items-center gap-2">
@@ -1287,7 +1216,7 @@ export function TitleViewerModal({
                   )}
                 </div>
 
-                {offers.length === 0 ? (
+                {(!offers || offers.length === 0) ? (
                   <p className="text-xs text-purple-200/70">
                     {t('titleViewer.noOffersInRegion', { region: effectiveAvailabilityRegion })}
                   </p>
@@ -1373,8 +1302,7 @@ export function TitleViewerModal({
                   </>
                 )}
               </section>
-            );
-          })()}
+          )}
 
           {details && details.cast.length > 0 && (
             <section className="space-y-1.5">
@@ -1567,15 +1495,75 @@ export function TitleViewerModal({
             <p className="text-xs text-purple-300/75">{t('titleViewer.detailsUnavailable')}</p>
           )}
         </div>
-        </div>
-        {showScrollCue && (
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-x-0 bottom-0 z-20 flex h-9 items-end justify-center bg-gradient-to-t from-[#090118] via-[#090118]/85 to-transparent pb-1.5"
-          >
-            <ChevronDown className="h-4 w-4 animate-bounce text-[#9B6BFF]" />
           </div>
-        )}
+          {showScrollCue && (
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-x-0 bottom-0 z-20 flex h-9 items-end justify-center bg-gradient-to-t from-[#090118] via-[#090118]/85 to-transparent pb-1.5"
+            >
+              <ChevronDown className="h-4 w-4 animate-bounce text-[#9B6BFF]" />
+            </div>
+          )}
+        </div>
+
+        <div className="flex w-11 shrink-0 flex-col items-center justify-start gap-2 border-l border-purple-500/25 bg-[#070114]/90 py-3">
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label={t('titleViewer.close')}
+            className="flex h-8 w-8 items-center justify-center rounded border border-[#39FF14]/45 bg-[#090118] text-purple-200 transition hover:border-[#FF2E54] hover:text-[#FF2E54]"
+          >
+            <X className="h-4 w-4" aria-hidden="true" />
+          </button>
+
+          {!isGuest && selectedOwnedWatchlist && onToggleInActiveWatchlist && (() => {
+            const inActiveList = containingWatchlistIds.includes(selectedOwnedWatchlist.id);
+            const activeLabel = t(
+              inActiveList ? 'titleViewer.removeFromActive' : 'titleViewer.addToActive',
+              { name: selectedOwnedWatchlist.name },
+            );
+            return (
+              <button
+                type="button"
+                disabled={savingWatchlists}
+                aria-pressed={inActiveList}
+                aria-label={activeLabel}
+                title={activeLabel}
+                onClick={async () => {
+                  setSavingWatchlists(true);
+                  try {
+                    const ok = await onToggleInActiveWatchlist(
+                      selectedOwnedWatchlist,
+                      activeItem.id,
+                      activeItem.title,
+                      inActiveList,
+                    );
+                    if (ok) {
+                      setContainingWatchlistIds((prev) =>
+                        inActiveList
+                          ? prev.filter((id) => id !== selectedOwnedWatchlist.id)
+                          : [...prev, selectedOwnedWatchlist.id],
+                      );
+                    }
+                  } finally {
+                    setSavingWatchlists(false);
+                  }
+                }}
+                className={`flex h-8 w-8 items-center justify-center rounded border transition disabled:opacity-50 ${
+                  inActiveList
+                    ? 'border-[#FF7A00] bg-[#FF7A00] text-[#090118] shadow-[0_0_12px_rgba(255,122,0,0.45)] hover:bg-[#FF9E44]'
+                    : 'border-[#FF7A00]/65 bg-[#090118] text-[#FF9E44] hover:border-[#FF7A00] hover:bg-[#FF7A00]/20'
+                }`}
+              >
+                {inActiveList ? (
+                  <Minus className="h-4 w-4" aria-hidden="true" />
+                ) : (
+                  <Plus className="h-4 w-4" aria-hidden="true" />
+                )}
+              </button>
+            );
+          })()}
+        </div>
       </div>
     </Modal>
   );
