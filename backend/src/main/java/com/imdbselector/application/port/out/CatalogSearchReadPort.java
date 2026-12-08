@@ -12,10 +12,35 @@ import com.imdbselector.domain.valueobject.WatchlistId;
 import java.math.BigDecimal;
 import java.util.Collection;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 public interface CatalogSearchReadPort {
+    Pattern SCOPED_FIELD_QUERY_PATTERN = Pattern.compile("^([a-zA-Z_]+):\\s*(.+)$");
+    Set<String> SCOPED_FIELD_PREFIXES = Set.of(
+            "tag", "genre", "person", "actor", "cast", "director", "writer",
+            "composer", "cinematographer", "creator", "studio", "network",
+            "collection", "franchise", "country", "lang", "language", "plot", "synopsis"
+    );
+
+    static boolean isScopedFieldQuery(String query) {
+        if (query == null || query.isBlank()) {
+            return false;
+        }
+        Matcher matcher = SCOPED_FIELD_QUERY_PATTERN.matcher(query.trim());
+        if (!matcher.matches()) {
+            return false;
+        }
+        String field = matcher.group(1).toLowerCase(Locale.ROOT);
+        String rawValue = matcher.group(2).trim();
+        if (rawValue.length() >= 2 && rawValue.startsWith("\"") && rawValue.endsWith("\"")) {
+            rawValue = rawValue.substring(1, rawValue.length() - 1).trim();
+        }
+        return !rawValue.isBlank() && SCOPED_FIELD_PREFIXES.contains(field);
+    }
 
     record LocalSearchHit(
             MediaId mediaId,
@@ -31,8 +56,43 @@ public interface CatalogSearchReadPort {
             Integer appRatingCount,
             BigDecimal popularity,
             String overview,
-            List<String> genres
+            List<String> genres,
+            Integer matchTier
     ) {
+        public LocalSearchHit(
+                MediaId mediaId,
+                Long tmdbId,
+                MediaType mediaType,
+                String title,
+                String originalTitle,
+                Integer releaseYear,
+                String posterPath,
+                BigDecimal imdbRating,
+                BigDecimal tmdbRating,
+                BigDecimal appRating,
+                Integer appRatingCount,
+                BigDecimal popularity,
+                String overview,
+                List<String> genres
+        ) {
+            this(
+                    mediaId,
+                    tmdbId,
+                    mediaType,
+                    title,
+                    originalTitle,
+                    releaseYear,
+                    posterPath,
+                    imdbRating,
+                    tmdbRating,
+                    appRating,
+                    appRatingCount,
+                    popularity,
+                    overview,
+                    genres,
+                    null
+            );
+        }
     }
 
     enum MediaTypeFilter {

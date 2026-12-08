@@ -243,7 +243,7 @@ final class JooqQueryExpressionCompiler {
     private static Condition personRoleCondition(String pattern, List<String> roles) {
         Condition roleCond = roles == null
                 ? DSL.trueCondition()
-                : DSL.upper(DSL.trim(MEDIA_CREDITS.ROLE)).in(roles);
+                : MEDIA_CREDITS.ROLE.in(roles);
         return DSL.exists(
                 DSL.selectOne()
                         .from(MEDIA_CREDITS)

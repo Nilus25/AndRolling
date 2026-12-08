@@ -6,12 +6,15 @@ import com.imdbselector.domain.valueobject.MediaType;
 import com.imdbselector.domain.valueobject.ScoreSourcePreference;
 import com.imdbselector.domain.valueobject.UserId;
 import com.imdbselector.domain.valueobject.WatchlistId;
+import org.jooq.CommonTableExpression;
 import org.jooq.Condition;
 import org.jooq.DSLContext;
 import org.jooq.Field;
 import org.jooq.OrderField;
 import org.jooq.Record;
+import org.jooq.Record2;
 import org.jooq.Result;
+import org.jooq.SelectConditionStep;
 import org.jooq.impl.DSL;
 
 import java.math.BigDecimal;
@@ -109,65 +112,101 @@ public final class JooqCatalogSearchReadAdapter implements CatalogSearchReadPort
             }
             return fetchPopularityPage(combined, offset, limit);
         }
-        String containsPattern = "%" + escapeLike(trimmed) + "%";
-        String prefixPattern = escapeLike(trimmed) + "%";
-        String wordPattern = "\\m" + escapeRegex(trimmed) + "\\M";
+        boolean shortQuery = trimmed.length() <= 3;
+        String escapedLike = escapeLike(trimmed);
+        String containsPattern = "%" + escapedLike + "%";
+        String prefixPattern = escapedLike + "%";
+        String escapedRegex = escapeRegex(trimmed);
+        String titleStartsWordRegex = "^" + escapedRegex + "\\M";
+        String titleWordBoundaryRegex = "\\m" + escapedRegex + "\\M";
+        String wordStartRegex = "\\m" + escapedRegex;
 
         Condition titleMatch = MEDIA_ITEMS.TITLE.likeIgnoreCase(containsPattern, '\\')
                 .or(MEDIA_ITEMS.ORIGINAL_TITLE.likeIgnoreCase(containsPattern, '\\'));
-        Condition wordBoundaryMatch = DSL.condition("{0} ~* {1}", MEDIA_ITEMS.TITLE, DSL.val(wordPattern))
-                .or(DSL.condition("{0} ~* {1}", MEDIA_ITEMS.ORIGINAL_TITLE, DSL.val(wordPattern)));
-        Condition directorMatch = MEDIA_ITEMS.DIRECTOR.likeIgnoreCase(containsPattern, '\\');
-        Condition peopleMatch = DSL.exists(
-                DSL.selectOne()
-                        .from(MEDIA_CREDITS)
-                        .join(PEOPLE).on(PEOPLE.ID.eq(MEDIA_CREDITS.PERSON_ID))
-                        .where(MEDIA_CREDITS.MEDIA_ID.eq(MEDIA_ITEMS.ID))
-                        .and(PEOPLE.NAME.likeIgnoreCase(containsPattern, '\\'))
-        );
-        Condition studioMatch = DSL.exists(
-                DSL.selectOne()
-                        .from(MEDIA_STUDIOS)
-                        .join(STUDIOS).on(STUDIOS.ID.eq(MEDIA_STUDIOS.STUDIO_ID))
-                        .where(MEDIA_STUDIOS.MEDIA_ID.eq(MEDIA_ITEMS.ID))
-                        .and(STUDIOS.NAME.likeIgnoreCase(containsPattern, '\\'))
-        );
-        Condition tagMatch = DSL.exists(
-                DSL.selectOne()
-                        .from(TITLE_TAGS)
-                        .join(TAGS).on(TAGS.ID.eq(TITLE_TAGS.TAG_ID))
-                        .where(TITLE_TAGS.MEDIA_ID.eq(MEDIA_ITEMS.ID))
-                        .and(TAGS.LABEL.likeIgnoreCase(containsPattern, '\\'))
-        );
-        Condition collectionMatch = MEDIA_ITEMS.TMDB_COLLECTION_ID.isNotNull()
-                .and(DSL.exists(
-                        DSL.selectOne()
-                                .from(MEDIA_COLLECTIONS)
-                                .where(MEDIA_COLLECTIONS.TMDB_COLLECTION_ID.eq(MEDIA_ITEMS.TMDB_COLLECTION_ID))
-                                .and(MEDIA_COLLECTIONS.NAME.likeIgnoreCase(containsPattern, '\\'))
-                ));
-        Condition overviewMatch = overviewFtsCondition(trimmed);
+        Condition titleStartsWordMatch = DSL.condition("{0} ~* {1}", MEDIA_ITEMS.TITLE, DSL.val(titleStartsWordRegex))
+                .or(DSL.condition("{0} ~* {1}", MEDIA_ITEMS.ORIGINAL_TITLE, DSL.val(titleStartsWordRegex)));
+        Condition titleWordBoundaryMatch = DSL.condition("{0} ~* {1}", MEDIA_ITEMS.TITLE, DSL.val(titleWordBoundaryRegex))
+                .or(DSL.condition("{0} ~* {1}", MEDIA_ITEMS.ORIGINAL_TITLE, DSL.val(titleWordBoundaryRegex)));
+        Condition titlePrefixMatch = MEDIA_ITEMS.TITLE.likeIgnoreCase(prefixPattern, '\\')
+                .or(MEDIA_ITEMS.ORIGINAL_TITLE.likeIgnoreCase(prefixPattern, '\\'));
 
-        Condition anyMatch = titleMatch
-                .or(collectionMatch)
-                .or(directorMatch)
-                .or(peopleMatch)
-                .or(studioMatch)
-                .or(tagMatch)
-                .or(overviewMatch);
-
-        Field<Integer> matchTier = DSL.case_()
+        Field<Integer> titleTier = DSL.case_()
                 .when(MEDIA_ITEMS.TITLE.equalIgnoreCase(trimmed)
                         .or(MEDIA_ITEMS.ORIGINAL_TITLE.equalIgnoreCase(trimmed)), 0)
-                .when(MEDIA_ITEMS.TITLE.likeIgnoreCase(prefixPattern, '\\')
-                        .or(MEDIA_ITEMS.ORIGINAL_TITLE.likeIgnoreCase(prefixPattern, '\\')), 1)
-                .when(wordBoundaryMatch, 2)
-                .when(collectionMatch, 3)
-                .when(titleMatch, 4)
-                .when(directorMatch.or(peopleMatch).or(studioMatch).or(tagMatch), 5)
-                .otherwise(6);
+                .when(titleStartsWordMatch, 1)
+                .when(titleWordBoundaryMatch, 2)
+                .when(titlePrefixMatch, 3)
+                .otherwise(5);
 
-        Result<? extends Record> rows = dsl.select(
+        Condition directorMatch = shortQuery
+                ? DSL.condition("{0} ~* {1}", MEDIA_ITEMS.DIRECTOR, DSL.val(wordStartRegex))
+                : MEDIA_ITEMS.DIRECTOR.likeIgnoreCase(containsPattern, '\\');
+        Condition peopleMatch = shortQuery
+                ? DSL.condition("{0} ~* {1}", PEOPLE.NAME, DSL.val(wordStartRegex))
+                : PEOPLE.NAME.likeIgnoreCase(containsPattern, '\\');
+        Condition studioMatch = shortQuery
+                ? DSL.condition("{0} ~* {1}", STUDIOS.NAME, DSL.val(wordStartRegex))
+                : STUDIOS.NAME.likeIgnoreCase(containsPattern, '\\');
+        Condition tagMatch = shortQuery
+                ? DSL.condition("{0} ~* {1}", TAGS.LABEL, DSL.val(wordStartRegex))
+                : TAGS.LABEL.likeIgnoreCase(containsPattern, '\\');
+
+        SelectConditionStep<Record2<UUID, Integer>> titleBranch = dsl
+                .select(MEDIA_ITEMS.ID.as("media_id"), titleTier.as("tier"))
+                .from(MEDIA_ITEMS)
+                .where(titleMatch);
+        SelectConditionStep<Record2<UUID, Integer>> collectionBranch = dsl
+                .select(MEDIA_ITEMS.ID.as("media_id"), DSL.inline(4).as("tier"))
+                .from(MEDIA_ITEMS)
+                .join(MEDIA_COLLECTIONS).on(MEDIA_COLLECTIONS.TMDB_COLLECTION_ID.eq(MEDIA_ITEMS.TMDB_COLLECTION_ID))
+                .where(MEDIA_COLLECTIONS.NAME.likeIgnoreCase(containsPattern, '\\'));
+        SelectConditionStep<Record2<UUID, Integer>> overviewBranch = dsl
+                .select(MEDIA_ITEMS.ID.as("media_id"), DSL.inline(4).as("tier"))
+                .from(MEDIA_ITEMS)
+                .where(overviewFtsCondition(trimmed));
+        SelectConditionStep<Record2<UUID, Integer>> directorBranch = dsl
+                .select(MEDIA_ITEMS.ID.as("media_id"), DSL.inline(6).as("tier"))
+                .from(MEDIA_ITEMS)
+                .where(directorMatch);
+        SelectConditionStep<Record2<UUID, Integer>> peopleBranch = dsl
+                .select(MEDIA_CREDITS.MEDIA_ID.as("media_id"), DSL.inline(6).as("tier"))
+                .from(MEDIA_CREDITS)
+                .join(PEOPLE).on(PEOPLE.ID.eq(MEDIA_CREDITS.PERSON_ID))
+                .where(peopleMatch);
+        SelectConditionStep<Record2<UUID, Integer>> studioBranch = dsl
+                .select(MEDIA_STUDIOS.MEDIA_ID.as("media_id"), DSL.inline(6).as("tier"))
+                .from(MEDIA_STUDIOS)
+                .join(STUDIOS).on(STUDIOS.ID.eq(MEDIA_STUDIOS.STUDIO_ID))
+                .where(studioMatch);
+        SelectConditionStep<Record2<UUID, Integer>> tagBranch = dsl
+                .select(TITLE_TAGS.MEDIA_ID.as("media_id"), DSL.inline(6).as("tier"))
+                .from(TITLE_TAGS)
+                .join(TAGS).on(TAGS.ID.eq(TITLE_TAGS.TAG_ID))
+                .where(tagMatch);
+
+        CommonTableExpression<Record2<UUID, Integer>> candidatesCte = DSL.name("candidates")
+                .fields("media_id", "tier")
+                .as(titleBranch
+                        .unionAll(collectionBranch)
+                        .unionAll(overviewBranch)
+                        .unionAll(directorBranch)
+                        .unionAll(peopleBranch)
+                        .unionAll(studioBranch)
+                        .unionAll(tagBranch));
+        Field<UUID> candMediaId = candidatesCte.field("media_id", UUID.class);
+        Field<Integer> candTier = candidatesCte.field("tier", Integer.class);
+
+        CommonTableExpression<Record2<UUID, Integer>> rankedCte = DSL.name("ranked")
+                .fields("media_id", "best_tier")
+                .as(dsl.select(candMediaId, DSL.min(candTier).as("best_tier"))
+                        .from(candidatesCte)
+                        .groupBy(candMediaId));
+        Field<UUID> rankedMediaId = rankedCte.field("media_id", UUID.class);
+        Field<Integer> bestTierField = rankedCte.field("best_tier", Integer.class);
+
+        Result<? extends Record> rows = dsl.with(candidatesCte)
+                .with(rankedCte)
+                .select(
                         MEDIA_ITEMS.ID,
                         MEDIA_ITEMS.TMDB_ID,
                         MEDIA_TYPES.CODE,
@@ -180,15 +219,16 @@ public final class JooqCatalogSearchReadAdapter implements CatalogSearchReadPort
                         MEDIA_ITEMS.APP_RATING_SUM,
                         MEDIA_ITEMS.APP_RATING_COUNT,
                         MEDIA_ITEMS.TMDB_POPULARITY,
-                        MEDIA_ITEMS.OVERVIEW
+                        MEDIA_ITEMS.OVERVIEW,
+                        bestTierField
                 )
-                .from(MEDIA_ITEMS)
+                .from(rankedCte)
+                .join(MEDIA_ITEMS).on(MEDIA_ITEMS.ID.eq(rankedMediaId))
                 .join(MEDIA_TYPES).on(MEDIA_ITEMS.MEDIA_TYPE_ID.eq(MEDIA_TYPES.ID))
-                .where(anyMatch)
-                .and(typeCondition(typeFilter))
+                .where(typeCondition(typeFilter))
                 .and(filterCondition)
                 .orderBy(
-                        matchTier.asc(),
+                        bestTierField.asc(),
                         DSL.coalesce(MEDIA_ITEMS.TMDB_POPULARITY, BigDecimal.ZERO).desc(),
                         DSL.coalesce(MEDIA_ITEMS.IMDB_VOTES, 0).desc(),
                         MEDIA_ITEMS.TITLE.asc()
@@ -199,7 +239,7 @@ public final class JooqCatalogSearchReadAdapter implements CatalogSearchReadPort
 
         boolean hasMore = rows.size() > limit;
         int take = Math.min(rows.size(), limit);
-        List<LocalSearchHit> hits = mapHits(rows, take);
+        List<LocalSearchHit> hits = mapHits(rows, take, bestTierField);
         return new LocalBrowsePage(hits, hasMore);
     }
 
@@ -263,7 +303,7 @@ public final class JooqCatalogSearchReadAdapter implements CatalogSearchReadPort
 
         boolean hasMore = rows.size() > limit;
         int take = Math.min(rows.size(), limit);
-        return new LocalBrowsePage(mapHits(rows, take), hasMore);
+        return new LocalBrowsePage(mapHits(rows, take, null), hasMore);
     }
 
     private static Condition overviewFtsCondition(String text) {
@@ -388,7 +428,7 @@ public final class JooqCatalogSearchReadAdapter implements CatalogSearchReadPort
     private static Condition personRoleCondition(String containsPattern, List<String> roles) {
         Condition roleCondition = roles == null
                 ? DSL.trueCondition()
-                : DSL.upper(DSL.trim(MEDIA_CREDITS.ROLE)).in(roles);
+                : MEDIA_CREDITS.ROLE.in(roles);
         return DSL.exists(
                 DSL.selectOne()
                         .from(MEDIA_CREDITS)
@@ -433,7 +473,7 @@ public final class JooqCatalogSearchReadAdapter implements CatalogSearchReadPort
         };
     }
 
-    private List<LocalSearchHit> mapHits(Result<? extends Record> rows, int take) {
+    private List<LocalSearchHit> mapHits(Result<? extends Record> rows, int take, Field<Integer> tierField) {
         if (take <= 0 || rows.isEmpty()) {
             return List.of();
         }
@@ -446,7 +486,8 @@ public final class JooqCatalogSearchReadAdapter implements CatalogSearchReadPort
         for (int i = 0; i < take; i++) {
             Record row = rows.get(i);
             List<String> genres = genresByMediaId.getOrDefault(row.get(MEDIA_ITEMS.ID), List.of());
-            hits.add(mapHit(row, genres));
+            Integer matchTier = tierField == null ? null : row.get(tierField);
+            hits.add(mapHit(row, genres, matchTier));
         }
         return List.copyOf(hits);
     }
@@ -472,7 +513,7 @@ public final class JooqCatalogSearchReadAdapter implements CatalogSearchReadPort
         return result;
     }
 
-    private static LocalSearchHit mapHit(Record row, List<String> genres) {
+    private static LocalSearchHit mapHit(Record row, List<String> genres, Integer matchTier) {
         BigDecimal sum = row.get(MEDIA_ITEMS.APP_RATING_SUM);
         Integer count = row.get(MEDIA_ITEMS.APP_RATING_COUNT);
         BigDecimal appRating = (sum != null && count != null && count > 0)
@@ -492,7 +533,8 @@ public final class JooqCatalogSearchReadAdapter implements CatalogSearchReadPort
                 count,
                 row.get(MEDIA_ITEMS.TMDB_POPULARITY),
                 row.get(MEDIA_ITEMS.OVERVIEW),
-                List.copyOf(genres)
+                List.copyOf(genres),
+                matchTier
         );
     }
 

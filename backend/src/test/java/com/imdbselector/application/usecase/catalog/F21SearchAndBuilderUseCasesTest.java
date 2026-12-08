@@ -220,15 +220,147 @@ class F21SearchAndBuilderUseCasesTest {
         };
 
         SearchMediaCatalogUseCase useCase = new SearchMediaCatalogUseCase(localPort, emptyLookup);
-        SearchMediaCatalogUseCase.SearchResponse response = useCase.execute(
+        SearchMediaCatalogUseCase.SearchResponse guestResponse = useCase.execute(
                 null, "Red", CatalogSearchReadPort.MediaTypeFilter.ALL, false, 0, 24);
 
-        assertTrue(response.hasMore());
-        assertEquals(24, response.nextOffset());
+        assertTrue(guestResponse.hasMore());
+        assertEquals(24, guestResponse.nextOffset());
         assertEquals(
-                List.of("Redemption Scored", "Redemption Null", "Three Colors: Red", "The Incredibles"),
-                response.items().stream().map(SearchMediaCatalogUseCase.CatalogSearchItem::title).toList()
+                List.of("The Incredibles", "Redemption Null", "Three Colors: Red", "Redemption Scored"),
+                guestResponse.items().stream().map(SearchMediaCatalogUseCase.CatalogSearchItem::title).toList()
         );
+
+        MediaCatalogLookupPort tmdbLookup = new StubCatalogLookupPort() {
+            @Override
+            public List<TmdbSearchHit> searchByText(String query, boolean includeMovies, boolean includeTv, int limit) {
+                return List.of(
+                        new TmdbSearchHit(
+                                123456L, MediaType.MOVIE, "Red", "Red", 2010,
+                                "/red.jpg", new BigDecimal("7.0"), new BigDecimal("40.0"), "Exact TMDB match"
+                        )
+                );
+            }
+        };
+        SearchMediaCatalogUseCase mergedUseCase = new SearchMediaCatalogUseCase(localPort, tmdbLookup);
+        SearchMediaCatalogUseCase.SearchResponse mergedResponse = mergedUseCase.execute(
+                UserId.random(), "Red", CatalogSearchReadPort.MediaTypeFilter.ALL, true, 0, 24);
+
+        assertEquals(
+                List.of("Red", "Three Colors: Red", "Redemption Scored", "Redemption Null", "The Incredibles"),
+                mergedResponse.items().stream().map(SearchMediaCatalogUseCase.CatalogSearchItem::title).toList()
+        );
+    }
+
+    @Test
+    void searchMediaCatalog_preservesFranchiseOrderSkipsTmdbOnScopedQueriesAndRespectsTypeFilter() {
+        UserId userId = UserId.random();
+        CatalogSearchReadPort localPort = new CatalogSearchReadPort() {
+            @Override
+            public LocalBrowsePage browseLocalCatalog(MediaTypeFilter typeFilter, int offset, int limit) {
+                return new LocalBrowsePage(List.of(), false);
+            }
+
+            @Override
+            public LocalBrowsePage searchLocalCatalog(
+                    String query,
+                    MediaTypeFilter typeFilter,
+                    CatalogFilterContext filterContext,
+                    int offset,
+                    int limit
+            ) {
+                if ("collection: LotR".equals(query)) {
+                    return new LocalBrowsePage(
+                            List.of(
+                                    new LocalSearchHit(
+                                            MediaId.random(), 120L, MediaType.MOVIE, "The Fellowship of the Ring",
+                                            null, 2001, null, null, null, null, 0, new BigDecimal("50.0"), null, List.of()
+                                    ),
+                                    new LocalSearchHit(
+                                            MediaId.random(), 121L, MediaType.MOVIE, "The Two Towers",
+                                            null, 2002, null, null, null, null, 0, new BigDecimal("90.0"), null, List.of()
+                                    )
+                            ),
+                            false
+                    );
+                }
+                if ("director: Unknown".equals(query)) {
+                    return new LocalBrowsePage(List.of(), false);
+                }
+                return new LocalBrowsePage(
+                        List.of(
+                                new LocalSearchHit(
+                                        MediaId.random(), 101L, MediaType.MOVIE, "Dune", null, 2021,
+                                        null, null, null, null, 0, new BigDecimal("40.0"), null, List.of(), 0
+                                ),
+                                new LocalSearchHit(
+                                        MediaId.random(), 102L, MediaType.MOVIE, "Dune Messiah", null, 2026,
+                                        null, null, null, null, 0, new BigDecimal("20.0"), null, List.of(), 1
+                                )
+                        ),
+                        false
+                );
+            }
+
+            @Override
+            public List<LocalSearchHit> searchLocalCatalog(String query, MediaTypeFilter typeFilter, int limit) {
+                return List.of();
+            }
+
+            @Override
+            public Map<MediaId, List<WatchlistId>> findOwnedWatchlistsContaining(
+                    UserId ownerId,
+                    Collection<MediaId> mediaIds
+            ) {
+                return Map.of();
+            }
+        };
+
+        AtomicInteger tmdbCalls = new AtomicInteger();
+        AtomicInteger movieFlags = new AtomicInteger();
+        AtomicInteger tvFlags = new AtomicInteger();
+        MediaCatalogLookupPort lookupPort = new StubCatalogLookupPort() {
+            @Override
+            public List<TmdbSearchHit> searchByText(String query, boolean includeMovies, boolean includeTv, int limit) {
+                tmdbCalls.incrementAndGet();
+                if (includeMovies) {
+                    movieFlags.incrementAndGet();
+                }
+                if (includeTv) {
+                    tvFlags.incrementAndGet();
+                }
+                return List.of(
+                        new TmdbSearchHit(
+                                999L, MediaType.MOVIE, "Dune", "Dune", 1984,
+                                null, new BigDecimal("6.3"), new BigDecimal("80.0"), "1984"
+                        )
+                );
+            }
+        };
+
+        SearchMediaCatalogUseCase useCase = new SearchMediaCatalogUseCase(localPort, lookupPort);
+
+        SearchMediaCatalogUseCase.SearchResponse franchiseResponse = useCase.execute(
+                userId, "collection: LotR", CatalogSearchReadPort.MediaTypeFilter.ALL, true, 0, 24);
+        assertEquals(
+                List.of("The Fellowship of the Ring", "The Two Towers"),
+                franchiseResponse.items().stream().map(SearchMediaCatalogUseCase.CatalogSearchItem::title).toList()
+        );
+        assertFalse(franchiseResponse.tmdbIncluded());
+        assertEquals(0, tmdbCalls.get());
+
+        SearchMediaCatalogUseCase.SearchResponse emptyScopedResponse = useCase.execute(
+                userId, "director: Unknown", CatalogSearchReadPort.MediaTypeFilter.ALL, false, 0, 24);
+        assertFalse(emptyScopedResponse.tmdbIncluded());
+        assertEquals(0, tmdbCalls.get());
+
+        SearchMediaCatalogUseCase.SearchResponse movieOnlyResponse = useCase.execute(
+                userId, "Dune", CatalogSearchReadPort.MediaTypeFilter.MOVIE, true, 0, 2);
+        assertEquals(1, tmdbCalls.get());
+        assertEquals(1, movieFlags.get());
+        assertEquals(0, tvFlags.get());
+        assertTrue(movieOnlyResponse.hasMore());
+        assertEquals(1, movieOnlyResponse.nextOffset());
+        assertEquals(List.of("Dune", "Dune"), movieOnlyResponse.items().stream().map(SearchMediaCatalogUseCase.CatalogSearchItem::title).toList());
     }
 
     @Test
