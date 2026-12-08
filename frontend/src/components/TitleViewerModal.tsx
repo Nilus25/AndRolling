@@ -701,80 +701,10 @@ export function TitleViewerModal({
             </div>
 
             <div className="min-w-0 flex-1 space-y-2 text-center sm:text-left">
-              <div className="flex flex-wrap items-center justify-center gap-1.5 sm:justify-start">
-                <span
-                  title={t('titleViewer.tooltip.formatYear')}
-                  className="inline-flex items-center gap-1 rounded border border-[#FF1E8A] bg-[#FF1E8A]/20 px-2 py-0.5 text-xs font-bold text-[#FF72B6]"
-                >
-                  {isSeries ? (
-                    <Tv className="h-3.5 w-3.5" aria-hidden="true" />
-                  ) : (
-                    <Film className="h-3.5 w-3.5" aria-hidden="true" />
-                  )}
-                  <span>{translateMediaType(activeItem.mediaType)}</span>
-                  {activeItem.releaseYear && <span>• {activeItem.releaseYear}</span>}
-                </span>
-                {activeItem.runtimeMinutes !== null && (
-                  <span
-                    title={t('titleViewer.tooltip.runtime')}
-                    className="inline-flex items-center gap-1 rounded border border-[#00E5FF]/60 bg-[#00E5FF]/15 px-2 py-0.5 text-xs font-bold text-[#00E5FF]"
-                  >
-                    <Clock className="h-3 w-3" aria-hidden="true" />
-                    {formatRuntime(activeItem.runtimeMinutes)}
-                  </span>
-                )}
-                {activeItem.rated && (
-                  <span
-                    title={t('titleViewer.tooltip.rated')}
-                    className="rounded border border-purple-400/50 bg-[#1B0938] px-2 py-0.5 font-mono text-[11px] font-bold text-purple-100"
-                  >
-                    {activeItem.rated}
-                  </span>
-                )}
-                {activeItem.originCountry && (() => {
-                  const countryName = formatCountryName(activeItem.originCountry, locale);
-                  const countryTooltip = countryName
-                    ? t('titleViewer.tooltip.originCountryNamed', {
-                        country: countryName,
-                        code: activeItem.originCountry,
-                      })
-                    : t('titleViewer.tooltip.originCountry');
-                  return (
-                    <button
-                      type="button"
-                      onClick={() => triggerFieldSearch('country', activeItem.originCountry!)}
-                      title={countryTooltip}
-                      className="rounded border border-purple-400/40 bg-[#1B0938]/80 px-2 py-0.5 font-mono text-[11px] font-semibold text-purple-200 transition hover:border-[#00E5FF] hover:text-[#00E5FF]"
-                    >
-                      {activeItem.originCountry}
-                    </button>
-                  );
-                })()}
-                {activeItem.originalLanguage && (() => {
-                  const languageName = formatLanguageName(activeItem.originalLanguage, locale);
-                  const languageTooltip = languageName
-                    ? t('titleViewer.tooltip.originalLanguageNamed', {
-                        language: languageName,
-                        code: activeItem.originalLanguage,
-                      })
-                    : t('titleViewer.tooltip.originalLanguage');
-                  return (
-                    <button
-                      type="button"
-                      onClick={() => triggerFieldSearch('lang', activeItem.originalLanguage!)}
-                      title={languageTooltip}
-                      className="rounded border border-purple-400/40 bg-[#1B0938]/80 px-2 py-0.5 font-mono text-[11px] font-semibold uppercase text-purple-200 transition hover:border-[#00E5FF] hover:text-[#00E5FF]"
-                    >
-                      {activeItem.originalLanguage}
-                    </button>
-                  );
-                })()}
-              </div>
-
-              <div className="flex flex-wrap items-center justify-center gap-3 sm:justify-start">
+              <div className="flex flex-col items-center gap-2 sm:grid sm:grid-cols-[minmax(0,30rem)_auto] sm:items-start sm:justify-start sm:gap-4">
                 <h2
                   id={titleId}
-                  className="font-display text-xl font-extrabold leading-tight text-white sm:text-2xl"
+                  className="min-w-0 font-display text-xl font-extrabold leading-tight text-white sm:text-2xl"
                 >
                   {activeItem.title}
                 </h2>
@@ -782,7 +712,7 @@ export function TitleViewerModal({
                   <div
                     data-testid="hero-main-rating"
                     title={t(resolveScoreTooltipKey(activeItem))}
-                    className="inline-flex shrink-0 items-center gap-1.5 rounded border-2 border-[#FFE600] bg-[#FFE600] px-3 py-1 text-lg font-black leading-none text-[#090118] shadow-[0_0_18px_rgba(255,230,0,0.45),3px_3px_0px_rgba(255,230,0,0.3)]"
+                    className="inline-flex shrink-0 items-center gap-1.5 rounded border-2 border-[#FFE600] bg-[#FFE600] px-3 py-1 text-lg font-black leading-none text-[#090118] shadow-[0_0_18px_rgba(255,230,0,0.45),3px_3px_0px_rgba(255,230,0,0.3)] sm:mt-0.5"
                   >
                     <Star className="h-5 w-5 fill-[#090118]" aria-hidden="true" />
                     <span>{formattedRating}</span>
@@ -816,55 +746,6 @@ export function TitleViewerModal({
                 >
                   {t('pick.directedBy', { director: activeItem.director })}
                 </p>
-              )}
-
-              {details?.seriesRun && (
-                <div className="flex flex-wrap items-center justify-center gap-1.5 text-[11px] font-semibold text-[#00E5FF] sm:justify-start">
-                  {details.seriesRun.seasons !== null && (
-                    <span
-                      title={t('titleViewer.tooltip.seriesSeasons')}
-                      className="rounded border border-[#00E5FF]/40 bg-[#061326] px-2 py-0.5"
-                    >
-                      {t('titleViewer.seriesSeasons', { count: details.seriesRun.seasons })}
-                    </span>
-                  )}
-                  {details.seriesRun.episodes !== null && (
-                    <span
-                      title={t('titleViewer.tooltip.seriesEpisodes')}
-                      className="rounded border border-[#00E5FF]/40 bg-[#061326] px-2 py-0.5"
-                    >
-                      {t('titleViewer.seriesEpisodes', { count: details.seriesRun.episodes })}
-                    </span>
-                  )}
-                  {details.seriesRun.status && (
-                    <span
-                      title={t('titleViewer.tooltip.seriesStatus')}
-                      className="rounded border border-purple-400/40 bg-[#1B0938] px-2 py-0.5 text-purple-100"
-                    >
-                      {details.seriesRun.status}
-                    </span>
-                  )}
-                </div>
-              )}
-
-              {details?.franchise && (
-                <button
-                  type="button"
-                  onClick={() => triggerFieldSearch('franchise', details.franchise!.name)}
-                  title={t('titleViewer.tooltip.franchise')}
-                  className="inline-flex items-center gap-1.5 rounded border border-[#FFE600]/45 bg-[#1B0938]/90 px-2.5 py-0.5 text-xs font-bold text-[#FFE600] transition hover:border-[#FFE600] hover:bg-[#FFE600]/15"
-                >
-                  <Layers className="h-3.5 w-3.5" aria-hidden="true" />
-                  <span>
-                    {details.franchise.name}
-                    {details.franchise.partNumber && details.franchise.totalParts
-                      ? ` · ${t('titleViewer.franchisePart', {
-                          part: details.franchise.partNumber,
-                          total: details.franchise.totalParts,
-                        })}`
-                      : ''}
-                  </span>
-                </button>
               )}
             </div>
           </div>
@@ -1029,21 +910,136 @@ export function TitleViewerModal({
             />
           )}
 
-          {activeItem.genres.length > 0 && (
-            <div className="flex flex-wrap gap-1.5">
-              {activeItem.genres.map((g) => (
-                <button
-                  key={g}
-                  type="button"
-                  onClick={() => triggerFieldSearch('genre', g)}
-                  title={t('titleViewer.tooltip.genre')}
-                  className="rounded border border-purple-400/45 bg-[#1B0938] px-2.5 py-0.5 text-xs font-semibold text-purple-100 transition hover:border-[#00E5FF] hover:text-[#00E5FF]"
+          <div className="space-y-2">
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span
+                title={t('titleViewer.tooltip.formatYear')}
+                className="inline-flex items-center gap-1 rounded border border-[#FF1E8A] bg-[#FF1E8A]/20 px-2 py-0.5 text-xs font-bold text-[#FF72B6]"
+              >
+                {isSeries ? (
+                  <Tv className="h-3.5 w-3.5" aria-hidden="true" />
+                ) : (
+                  <Film className="h-3.5 w-3.5" aria-hidden="true" />
+                )}
+                <span>{translateMediaType(activeItem.mediaType)}</span>
+                {activeItem.releaseYear && <span>• {activeItem.releaseYear}</span>}
+              </span>
+              {activeItem.runtimeMinutes !== null && (
+                <span
+                  title={t('titleViewer.tooltip.runtime')}
+                  className="inline-flex items-center gap-1 rounded border border-[#00E5FF]/60 bg-[#00E5FF]/15 px-2 py-0.5 text-xs font-bold text-[#00E5FF]"
                 >
-                  {translateGenre(g)}
+                  <Clock className="h-3 w-3" aria-hidden="true" />
+                  {formatRuntime(activeItem.runtimeMinutes)}
+                </span>
+              )}
+              {activeItem.rated && (
+                <span
+                  title={t('titleViewer.tooltip.rated')}
+                  className="rounded border border-purple-400/50 bg-[#1B0938] px-2 py-0.5 font-mono text-[11px] font-bold text-purple-100"
+                >
+                  {activeItem.rated}
+                </span>
+              )}
+              {activeItem.originCountry && (() => {
+                const countryName = formatCountryName(activeItem.originCountry, locale);
+                const countryTooltip = countryName
+                  ? t('titleViewer.tooltip.originCountryNamed', {
+                      country: countryName,
+                      code: activeItem.originCountry,
+                    })
+                  : t('titleViewer.tooltip.originCountry');
+                return (
+                  <button
+                    type="button"
+                    onClick={() => triggerFieldSearch('country', activeItem.originCountry!)}
+                    title={countryTooltip}
+                    className="rounded border border-purple-400/40 bg-[#1B0938]/80 px-2 py-0.5 font-mono text-[11px] font-semibold text-purple-200 transition hover:border-[#00E5FF] hover:text-[#00E5FF]"
+                  >
+                    {activeItem.originCountry}
+                  </button>
+                );
+              })()}
+              {activeItem.originalLanguage && (() => {
+                const languageName = formatLanguageName(activeItem.originalLanguage, locale);
+                const languageTooltip = languageName
+                  ? t('titleViewer.tooltip.originalLanguageNamed', {
+                      language: languageName,
+                      code: activeItem.originalLanguage,
+                    })
+                  : t('titleViewer.tooltip.originalLanguage');
+                return (
+                  <button
+                    type="button"
+                    onClick={() => triggerFieldSearch('lang', activeItem.originalLanguage!)}
+                    title={languageTooltip}
+                    className="rounded border border-purple-400/40 bg-[#1B0938]/80 px-2 py-0.5 font-mono text-[11px] font-semibold uppercase text-purple-200 transition hover:border-[#00E5FF] hover:text-[#00E5FF]"
+                  >
+                    {activeItem.originalLanguage}
+                  </button>
+                );
+              })()}
+              {details?.seriesRun?.seasons !== null && details?.seriesRun?.seasons !== undefined && (
+                <span
+                  title={t('titleViewer.tooltip.seriesSeasons')}
+                  className="rounded border border-[#00E5FF]/40 bg-[#061326] px-2 py-0.5 text-[11px] font-semibold text-[#00E5FF]"
+                >
+                  {t('titleViewer.seriesSeasons', { count: details.seriesRun.seasons })}
+                </span>
+              )}
+              {details?.seriesRun?.episodes !== null && details?.seriesRun?.episodes !== undefined && (
+                <span
+                  title={t('titleViewer.tooltip.seriesEpisodes')}
+                  className="rounded border border-[#00E5FF]/40 bg-[#061326] px-2 py-0.5 text-[11px] font-semibold text-[#00E5FF]"
+                >
+                  {t('titleViewer.seriesEpisodes', { count: details.seriesRun.episodes })}
+                </span>
+              )}
+              {details?.seriesRun?.status && (
+                <span
+                  title={t('titleViewer.tooltip.seriesStatus')}
+                  className="rounded border border-purple-400/40 bg-[#1B0938] px-2 py-0.5 text-[11px] font-semibold text-purple-100"
+                >
+                  {details.seriesRun.status}
+                </span>
+              )}
+              {details?.franchise && (
+                <button
+                  type="button"
+                  onClick={() => triggerFieldSearch('franchise', details.franchise!.name)}
+                  title={t('titleViewer.tooltip.franchise')}
+                  className="inline-flex items-center gap-1.5 rounded border border-[#FFE600]/45 bg-[#1B0938]/90 px-2.5 py-0.5 text-xs font-bold text-[#FFE600] transition hover:border-[#FFE600] hover:bg-[#FFE600]/15"
+                >
+                  <Layers className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>
+                    {details.franchise.name}
+                    {details.franchise.partNumber && details.franchise.totalParts
+                      ? ` · ${t('titleViewer.franchisePart', {
+                          part: details.franchise.partNumber,
+                          total: details.franchise.totalParts,
+                        })}`
+                      : ''}
+                  </span>
                 </button>
-              ))}
+              )}
             </div>
-          )}
+
+            {activeItem.genres.length > 0 && (
+              <div className="flex flex-wrap gap-1.5">
+                {activeItem.genres.map((g) => (
+                  <button
+                    key={g}
+                    type="button"
+                    onClick={() => triggerFieldSearch('genre', g)}
+                    title={t('titleViewer.tooltip.genre')}
+                    className="rounded border border-purple-400/45 bg-[#1B0938] px-2.5 py-0.5 text-xs font-semibold text-purple-100 transition hover:border-[#00E5FF] hover:text-[#00E5FF]"
+                  >
+                    {translateGenre(g)}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
 
           {(activeItem.imdbRating !== null ||
             activeItem.tmdbRating !== null ||
