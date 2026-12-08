@@ -772,32 +772,14 @@ export function TitleViewerModal({
                 })()}
               </div>
 
-              {(formattedRating !== null || hasUserRating) && (
-                <div className="flex shrink-0 items-center justify-center gap-2 sm:justify-end">
-                  {formattedRating !== null && (
-                    <div
-                      data-testid="hero-main-rating"
-                      title={t(resolveScoreTooltipKey(activeItem))}
-                      className="inline-flex items-center gap-1.5 rounded border-2 border-[#FFE600] bg-[#FFE600] px-3 py-1 text-base font-extrabold text-[#090118] shadow-[3px_3px_0px_rgba(255,230,0,0.35)]"
-                    >
-                      <Star className="h-4 w-4 fill-[#090118]" aria-hidden="true" />
-                      {scorePrefix && (
-                        <span className="text-[11px] font-bold tracking-wide text-[#090118]/80">
-                          {scorePrefix}
-                        </span>
-                      )}
-                      <span>{formattedRating}</span>
-                    </div>
-                  )}
-                  {hasUserRating && (
-                    <div
-                      title={`${t('review.ratingLabel')}: ${effectiveUserRating.toFixed(1)}`}
-                      className="inline-flex items-center gap-1 rounded border-2 border-[#9B6BFF] bg-[#9B6BFF] px-2.5 py-1 text-sm font-extrabold text-[#090118] shadow-[3px_3px_0px_rgba(155,107,255,0.35)]"
-                    >
-                      <Star className="h-3.5 w-3.5 fill-[#090118]" aria-hidden="true" />
-                      <span>{effectiveUserRating.toFixed(1)}</span>
-                    </div>
-                  )}
+              {formattedRating !== null && (
+                <div
+                  data-testid="hero-main-rating"
+                  title={t(resolveScoreTooltipKey(activeItem))}
+                  className="inline-flex shrink-0 items-center gap-1.5 self-center rounded border-2 border-[#FFE600] bg-[#FFE600] px-3 py-1 text-base font-extrabold text-[#090118] shadow-[3px_3px_0px_rgba(255,230,0,0.35)] sm:self-start"
+                >
+                  <Star className="h-4 w-4 fill-[#090118]" aria-hidden="true" />
+                  <span>{formattedRating}</span>
                 </div>
               )}
               </div>
