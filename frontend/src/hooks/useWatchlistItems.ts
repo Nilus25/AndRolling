@@ -20,6 +20,7 @@ import { ApiError, getErrorMessage, isAbortError } from '../utils/errors';
 import { validateQuerySyntax } from '../utils/query';
 import { loadStoredFilter, saveStoredFilter } from '../utils/storage';
 import { useDebouncedValue } from './useDebouncedValue';
+import { updateCachedUserState } from './useMediaDetails';
 import type { UndoCommand } from './useUndoStack';
 
 interface UseWatchlistItemsOptions {
@@ -367,8 +368,10 @@ export function useWatchlistItems({
       try {
         if (targetSeen) {
           await apiClient.markSeen(mediaId);
+          updateCachedUserState(mediaId, { seen: true, inProgress: false });
         } else {
           await apiClient.unmarkSeen(mediaId);
+          updateCachedUserState(mediaId, { seen: false });
         }
         await onMeUpdated();
         const removed: RemovedRowSnapshot | null =
@@ -402,6 +405,7 @@ export function useWatchlistItems({
         } else {
           await apiClient.clearProgress(mediaId);
         }
+        updateCachedUserState(mediaId, { inProgress: targetInProgress });
         await onMeUpdated();
         return true;
       } catch (err: unknown) {
