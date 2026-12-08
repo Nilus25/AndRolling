@@ -1,6 +1,6 @@
 ---
 name: androlling-ui
-description: UI color theory, visual motifs, button styling, layout preservation, and copywriting conventions for the And... Rolling! frontend (frontend/). Load before any frontend UI, CSS, or copy change.
+description: UI color theory, visual motifs, button styling, spatial UX ergonomics, layout preservation, and copywriting conventions for the And... Rolling! frontend (frontend/). Load before any frontend UI, CSS, or copy change.
 ---
 
 # And... Rolling! UI & Copywriting Rules
@@ -38,3 +38,9 @@ Follow these conventions whenever modifying `frontend/` components, styles, or u
 - **Brand Name Highlighted in Green**: Highlight `And... Rolling!` in `#39FF14` neon green (`font-semibold text-[#39FF14]`) in prose copy without underlining it, so it stands out as the brand name without looking like a clickable link.
 - **Direct CTA Labels**: Keep button labels concise and timeless (e.g., `Try Guest Mode`, never `Try Guest Mode in 5s`).
 - **Natural Human Copy**: Avoid em-dashes (`—`) and overuse of ampersands (`&`) in written text; use `and`, commas, or periods instead.
+
+## 6. User-Focused Spatial Ergonomics
+- **Minimize Cursor Travel & Never Stretch Small Toggles**: Never span `justify-between` control pairs across ultra-wide (`90vw+`) containers or stretch compact buttons (`Apply current filters`) to match long input widths. Place fixed short selectors (`All | Movies | Series`) on the **left** of the expanding search input (`flex-1`), and keep small action toggles (`w-fit`) tight beside their paired button (`Edit filters`, `Sort`) aligned on the left edge.
+- **Browser-Style Tabs & Zero Heading Bloat**: Multi-mode modals (`Browse`) keep an `sr-only` dialog heading without redundant visible title/subtitle prose, placing compact browser-style connected tabs (`Catalog search`, `Browse watchlist`, `rounded-t-md border-b-0 -mb-px`) directly in the top bar with `X` on the far right, and keeping the search row above filter/selector rows.
+- **Hero Content Safe-Zones over New Rails**: When buttons overlay corners of hero banners (`X` top-right, `+`/`-` bottom-right), preserve button positions and add right-side horizontal padding (`pr-14` / `sm:pr-14`) on hero text, chips, and synopsis rather than adding full-height side rails or shifting buttons.
+- **Calm Opt-In Toggles & Umbrella Naming**: Heavy or subjective atmospheric effects (such as ambient projector beams) default **OFF** cleanly inside their themed border, and live in unobtrusive places (desktop corner icon-only button with explanatory `aria-label`/`title`, plus Settings) without noisy `ON`/`OFF` text pills inside content headers. Name views by their umbrella purpose once expanded (e.g., `Browse` instead of `Browse catalog`).
