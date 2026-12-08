@@ -572,6 +572,7 @@ export const CatalogSearchModal = memo(function CatalogSearchModal({
     updateScrollState();
   }, [displayedItems.length, displayedHasMore, updateScrollState]);
 
+  const isWatchlistMode = activeTab === 'watchlist';
   const showScrollCue = displayedHasMore || !atBottom;
   const sortOptions = isGuest
     ? WATCHLIST_SORT_OPTIONS.filter((opt) => !opt.authOnly)
@@ -585,14 +586,20 @@ export const CatalogSearchModal = memo(function CatalogSearchModal({
       titleId="catalog-search-modal-title"
       onClose={onClose}
       closeDisabled={closeDisabled || filterModalOpen}
-      panelClassName="neo-panel-purple w-full max-w-[94vw] h-[92vh] border-[#00E5FF]/70"
+      panelClassName={`neo-panel-purple w-full max-w-[94vw] h-[92vh] ${
+        isWatchlistMode ? 'border-[#FF7A00]/75' : 'border-[#00E5FF]/70'
+      }`}
       wrapperClassName="w-full max-w-[94vw]"
     >
       <h2 id="catalog-search-modal-title" className="sr-only">
         {t('catalogSearch.modalTitle')}
       </h2>
 
-      <div className="flex items-end justify-between gap-2 border-b border-purple-500/35">
+      <div
+        className={`flex items-end justify-between gap-2 border-b transition-colors ${
+          isWatchlistMode ? 'border-[#FF7A00]/65' : 'border-[#00E5FF]/60'
+        }`}
+      >
         <div
           role="tablist"
           aria-label={t('catalogSearch.modalTitle')}
@@ -601,11 +608,11 @@ export const CatalogSearchModal = memo(function CatalogSearchModal({
           <button
             type="button"
             role="tab"
-            aria-selected={activeTab === 'catalog'}
+            aria-selected={!isWatchlistMode}
             onClick={() => setActiveTab('catalog')}
             className={`relative inline-flex items-center gap-2 rounded-t-md border border-b-0 px-3.5 py-2 text-xs font-extrabold transition ${
-              activeTab === 'catalog'
-                ? '-mb-px border-[#00E5FF] bg-[#0B041C] pb-[9px] text-[#00E5FF] shadow-[0_-2px_12px_rgba(0,229,255,0.16)]'
+              !isWatchlistMode
+                ? '-mb-px border-[#00E5FF] bg-[#13052B] pb-[9px] text-[#00E5FF] shadow-[0_-2px_12px_rgba(0,229,255,0.18)]'
                 : 'border-purple-500/30 bg-[#090118]/75 text-purple-200/75 hover:border-[#00E5FF]/45 hover:text-white'
             }`}
           >
@@ -615,11 +622,11 @@ export const CatalogSearchModal = memo(function CatalogSearchModal({
           <button
             type="button"
             role="tab"
-            aria-selected={activeTab === 'watchlist'}
+            aria-selected={isWatchlistMode}
             onClick={() => setActiveTab('watchlist')}
             className={`relative inline-flex items-center gap-2 rounded-t-md border border-b-0 px-3.5 py-2 text-xs font-extrabold transition ${
-              activeTab === 'watchlist'
-                ? '-mb-px border-[#FF7A00] bg-[#0B041C] pb-[9px] text-[#FF9E44] shadow-[0_-2px_12px_rgba(255,122,0,0.16)]'
+              isWatchlistMode
+                ? '-mb-px border-[#FF7A00] bg-[#13052B] pb-[9px] text-[#FF9E44] shadow-[0_-2px_12px_rgba(255,122,0,0.18)]'
                 : 'border-purple-500/30 bg-[#090118]/75 text-purple-200/75 hover:border-[#FF7A00]/45 hover:text-white'
             }`}
           >
@@ -645,7 +652,11 @@ export const CatalogSearchModal = memo(function CatalogSearchModal({
       )}
 
       <div className="mt-3 flex flex-col gap-2 sm:flex-row sm:items-center">
-        <div className="flex w-fit shrink-0 items-center gap-1 rounded-md border border-purple-400/30 bg-[#090118] p-1">
+        <div
+          className={`flex w-fit shrink-0 items-center gap-1 rounded-md border bg-[#090118] p-1 transition-colors ${
+            isWatchlistMode ? 'border-[#FF7A00]/45' : 'border-[#00E5FF]/35'
+          }`}
+        >
           {(
             [
               { id: 'all', label: t('catalogSearch.filterAll') },
@@ -659,7 +670,9 @@ export const CatalogSearchModal = memo(function CatalogSearchModal({
               onClick={() => setTypeFilter(tab.id)}
               className={`rounded px-2.5 py-1 text-xs font-bold transition ${
                 typeFilter === tab.id
-                  ? 'bg-[#00E5FF] text-[#061326]'
+                  ? isWatchlistMode
+                    ? 'bg-[#FF7A00] text-[#090118]'
+                    : 'bg-[#00E5FF] text-[#061326]'
                   : 'text-purple-200/80 hover:text-white'
               }`}
             >
@@ -671,12 +684,16 @@ export const CatalogSearchModal = memo(function CatalogSearchModal({
         <div className="relative min-w-0 flex-1">
           {displayedLoading ? (
             <Loader2
-              className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 animate-spin text-[#00E5FF]"
+              className={`pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 animate-spin ${
+                isWatchlistMode ? 'text-[#FF9E44]' : 'text-[#00E5FF]'
+              }`}
               aria-hidden="true"
             />
           ) : (
             <Search
-              className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#00E5FF]"
+              className={`pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 ${
+                isWatchlistMode ? 'text-[#FF9E44]' : 'text-[#00E5FF]'
+              }`}
               aria-hidden="true"
             />
           )}
@@ -699,7 +716,11 @@ export const CatalogSearchModal = memo(function CatalogSearchModal({
                   : t('catalogSearch.placeholder')
             }
             aria-label={t('catalogSearch.modalTitle')}
-            className="w-full rounded-md border border-[#00E5FF]/50 bg-[#070214] py-2 pl-9 pr-9 text-sm text-white placeholder:text-purple-300/50 focus:border-[#00E5FF] focus:outline-none"
+            className={`w-full rounded-md border py-2 pl-9 pr-9 text-sm text-white placeholder:text-purple-300/50 focus:outline-none ${
+              isWatchlistMode
+                ? 'border-[#FF7A00]/55 bg-[#120703]/80 focus:border-[#FF7A00]'
+                : 'border-[#00E5FF]/50 bg-[#070214] focus:border-[#00E5FF]'
+            }`}
           />
           {(activeTab === 'catalog' ? query : watchlistQuery) && (
             <button
@@ -762,7 +783,11 @@ export const CatalogSearchModal = memo(function CatalogSearchModal({
           <button
             type="button"
             onClick={() => setFilterModalOpen(true)}
-            className="inline-flex w-fit items-center gap-1.5 rounded border border-purple-400/45 bg-[#14062B] px-3 py-1.5 text-xs font-bold text-purple-200 transition hover:border-[#00E5FF] hover:text-[#00E5FF]"
+            className={`inline-flex w-fit items-center gap-1.5 rounded border border-purple-400/45 bg-[#14062B] px-3 py-1.5 text-xs font-bold text-purple-200 transition ${
+              isWatchlistMode
+                ? 'hover:border-[#FF7A00] hover:text-[#FF9E44]'
+                : 'hover:border-[#00E5FF] hover:text-[#00E5FF]'
+            }`}
           >
             <SlidersHorizontal className="h-3.5 w-3.5" aria-hidden="true" />
             <span>{t('catalogSearch.editFilters')}</span>
@@ -866,7 +891,11 @@ export const CatalogSearchModal = memo(function CatalogSearchModal({
           className="scrollbar-none min-h-0 flex-1 overflow-y-auto pr-1"
         >
           {displayedLoading && displayedItems.length === 0 ? (
-            <div className="flex items-center justify-center gap-2 py-10 text-xs font-semibold text-[#00E5FF]">
+            <div
+              className={`flex items-center justify-center gap-2 py-10 text-xs font-semibold ${
+                isWatchlistMode ? 'text-[#FF9E44]' : 'text-[#00E5FF]'
+              }`}
+            >
               <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
               <span>{t('common.loading')}</span>
             </div>
@@ -895,7 +924,13 @@ export const CatalogSearchModal = memo(function CatalogSearchModal({
           ) : (
             <>
               {displayedLoading && (
-                <div className="mb-3 flex items-center gap-2 rounded-md border border-[#00E5FF]/35 bg-[#00E5FF]/10 px-3 py-1.5 text-xs font-semibold text-[#00E5FF]">
+                <div
+                  className={`mb-3 flex items-center gap-2 rounded-md border px-3 py-1.5 text-xs font-semibold ${
+                    isWatchlistMode
+                      ? 'border-[#FF7A00]/40 bg-[#FF7A00]/10 text-[#FF9E44]'
+                      : 'border-[#00E5FF]/35 bg-[#00E5FF]/10 text-[#00E5FF]'
+                  }`}
+                >
                   <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
                   <span>{t('common.loading')}</span>
                 </div>
@@ -941,7 +976,11 @@ export const CatalogSearchModal = memo(function CatalogSearchModal({
                   return (
                     <div
                       key={key}
-                      className="flex items-start gap-2 rounded-lg border border-purple-500/35 bg-[#0D0620]/90 p-2.5 transition hover:border-[#00E5FF] hover:bg-[#140A2E]"
+                      className={`flex items-start gap-2 rounded-lg border border-purple-500/35 bg-[#0D0620]/90 p-2.5 transition ${
+                        isWatchlistMode
+                          ? 'hover:border-[#FF7A00] hover:bg-[#1C0B05]/80'
+                          : 'hover:border-[#00E5FF] hover:bg-[#140A2E]'
+                      }`}
                     >
                       <button
                         type="button"
@@ -969,7 +1008,12 @@ export const CatalogSearchModal = memo(function CatalogSearchModal({
                               {item.title}
                             </span>
                             {isResolving && (
-                              <Loader2 className="h-4 w-4 shrink-0 animate-spin text-[#00E5FF]" aria-hidden="true" />
+                              <Loader2
+                                className={`h-4 w-4 shrink-0 animate-spin ${
+                                  isWatchlistMode ? 'text-[#FF9E44]' : 'text-[#00E5FF]'
+                                }`}
+                                aria-hidden="true"
+                              />
                             )}
                           </div>
                           {item.originalTitle && item.originalTitle !== item.title && (
@@ -1044,8 +1088,12 @@ export const CatalogSearchModal = memo(function CatalogSearchModal({
                               }}
                               className={`flex h-7 w-7 items-center justify-center rounded border transition disabled:opacity-50 ${
                                 inActiveList
-                                  ? 'border-[#00E5FF] bg-[#00E5FF] text-[#061326] hover:bg-[#5CEEFF]'
-                                  : 'border-purple-400/45 bg-[#14062B] text-purple-200 hover:border-[#00E5FF] hover:text-[#00E5FF]'
+                                  ? isWatchlistMode
+                                    ? 'border-[#FF7A00] bg-[#FF7A00] text-[#090118] hover:bg-[#FF9E44]'
+                                    : 'border-[#00E5FF] bg-[#00E5FF] text-[#061326] hover:bg-[#5CEEFF]'
+                                  : isWatchlistMode
+                                    ? 'border-purple-400/45 bg-[#14062B] text-purple-200 hover:border-[#FF7A00] hover:text-[#FF9E44]'
+                                    : 'border-purple-400/45 bg-[#14062B] text-purple-200 hover:border-[#00E5FF] hover:text-[#00E5FF]'
                               }`}
                             >
                               {isToggling ? (
@@ -1116,7 +1164,11 @@ export const CatalogSearchModal = memo(function CatalogSearchModal({
               )}
 
               {displayedLoadingMore && (
-                <div className="flex items-center justify-center gap-2 py-3 text-xs font-semibold text-[#00E5FF]">
+                <div
+                  className={`flex items-center justify-center gap-2 py-3 text-xs font-semibold ${
+                    isWatchlistMode ? 'text-[#FF9E44]' : 'text-[#00E5FF]'
+                  }`}
+                >
                   <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
                   <span>{t('catalogSearch.loadingMore')}</span>
                 </div>
@@ -1135,7 +1187,12 @@ export const CatalogSearchModal = memo(function CatalogSearchModal({
               aria-label={t('catalogSearch.scrollForMore')}
               className="flex items-center justify-center pt-1"
             >
-              <ChevronDown className="h-5 w-5 animate-bounce text-[#00E5FF]" aria-hidden="true" />
+              <ChevronDown
+                className={`h-5 w-5 animate-bounce ${
+                  isWatchlistMode ? 'text-[#FF9E44]' : 'text-[#00E5FF]'
+                }`}
+                aria-hidden="true"
+              />
             </div>
           </>
         )}

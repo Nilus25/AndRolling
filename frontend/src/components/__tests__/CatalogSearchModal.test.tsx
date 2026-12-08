@@ -316,6 +316,13 @@ describe('CatalogSearchModal', () => {
       </I18nProvider>,
     );
 
+    const typeAllInitial = screen.getByRole('button', { name: /^all$/i });
+    const searchboxInitial = screen.getByRole('searchbox');
+    const tablistRowInitial = screen.getByRole('tablist').parentElement;
+    expect(tablistRowInitial).toHaveClass('border-[#00E5FF]/60');
+    expect(typeAllInitial).toHaveClass('bg-[#00E5FF]');
+    expect(searchboxInitial).toHaveClass('border-[#00E5FF]/50');
+
     fireEvent.click(screen.getByRole('tab', { name: /browse watchlist/i }));
     const hiddenHeading = screen.getByRole('heading', { name: /^browse$/i });
     expect(hiddenHeading).toHaveClass('sr-only');
@@ -325,6 +332,9 @@ describe('CatalogSearchModal', () => {
     const searchbox = screen.getByRole('searchbox');
     const applySwitch = screen.getByRole('switch', { name: /apply current filters/i });
     const selectorBeforeLoad = screen.getByRole('button', { name: /^watchlist$/i });
+    expect(tablistRowInitial).toHaveClass('border-[#FF7A00]/65');
+    expect(typeAllBtn).toHaveClass('bg-[#FF7A00]');
+    expect(searchbox).toHaveClass('border-[#FF7A00]/55');
     expect(
       typeAllBtn.compareDocumentPosition(searchbox) & Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
