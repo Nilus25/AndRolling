@@ -171,25 +171,7 @@ public final class SearchMediaCatalogUseCase {
             capped = ordered;
         }
 
-        if (actorId != null && !capped.isEmpty()) {
-            List<MediaId> localIds = capped.stream()
-                    .map(CatalogSearchItem::mediaId)
-                    .filter(Objects::nonNull)
-                    .toList();
-            if (!localIds.isEmpty()) {
-                Map<MediaId, List<WatchlistId>> membership = catalogSearchReadPort.findOwnedWatchlistsContaining(actorId, localIds);
-                List<CatalogSearchItem> enriched = new ArrayList<>(capped.size());
-                for (CatalogSearchItem item : capped) {
-                    if (item.mediaId() != null) {
-                        List<WatchlistId> listIds = membership.getOrDefault(item.mediaId(), List.of());
-                        enriched.add(item.withWatchlists(listIds));
-                    } else {
-                        enriched.add(item);
-                    }
-                }
-                capped = enriched;
-            }
-        }
+        capped = enrichUserContext(catalogSearchReadPort, actorId, capped);
 
         boolean tmdbMerged = includeTmdb && !tmdbHits.isEmpty();
         int localReturnedCount = 0;
@@ -253,6 +235,38 @@ public final class SearchMediaCatalogUseCase {
         return (isTv ? "tv:" : "movie:") + tmdbId;
     }
 
+    static List<CatalogSearchItem> enrichUserContext(
+            CatalogSearchReadPort catalogSearchReadPort,
+            UserId actorId,
+            List<CatalogSearchItem> items
+    ) {
+        if (actorId == null || items == null || items.isEmpty()) {
+            return items;
+        }
+        List<MediaId> localIds = items.stream()
+                .map(CatalogSearchItem::mediaId)
+                .filter(Objects::nonNull)
+                .toList();
+        if (localIds.isEmpty()) {
+            return items;
+        }
+        Map<MediaId, List<WatchlistId>> membership =
+                catalogSearchReadPort.findOwnedWatchlistsContaining(actorId, localIds);
+        Map<MediaId, BigDecimal> ratings =
+                catalogSearchReadPort.findUserRatings(actorId, localIds);
+        List<CatalogSearchItem> enriched = new ArrayList<>(items.size());
+        for (CatalogSearchItem item : items) {
+            if (item.mediaId() != null) {
+                List<WatchlistId> listIds = membership.getOrDefault(item.mediaId(), List.of());
+                BigDecimal userRating = ratings.get(item.mediaId());
+                enriched.add(item.withUserContext(listIds, userRating));
+            } else {
+                enriched.add(item);
+            }
+        }
+        return enriched;
+    }
+
     static CatalogSearchItem fromLocal(LocalSearchHit hit) {
         return new CatalogSearchItem(
                 hit.mediaId(),
@@ -261,11 +275,13 @@ public final class SearchMediaCatalogUseCase {
                 hit.title(),
                 hit.originalTitle(),
                 hit.releaseYear(),
+                hit.runtimeMinutes(),
                 hit.posterPath(),
                 hit.imdbRating(),
                 hit.tmdbRating(),
                 hit.appRating(),
                 hit.appRatingCount(),
+                null,
                 hit.popularity(),
                 hit.overview(),
                 hit.genres() == null ? List.of() : List.copyOf(hit.genres()),
@@ -282,9 +298,11 @@ public final class SearchMediaCatalogUseCase {
                 hit.title(),
                 hit.originalTitle(),
                 hit.releaseYear(),
+                null,
                 hit.posterPath(),
                 null,
                 hit.tmdbRating(),
+                null,
                 null,
                 null,
                 hit.popularity(),
@@ -353,18 +371,64 @@ public final class SearchMediaCatalogUseCase {
             String title,
             String originalTitle,
             Integer releaseYear,
+            Integer runtimeMinutes,
             String posterPath,
             BigDecimal imdbRating,
             BigDecimal tmdbRating,
             BigDecimal appRating,
             Integer appRatingCount,
+            BigDecimal userRating,
             BigDecimal popularity,
             String overview,
             List<String> genres,
             boolean inLocalCatalog,
             List<WatchlistId> inOwnedWatchlistIds
     ) {
+        public CatalogSearchItem(
+                MediaId mediaId,
+                Long tmdbId,
+                MediaType mediaType,
+                String title,
+                String originalTitle,
+                Integer releaseYear,
+                String posterPath,
+                BigDecimal imdbRating,
+                BigDecimal tmdbRating,
+                BigDecimal appRating,
+                Integer appRatingCount,
+                BigDecimal popularity,
+                String overview,
+                List<String> genres,
+                boolean inLocalCatalog,
+                List<WatchlistId> inOwnedWatchlistIds
+        ) {
+            this(
+                    mediaId,
+                    tmdbId,
+                    mediaType,
+                    title,
+                    originalTitle,
+                    releaseYear,
+                    null,
+                    posterPath,
+                    imdbRating,
+                    tmdbRating,
+                    appRating,
+                    appRatingCount,
+                    null,
+                    popularity,
+                    overview,
+                    genres,
+                    inLocalCatalog,
+                    inOwnedWatchlistIds
+            );
+        }
+
         public CatalogSearchItem withWatchlists(List<WatchlistId> watchlistIds) {
+            return withUserContext(watchlistIds, userRating);
+        }
+
+        public CatalogSearchItem withUserContext(List<WatchlistId> watchlistIds, BigDecimal nextUserRating) {
             return new CatalogSearchItem(
                     mediaId,
                     tmdbId,
@@ -372,11 +436,13 @@ public final class SearchMediaCatalogUseCase {
                     title,
                     originalTitle,
                     releaseYear,
+                    runtimeMinutes,
                     posterPath,
                     imdbRating,
                     tmdbRating,
                     appRating,
                     appRatingCount,
+                    nextUserRating,
                     popularity,
                     overview,
                     genres == null ? List.of() : List.copyOf(genres),

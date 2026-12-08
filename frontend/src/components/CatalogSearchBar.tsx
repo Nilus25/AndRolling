@@ -1,5 +1,5 @@
 import { memo, useEffect, useRef, useState, type KeyboardEvent } from 'react';
-import { Check, Eye, Film, LayoutGrid, Loader2, Minus, Plus, Search, Sparkles, Star, Tv, X } from 'lucide-react';
+import { Check, Clock, Eye, Film, LayoutGrid, Loader2, Minus, Plus, Search, Sparkles, Star, Tv, X } from 'lucide-react';
 import {
   clearCatalogBrowseCache,
   prefetchCatalogBrowse,
@@ -8,6 +8,8 @@ import {
 import { useI18n } from '../i18n';
 import { telemetry } from '../telemetry';
 import type { CatalogSearchItemResponse, WatchlistResponse } from '../types/api';
+import { formatRuntime } from '../utils/formatters';
+import { handleMiddleClickNewTab, preventMiddleClickScroll } from '../utils/titleLink';
 import { buildTmdbImageUrl } from '../utils/tmdb';
 import type { ApiClient } from '../api/client';
 
@@ -20,6 +22,7 @@ interface CatalogSearchBarProps {
   onToggleInActiveWatchlist?: (
     item: CatalogSearchItemResponse,
   ) => Promise<CatalogSearchItemResponse | null>;
+  onOpenWatchlistPicker?: (item: CatalogSearchItemResponse) => void;
   onToggleSeen?: (
     item: CatalogSearchItemResponse,
     currentlySeen: boolean,
@@ -41,6 +44,7 @@ export const CatalogSearchBar = memo(function CatalogSearchBar({
   watchlistOverrides,
   seenSet,
   onToggleInActiveWatchlist,
+  onOpenWatchlistPicker,
   onToggleSeen,
   onSelectResult,
   onOpenModal,
@@ -117,10 +121,15 @@ export const CatalogSearchBar = memo(function CatalogSearchBar({
         <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
           <div className="relative flex-1">
             {loading ? (
-              <Loader2
-                className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 animate-spin text-[#00E5FF]"
-                aria-hidden="true"
-              />
+              <>
+                <Loader2
+                  className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 animate-spin text-[#00E5FF]"
+                  aria-hidden="true"
+                />
+                <span role="status" className="sr-only">
+                  {t('common.loading')}
+                </span>
+              </>
             ) : (
               <Search
                 className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#00E5FF]"
@@ -196,13 +205,6 @@ export const CatalogSearchBar = memo(function CatalogSearchBar({
             </p>
           )}
 
-          {loading && items.length > 0 && (
-            <div className="mb-1.5 flex items-center gap-2 rounded border border-[#00E5FF]/35 bg-[#00E5FF]/10 px-2.5 py-1 text-[11px] font-semibold text-[#00E5FF]">
-              <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
-              <span>{t('common.loading')}</span>
-            </div>
-          )}
-
           <div className={`space-y-1 transition-opacity ${loading && items.length > 0 ? 'opacity-60' : ''}`}>
             {items.map((item, idx) => {
               const key = getSearchItemKey(item);
@@ -234,6 +236,14 @@ export const CatalogSearchBar = memo(function CatalogSearchBar({
                     role="option"
                     aria-selected={active}
                     disabled={Boolean(resolvingKey)}
+                    onMouseDown={preventMiddleClickScroll}
+                    onAuxClick={(e) =>
+                      handleMiddleClickNewTab(
+                        e,
+                        { mediaId: item.mediaId, tmdbId: item.tmdbId, mediaType: item.mediaType },
+                        isGuest,
+                      )
+                    }
                     onClick={() => {
                       setOpen(false);
                       onSelectResult(item);
@@ -269,10 +279,25 @@ export const CatalogSearchBar = memo(function CatalogSearchBar({
                       )}
                       <div className="mt-0.5 flex flex-wrap items-center gap-2 text-[11px] text-purple-200/80">
                         <span>{item.mediaType}</span>
+                        {item.runtimeMinutes !== null && item.runtimeMinutes !== undefined && (
+                          <span className="inline-flex items-center gap-0.5 text-purple-200/80">
+                            <Clock className="h-3 w-3" aria-hidden="true" />
+                            {formatRuntime(item.runtimeMinutes)}
+                          </span>
+                        )}
                         {item.rating !== null && (
                           <span className="inline-flex items-center gap-0.5 font-bold text-[#FFE600]">
                             <Star className="h-3 w-3 fill-[#FFE600]" aria-hidden="true" />
                             {item.rating.toFixed(1)}
+                          </span>
+                        )}
+                        {item.userRating !== null && item.userRating !== undefined && (
+                          <span
+                            title={`${t('review.ratingLabel')}: ${item.userRating.toFixed(1)}`}
+                            className="inline-flex items-center gap-0.5 rounded bg-[#9B6BFF] px-1.5 py-0 text-[10px] font-extrabold text-[#090118]"
+                          >
+                            <Star className="h-2.5 w-2.5 fill-[#090118]" aria-hidden="true" />
+                            {item.userRating.toFixed(1)}
                           </span>
                         )}
                         {!item.inLocalCatalog && (
@@ -300,10 +325,20 @@ export const CatalogSearchBar = memo(function CatalogSearchBar({
                             inActiveList ? 'titleViewer.removeFromActive' : 'titleViewer.addToActive',
                             { name: selectedOwnedWatchlist.name },
                           )}
-                          title={t(
-                            inActiveList ? 'titleViewer.removeFromActive' : 'titleViewer.addToActive',
-                            { name: selectedOwnedWatchlist.name },
-                          )}
+                          title={
+                            onOpenWatchlistPicker
+                              ? `${t(inActiveList ? 'titleViewer.removeFromActive' : 'titleViewer.addToActive', { name: selectedOwnedWatchlist.name })} · ${t('catalogSearch.rightClickSaveHint')}`
+                              : t(inActiveList ? 'titleViewer.removeFromActive' : 'titleViewer.addToActive', {
+                                  name: selectedOwnedWatchlist.name,
+                                })
+                          }
+                          onContextMenu={(e) => {
+                            if (!onOpenWatchlistPicker) return;
+                            e.preventDefault();
+                            e.stopPropagation();
+                            setOpen(false);
+                            onOpenWatchlistPicker(item);
+                          }}
                           onClick={async (e) => {
                             e.stopPropagation();
                             setTogglingKey(key);

@@ -2,6 +2,7 @@ import { memo, useEffect, useRef, useState } from 'react';
 import { Check, Clapperboard, Eye, LogOut, Popcorn, Settings, Sparkles } from 'lucide-react';
 import { useI18n } from '../i18n';
 import type { MediaItemResponse } from '../types/api';
+import { handleMiddleClickNewTab, preventMiddleClickScroll } from '../utils/titleLink';
 
 export interface ProfileStats {
   totalSeen: number;
@@ -146,6 +147,8 @@ export const ProfileBar = memo(function ProfileBar({
                       key={item.id}
                       type="button"
                       onClick={() => onOpenDetails(item)}
+                      onMouseDown={preventMiddleClickScroll}
+                      onAuxClick={(e) => handleMiddleClickNewTab(e, { mediaId: item.id }, false)}
                       className="group flex w-full items-center justify-between gap-2 rounded border border-[#39FF14]/25 bg-[#090118]/80 px-2 py-1 text-left text-[11px] font-semibold text-green-100 transition hover:border-[#FFE600] hover:text-[#FFE600]"
                     >
                       <span className="truncate">{item.title}</span>
@@ -185,6 +188,10 @@ export const ProfileBar = memo(function ProfileBar({
                 <button
                   type="button"
                   onClick={() => onOpenDetails(lastGeneratedPrompt)}
+                  onMouseDown={preventMiddleClickScroll}
+                  onAuxClick={(e) =>
+                    handleMiddleClickNewTab(e, { mediaId: lastGeneratedPrompt.id }, false)
+                  }
                   className="inline font-bold text-[#FF9E44] underline decoration-[#FF9E44]/55 underline-offset-2 transition hover:text-[#FFE600] hover:decoration-[#FFE600] text-left"
                 >
                   {lastGeneratedPrompt.title}

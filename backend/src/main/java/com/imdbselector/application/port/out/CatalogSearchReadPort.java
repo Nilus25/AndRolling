@@ -49,6 +49,7 @@ public interface CatalogSearchReadPort {
             String title,
             String originalTitle,
             Integer releaseYear,
+            Integer runtimeMinutes,
             String posterPath,
             BigDecimal imdbRating,
             BigDecimal tmdbRating,
@@ -73,6 +74,43 @@ public interface CatalogSearchReadPort {
                 Integer appRatingCount,
                 BigDecimal popularity,
                 String overview,
+                List<String> genres,
+                Integer matchTier
+        ) {
+            this(
+                    mediaId,
+                    tmdbId,
+                    mediaType,
+                    title,
+                    originalTitle,
+                    releaseYear,
+                    null,
+                    posterPath,
+                    imdbRating,
+                    tmdbRating,
+                    appRating,
+                    appRatingCount,
+                    popularity,
+                    overview,
+                    genres,
+                    matchTier
+            );
+        }
+
+        public LocalSearchHit(
+                MediaId mediaId,
+                Long tmdbId,
+                MediaType mediaType,
+                String title,
+                String originalTitle,
+                Integer releaseYear,
+                String posterPath,
+                BigDecimal imdbRating,
+                BigDecimal tmdbRating,
+                BigDecimal appRating,
+                Integer appRatingCount,
+                BigDecimal popularity,
+                String overview,
                 List<String> genres
         ) {
             this(
@@ -82,6 +120,7 @@ public interface CatalogSearchReadPort {
                     title,
                     originalTitle,
                     releaseYear,
+                    null,
                     posterPath,
                     imdbRating,
                     tmdbRating,
@@ -163,6 +202,10 @@ public interface CatalogSearchReadPort {
     }
 
     Map<MediaId, List<WatchlistId>> findOwnedWatchlistsContaining(UserId ownerId, Collection<MediaId> mediaIds);
+
+    default Map<MediaId, BigDecimal> findUserRatings(UserId userId, Collection<MediaId> mediaIds) {
+        return Map.of();
+    }
 
     default List<WatchlistId> findOwnedWatchlistsContaining(UserId ownerId, MediaId mediaId) {
         if (ownerId == null || mediaId == null) {

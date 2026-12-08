@@ -502,6 +502,7 @@ export type TranslationKey =
   | 'catalogSearch.watchlistEmpty'
   | 'catalogSearch.noWatchlists'
   | 'catalogSearch.groupFollowing'
+  | 'catalogSearch.rightClickSaveHint'
   | 'titleViewer.addToActive'
   | 'titleViewer.removeFromActive'
   | 'titleViewer.inActive'

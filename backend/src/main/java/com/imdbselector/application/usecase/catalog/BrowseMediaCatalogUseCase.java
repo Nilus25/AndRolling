@@ -8,15 +8,12 @@ import com.imdbselector.application.port.out.CatalogSearchReadPort.MediaTypeFilt
 import com.imdbselector.application.port.out.UserRepository;
 import com.imdbselector.application.usecase.catalog.SearchMediaCatalogUseCase.CatalogSearchItem;
 import com.imdbselector.domain.valueobject.FilterCriteria;
-import com.imdbselector.domain.valueobject.MediaId;
 import com.imdbselector.domain.valueobject.RegionCode;
 import com.imdbselector.domain.valueobject.ScoreSourcePreference;
 import com.imdbselector.domain.valueobject.UserId;
-import com.imdbselector.domain.valueobject.WatchlistId;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
 import java.util.Objects;
 
 public final class BrowseMediaCatalogUseCase {
@@ -74,24 +71,7 @@ public final class BrowseMediaCatalogUseCase {
             items.add(SearchMediaCatalogUseCase.fromLocal(hit));
         }
 
-        if (actorId != null && !items.isEmpty()) {
-            List<MediaId> localIds = items.stream()
-                    .map(CatalogSearchItem::mediaId)
-                    .filter(Objects::nonNull)
-                    .toList();
-            if (!localIds.isEmpty()) {
-                Map<MediaId, List<WatchlistId>> membership =
-                        catalogSearchReadPort.findOwnedWatchlistsContaining(actorId, localIds);
-                List<CatalogSearchItem> enriched = new ArrayList<>(items.size());
-                for (CatalogSearchItem item : items) {
-                    List<WatchlistId> listIds = item.mediaId() == null
-                            ? List.of()
-                            : membership.getOrDefault(item.mediaId(), List.of());
-                    enriched.add(item.withWatchlists(listIds));
-                }
-                items = enriched;
-            }
-        }
+        items = SearchMediaCatalogUseCase.enrichUserContext(catalogSearchReadPort, actorId, items);
 
         Integer nextOffset = page.hasMore() ? offset + limit : null;
         return new BrowseResponse(effectiveType, offset, limit, page.hasMore(), nextOffset, List.copyOf(items));
