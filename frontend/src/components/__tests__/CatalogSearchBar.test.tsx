@@ -89,6 +89,7 @@ describe('CatalogSearchBar quick search actions', () => {
     );
 
     const input = screen.getByRole('searchbox');
+    expect(screen.getByRole('button', { name: 'Browse' })).toBeInTheDocument();
     fireEvent.focus(input);
     fireEvent.change(input, { target: { value: 'predator' } });
 

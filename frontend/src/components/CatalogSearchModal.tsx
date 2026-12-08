@@ -597,49 +597,49 @@ export const CatalogSearchModal = memo(function CatalogSearchModal({
             {t('catalogSearch.modalSubtitle')}
           </p>
         </div>
-        <div className="flex items-center gap-2">
-          <div
-            role="tablist"
-            aria-label={t('catalogSearch.modalTitle')}
-            className="flex shrink-0 items-center gap-1 rounded-md border border-purple-400/35 bg-[#090118] p-1"
-          >
-            <button
-              type="button"
-              role="tab"
-              aria-selected={activeTab === 'catalog'}
-              onClick={() => setActiveTab('catalog')}
-              className={`rounded px-3 py-1 text-xs font-bold transition ${
-                activeTab === 'catalog'
-                  ? 'bg-[#00E5FF] text-[#061326]'
-                  : 'text-purple-200/80 hover:text-white'
-              }`}
-            >
-              {t('catalogSearch.tabCatalog')}
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={activeTab === 'watchlist'}
-              onClick={() => setActiveTab('watchlist')}
-              className={`inline-flex items-center gap-1.5 rounded px-3 py-1 text-xs font-bold transition ${
-                activeTab === 'watchlist'
-                  ? 'bg-[#FF7A00] text-[#090118]'
-                  : 'text-purple-200/80 hover:text-white'
-              }`}
-            >
-              <ListVideo className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>{t('catalogSearch.tabWatchlist')}</span>
-            </button>
-          </div>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Close"
-            className="rounded-md border border-purple-400/30 p-1.5 text-purple-200 transition hover:border-[#FF2E54] hover:text-[#FF2E54]"
-          >
-            <X className="h-4 w-4" aria-hidden="true" />
-          </button>
-        </div>
+        <button
+          type="button"
+          onClick={onClose}
+          aria-label="Close"
+          className="shrink-0 rounded-md border border-purple-400/30 p-1.5 text-purple-200 transition hover:border-[#FF2E54] hover:text-[#FF2E54]"
+        >
+          <X className="h-4 w-4" aria-hidden="true" />
+        </button>
+      </div>
+
+      <div
+        role="tablist"
+        aria-label={t('catalogSearch.modalTitle')}
+        className="mt-3 grid grid-cols-2 gap-2.5"
+      >
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeTab === 'catalog'}
+          onClick={() => setActiveTab('catalog')}
+          className={`flex items-center justify-center gap-2 rounded-md border px-3.5 py-2 text-xs font-extrabold transition ${
+            activeTab === 'catalog'
+              ? 'border-[#00E5FF] bg-[#061326] text-[#00E5FF] shadow-[0_0_16px_rgba(0,229,255,0.18)]'
+              : 'border-purple-500/35 bg-[#090118]/80 text-purple-200/80 hover:border-[#00E5FF]/55 hover:text-white'
+          }`}
+        >
+          <Search className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+          <span>{t('catalogSearch.tabCatalog')}</span>
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeTab === 'watchlist'}
+          onClick={() => setActiveTab('watchlist')}
+          className={`flex items-center justify-center gap-2 rounded-md border px-3.5 py-2 text-xs font-extrabold transition ${
+            activeTab === 'watchlist'
+              ? 'border-[#FF7A00] bg-[#1A0801] text-[#FF9E44] shadow-[0_0_16px_rgba(255,122,0,0.18)]'
+              : 'border-purple-500/35 bg-[#090118]/80 text-purple-200/80 hover:border-[#FF7A00]/55 hover:text-white'
+          }`}
+        >
+          <ListVideo className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+          <span>{t('catalogSearch.tabWatchlist')}</span>
+        </button>
       </div>
 
       {isGuest && activeTab === 'catalog' && (
@@ -648,149 +648,8 @@ export const CatalogSearchModal = memo(function CatalogSearchModal({
         </div>
       )}
 
-      {activeTab === 'watchlist' && (
-        <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-md border border-[#FF7A00]/40 bg-[#090118]/90 px-3 py-2">
-          <div className="flex min-w-0 flex-1 items-center gap-2">
-            <span
-              className="shrink-0 text-xs font-bold text-[#FF9E44]"
-            >
-              {t('catalogSearch.watchlistSelectLabel')}
-            </span>
-            <WatchlistTreeSelector
-              id="catalog-watchlist-select"
-              ariaLabel={t('catalogSearch.watchlistSelectLabel')}
-              listboxAriaLabel={`${t('catalogSearch.watchlistSelectLabel')} options`}
-              watchlists={watchlists}
-              publicWatchlists={publicWatchlists}
-              virtualLists={virtualLists}
-              selectedWatchlistId={effectiveWatchlistId}
-              isGuest={isGuest}
-              onSelectWatchlist={(id) => setTabWatchlistId(id || null)}
-              placeholder={allSelectableIds.length === 0 ? t('catalogSearch.noWatchlists') : undefined}
-              disabled={allSelectableIds.length === 0}
-              accent="orange"
-              className="relative min-w-[180px] max-w-sm flex-1"
-            />
-            {watchlistTotalItems !== null && (
-              <span className="shrink-0 rounded bg-[#FF7A00] px-2 py-0.5 text-[11px] font-extrabold text-[#090118]">
-                {watchlistTotalItems}
-              </span>
-            )}
-          </div>
-
-          <div ref={sortMenuRef} className="relative shrink-0">
-            <button
-              type="button"
-              aria-haspopup="listbox"
-              aria-expanded={sortMenuOpen}
-              aria-label={`${t('browser.sortLabel')}: ${activeSortLabel}`}
-              onClick={() => setSortMenuOpen((prev) => !prev)}
-              className="inline-flex items-center gap-1.5 rounded border border-[#FF7A00]/60 bg-[#14062B] px-2.5 py-1.5 text-xs font-bold text-[#FF9E44] transition hover:border-[#FF7A00] hover:text-white"
-            >
-              <span>{t('browser.sortLabel')}: {activeSortLabel}</span>
-              <ChevronDown className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-            </button>
-
-            {sortMenuOpen && (
-              <div
-                role="listbox"
-                aria-label="Sort watchlist items"
-                className="absolute right-0 top-full z-20 mt-1.5 w-48 rounded border-2 border-[#FF7A00] bg-[#090118] p-1 shadow-[0_8px_24px_rgba(0,0,0,0.75)]"
-              >
-                {sortOptions.map((opt, idx) => {
-                  const selected = watchlistSortBy === opt.value;
-                  return (
-                    <button
-                      key={opt.value}
-                      ref={(el) => {
-                        sortOptionRefs.current[idx] = el;
-                      }}
-                      type="button"
-                      role="option"
-                      aria-selected={selected}
-                      onKeyDown={(e) => {
-                        if (e.key === 'ArrowDown') {
-                          e.preventDefault();
-                          sortOptionRefs.current[(idx + 1) % sortOptions.length]?.focus();
-                        } else if (e.key === 'ArrowUp') {
-                          e.preventDefault();
-                          sortOptionRefs.current[(idx - 1 + sortOptions.length) % sortOptions.length]?.focus();
-                        }
-                      }}
-                      onClick={() => {
-                        setWatchlistSortBy(opt.value);
-                        setWatchlistSortDir(opt.defaultDir);
-                        setSortMenuOpen(false);
-                      }}
-                      className={`flex w-full items-center justify-between rounded px-2.5 py-1.5 text-left text-xs font-bold transition ${
-                        selected
-                          ? 'bg-[#FF7A00] text-[#090118]'
-                          : 'text-orange-100 hover:bg-[#1E0B3B] hover:text-[#39FF14]'
-                      }`}
-                    >
-                      <span>{t(opt.labelKey)}</span>
-                      {selected && <Check className="h-3.5 w-3.5" aria-hidden="true" />}
-                    </button>
-                  );
-                })}
-              </div>
-            )}
-          </div>
-        </div>
-      )}
-
-      {hasFilterControls && (
-        <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-md border border-purple-500/35 bg-[#090118]/80 px-3 py-2">
-          <button
-            type="button"
-            role="switch"
-            aria-checked={applyFilters}
-            onClick={() => setApplyFilters((prev) => !prev)}
-            className="inline-flex items-center gap-2.5 text-xs font-bold text-purple-100 transition hover:text-white"
-          >
-            <span
-              aria-hidden="true"
-              className={`relative inline-flex h-5 w-9 shrink-0 items-center rounded-full border transition ${
-                applyFilters
-                  ? 'border-[#39FF14] bg-[#39FF14]/25'
-                  : 'border-purple-400/50 bg-[#14062B]'
-              }`}
-            >
-              <span
-                className={`inline-block h-3.5 w-3.5 rounded-full transition-transform ${
-                  applyFilters
-                    ? 'translate-x-4 bg-[#39FF14]'
-                    : 'translate-x-0.5 bg-purple-300/80'
-                }`}
-              />
-            </span>
-            <span>{t('catalogSearch.applyFilters')}</span>
-            {activeFilterCount > 0 && (
-              <span
-                className={`rounded px-1.5 py-0.5 text-[10px] font-extrabold ${
-                  applyFilters
-                    ? 'bg-[#39FF14] text-[#090118]'
-                    : 'border border-purple-400/40 bg-[#14062B] text-purple-200'
-                }`}
-              >
-                {activeFilterCount}
-              </span>
-            )}
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setFilterModalOpen(true)}
-            className="inline-flex items-center gap-1.5 rounded border border-purple-400/45 bg-[#14062B] px-2.5 py-1 text-xs font-bold text-purple-200 transition hover:border-[#00E5FF] hover:text-[#00E5FF]"
-          >
-            <SlidersHorizontal className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>{t('catalogSearch.editFilters')}</span>
-          </button>
-        </div>
-      )}
-
-      <div className="mt-3 flex flex-col gap-2 sm:flex-row sm:items-center">
-        <div className="relative flex-1">
+      <div className="mt-3 grid w-full max-w-[700px] grid-cols-1 gap-x-2.5 gap-y-2 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center">
+        <div className="relative w-full">
           {displayedLoading ? (
             <Loader2
               className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 animate-spin text-[#00E5FF]"
@@ -841,7 +700,7 @@ export const CatalogSearchModal = memo(function CatalogSearchModal({
           )}
         </div>
 
-        <div className="flex shrink-0 items-center gap-1 rounded-md border border-purple-400/30 bg-[#090118] p-1">
+        <div className="flex w-fit shrink-0 items-center gap-1 rounded-md border border-purple-400/30 bg-[#090118] p-1">
           {(
             [
               { id: 'all', label: t('catalogSearch.filterAll') },
@@ -863,6 +722,149 @@ export const CatalogSearchModal = memo(function CatalogSearchModal({
             </button>
           ))}
         </div>
+
+        {hasFilterControls && (
+          <>
+            <div className="flex items-center rounded-md border border-purple-500/35 bg-[#090118]/80 px-3 py-1.5">
+              <button
+                type="button"
+                role="switch"
+                aria-checked={applyFilters}
+                onClick={() => setApplyFilters((prev) => !prev)}
+                className="inline-flex items-center gap-2.5 text-xs font-bold text-purple-100 transition hover:text-white"
+              >
+                <span
+                  aria-hidden="true"
+                  className={`relative inline-flex h-5 w-9 shrink-0 items-center rounded-full border transition ${
+                    applyFilters
+                      ? 'border-[#39FF14] bg-[#39FF14]/25'
+                      : 'border-purple-400/50 bg-[#14062B]'
+                  }`}
+                >
+                  <span
+                    className={`inline-block h-3.5 w-3.5 rounded-full transition-transform ${
+                      applyFilters
+                        ? 'translate-x-4 bg-[#39FF14]'
+                        : 'translate-x-0.5 bg-purple-300/80'
+                    }`}
+                  />
+                </span>
+                <span>{t('catalogSearch.applyFilters')}</span>
+                {activeFilterCount > 0 && (
+                  <span
+                    className={`rounded px-1.5 py-0.5 text-[10px] font-extrabold ${
+                      applyFilters
+                        ? 'bg-[#39FF14] text-[#090118]'
+                        : 'border border-purple-400/40 bg-[#14062B] text-purple-200'
+                    }`}
+                  >
+                    {activeFilterCount}
+                  </span>
+                )}
+              </button>
+            </div>
+
+            <div className="shrink-0">
+              <button
+                type="button"
+                onClick={() => setFilterModalOpen(true)}
+                className="inline-flex items-center gap-1.5 rounded border border-purple-400/45 bg-[#14062B] px-3 py-1.5 text-xs font-bold text-purple-200 transition hover:border-[#00E5FF] hover:text-[#00E5FF]"
+              >
+                <SlidersHorizontal className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>{t('catalogSearch.editFilters')}</span>
+              </button>
+            </div>
+          </>
+        )}
+
+        {activeTab === 'watchlist' && (
+          <>
+            <div className="flex min-w-0 items-center gap-2 rounded-md border border-[#FF7A00]/40 bg-[#090118]/90 px-3 py-1.5">
+              <span className="shrink-0 text-xs font-bold text-[#FF9E44]">
+                {t('catalogSearch.watchlistSelectLabel')}
+              </span>
+              <WatchlistTreeSelector
+                id="catalog-watchlist-select"
+                ariaLabel={t('catalogSearch.watchlistSelectLabel')}
+                listboxAriaLabel={`${t('catalogSearch.watchlistSelectLabel')} options`}
+                watchlists={watchlists}
+                publicWatchlists={publicWatchlists}
+                virtualLists={virtualLists}
+                selectedWatchlistId={effectiveWatchlistId}
+                isGuest={isGuest}
+                onSelectWatchlist={(id) => setTabWatchlistId(id || null)}
+                placeholder={allSelectableIds.length === 0 ? t('catalogSearch.noWatchlists') : undefined}
+                disabled={allSelectableIds.length === 0}
+                accent="orange"
+                className="relative min-w-[160px] flex-1"
+              />
+              {watchlistTotalItems !== null && (
+                <span className="shrink-0 rounded bg-[#FF7A00] px-2 py-0.5 text-[11px] font-extrabold text-[#090118]">
+                  {watchlistTotalItems}
+                </span>
+              )}
+            </div>
+
+            <div ref={sortMenuRef} className="relative shrink-0">
+              <button
+                type="button"
+                aria-haspopup="listbox"
+                aria-expanded={sortMenuOpen}
+                aria-label={`${t('browser.sortLabel')}: ${activeSortLabel}`}
+                onClick={() => setSortMenuOpen((prev) => !prev)}
+                className="inline-flex items-center gap-1.5 rounded border border-[#FF7A00]/60 bg-[#14062B] px-3 py-1.5 text-xs font-bold text-[#FF9E44] transition hover:border-[#FF7A00] hover:text-white"
+              >
+                <span>{t('browser.sortLabel')}: {activeSortLabel}</span>
+                <ChevronDown className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              </button>
+
+              {sortMenuOpen && (
+                <div
+                  role="listbox"
+                  aria-label="Sort watchlist items"
+                  className="absolute left-0 top-full z-20 mt-1.5 w-48 rounded border-2 border-[#FF7A00] bg-[#090118] p-1 shadow-[0_8px_24px_rgba(0,0,0,0.75)]"
+                >
+                  {sortOptions.map((opt, idx) => {
+                    const selected = watchlistSortBy === opt.value;
+                    return (
+                      <button
+                        key={opt.value}
+                        ref={(el) => {
+                          sortOptionRefs.current[idx] = el;
+                        }}
+                        type="button"
+                        role="option"
+                        aria-selected={selected}
+                        onKeyDown={(e) => {
+                          if (e.key === 'ArrowDown') {
+                            e.preventDefault();
+                            sortOptionRefs.current[(idx + 1) % sortOptions.length]?.focus();
+                          } else if (e.key === 'ArrowUp') {
+                            e.preventDefault();
+                            sortOptionRefs.current[(idx - 1 + sortOptions.length) % sortOptions.length]?.focus();
+                          }
+                        }}
+                        onClick={() => {
+                          setWatchlistSortBy(opt.value);
+                          setWatchlistSortDir(opt.defaultDir);
+                          setSortMenuOpen(false);
+                        }}
+                        className={`flex w-full items-center justify-between rounded px-2.5 py-1.5 text-left text-xs font-bold transition ${
+                          selected
+                            ? 'bg-[#FF7A00] text-[#090118]'
+                            : 'text-orange-100 hover:bg-[#1E0B3B] hover:text-[#39FF14]'
+                        }`}
+                      >
+                        <span>{t(opt.labelKey)}</span>
+                        {selected && <Check className="h-3.5 w-3.5" aria-hidden="true" />}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          </>
+        )}
       </div>
 
       <div className="relative mt-4 min-h-0 flex-1 flex flex-col">

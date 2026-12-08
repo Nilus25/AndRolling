@@ -316,7 +316,19 @@ describe('CatalogSearchModal', () => {
       </I18nProvider>,
     );
 
-    fireEvent.click(screen.getByRole('tab', { name: /watchlist/i }));
+    fireEvent.click(screen.getByRole('tab', { name: /browse watchlist/i }));
+    expect(screen.getByRole('heading', { name: /^browse$/i })).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: /catalog search/i })).toBeInTheDocument();
+
+    const searchbox = screen.getByRole('searchbox');
+    const applySwitch = screen.getByRole('switch', { name: /apply current filters/i });
+    const selectorBeforeLoad = screen.getByRole('button', { name: /^watchlist$/i });
+    expect(
+      searchbox.compareDocumentPosition(applySwitch) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(
+      applySwitch.compareDocumentPosition(selectorBeforeLoad) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
 
     const unfilteredWatchlistFilter: FilterState = {
       ...EMPTY_FILTER,
