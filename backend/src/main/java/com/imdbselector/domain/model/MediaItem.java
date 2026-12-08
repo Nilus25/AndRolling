@@ -456,7 +456,7 @@ public record MediaItem(
                 && matchesOriginalLanguages(effective)
                 && matchesSeasons(effective)
                 && matchesSeriesStatuses(effective)
-                && matchesSequels(effective)
+                && matchesSequels(effective, effectiveSignals)
                 && matchesSubscriptions(effective, effectiveSignals)
                 && matchesKeywords(effective, effectiveSignals)
                 && matchesQuickSearch(effective, effectiveSignals)
@@ -631,11 +631,11 @@ public record MediaItem(
                 && criteria.seriesStatuses().contains(seriesRun.status().trim().toLowerCase(Locale.ROOT));
     }
 
-    private boolean matchesSequels(FilterCriteria criteria) {
+    private boolean matchesSequels(FilterCriteria criteria, MediaFilterSignals signals) {
         if (!criteria.excludeSequels()) {
             return true;
         }
-        return franchise == null || !franchise.isSequel();
+        return franchise == null || !franchise.isSequel() || signals.previousPartSeen();
     }
 
     private boolean matchesSubscriptions(FilterCriteria criteria, MediaFilterSignals signals) {

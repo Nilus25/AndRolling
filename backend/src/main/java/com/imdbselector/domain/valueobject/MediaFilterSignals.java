@@ -14,7 +14,8 @@ public record MediaFilterSignals(
         Set<String> studiosLower,
         Set<String> tagsLower,
         Set<String> providerNamesLower,
-        List<MatchedStreamingOffer> regionOffers
+        List<MatchedStreamingOffer> regionOffers,
+        boolean previousPartSeen
 ) {
     public static final MediaFilterSignals EMPTY = new MediaFilterSignals(
             Set.of(),
@@ -27,8 +28,38 @@ public record MediaFilterSignals(
             Set.of(),
             Set.of(),
             Set.of(),
-            List.of()
+            List.of(),
+            false
     );
+
+    public MediaFilterSignals(
+            Set<String> creditedPeopleLower,
+            Set<String> directorsLower,
+            Set<String> actorsLower,
+            Set<String> writersLower,
+            Set<String> composersLower,
+            Set<String> cinematographersLower,
+            Set<String> creatorsLower,
+            Set<String> studiosLower,
+            Set<String> tagsLower,
+            Set<String> providerNamesLower,
+            List<MatchedStreamingOffer> regionOffers
+    ) {
+        this(
+                creditedPeopleLower,
+                directorsLower,
+                actorsLower,
+                writersLower,
+                composersLower,
+                cinematographersLower,
+                creatorsLower,
+                studiosLower,
+                tagsLower,
+                providerNamesLower,
+                regionOffers,
+                false
+        );
+    }
 
     public MediaFilterSignals {
         creditedPeopleLower = creditedPeopleLower == null ? Set.of() : Set.copyOf(creditedPeopleLower);
@@ -42,6 +73,26 @@ public record MediaFilterSignals(
         tagsLower = tagsLower == null ? Set.of() : Set.copyOf(tagsLower);
         providerNamesLower = providerNamesLower == null ? Set.of() : Set.copyOf(providerNamesLower);
         regionOffers = regionOffers == null ? List.of() : List.copyOf(regionOffers);
+    }
+
+    public MediaFilterSignals withPreviousPartSeen(boolean seen) {
+        if (this.previousPartSeen == seen) {
+            return this;
+        }
+        return new MediaFilterSignals(
+                creditedPeopleLower,
+                directorsLower,
+                actorsLower,
+                writersLower,
+                composersLower,
+                cinematographersLower,
+                creatorsLower,
+                studiosLower,
+                tagsLower,
+                providerNamesLower,
+                regionOffers,
+                seen
+        );
     }
 
     public boolean matchesUnifiedKeyword(String lowerNeedle) {

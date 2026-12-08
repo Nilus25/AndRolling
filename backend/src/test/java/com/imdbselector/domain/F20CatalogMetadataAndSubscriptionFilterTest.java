@@ -152,6 +152,43 @@ class F20CatalogMetadataAndSubscriptionFilterTest {
         assertThat(sequelSeries.matches(
                 excludeSequels, false, false, false, ScoreSourcePreference.TMDB, rentOfferSignals)).isFalse();
 
+        FilterCriteria excludeSequelsOnly = new FilterCriteria(
+                null, null, null, null, null, null, null, null,
+                Set.of(), Set.of(), List.of(), false, false, null, null, null,
+                Set.of(), Set.of(), Set.of(), null, null, Set.of(),
+                true, false, null, Set.of()
+        );
+        assertThat(sequelSeries.matches(
+                excludeSequelsOnly, false, false, false, ScoreSourcePreference.TMDB, MediaFilterSignals.EMPTY)).isFalse();
+        assertThat(sequelSeries.matches(
+                excludeSequelsOnly, false, false, false, ScoreSourcePreference.TMDB, MediaFilterSignals.EMPTY.withPreviousPartSeen(true)))
+                .isTrue();
+
+        FilterCriteria noSequelsQueryOnly = new FilterCriteria(
+                null, null, null, null, null, null, null, null,
+                Set.of(), Set.of(), List.of(), false, false,
+                "no_sequels", null, QueryParser.parse("no_sequels"),
+                Set.of(), Set.of(), Set.of(), null, null, Set.of(),
+                false, false, null, Set.of()
+        );
+        assertThat(sequelSeries.matches(
+                noSequelsQueryOnly, false, false, false, ScoreSourcePreference.TMDB, MediaFilterSignals.EMPTY))
+                .isFalse();
+        assertThat(sequelSeries.matches(
+                noSequelsQueryOnly, false, false, false, ScoreSourcePreference.TMDB, MediaFilterSignals.EMPTY.withPreviousPartSeen(true)))
+                .isTrue();
+
+        FilterCriteria sequelTrueQuery = new FilterCriteria(
+                null, null, null, null, null, null, null, null,
+                Set.of(), Set.of(), List.of(), false, false,
+                "sequel", null, QueryParser.parse("sequel"),
+                Set.of(), Set.of(), Set.of(), null, null, Set.of(),
+                false, false, null, Set.of()
+        );
+        assertThat(sequelSeries.matches(
+                sequelTrueQuery, false, false, false, ScoreSourcePreference.TMDB, MediaFilterSignals.EMPTY.withPreviousPartSeen(true)))
+                .isTrue();
+
         FilterCriteria unratedEndedSeries = new FilterCriteria(
                 null, null, null, null, null, null, null, null,
                 Set.of(), Set.of(), List.of(), false, false, null, null, null,
