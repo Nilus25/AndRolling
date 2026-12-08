@@ -277,8 +277,15 @@ describe('F-19: In-App Title Viewer & Golden Ticket streaming badges', () => {
       </I18nProvider>,
     );
 
-    expect(container.querySelector('.neo-panel-projector')).toBeInTheDocument();
+    const panel = container.querySelector('.neo-panel-projector');
+    expect(panel).toBeInTheDocument();
+    expect(panel).toHaveClass('max-w-[988px]');
     expect(container.querySelector('.projector-cone')).not.toBeInTheDocument();
+
+    const closeBtn = screen.getByRole('button', { name: 'Close title details' });
+    expect(closeBtn).toHaveClass('fixed', 'top-4', 'right-4');
+    expect(closeBtn.textContent).toBe('');
+    expect(panel?.contains(closeBtn)).toBe(false);
 
     const projectorToggle = screen.getByRole('button', { name: 'Turn projector light on' });
     expect(projectorToggle).toHaveAttribute('aria-pressed', 'false');

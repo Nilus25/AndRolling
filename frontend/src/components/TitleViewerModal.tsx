@@ -219,8 +219,8 @@ export function TitleViewerModal({
   }>(() => ({
     vw: typeof window !== 'undefined' ? window.innerWidth : 1200,
     vh: typeof window !== 'undefined' ? window.innerHeight : 800,
-    left: typeof window !== 'undefined' ? Math.max(16, (window.innerWidth - 768) / 2) : 216,
-    right: typeof window !== 'undefined' ? Math.min(window.innerWidth - 16, (window.innerWidth + 768) / 2) : 984,
+    left: typeof window !== 'undefined' ? Math.max(16, (window.innerWidth - 988) / 2) : 106,
+    right: typeof window !== 'undefined' ? Math.min(window.innerWidth - 16, (window.innerWidth + 988) / 2) : 1094,
     bottom: typeof window !== 'undefined' ? window.innerHeight * 0.72 : 576,
   }));
 
@@ -534,6 +534,15 @@ export function TitleViewerModal({
       )}
       <button
         type="button"
+        onClick={onClose}
+        aria-label={t('titleViewer.close')}
+        title={t('titleViewer.close')}
+        className="fixed top-4 right-4 z-30 inline-flex items-center justify-center rounded-full border border-purple-400/40 bg-[#090118]/90 p-2 text-purple-200 transition hover:border-[#FF2E54] hover:text-[#FF2E54]"
+      >
+        <X className="h-4 w-4" aria-hidden="true" />
+      </button>
+      <button
+        type="button"
         aria-pressed={projectorEnabled}
         onClick={toggleProjector}
         aria-label={
@@ -562,11 +571,11 @@ export function TitleViewerModal({
       titleId={titleId}
       onClose={onClose}
       onPanelElement={setPanelElement}
-      wrapperClassName="w-full max-w-3xl"
+      wrapperClassName="w-full max-w-[988px]"
       panelClassName={
         projectorEnabled
-          ? 'neo-panel-projector w-full max-w-3xl !max-h-[72vh] !p-0'
-          : 'neo-panel-projector w-full max-w-3xl !p-0'
+          ? 'neo-panel-projector w-full max-w-[988px] !max-h-[72vh] !p-0'
+          : 'neo-panel-projector w-full max-w-[988px] !p-0'
       }
       backdropOverlay={
         projectorEnabled && bottom < vh - 8 ? (
@@ -603,15 +612,6 @@ export function TitleViewerModal({
             className="absolute inset-0 bg-gradient-to-t from-[#090118] via-[#090118]/70 to-transparent"
           />
 
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label={t('titleViewer.close')}
-            className="absolute right-3 top-3 z-20 flex h-8 w-8 items-center justify-center rounded border border-[#39FF14]/45 bg-[#090118]/90 text-purple-200 transition hover:border-[#FF2E54] hover:text-[#FF2E54]"
-          >
-            <X className="h-4 w-4" aria-hidden="true" />
-          </button>
-
           {!isGuest && selectedOwnedWatchlist && onToggleInActiveWatchlist && (() => {
             const inActiveList = containingWatchlistIds.includes(selectedOwnedWatchlist.id);
             const activeLabel = t(
@@ -625,6 +625,13 @@ export function TitleViewerModal({
                 aria-pressed={inActiveList}
                 aria-label={activeLabel}
                 title={activeLabel}
+                onContextMenu={(e) => {
+                  if (!onSaveWatchlistMembership) return;
+                  e.preventDefault();
+                  e.stopPropagation();
+                  setDraftWatchlistIds(containingWatchlistIds);
+                  setWatchlistPickerOpen(true);
+                }}
                 onClick={async () => {
                   setSavingWatchlists(true);
                   try {
@@ -645,7 +652,7 @@ export function TitleViewerModal({
                     setSavingWatchlists(false);
                   }
                 }}
-                className={`absolute bottom-3 right-3 z-20 flex h-8 w-8 items-center justify-center rounded border transition disabled:opacity-50 ${
+                className={`absolute top-3 right-3 z-20 flex h-8 w-8 items-center justify-center rounded border transition disabled:opacity-50 ${
                   inActiveList
                     ? 'border-[#FF7A00] bg-[#FF7A00] text-[#090118] shadow-[0_0_12px_rgba(255,122,0,0.45)] hover:bg-[#FF9E44]'
                     : 'border-[#FF7A00]/65 bg-[#090118]/90 text-[#FF9E44] hover:border-[#FF7A00] hover:bg-[#FF7A00]/20'

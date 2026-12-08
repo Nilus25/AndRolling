@@ -98,7 +98,7 @@ describe('QoL improvements', () => {
                 nextOffset: null,
                 items: [catalogItem],
               }),
-            50,
+            300,
           );
         }),
     );
