@@ -2,6 +2,7 @@ package com.imdbselector.domain.model;
 
 import com.imdbselector.domain.exception.ForbiddenException;
 import com.imdbselector.domain.valueobject.FilterCriteria;
+import com.imdbselector.domain.valueobject.FranchisePlacement;
 import com.imdbselector.domain.valueobject.MediaFilterSignals;
 import com.imdbselector.domain.valueobject.MediaId;
 import com.imdbselector.domain.valueobject.ScoreSourcePreference;
@@ -14,6 +15,7 @@ import com.imdbselector.domain.valueobject.WatchlistVisibility;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -294,6 +296,7 @@ public final class Watchlist {
         Set<MediaId> effectiveRated = ratedIds == null ? Set.of() : ratedIds;
         ScoreSourcePreference effectivePreference = preference == null ? ScoreSourcePreference.OMDB : preference;
         Map<MediaId, MediaFilterSignals> effectiveSignals = signalsByMediaId == null ? Map.of() : signalsByMediaId;
+        Set<FranchisePlacement> seenPlacements = collectSeenPlacements(items, effectiveSeen);
         return items.stream()
                 .filter(item -> item.matches(
                         effective,
@@ -301,8 +304,40 @@ public final class Watchlist {
                         effectiveInProgress.contains(item.id()),
                         effectiveRated.contains(item.id()),
                         effectivePreference,
-                        effectiveSignals.getOrDefault(item.id(), MediaFilterSignals.EMPTY)))
+                        enrichPreviousPartSeen(
+                                item,
+                                effectiveSignals.getOrDefault(item.id(), MediaFilterSignals.EMPTY),
+                                seenPlacements)))
                 .toList();
+    }
+
+    private static Set<FranchisePlacement> collectSeenPlacements(List<MediaItem> items, Set<MediaId> seenIds) {
+        if (seenIds.isEmpty()) {
+            return Set.of();
+        }
+        Set<FranchisePlacement> placements = new HashSet<>();
+        for (MediaItem item : items) {
+            if (seenIds.contains(item.id()) && item.franchise() != null && item.franchise().partNumber() != null) {
+                placements.add(item.franchise());
+            }
+        }
+        return placements;
+    }
+
+    private static MediaFilterSignals enrichPreviousPartSeen(
+            MediaItem item,
+            MediaFilterSignals baseSignals,
+            Set<FranchisePlacement> seenPlacements
+    ) {
+        if (baseSignals.previousPartSeen() || seenPlacements.isEmpty() || item.franchise() == null) {
+            return baseSignals;
+        }
+        Integer part = item.franchise().partNumber();
+        if (part == null || part <= 1) {
+            return baseSignals;
+        }
+        boolean prevSeen = seenPlacements.contains(new FranchisePlacement(item.franchise().franchiseTmdbId(), part - 1));
+        return prevSeen ? baseSignals.withPreviousPartSeen(true) : baseSignals;
     }
 
     private static List<MediaId> deduplicate(List<MediaId> ids) {

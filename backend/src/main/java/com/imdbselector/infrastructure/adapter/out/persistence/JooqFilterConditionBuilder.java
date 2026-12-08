@@ -204,7 +204,7 @@ final class JooqFilterConditionBuilder {
         }
 
         if (criteria.excludeSequels()) {
-            conditions.add(JooqQueryExpressionCompiler.sequelCondition().not());
+            conditions.add(JooqQueryExpressionCompiler.noSequelsCondition(actorId));
         }
 
         if (criteria.onlyOnMySubscriptions()) {

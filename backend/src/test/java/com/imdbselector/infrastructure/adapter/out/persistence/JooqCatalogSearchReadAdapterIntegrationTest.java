@@ -12,12 +12,14 @@ import com.imdbselector.domain.valueobject.ImdbId;
 import com.imdbselector.domain.valueobject.MediaId;
 import com.imdbselector.domain.valueobject.MediaType;
 import com.imdbselector.domain.valueobject.MetadataSource;
+import com.imdbselector.domain.valueobject.ProgressStatus;
 import com.imdbselector.domain.valueobject.Rating;
 import com.imdbselector.domain.valueobject.RegionCode;
 import com.imdbselector.domain.valueobject.ReleaseYear;
 import com.imdbselector.domain.valueobject.ScoreSourcePreference;
 import com.imdbselector.domain.valueobject.SeriesRun;
 import com.imdbselector.domain.valueobject.TagSlug;
+import com.imdbselector.domain.valueobject.UserId;
 import org.junit.jupiter.api.Test;
 
 import java.math.BigDecimal;
@@ -28,6 +30,8 @@ import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.Set;
 
+import static com.imdbselector.infrastructure.jooq.Tables.USERS;
+import static com.imdbselector.infrastructure.jooq.Tables.USER_SEEN_MEDIA;
 import static org.assertj.core.api.Assertions.assertThat;
 
 class JooqCatalogSearchReadAdapterIntegrationTest extends PostgresTestBase {
@@ -410,6 +414,79 @@ class JooqCatalogSearchReadAdapterIntegrationTest extends PostgresTestBase {
         assertThat(ladybugPage.hits())
                 .extracting(CatalogSearchReadPort.LocalSearchHit::matchTier)
                 .containsExactly(4, 5);
+    }
+
+    @Test
+    void noSequelsAllowsSequelWhenImmediatePreviousPartIsSeen() {
+        JooqMediaItemRepository mediaRepo = new JooqMediaItemRepository(dsl, FIXED_CLOCK);
+        JooqCatalogEnrichmentRepository enrichmentRepo = new JooqCatalogEnrichmentRepository(dsl, FIXED_CLOCK);
+        JooqCatalogSearchReadAdapter searchAdapter = new JooqCatalogSearchReadAdapter(dsl);
+
+        Franchise trilogy = new Franchise(
+                777L,
+                "Test Trilogy",
+                "/trilogy.jpg",
+                3,
+                FIXED_NOW,
+                FIXED_NOW.plus(30, ChronoUnit.DAYS)
+        );
+        MediaItem partOne = testMovie("tt7770001", 77701L, "Trilogy Part 1", "Director", "Overview", new BigDecimal("50.000"));
+        MediaItem partTwo = testMovie("tt7770002", 77702L, "Trilogy Part 2", "Director", "Overview", new BigDecimal("40.000"));
+        MediaItem partThree = testMovie("tt7770003", 77703L, "Trilogy Part 3", "Director", "Overview", new BigDecimal("30.000"));
+        mediaRepo.upsertAuthoritative(List.of(partOne, partTwo, partThree));
+
+        enrichmentRepo.saveEnrichment(partOne.id(), new CatalogEnrichment(
+                null, null, null, null, null, null, trilogy, new FranchisePlacement(777L, 1),
+                List.of(), List.of(), List.of(), List.of(), List.of(), FIXED_NOW, FIXED_NOW.plus(30, ChronoUnit.DAYS)));
+        enrichmentRepo.saveEnrichment(partTwo.id(), new CatalogEnrichment(
+                null, null, null, null, null, null, trilogy, new FranchisePlacement(777L, 2),
+                List.of(), List.of(), List.of(), List.of(), List.of(), FIXED_NOW, FIXED_NOW.plus(30, ChronoUnit.DAYS)));
+        enrichmentRepo.saveEnrichment(partThree.id(), new CatalogEnrichment(
+                null, null, null, null, null, null, trilogy, new FranchisePlacement(777L, 3),
+                List.of(), List.of(), List.of(), List.of(), List.of(), FIXED_NOW, FIXED_NOW.plus(30, ChronoUnit.DAYS)));
+
+        UserId actorId = UserId.random();
+        dsl.insertInto(USERS)
+                .set(USERS.ID, actorId.value())
+                .set(USERS.NAME, "sequel-tester-" + actorId.value())
+                .execute();
+        dsl.insertInto(USER_SEEN_MEDIA)
+                .set(USER_SEEN_MEDIA.USER_ID, actorId.value())
+                .set(USER_SEEN_MEDIA.MEDIA_ID, partOne.id().value())
+                .set(USER_SEEN_MEDIA.STATUS, ProgressStatus.SEEN.name())
+                .execute();
+
+        FilterCriteria noSequelsToggle = new FilterCriteria(
+                null, null, null, null, null, null, null, null,
+                Set.of(), Set.of(), List.of(), false, false,
+                null, null, null,
+                Set.of(), Set.of(), Set.of(), null, null, Set.of(),
+                true, false, RegionCode.of("ES"), Set.of()
+        );
+        CatalogSearchReadPort.CatalogFilterContext userContext = new CatalogSearchReadPort.CatalogFilterContext(
+                noSequelsToggle, actorId, RegionCode.of("ES"), Set.of(), ScoreSourcePreference.OMDB);
+        CatalogSearchReadPort.LocalBrowsePage userResults = searchAdapter.searchLocalCatalog(
+                "Trilogy", CatalogSearchReadPort.MediaTypeFilter.ALL, userContext, 0, 10);
+
+        assertThat(userResults.hits())
+                .extracting(CatalogSearchReadPort.LocalSearchHit::title)
+                .containsExactly("Trilogy Part 1", "Trilogy Part 2");
+
+        FilterCriteria noSequelsQuery = new FilterCriteria(
+                null, null, null, null, null, null, null, null,
+                Set.of(), Set.of(), List.of(), false, false,
+                "no_sequels", null, QueryParser.parse("no_sequels"),
+                Set.of(), Set.of(), Set.of(), null, null, Set.of(),
+                false, false, RegionCode.of("ES"), Set.of()
+        );
+        CatalogSearchReadPort.CatalogFilterContext queryContext = new CatalogSearchReadPort.CatalogFilterContext(
+                noSequelsQuery, actorId, RegionCode.of("ES"), Set.of(), ScoreSourcePreference.OMDB);
+        CatalogSearchReadPort.LocalBrowsePage queryResults = searchAdapter.searchLocalCatalog(
+                "Trilogy", CatalogSearchReadPort.MediaTypeFilter.ALL, queryContext, 0, 10);
+
+        assertThat(queryResults.hits())
+                .extracting(CatalogSearchReadPort.LocalSearchHit::title)
+                .containsExactly("Trilogy Part 1", "Trilogy Part 2");
     }
 
     private static MediaItem testMovie(

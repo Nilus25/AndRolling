@@ -463,8 +463,24 @@ public sealed interface QueryExpression
     record SequelMatch(boolean expectedSequel) implements QueryExpression {
         @Override
         public boolean evaluate(MediaItem item, boolean seen) {
+            return evaluate(item, seen, false, false, ScoreSourcePreference.OMDB, MediaFilterSignals.EMPTY);
+        }
+
+        @Override
+        public boolean evaluate(
+                MediaItem item,
+                boolean seen,
+                boolean inProgress,
+                boolean rated,
+                ScoreSourcePreference preference,
+                MediaFilterSignals signals
+        ) {
             boolean isSequel = item.franchise() != null && item.franchise().isSequel();
-            return isSequel == expectedSequel;
+            if (expectedSequel) {
+                return isSequel;
+            }
+            MediaFilterSignals effectiveSignals = signals == null ? MediaFilterSignals.EMPTY : signals;
+            return !isSequel || effectiveSignals.previousPartSeen();
         }
 
         @Override

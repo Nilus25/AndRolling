@@ -2,10 +2,12 @@ package com.imdbselector.infrastructure.adapter.out.persistence;
 
 import com.imdbselector.domain.query.ComparisonOperator;
 import com.imdbselector.domain.query.QueryExpression;
+import com.imdbselector.domain.valueobject.ProgressStatus;
 import com.imdbselector.domain.valueobject.RegionCode;
 import com.imdbselector.domain.valueobject.ScoreSourcePreference;
 import com.imdbselector.domain.valueobject.UserId;
 import com.imdbselector.domain.valueobject.UserSubscription;
+import com.imdbselector.infrastructure.jooq.tables.MediaItems;
 import org.jooq.Condition;
 import org.jooq.Field;
 import org.jooq.impl.DSL;
@@ -27,6 +29,7 @@ import static com.imdbselector.infrastructure.jooq.Tables.PEOPLE;
 import static com.imdbselector.infrastructure.jooq.Tables.STUDIOS;
 import static com.imdbselector.infrastructure.jooq.Tables.TAGS;
 import static com.imdbselector.infrastructure.jooq.Tables.TITLE_TAGS;
+import static com.imdbselector.infrastructure.jooq.Tables.USER_SEEN_MEDIA;
 import static com.imdbselector.infrastructure.jooq.Tables.WATCH_PROVIDERS;
 
 final class JooqQueryExpressionCompiler {
@@ -85,7 +88,7 @@ final class JooqQueryExpressionCompiler {
                     : (rated.expectedRated() ? ratedCondition : ratedCondition.not());
             case QueryExpression.SequelMatch sequel -> sequel.expectedSequel()
                     ? sequelCondition()
-                    : sequelCondition().not();
+                    : noSequelsCondition(actorId);
             case QueryExpression.SubscriptionMatch sub -> {
                 Condition onSub = subscriptionCondition(subscriptions);
                 yield sub.expectedOnSubscription() ? onSub : onSub.not();
@@ -98,6 +101,23 @@ final class JooqQueryExpressionCompiler {
                 .and(MEDIA_ITEMS.TMDB_COLLECTION_ID.gt(0L))
                 .and(MEDIA_ITEMS.COLLECTION_POSITION.isNotNull())
                 .and(MEDIA_ITEMS.COLLECTION_POSITION.gt(1));
+    }
+
+    static Condition noSequelsCondition(UserId actorId) {
+        if (actorId == null) {
+            return sequelCondition().not();
+        }
+        MediaItems prevItem = MEDIA_ITEMS.as("prev_media_item");
+        Condition previousPartSeen = DSL.exists(
+                DSL.selectOne()
+                        .from(prevItem)
+                        .join(USER_SEEN_MEDIA).on(USER_SEEN_MEDIA.MEDIA_ID.eq(prevItem.ID))
+                        .where(prevItem.TMDB_COLLECTION_ID.eq(MEDIA_ITEMS.TMDB_COLLECTION_ID))
+                        .and(prevItem.COLLECTION_POSITION.eq(MEDIA_ITEMS.COLLECTION_POSITION.minus(1)))
+                        .and(USER_SEEN_MEDIA.USER_ID.eq(actorId.value()))
+                        .and(USER_SEEN_MEDIA.STATUS.eq(ProgressStatus.SEEN.name()))
+        );
+        return sequelCondition().not().or(sequelCondition().and(previousPartSeen));
     }
 
     static Condition subscriptionCondition(Set<UserSubscription> subscriptions) {
