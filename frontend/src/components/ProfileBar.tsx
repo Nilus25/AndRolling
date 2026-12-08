@@ -2,7 +2,6 @@ import { useEffect, useRef, useState } from 'react';
 import { Check, Clapperboard, Eye, LogOut, Popcorn, Settings, Sparkles } from 'lucide-react';
 import { useI18n } from '../i18n';
 import type { MediaItemResponse } from '../types/api';
-import { sanitizeExternalUrl } from '../utils/formatters';
 
 export interface ProfileStats {
   totalSeen: number;
@@ -19,6 +18,7 @@ interface ProfileBarProps {
   recentSeen: MediaItemResponse[];
   onMarkLastSeen: (imdbId: string) => Promise<void>;
   onDismissPrompt: () => void;
+  onOpenDetails?: (item: MediaItemResponse) => void;
   stats: ProfileStats;
 }
 
@@ -30,12 +30,12 @@ export function ProfileBar({
   recentSeen,
   onMarkLastSeen,
   onDismissPrompt,
+  onOpenDetails,
   stats,
 }: ProfileBarProps) {
   const { t, translateGenre, formatNumber } = useI18n();
   const progressPct =
     stats.watchlistTotal > 0 ? Math.round((stats.seenInWatchlist / stats.watchlistTotal) * 100) : 0;
-  const promptHref = sanitizeExternalUrl(lastGeneratedPrompt?.imdbUrl);
 
   const [markedPromptId, setMarkedPromptId] = useState<string | null>(null);
   const [fadingPromptId, setFadingPromptId] = useState<string | null>(null);
@@ -140,21 +140,19 @@ export function ProfileBar({
                 <span>{t('profile.recentlyScreened')}</span>
               </div>
               <div className="space-y-1">
-                {recentSeen.map((item) => {
-                  const safeHref = sanitizeExternalUrl(item.imdbUrl);
-                  return safeHref ? (
-                    <a
+                {recentSeen.map((item) =>
+                  onOpenDetails ? (
+                    <button
                       key={item.id}
-                      href={safeHref}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="group flex items-center justify-between gap-2 rounded border border-[#39FF14]/25 bg-[#090118]/80 px-2 py-1 text-[11px] font-semibold text-green-100 transition hover:border-[#FFE600] hover:text-[#FFE600]"
+                      type="button"
+                      onClick={() => onOpenDetails(item)}
+                      className="group flex w-full items-center justify-between gap-2 rounded border border-[#39FF14]/25 bg-[#090118]/80 px-2 py-1 text-left text-[11px] font-semibold text-green-100 transition hover:border-[#FFE600] hover:text-[#FFE600]"
                     >
                       <span className="truncate">{item.title}</span>
                       <span className="shrink-0 font-mono text-[10px] text-green-300/70 transition group-hover:text-[#FFE600]/70">
                         {item.releaseYear ?? '—'}
                       </span>
-                    </a>
+                    </button>
                   ) : (
                     <div
                       key={item.id}
@@ -165,8 +163,8 @@ export function ProfileBar({
                         {item.releaseYear ?? '—'}
                       </span>
                     </div>
-                  );
-                })}
+                  ),
+                )}
               </div>
             </div>
           )}
@@ -183,16 +181,15 @@ export function ProfileBar({
             <Sparkles className="h-4 w-4 shrink-0 text-[#FFE600] mt-0.5" aria-hidden="true" />
             <span>
               {t('profile.lastSessionLead')}{' '}
-              {promptHref ? (
-                <a
-                  href={promptHref}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="font-bold text-[#FF9E44] underline decoration-[#FF9E44]/55 underline-offset-2 transition hover:text-[#FFE600] hover:decoration-[#FFE600]"
+              {onOpenDetails ? (
+                <button
+                  type="button"
+                  onClick={() => onOpenDetails(lastGeneratedPrompt)}
+                  className="inline font-bold text-[#FF9E44] underline decoration-[#FF9E44]/55 underline-offset-2 transition hover:text-[#FFE600] hover:decoration-[#FFE600] text-left"
                 >
                   {lastGeneratedPrompt.title}
                   {lastGeneratedPrompt.releaseYear ? ` (${lastGeneratedPrompt.releaseYear})` : ''}
-                </a>
+                </button>
               ) : (
                 <strong className="font-bold text-[#FF9E44]">
                   {lastGeneratedPrompt.title}
