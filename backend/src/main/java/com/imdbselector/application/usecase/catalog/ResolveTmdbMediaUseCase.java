@@ -102,7 +102,7 @@ public final class ResolveTmdbMediaUseCase {
 
         CatalogEnrichment resolvedEnrichment = found.enrichment() == null
                 ? null
-                : resolveFranchise(found.enrichment(), tmdbId, now);
+                : resolveFranchise(found.enrichment(), existing, tmdbId, now);
 
         MediaId savedId = transactionPort.inTransaction(() -> {
             mediaItemRepository.upsertAuthoritative(List.of(finalItem));
@@ -119,24 +119,36 @@ public final class ResolveTmdbMediaUseCase {
                 .orElseThrow(() -> new ResourceNotFoundException("Media item not found after resolution: " + savedId.value()));
     }
 
-    private CatalogEnrichment resolveFranchise(CatalogEnrichment enrichment, long tmdbId, Instant now) {
+    private CatalogEnrichment resolveFranchise(
+            CatalogEnrichment enrichment,
+            MediaItem existing,
+            long tmdbId,
+            Instant now
+    ) {
         Franchise ref = enrichment.franchise();
         if (ref == null) {
             return enrichment;
         }
+        Integer existingPart = existing != null
+                && existing.franchise() != null
+                && existing.franchise().franchiseTmdbId() == ref.tmdbCollectionId()
+                ? existing.franchise().partNumber()
+                : null;
+        Integer currentPart = enrichment.franchisePlacement() != null
+                && enrichment.franchisePlacement().partNumber() != null
+                ? enrichment.franchisePlacement().partNumber()
+                : existingPart;
         Optional<Franchise> cached = enrichmentRepository.findFranchise(ref.tmdbCollectionId());
         boolean needsFetch = cached.isEmpty()
                 || cached.get().totalParts() == null
-                || cached.get().expiresAt().isBefore(now);
+                || cached.get().expiresAt().isBefore(now)
+                || currentPart == null;
         if (!needsFetch) {
-            Integer currentPart = enrichment.franchisePlacement() != null
-                    ? enrichment.franchisePlacement().partNumber()
-                    : null;
             return enrichment.withFranchise(cached.get(), currentPart);
         }
         Optional<CollectionDetails> fetched = catalogLookup.fetchCollection(ref.tmdbCollectionId());
         if (fetched.isEmpty()) {
-            return enrichment;
+            return cached.map(franchise -> enrichment.withFranchise(franchise, currentPart)).orElse(enrichment);
         }
         CollectionDetails details = fetched.get();
         Franchise franchise = new Franchise(
@@ -149,7 +161,7 @@ public final class ResolveTmdbMediaUseCase {
         );
         enrichmentRepository.saveFranchise(franchise);
         int index = details.orderedMovieTmdbIds().indexOf(tmdbId);
-        Integer position = index >= 0 ? index + 1 : null;
+        Integer position = index >= 0 ? index + 1 : currentPart;
         return enrichment.withFranchise(franchise, position);
     }
 

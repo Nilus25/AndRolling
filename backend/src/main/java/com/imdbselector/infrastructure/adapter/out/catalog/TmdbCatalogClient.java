@@ -126,27 +126,7 @@ public final class TmdbCatalogClient {
                 return Optional.empty();
             }
             JsonNode root = objectMapper.readTree(response.body());
-            long id = root.path("id").asLong(0);
-            String name = textOrNull(root, "name");
-            if (id <= 0 || name == null) {
-                return Optional.empty();
-            }
-            String posterPath = trimToLength(textOrNull(root, "poster_path"), CatalogEnrichment.MAX_PATH_LENGTH);
-            JsonNode partsNode = root.path("parts");
-            List<JsonNode> parts = new ArrayList<>();
-            if (partsNode.isArray()) {
-                for (JsonNode part : partsNode) {
-                    if (part.path("id").asLong(0) > 0) {
-                        parts.add(part);
-                    }
-                }
-            }
-            parts.sort(Comparator.comparing(p -> p.path("release_date").asText("9999-99-99")));
-            List<Long> orderedIds = new ArrayList<>(parts.size());
-            for (JsonNode part : parts) {
-                orderedIds.add(part.path("id").asLong());
-            }
-            return Optional.of(new CollectionDetails(id, name, posterPath, orderedIds.size(), List.copyOf(orderedIds)));
+            return parseCollectionDetails(root);
         } catch (InterruptedException ex) {
             Thread.currentThread().interrupt();
             return Optional.empty();
@@ -154,6 +134,38 @@ public final class TmdbCatalogClient {
             log.warn("TMDB collection fetch failed for {}: {}", tmdbCollectionId, ex.getMessage());
             return Optional.empty();
         }
+    }
+
+    static Optional<CollectionDetails> parseCollectionDetails(JsonNode root) {
+        if (root == null) {
+            return Optional.empty();
+        }
+        long id = root.path("id").asLong(0);
+        String name = textOrNull(root, "name");
+        if (id <= 0 || name == null) {
+            return Optional.empty();
+        }
+        String posterPath = trimToLength(textOrNull(root, "poster_path"), CatalogEnrichment.MAX_PATH_LENGTH);
+        JsonNode partsNode = root.path("parts");
+        List<JsonNode> parts = new ArrayList<>();
+        if (partsNode.isArray()) {
+            for (JsonNode part : partsNode) {
+                if (part.path("id").asLong(0) > 0) {
+                    parts.add(part);
+                }
+            }
+        }
+        parts.sort(Comparator.comparing(
+                        (JsonNode part) -> {
+                            String releaseDate = textOrNull(part, "release_date");
+                            return releaseDate != null ? releaseDate : "9999-99-99";
+                        })
+                .thenComparingLong(part -> part.path("id").asLong()));
+        List<Long> orderedIds = new ArrayList<>(parts.size());
+        for (JsonNode part : parts) {
+            orderedIds.add(part.path("id").asLong());
+        }
+        return Optional.of(new CollectionDetails(id, name, posterPath, orderedIds.size(), List.copyOf(orderedIds)));
     }
 
     public LookupOutcome lookupByImdbId(ImdbId imdbId) {
