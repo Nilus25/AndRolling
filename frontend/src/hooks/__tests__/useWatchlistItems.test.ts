@@ -260,7 +260,7 @@ describe('useWatchlistItems', () => {
     });
 
     expect(result.current.filter.excludeSeen).toBe(false);
-    expect(result.current.sortBy).toBe('DEFAULT');
+    expect(result.current.sortBy).toBe('ADDED_AT');
 
     await act(async () => {
       await result.current.toggleSeen('tt010', false);

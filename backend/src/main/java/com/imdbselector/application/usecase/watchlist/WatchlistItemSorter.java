@@ -5,6 +5,7 @@ import com.imdbselector.domain.valueobject.SortBy;
 import com.imdbselector.domain.valueobject.SortDirection;
 
 import java.math.BigDecimal;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.util.Comparator;
 import java.util.List;
@@ -27,11 +28,11 @@ final class WatchlistItemSorter {
             SortDirection sortDirection,
             ScoreSourcePreference scoreSourcePreference
     ) {
-        SortBy effectiveSort = sortBy == null ? SortBy.DEFAULT : sortBy;
-        if (effectiveSort == SortBy.DEFAULT) {
-            return views;
-        }
-        SortDirection effectiveDir = sortDirection == null ? defaultDirection(effectiveSort) : sortDirection;
+        SortBy rawSort = sortBy == null ? SortBy.DEFAULT : sortBy;
+        SortBy effectiveSort = rawSort == SortBy.DEFAULT ? SortBy.ADDED_AT : rawSort;
+        SortDirection effectiveDir = rawSort == SortBy.DEFAULT
+                ? SortDirection.DESC
+                : (sortDirection == null ? defaultDirection(effectiveSort) : sortDirection);
         ScoreSourcePreference effectivePreference =
                 scoreSourcePreference == null ? ScoreSourcePreference.OMDB : scoreSourcePreference;
         Comparator<WatchlistItemView> comparator = buildComparator(effectiveSort, effectiveDir, effectivePreference);
@@ -41,7 +42,7 @@ final class WatchlistItemSorter {
     private static SortDirection defaultDirection(SortBy sortBy) {
         return switch (sortBy) {
             case TITLE -> SortDirection.ASC;
-            case DEFAULT, RATING, YEAR, RUNTIME, VOTES, UNSEEN, STARTED, MY_RATING, WATCHED_AT, APP_RATING ->
+            case DEFAULT, RATING, YEAR, RUNTIME, VOTES, UNSEEN, STARTED, MY_RATING, WATCHED_AT, APP_RATING, ADDED_AT ->
                     SortDirection.DESC;
         };
     }
@@ -93,8 +94,12 @@ final class WatchlistItemSorter {
                     v -> v.item().appRating(),
                     nullsLastComparator(BigDecimal::compareTo, direction)
             );
+            case ADDED_AT -> Comparator.comparing(
+                    WatchlistItemView::addedAt,
+                    nullsLastComparator(Instant::compareTo, direction)
+            );
         };
-        return primary.thenComparing(tieBreaker);
+        return primary.thenComparing(tieBreaker).thenComparing(v -> v.item().id().value());
     }
 
     private static <T> Comparator<T> nullsLastComparator(Comparator<T> natural, SortDirection direction) {

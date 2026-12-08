@@ -310,6 +310,7 @@ export type TranslationKey =
   | 'browser.countSummary'
   | 'browser.sortLabel'
   | 'browser.sortDefault'
+  | 'browser.sortAddedAtDesc'
   | 'browser.sortTitleAsc'
   | 'browser.sortRatingDesc'
   | 'browser.sortYearDesc'

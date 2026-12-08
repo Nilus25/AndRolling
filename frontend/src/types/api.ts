@@ -282,7 +282,8 @@ export type SortBy =
   | 'STARTED'
   | 'MY_RATING'
   | 'WATCHED_AT'
-  | 'APP_RATING';
+  | 'APP_RATING'
+  | 'ADDED_AT';
 export type SortDirection = 'ASC' | 'DESC';
 
 export interface ReviewResponse {

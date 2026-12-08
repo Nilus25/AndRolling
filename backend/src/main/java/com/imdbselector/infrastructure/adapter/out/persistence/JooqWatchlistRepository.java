@@ -228,6 +228,20 @@ public final class JooqWatchlistRepository implements WatchlistRepository, Watch
     }
 
     @Override
+    public Map<MediaId, Instant> findAddedAtByWatchlist(WatchlistId id) {
+        return dsl.select(WATCHLIST_ITEMS.MEDIA_ID, WATCHLIST_ITEMS.ADDED_AT)
+                .from(WATCHLIST_ITEMS)
+                .where(WATCHLIST_ITEMS.WATCHLIST_ID.eq(id.value()))
+                .fetch()
+                .stream()
+                .collect(Collectors.toMap(
+                        r -> new MediaId(r.value1()),
+                        r -> r.value2().toInstant(),
+                        (a, b) -> a
+                ));
+    }
+
+    @Override
     public Watchlist save(Watchlist watchlist) {
         dsl.transaction(cfg -> {
             DSLContext tx = cfg.dsl();
