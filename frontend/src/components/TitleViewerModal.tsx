@@ -23,6 +23,7 @@ import {
 } from 'lucide-react';
 import { isIgnoredStudioName } from '../constants/catalogFilters';
 import { WatchlistMembershipPicker } from './WatchlistMembershipPicker';
+import { resolveScoreSourcePrefix, resolveScoreTooltipKey } from './TitleMetaPreview';
 import { prefetchMediaDetails, useMediaDetails } from '../hooks/useMediaDetails';
 import { SUPPORTED_WATCH_REGIONS } from '../utils/watchPreferences';
 import { useI18n } from '../i18n';
@@ -445,6 +446,13 @@ export function TitleViewerModal({
       : (item.lastWatchedAt ?? null);
   const hasUserRating = effectiveUserRating !== null && effectiveUserRating !== undefined;
   const isReviewed = hasUserRating || Boolean(effectiveLastWatchedAt);
+  const scorePrefix = resolveScoreSourcePrefix(activeItem);
+  const formattedRating =
+    activeItem.rating !== null && activeItem.rating !== undefined
+      ? scorePrefix === 'AndRolling'
+        ? activeItem.rating.toFixed(2)
+        : activeItem.rating.toFixed(1)
+      : null;
 
   const backdropUrl = buildTmdbImageUrl(activeItem.backdropPath, 'w780');
   const posterUrl = buildTmdbImageUrl(activeItem.posterPath, 'w342');
@@ -693,6 +701,7 @@ export function TitleViewerModal({
             </div>
 
             <div className="min-w-0 flex-1 space-y-2 text-center sm:text-left">
+              <div className="flex flex-wrap items-start justify-center gap-2 sm:justify-between">
               <div className="flex flex-wrap items-center justify-center gap-1.5 sm:justify-start">
                 <span
                   title={t('titleViewer.tooltip.formatYear')}
@@ -761,6 +770,18 @@ export function TitleViewerModal({
                     </button>
                   );
                 })()}
+              </div>
+
+              {formattedRating !== null && (
+                <div
+                  data-testid="hero-main-rating"
+                  title={t(resolveScoreTooltipKey(activeItem))}
+                  className="inline-flex shrink-0 items-center gap-1.5 self-center rounded border-2 border-[#FFE600] bg-[#FFE600] px-3 py-1 text-base font-extrabold text-[#090118] shadow-[3px_3px_0px_rgba(255,230,0,0.35)] sm:self-start"
+                >
+                  <Star className="h-4 w-4 fill-[#090118]" aria-hidden="true" />
+                  <span>{formattedRating}</span>
+                </div>
+              )}
               </div>
 
               <h2
@@ -1054,6 +1075,7 @@ export function TitleViewerModal({
                     title={t('titleViewer.tooltip.tmdbRating')}
                     className="inline-flex items-center gap-1.5 rounded border border-[#00E5FF]/55 bg-[#00E5FF]/10 px-2.5 py-1 text-xs font-extrabold text-[#00E5FF]"
                   >
+                    <Star className="h-3.5 w-3.5 fill-[#00E5FF]" aria-hidden="true" />
                     <span>TMDB {activeItem.tmdbRating.toFixed(1)}</span>
                     {activeItem.tmdbVotes ? (
                       <span className="font-normal text-[#00E5FF]/80">
@@ -1065,16 +1087,18 @@ export function TitleViewerModal({
                 {activeItem.rtCriticScore !== null && activeItem.rtCriticScore !== undefined && (
                   <span
                     title={t('titleViewer.tooltip.rtRating')}
-                    className="inline-flex items-center gap-1 rounded border border-purple-400/50 bg-[#1B0938] px-2.5 py-1 text-xs font-bold text-purple-100"
+                    className="inline-flex items-center gap-1.5 rounded border border-purple-400/50 bg-[#1B0938] px-2.5 py-1 text-xs font-bold text-purple-100"
                   >
+                    <Star className="h-3.5 w-3.5 fill-purple-200" aria-hidden="true" />
                     <span>RT {activeItem.rtCriticScore}%</span>
                   </span>
                 )}
                 {activeItem.metacriticScore !== null && activeItem.metacriticScore !== undefined && (
                   <span
                     title={t('titleViewer.tooltip.mcRating')}
-                    className="inline-flex items-center gap-1 rounded border border-purple-400/50 bg-[#1B0938] px-2.5 py-1 text-xs font-bold text-purple-100"
+                    className="inline-flex items-center gap-1.5 rounded border border-purple-400/50 bg-[#1B0938] px-2.5 py-1 text-xs font-bold text-purple-100"
                   >
+                    <Star className="h-3.5 w-3.5 fill-purple-200" aria-hidden="true" />
                     <span>MC {activeItem.metacriticScore}</span>
                   </span>
                 )}
@@ -1085,6 +1109,7 @@ export function TitleViewerModal({
                       title={t('titleViewer.tooltip.appRating')}
                       className="inline-flex items-center gap-1.5 rounded border border-[#39FF14]/55 bg-[#39FF14]/15 px-2.5 py-1 text-xs font-extrabold text-[#39FF14]"
                     >
+                      <Star className="h-3.5 w-3.5 fill-[#39FF14]" aria-hidden="true" />
                       <span>AndRolling {activeItem.appRating.toFixed(2)}</span>
                       <span className="font-normal text-[#39FF14]/80">
                         ({activeItem.appRatingCount})

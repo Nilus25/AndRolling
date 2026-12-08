@@ -147,10 +147,13 @@ describe('F-19: In-App Title Viewer & Golden Ticket streaming badges', () => {
     expect(await screen.findByText('More human than human.')).toBeInTheDocument();
     expect(screen.getByText(/Blade Runner Collection/)).toBeInTheDocument();
     expect(screen.getByText('Won 2 Oscars.')).toBeInTheDocument();
-    expect(screen.getByText('IMDb 8.0')).toBeInTheDocument();
-    expect(screen.getByText('TMDB 7.6')).toBeInTheDocument();
-    expect(screen.getByText('RT 88%')).toBeInTheDocument();
-    expect(screen.getByText('MC 81')).toBeInTheDocument();
+    const heroRating = screen.getByTestId('hero-main-rating');
+    expect(heroRating).toHaveTextContent('8.0');
+    expect(heroRating.querySelector('svg')).toHaveClass('fill-[#090118]');
+    expect(screen.getByText('IMDb 8.0').parentElement?.querySelector('svg')).toHaveClass('fill-[#FFE600]');
+    expect(screen.getByText('TMDB 7.6').parentElement?.querySelector('svg')).toHaveClass('fill-[#00E5FF]');
+    expect(screen.getByText('RT 88%').parentElement?.querySelector('svg')).toHaveClass('fill-purple-200');
+    expect(screen.getByText('MC 81').parentElement?.querySelector('svg')).toHaveClass('fill-purple-200');
     expect(screen.getByText('Netflix')).toBeInTheDocument();
     expect(screen.getByText('Apple TV')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: /Streaming data by JustWatch/i })).toHaveAttribute(
