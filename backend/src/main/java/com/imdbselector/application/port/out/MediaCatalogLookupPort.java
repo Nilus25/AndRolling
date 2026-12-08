@@ -80,6 +80,10 @@ public interface MediaCatalogLookupPort {
         return List.of();
     }
 
+    default List<TmdbSearchHit> searchByText(String query, boolean includeMovies, boolean includeTv, int limit) {
+        return searchByText(query, limit);
+    }
+
     List<MediaItem> discoverPage(String feedName, int page, int minVotes);
 
     Optional<MediaItem> enrichFromOmdb(MediaItem existing);

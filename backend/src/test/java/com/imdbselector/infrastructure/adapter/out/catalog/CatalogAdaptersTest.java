@@ -346,6 +346,48 @@ class CatalogAdaptersTest {
         assertEquals(List.of(11L, 1891L, 998L, 999L), details.orderedMovieTmdbIds());
     }
 
+    @Test
+    void tmdb_search_by_text_respects_media_type_flags() {
+        AtomicInteger movieCalls = new AtomicInteger();
+        AtomicInteger tvCalls = new AtomicInteger();
+        server.createContext("/3/search/movie", exchange -> {
+            movieCalls.incrementAndGet();
+            byte[] bytes = """
+                    {"results":[{"id":603,"title":"The Matrix","release_date":"1999-03-30","vote_average":8.2,"popularity":90.0}]}
+                    """.getBytes(StandardCharsets.UTF_8);
+            exchange.getResponseHeaders().set("Content-Type", "application/json");
+            exchange.sendResponseHeaders(200, bytes.length);
+            try (OutputStream os = exchange.getResponseBody()) {
+                os.write(bytes);
+            }
+        });
+        server.createContext("/3/search/tv", exchange -> {
+            tvCalls.incrementAndGet();
+            byte[] bytes = """
+                    {"results":[{"id":1396,"name":"Breaking Bad","first_air_date":"2008-01-20","vote_average":8.9,"popularity":120.0}]}
+                    """.getBytes(StandardCharsets.UTF_8);
+            exchange.getResponseHeaders().set("Content-Type", "application/json");
+            exchange.sendResponseHeaders(200, bytes.length);
+            try (OutputStream os = exchange.getResponseBody()) {
+                os.write(bytes);
+            }
+        });
+
+        TmdbCatalogClient client = new TmdbCatalogClient(httpClient, objectMapper, baseUrl + "/3", "test-token");
+
+        assertEquals(1, client.searchByText("Matrix", true, false, 10).size());
+        assertEquals(1, movieCalls.get());
+        assertEquals(0, tvCalls.get());
+
+        assertEquals(1, client.searchByText("Breaking", false, true, 10).size());
+        assertEquals(1, movieCalls.get());
+        assertEquals(1, tvCalls.get());
+
+        assertEquals(2, client.searchByText("All", true, true, 10).size());
+        assertEquals(2, movieCalls.get());
+        assertEquals(2, tvCalls.get());
+    }
+
     private static void respond(HttpServer server, String pathPrefix, int status, String json) {
         server.createContext(pathPrefix, exchange -> {
             byte[] bytes = json.getBytes(StandardCharsets.UTF_8);

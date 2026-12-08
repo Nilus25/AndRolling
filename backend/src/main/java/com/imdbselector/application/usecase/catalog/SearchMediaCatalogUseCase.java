@@ -103,42 +103,73 @@ public final class SearchMediaCatalogUseCase {
         CatalogSearchReadPort.LocalBrowsePage localPage =
                 catalogSearchReadPort.searchLocalCatalog(normalizedQuery, effectiveType, filterContext, offset, limit);
         List<LocalSearchHit> localHits = localPage.hits();
-        boolean includeTmdb = offset == 0 && actorId != null && (includeTmdbExplicit || localHits.isEmpty());
+        boolean scopedFieldQuery = CatalogSearchReadPort.isScopedFieldQuery(normalizedQuery);
+        boolean includeTmdb = !scopedFieldQuery
+                && offset == 0
+                && actorId != null
+                && (includeTmdbExplicit || localHits.isEmpty());
+        boolean includeMovies = effectiveType != MediaTypeFilter.SERIES;
+        boolean includeTv = effectiveType != MediaTypeFilter.MOVIE;
         List<TmdbSearchHit> tmdbHits = includeTmdb
-                ? mediaCatalogLookupPort.searchByText(normalizedQuery, limit)
+                ? mediaCatalogLookupPort.searchByText(normalizedQuery, includeMovies, includeTv, limit)
                 : List.of();
 
-        Map<String, CatalogSearchItem> merged = new LinkedHashMap<>();
-        List<CatalogSearchItem> localWithoutTmdbId = new ArrayList<>();
-
-        for (LocalSearchHit hit : localHits) {
-            CatalogSearchItem item = fromLocal(hit);
-            if (hit.tmdbId() != null && hit.tmdbId() > 0) {
-                merged.put(dedupKey(hit.tmdbId(), hit.mediaType()), item);
-            } else {
-                localWithoutTmdbId.add(item);
+        List<CatalogSearchItem> capped;
+        if (!includeTmdb || tmdbHits.isEmpty()) {
+            List<CatalogSearchItem> localItems = new ArrayList<>(Math.min(localHits.size(), limit));
+            for (LocalSearchHit hit : localHits) {
+                if (localItems.size() >= limit) {
+                    break;
+                }
+                localItems.add(fromLocal(hit));
             }
-        }
+            capped = localItems;
+        } else {
+            String lowerQuery = normalizedQuery.toLowerCase(Locale.ROOT);
+            String quoted = Pattern.quote(lowerQuery);
+            Pattern startsWordPattern = Pattern.compile("(?iu)^" + quoted + "($|[^\\p{L}\\p{N}])");
+            Pattern wordPattern = Pattern.compile("(?iu)(^|[^\\p{L}\\p{N}])" + quoted + "($|[^\\p{L}\\p{N}])");
 
-        for (TmdbSearchHit hit : tmdbHits) {
-            if (hit.tmdbId() <= 0 || hit.mediaType() == null || !matchesTypeFilter(hit.mediaType(), effectiveType)) {
-                continue;
+            Map<String, RankedCandidate> merged = new LinkedHashMap<>();
+            List<RankedCandidate> localWithoutTmdbId = new ArrayList<>();
+
+            for (LocalSearchHit hit : localHits) {
+                CatalogSearchItem item = fromLocal(hit);
+                int tier = hit.matchTier() != null
+                        ? hit.matchTier()
+                        : titleMatchTier(item, lowerQuery, startsWordPattern, wordPattern);
+                RankedCandidate candidate = new RankedCandidate(item, tier);
+                if (hit.tmdbId() != null && hit.tmdbId() > 0) {
+                    merged.put(dedupKey(hit.tmdbId(), hit.mediaType()), candidate);
+                } else {
+                    localWithoutTmdbId.add(candidate);
+                }
             }
-            String key = dedupKey(hit.tmdbId(), hit.mediaType());
-            merged.putIfAbsent(key, fromTmdb(hit));
+
+            for (TmdbSearchHit hit : tmdbHits) {
+                if (hit.tmdbId() <= 0 || hit.mediaType() == null || !matchesTypeFilter(hit.mediaType(), effectiveType)) {
+                    continue;
+                }
+                String key = dedupKey(hit.tmdbId(), hit.mediaType());
+                if (!merged.containsKey(key)) {
+                    CatalogSearchItem item = fromTmdb(hit);
+                    int tier = titleMatchTier(item, lowerQuery, startsWordPattern, wordPattern);
+                    merged.put(key, new RankedCandidate(item, tier));
+                }
+            }
+
+            List<RankedCandidate> combined = new ArrayList<>(merged.size() + localWithoutTmdbId.size());
+            combined.addAll(merged.values());
+            combined.addAll(localWithoutTmdbId);
+            combined.sort(rankComparator());
+
+            int take = Math.min(combined.size(), limit);
+            List<CatalogSearchItem> ordered = new ArrayList<>(take);
+            for (int i = 0; i < take; i++) {
+                ordered.add(combined.get(i).item());
+            }
+            capped = ordered;
         }
-
-        List<CatalogSearchItem> combined = new ArrayList<>(merged.size() + localWithoutTmdbId.size());
-        combined.addAll(merged.values());
-        combined.addAll(localWithoutTmdbId);
-
-        String lowerQuery = normalizedQuery.toLowerCase(Locale.ROOT);
-        Pattern wordPattern = Pattern.compile("(?iu)(^|[^\\p{L}\\p{N}])" + Pattern.quote(lowerQuery) + "($|[^\\p{L}\\p{N}])");
-        combined.sort(rankComparator(lowerQuery, wordPattern));
-
-        List<CatalogSearchItem> capped = combined.size() > limit
-                ? new ArrayList<>(combined.subList(0, limit))
-                : combined;
 
         if (actorId != null && !capped.isEmpty()) {
             List<MediaId> localIds = capped.stream()
@@ -160,8 +191,18 @@ public final class SearchMediaCatalogUseCase {
             }
         }
 
-        boolean hasMore = localPage.hasMore();
-        Integer nextOffset = hasMore ? offset + limit : null;
+        boolean tmdbMerged = includeTmdb && !tmdbHits.isEmpty();
+        int localReturnedCount = 0;
+        for (CatalogSearchItem item : capped) {
+            if (item.inLocalCatalog()) {
+                localReturnedCount++;
+            }
+        }
+        boolean hasMore = tmdbMerged
+                ? (localPage.hasMore() || localReturnedCount < localHits.size())
+                : localPage.hasMore();
+        int offsetAdvance = tmdbMerged ? localReturnedCount : limit;
+        Integer nextOffset = hasMore ? offset + offsetAdvance : null;
         return new SearchResponse(normalizedQuery, includeTmdb, hasMore, nextOffset, List.copyOf(capped));
     }
 
@@ -254,33 +295,46 @@ public final class SearchMediaCatalogUseCase {
         );
     }
 
-    private static Comparator<CatalogSearchItem> rankComparator(String lowerQuery, Pattern wordPattern) {
+    private static Comparator<RankedCandidate> rankComparator() {
         return Comparator
-                .comparingInt((CatalogSearchItem item) -> matchTier(item, lowerQuery, wordPattern))
+                .comparingInt(RankedCandidate::tier)
                 .thenComparing(
-                        (CatalogSearchItem item) -> item.popularity() == null ? BigDecimal.ZERO : item.popularity(),
+                        (RankedCandidate candidate) -> candidate.item().popularity() == null
+                                ? BigDecimal.ZERO
+                                : candidate.item().popularity(),
                         Comparator.reverseOrder()
                 )
-                .thenComparing(CatalogSearchItem::inLocalCatalog, Comparator.reverseOrder())
-                .thenComparing(CatalogSearchItem::title, String.CASE_INSENSITIVE_ORDER);
+                .thenComparing((RankedCandidate candidate) -> candidate.item().inLocalCatalog(), Comparator.reverseOrder())
+                .thenComparing((RankedCandidate candidate) -> candidate.item().title(), String.CASE_INSENSITIVE_ORDER);
     }
 
-    private static int matchTier(CatalogSearchItem item, String lowerQuery, Pattern wordPattern) {
+    private static int titleMatchTier(
+            CatalogSearchItem item,
+            String lowerQuery,
+            Pattern startsWordPattern,
+            Pattern wordPattern
+    ) {
         String title = item.title() == null ? "" : item.title().toLowerCase(Locale.ROOT);
         String original = item.originalTitle() == null ? "" : item.originalTitle().toLowerCase(Locale.ROOT);
         if (title.equals(lowerQuery) || (!original.isEmpty() && original.equals(lowerQuery))) {
             return 0;
         }
-        if (title.startsWith(lowerQuery) || (!original.isEmpty() && original.startsWith(lowerQuery))) {
+        if (startsWordPattern.matcher(title).find() || (!original.isEmpty() && startsWordPattern.matcher(original).find())) {
             return 1;
         }
         if (wordPattern.matcher(title).find() || (!original.isEmpty() && wordPattern.matcher(original).find())) {
             return 2;
         }
-        if (title.contains(lowerQuery) || (!original.isEmpty() && original.contains(lowerQuery))) {
+        if (title.startsWith(lowerQuery) || (!original.isEmpty() && original.startsWith(lowerQuery))) {
             return 3;
         }
-        return 4;
+        if (title.contains(lowerQuery) || (!original.isEmpty() && original.contains(lowerQuery))) {
+            return 5;
+        }
+        return 6;
+    }
+
+    private record RankedCandidate(CatalogSearchItem item, int tier) {
     }
 
     public record SearchResponse(

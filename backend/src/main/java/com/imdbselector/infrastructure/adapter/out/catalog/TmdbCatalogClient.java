@@ -37,6 +37,8 @@ import java.util.Locale;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionException;
 import java.util.regex.Pattern;
 
 public final class TmdbCatalogClient {
@@ -271,30 +273,77 @@ public final class TmdbCatalogClient {
     }
 
     public List<TmdbSearchHit> searchByText(String query, int limit) {
-        if (!isConfigured() || query == null || query.isBlank() || limit <= 0) {
+        return searchByText(query, true, true, limit);
+    }
+
+    public List<TmdbSearchHit> searchByText(String query, boolean includeMovies, boolean includeTv, int limit) {
+        if (!isConfigured() || query == null || query.isBlank() || limit <= 0 || (!includeMovies && !includeTv)) {
             return List.of();
         }
         String encoded = URLEncoder.encode(query.trim(), StandardCharsets.UTF_8);
-        List<TmdbSearchHit> hits = new ArrayList<>();
-        fetchSearchPage("/search/movie?query=" + encoded + "&include_adult=false&page=1", false, limit, hits);
-        fetchSearchPage("/search/tv?query=" + encoded + "&include_adult=false&page=1", true, limit, hits);
-        return List.copyOf(hits);
+        String moviePath = "/search/movie?query=" + encoded + "&include_adult=false&page=1";
+        String tvPath = "/search/tv?query=" + encoded + "&include_adult=false&page=1";
+        if (includeMovies && includeTv) {
+            CompletableFuture<List<TmdbSearchHit>> movieFuture = fetchSearchPageAsync(moviePath, false, limit);
+            CompletableFuture<List<TmdbSearchHit>> tvFuture = fetchSearchPageAsync(tvPath, true, limit);
+            CompletableFuture.allOf(movieFuture, tvFuture).join();
+            List<TmdbSearchHit> combined = new ArrayList<>();
+            combined.addAll(movieFuture.join());
+            combined.addAll(tvFuture.join());
+            return List.copyOf(combined);
+        }
+        if (includeMovies) {
+            return List.copyOf(fetchSearchPage(moviePath, false, limit));
+        }
+        return List.copyOf(fetchSearchPage(tvPath, true, limit));
     }
 
-    private void fetchSearchPage(String path, boolean isTv, int maxPerType, List<TmdbSearchHit> target) {
+    private CompletableFuture<List<TmdbSearchHit>> fetchSearchPageAsync(String path, boolean isTv, int maxPerType) {
+        HttpRequest request = buildGetRequest(path);
+        return httpClient.sendAsync(request, HttpResponse.BodyHandlers.ofString())
+                .thenApply(response -> parseSearchPage(response, path, isTv, maxPerType))
+                .exceptionally(ex -> {
+                    Throwable cause = ex instanceof CompletionException && ex.getCause() != null ? ex.getCause() : ex;
+                    if (cause instanceof InterruptedException) {
+                        Thread.currentThread().interrupt();
+                    } else {
+                        log.warn("TMDB search failed for {}: {}", path, cause.getMessage());
+                    }
+                    return List.of();
+                });
+    }
+
+    private List<TmdbSearchHit> fetchSearchPage(String path, boolean isTv, int maxPerType) {
         try {
             HttpResponse<String> response = getJson(path);
-            if (response.statusCode() < 200 || response.statusCode() >= 300) {
-                log.warn("TMDB search {} returned HTTP {}", path, response.statusCode());
-                return;
-            }
+            return parseSearchPage(response, path, isTv, maxPerType);
+        } catch (InterruptedException ex) {
+            Thread.currentThread().interrupt();
+            return List.of();
+        } catch (IOException ex) {
+            log.warn("TMDB search failed for {}: {}", path, ex.getMessage());
+            return List.of();
+        }
+    }
+
+    private List<TmdbSearchHit> parseSearchPage(
+            HttpResponse<String> response,
+            String path,
+            boolean isTv,
+            int maxPerType
+    ) {
+        if (response.statusCode() < 200 || response.statusCode() >= 300) {
+            log.warn("TMDB search {} returned HTTP {}", path, response.statusCode());
+            return List.of();
+        }
+        List<TmdbSearchHit> target = new ArrayList<>();
+        try {
             JsonNode results = objectMapper.readTree(response.body()).path("results");
             if (!results.isArray()) {
-                return;
+                return List.of();
             }
-            int added = 0;
             for (JsonNode node : results) {
-                if (added >= maxPerType) {
+                if (target.size() >= maxPerType) {
                     break;
                 }
                 if (node.path("adult").asBoolean(false)) {
@@ -324,13 +373,12 @@ public final class TmdbCatalogClient {
                         popularity,
                         overview
                 ));
-                added++;
             }
-        } catch (InterruptedException ex) {
-            Thread.currentThread().interrupt();
         } catch (IOException ex) {
-            log.warn("TMDB search failed for {}: {}", path, ex.getMessage());
+            log.warn("TMDB search JSON parse failed for {}: {}", path, ex.getMessage());
+            return List.of();
         }
+        return target;
     }
 
     public List<MediaItem> discoverPage(String feedName, int page, int minVotes) {
@@ -543,14 +591,17 @@ public final class TmdbCatalogClient {
     }
 
     private HttpResponse<String> getJson(String pathAndQuery) throws IOException, InterruptedException {
-        HttpRequest request = HttpRequest.newBuilder()
+        return httpClient.send(buildGetRequest(pathAndQuery), HttpResponse.BodyHandlers.ofString());
+    }
+
+    private HttpRequest buildGetRequest(String pathAndQuery) {
+        return HttpRequest.newBuilder()
                 .uri(URI.create(baseUrl + pathAndQuery))
                 .timeout(REQUEST_TIMEOUT)
                 .header("Authorization", "Bearer " + accessToken)
                 .header("Accept", "application/json")
                 .GET()
                 .build();
-        return httpClient.send(request, HttpResponse.BodyHandlers.ofString());
     }
 
     private static ImdbId resolveImdbId(JsonNode node, ImdbId fallbackImdbId) {

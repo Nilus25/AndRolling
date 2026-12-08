@@ -357,4 +357,105 @@ class JooqCatalogSearchReadAdapterIntegrationTest extends PostgresTestBase {
                 .extracting(MediaItem::title)
                 .contains("Needs Rebackfill");
     }
+
+    @Test
+    void searchLocalCatalogAppliesSevenTierHierarchyAndShortQueryGuardrail() {
+        JooqMediaItemRepository mediaRepo = new JooqMediaItemRepository(dsl, FIXED_CLOCK);
+        JooqCatalogEnrichmentRepository writeRepo = new JooqCatalogEnrichmentRepository(dsl, FIXED_CLOCK);
+        JooqCatalogSearchReadAdapter searchAdapter = new JooqCatalogSearchReadAdapter(dsl);
+
+        MediaItem exactBee = testMovie("tt1000001", 1000001L, "Bee", "Other", "Plot.", new BigDecimal("10.0"));
+        MediaItem startsWordBee = testMovie("tt1000002", 1000002L, "Bee Movie", "Other", "Plot.", new BigDecimal("10.0"));
+        MediaItem containsWordBee = testMovie("tt1000003", 1000003L, "The Bee Keeper", "Other", "Plot.", new BigDecimal("10.0"));
+        MediaItem prefixBee = testMovie("tt1000004", 1000004L, "Beethoven", "Other", "Plot.", new BigDecimal("50.0"));
+        MediaItem overviewBee = testMovie("tt1000005", 1000005L, "Honey Story", "Other", "A bee saves the hive.", new BigDecimal("10.0"));
+        MediaItem substringBee = testMovie("tt1000006", 1000006L, "Frisbee", "Other", "Plot.", new BigDecimal("99.0"));
+        MediaItem noisyDirectorBee = testMovie("tt1000007", 1000007L, "Noisy Director", "William Beebe", "Plot.", new BigDecimal("99.0"));
+        MediaItem wordStartDirectorBee = testMovie("tt1000008", 1000008L, "WordStart Director", "John Bee", "Plot.", new BigDecimal("10.0"));
+
+        mediaRepo.insertMissing(List.of(
+                exactBee, startsWordBee, containsWordBee, prefixBee,
+                overviewBee, substringBee, noisyDirectorBee, wordStartDirectorBee
+        ));
+
+        CatalogSearchReadPort.LocalBrowsePage beePage = searchAdapter.searchLocalCatalog(
+                "bee", CatalogSearchReadPort.MediaTypeFilter.ALL, 0, 20);
+        assertThat(beePage.hits())
+                .extracting(CatalogSearchReadPort.LocalSearchHit::title)
+                .containsExactly(
+                        "Bee",
+                        "Bee Movie",
+                        "The Bee Keeper",
+                        "Beethoven",
+                        "Honey Story",
+                        "Frisbee",
+                        "WordStart Director"
+                );
+        assertThat(beePage.hits())
+                .extracting(CatalogSearchReadPort.LocalSearchHit::matchTier)
+                .containsExactly(0, 1, 2, 3, 4, 5, 6);
+
+        MediaItem miraculous = testMovie(
+                "tt2000001", 2000001L, "Miraculous", "Thomas Astruc",
+                "A teenager transforms into Ladybug to protect Paris.", new BigDecimal("15.0"));
+        MediaItem substringLadybug = testMovie(
+                "tt2000002", 2000002L, "Superladybug", "Someone", "Unrelated.", new BigDecimal("80.0"));
+        mediaRepo.insertMissing(List.of(miraculous, substringLadybug));
+
+        CatalogSearchReadPort.LocalBrowsePage ladybugPage = searchAdapter.searchLocalCatalog(
+                "ladybug", CatalogSearchReadPort.MediaTypeFilter.ALL, 0, 10);
+        assertThat(ladybugPage.hits())
+                .extracting(CatalogSearchReadPort.LocalSearchHit::title)
+                .containsExactly("Miraculous", "Superladybug");
+        assertThat(ladybugPage.hits())
+                .extracting(CatalogSearchReadPort.LocalSearchHit::matchTier)
+                .containsExactly(4, 5);
+    }
+
+    private static MediaItem testMovie(
+            String imdbId,
+            long tmdbId,
+            String title,
+            String director,
+            String overview,
+            BigDecimal popularity
+    ) {
+        return new MediaItem(
+                MediaId.random(),
+                new ImdbId(imdbId),
+                tmdbId,
+                title,
+                title,
+                director,
+                new ReleaseYear(2020),
+                new Rating(new BigDecimal("7.0")),
+                10_000,
+                new Rating(new BigDecimal("7.0")),
+                1_000,
+                null,
+                null,
+                100,
+                MediaType.MOVIE,
+                "/poster.jpg",
+                "en",
+                "US",
+                "PG-13",
+                overview,
+                null,
+                Set.of(),
+                MetadataSource.TMDB,
+                FIXED_NOW,
+                null,
+                0,
+                null,
+                null,
+                null,
+                popularity,
+                null,
+                null,
+                null,
+                FIXED_NOW,
+                FIXED_NOW.plus(30, ChronoUnit.DAYS)
+        );
+    }
 }
