@@ -414,6 +414,77 @@ class JooqCatalogSearchReadAdapterIntegrationTest extends PostgresTestBase {
         assertThat(ladybugPage.hits())
                 .extracting(CatalogSearchReadPort.LocalSearchHit::matchTier)
                 .containsExactly(4, 5);
+
+        MediaItem kenLoachFilm = testMovie(
+                "tt3000001", 3000001L, "I, Daniel Blake", "Ken Loach",
+                "Carpenter navigates benefits system.", new BigDecimal("12.0"));
+        MediaItem anthologySeries = new MediaItem(
+                MediaId.random(),
+                new ImdbId("tt3000002"),
+                3000002L,
+                "Play for Today",
+                "Play for Today",
+                "",
+                new ReleaseYear(1970),
+                new Rating(new BigDecimal("6.5")),
+                500,
+                new Rating(new BigDecimal("6.5")),
+                20,
+                null,
+                null,
+                60,
+                MediaType.TV_SERIES,
+                "/pft.jpg",
+                "en",
+                "GB",
+                "TV-PG",
+                "British television anthology drama series.",
+                null,
+                Set.of(),
+                MetadataSource.TMDB,
+                FIXED_NOW,
+                null,
+                0,
+                null,
+                null,
+                null,
+                new BigDecimal("95.0"),
+                new SeriesRun(14, 300, "Ended"),
+                null,
+                null,
+                FIXED_NOW,
+                FIXED_NOW.plus(30, ChronoUnit.DAYS)
+        );
+        mediaRepo.insertMissing(List.of(kenLoachFilm, anthologySeries));
+        writeRepo.saveEnrichment(
+                anthologySeries.id(),
+                new CatalogEnrichment(
+                        null, null, null, new BigDecimal("95.0"),
+                        new SeriesRun(14, 300, "Ended"), null, null, null,
+                        List.of(),
+                        List.of(new com.imdbselector.domain.valueobject.CrewMember(
+                                com.imdbselector.domain.model.Person.discovered(15488L, "Ken Loach", null),
+                                com.imdbselector.domain.valueobject.CrewJob.DIRECTOR
+                        )),
+                        List.of(), List.of(), List.of(),
+                        FIXED_NOW, FIXED_NOW.plus(30, ChronoUnit.DAYS)
+                )
+        );
+
+        CatalogSearchReadPort.LocalBrowsePage kenLoachPage = searchAdapter.searchLocalCatalog(
+                "Ken Loach", CatalogSearchReadPort.MediaTypeFilter.ALL, 0, 10);
+        assertThat(kenLoachPage.hits())
+                .extracting(CatalogSearchReadPort.LocalSearchHit::title)
+                .containsExactly("I, Daniel Blake", "Play for Today");
+        assertThat(kenLoachPage.hits())
+                .extracting(CatalogSearchReadPort.LocalSearchHit::matchTier)
+                .containsExactly(6, 7);
+
+        CatalogSearchReadPort.LocalBrowsePage fuzzyTypoPage = searchAdapter.searchLocalCatalog(
+                "Ken Loch", CatalogSearchReadPort.MediaTypeFilter.ALL, 0, 10);
+        assertThat(fuzzyTypoPage.hits())
+                .extracting(CatalogSearchReadPort.LocalSearchHit::title)
+                .contains("I, Daniel Blake");
     }
 
     @Test
