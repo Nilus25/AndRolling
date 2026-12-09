@@ -435,4 +435,44 @@ describe('CatalogSearchModal', () => {
       );
     });
   });
+
+  it('renders mobile Back button and desktop Close button cleanly', async () => {
+    const onClose = vi.fn();
+    const browseCatalog = vi.fn().mockResolvedValue({
+      typeFilter: 'all',
+      offset: 0,
+      limit: 24,
+      hasMore: false,
+      nextOffset: null,
+      items: [],
+    });
+    const mockApi = { browseCatalog, searchCatalog: vi.fn() } as unknown as ApiClient;
+
+    render(
+      <I18nProvider>
+        <CatalogSearchModal
+          isGuest={true}
+          resolvingKey={null}
+          filter={EMPTY_FILTER}
+          onFilterChange={vi.fn()}
+          onFilterReset={vi.fn()}
+          onSelectResult={vi.fn()}
+          onClose={onClose}
+          apiClient={mockApi}
+        />
+      </I18nProvider>,
+    );
+
+    await waitFor(() => {
+      expect(browseCatalog).toHaveBeenCalledTimes(1);
+    });
+
+    const backBtn = screen.getByRole('button', { name: 'Back' });
+    expect(backBtn).toHaveClass('sm:hidden');
+    const desktopCloseBtn = screen.getByRole('button', { name: 'Close' });
+    expect(desktopCloseBtn).toHaveClass('hidden', 'sm:inline-flex');
+
+    fireEvent.click(backBtn);
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
 });

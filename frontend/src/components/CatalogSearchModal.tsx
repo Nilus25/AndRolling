@@ -1,6 +1,6 @@
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useVirtualizer } from '@tanstack/react-virtual';
-import { BookmarkCheck, BookmarkPlus, Check, ChevronDown, Clock, Eye, Film, ListVideo, Loader2, Search, SlidersHorizontal, Sparkles, Star, Tv, X } from 'lucide-react';
+import { ArrowLeft, BookmarkCheck, BookmarkPlus, Check, ChevronDown, Clock, Eye, Film, ListVideo, Loader2, Search, SlidersHorizontal, Sparkles, Star, Tv, X } from 'lucide-react';
 import { api, type ApiClient } from '../api/client';
 import { useCatalogSearch } from '../hooks/useCatalogSearch';
 import { useI18n, type TranslationKey } from '../i18n';
@@ -594,52 +594,66 @@ export const CatalogSearchModal = memo(function CatalogSearchModal({
       titleId="catalog-search-modal-title"
       onClose={onClose}
       closeDisabled={closeDisabled || filterModalOpen}
-      panelClassName={`neo-panel-purple w-full max-w-[94vw] h-[92vh] ${
+      mobileFullScreen
+      panelClassName={`neo-panel-purple w-full !p-3 sm:!p-5 sm:max-w-[94vw] sm:h-[92dvh] ${
         isWatchlistMode ? 'border-[#FF7A00]/75' : 'border-[#00E5FF]/70'
       }`}
-      wrapperClassName="w-full max-w-[94vw]"
+      wrapperClassName="w-full sm:max-w-[94vw]"
     >
       <h2 id="catalog-search-modal-title" className="sr-only">
         {t('catalogSearch.modalTitle')}
       </h2>
 
       <div
-        className={`flex items-end justify-between gap-2 border-b transition-colors ${
+        className={`flex items-center sm:items-end justify-between gap-2 pb-2.5 sm:pb-0 border-b transition-colors ${
           isWatchlistMode ? 'border-[#FF7A00]/65' : 'border-[#00E5FF]/60'
         }`}
       >
+        <button
+          type="button"
+          onClick={onClose}
+          aria-label={t('common.back')}
+          className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-purple-400/35 bg-[#090118]/90 text-purple-100 transition active:scale-95 hover:border-[#00E5FF] hover:text-[#00E5FF] sm:hidden"
+        >
+          <ArrowLeft className="h-5 w-5" aria-hidden="true" />
+        </button>
+
         <div
           role="tablist"
           aria-label={t('catalogSearch.modalTitle')}
-          className="flex min-w-0 items-end gap-1"
+          className="flex-1 grid grid-cols-2 gap-1 rounded-lg border border-purple-500/35 bg-[#090118]/90 p-1 sm:flex sm:flex-initial sm:min-w-0 sm:items-end sm:gap-1 sm:rounded-none sm:border-0 sm:bg-transparent sm:p-0"
         >
           <button
             type="button"
             role="tab"
             aria-selected={!isWatchlistMode}
+            aria-label={t('catalogSearch.tabCatalog')}
             onClick={() => setActiveTab('catalog')}
-            className={`relative inline-flex items-center gap-2 rounded-t-md border border-b-0 px-3.5 py-2 text-xs font-extrabold transition ${
+            className={`relative inline-flex items-center justify-center gap-1.5 sm:gap-2 rounded-md py-1.5 px-2.5 text-xs font-extrabold transition sm:rounded-b-none sm:rounded-t-md sm:border sm:border-b-0 sm:px-3.5 sm:py-2 ${
               !isWatchlistMode
-                ? '-mb-px border-[#00E5FF] bg-[#13052B] pb-[9px] text-[#00E5FF] shadow-[0_-2px_12px_rgba(0,229,255,0.18)]'
-                : 'border-purple-500/30 bg-[#090118]/75 text-purple-200/75 hover:border-[#00E5FF]/45 hover:text-white'
+                ? 'border border-[#00E5FF]/75 bg-[#00E5FF]/15 text-[#00E5FF] shadow-[0_0_10px_rgba(0,229,255,0.16)] sm:-mb-px sm:border-[#00E5FF] sm:bg-[#13052B] sm:pb-[9px] sm:shadow-[0_-2px_12px_rgba(0,229,255,0.18)]'
+                : 'text-purple-200/75 hover:text-white sm:border-purple-500/30 sm:bg-[#090118]/75 sm:hover:border-[#00E5FF]/45'
             }`}
           >
             <Search className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-            <span className="truncate">{t('catalogSearch.tabCatalog')}</span>
+            <span className="truncate sm:hidden">{t('catalogSearch.tabCatalogShort')}</span>
+            <span className="hidden truncate sm:inline">{t('catalogSearch.tabCatalog')}</span>
           </button>
           <button
             type="button"
             role="tab"
             aria-selected={isWatchlistMode}
+            aria-label={t('catalogSearch.tabWatchlist')}
             onClick={() => setActiveTab('watchlist')}
-            className={`relative inline-flex items-center gap-2 rounded-t-md border border-b-0 px-3.5 py-2 text-xs font-extrabold transition ${
+            className={`relative inline-flex items-center justify-center gap-1.5 sm:gap-2 rounded-md py-1.5 px-2.5 text-xs font-extrabold transition sm:rounded-b-none sm:rounded-t-md sm:border sm:border-b-0 sm:px-3.5 sm:py-2 ${
               isWatchlistMode
-                ? '-mb-px border-[#FF7A00] bg-[#13052B] pb-[9px] text-[#FF9E44] shadow-[0_-2px_12px_rgba(255,122,0,0.18)]'
-                : 'border-purple-500/30 bg-[#090118]/75 text-purple-200/75 hover:border-[#FF7A00]/45 hover:text-white'
+                ? 'border border-[#FF7A00]/75 bg-[#FF7A00]/15 text-[#FF9E44] shadow-[0_0_10px_rgba(255,122,0,0.16)] sm:-mb-px sm:border-[#FF7A00] sm:bg-[#13052B] sm:pb-[9px] sm:shadow-[0_-2px_12px_rgba(255,122,0,0.18)]'
+                : 'text-purple-200/75 hover:text-white sm:border-purple-500/30 sm:bg-[#090118]/75 sm:hover:border-[#FF7A00]/45'
             }`}
           >
             <ListVideo className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-            <span className="truncate">{t('catalogSearch.tabWatchlist')}</span>
+            <span className="truncate sm:hidden">{t('catalogSearch.tabWatchlistShort')}</span>
+            <span className="hidden truncate sm:inline">{t('catalogSearch.tabWatchlist')}</span>
           </button>
         </div>
 
@@ -647,7 +661,7 @@ export const CatalogSearchModal = memo(function CatalogSearchModal({
           type="button"
           onClick={onClose}
           aria-label="Close"
-          className="mb-1.5 shrink-0 rounded-md border border-purple-400/30 p-1.5 text-purple-200 transition hover:border-[#FF2E54] hover:text-[#FF2E54]"
+          className="hidden sm:inline-flex mb-1.5 shrink-0 rounded-md border border-purple-400/30 p-1.5 text-purple-200 transition hover:border-[#FF2E54] hover:text-[#FF2E54]"
         >
           <X className="h-4 w-4" aria-hidden="true" />
         </button>
