@@ -562,7 +562,7 @@ export const PickCard = memo(function PickCard({
         type="button"
         disabled={!canPick || loading || spinning}
         onClick={() => void onPick()}
-        className="neo-btn-primary flex w-full items-center justify-center gap-4 px-6 py-4 font-neon text-xl sm:text-[26px] font-normal uppercase tracking-[0.18em] sm:tracking-[0.26em] disabled:cursor-not-allowed"
+        className="neo-btn-primary flex min-h-[54px] w-full items-center justify-center gap-3 px-4 py-3.5 font-neon text-lg font-normal uppercase tracking-[0.14em] disabled:cursor-not-allowed sm:gap-4 sm:px-6 sm:py-4 sm:text-[26px] sm:tracking-[0.26em]"
       >
         <FilmReelIcon className="h-7 w-7 sm:h-8 sm:w-8 shrink-0" spinning={loading || spinning} />
         <span>{buttonLabel}</span>

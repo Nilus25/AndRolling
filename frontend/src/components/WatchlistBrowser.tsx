@@ -235,7 +235,7 @@ export const WatchlistBrowser = memo(function WatchlistBrowser({
               aria-expanded={sortMenuOpen}
               title={`Sort: ${activeSortLabel}`}
               onClick={() => setSortMenuOpen((v) => !v)}
-              className={`inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded border px-2 py-1 text-[11px] font-bold transition ${
+              className={`inline-flex min-h-[34px] shrink-0 items-center gap-1 whitespace-nowrap rounded border px-2.5 py-1.5 text-[11px] font-bold transition sm:min-h-0 sm:px-2 sm:py-1 ${
                 sortBy !== 'DEFAULT'
                   ? 'border-[#FFE600]/70 bg-[#FF7A00]/20 text-[#FFE600]'
                   : 'border-[#FF7A00]/45 bg-[#090118] text-orange-200/85 hover:border-[#FF9E44] hover:text-[#FF9E44]'
@@ -325,7 +325,7 @@ export const WatchlistBrowser = memo(function WatchlistBrowser({
               ref={scrollParentRef}
               onScroll={scheduleScrollCueUpdate}
               {...dragHandlers}
-              className={`scrollbar-none max-h-[420px] overflow-y-auto ${
+              className={`scrollbar-none max-h-[58dvh] overflow-y-auto lg:max-h-[420px] ${
                 isDragging ? 'cursor-grabbing select-none' : 'cursor-grab'
               }`}
             >

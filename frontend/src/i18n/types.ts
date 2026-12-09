@@ -524,4 +524,12 @@ export type TranslationKey =
   | 'library.createEmptySubmit'
   | 'undo.addedToWatchlist'
   | 'undo.removedFromWatchlist'
-  | 'undo.updatedWatchlists';
+  | 'undo.updatedWatchlists'
+  | 'pwa.installButton'
+  | 'pwa.installSectionTitle'
+  | 'pwa.installDesc'
+  | 'pwa.iosInstallHint'
+  | 'pwa.installedLabel'
+  | 'pwa.updateReady'
+  | 'pwa.reload'
+  | 'pwa.dismissUpdate';

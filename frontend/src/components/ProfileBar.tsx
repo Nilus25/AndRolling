@@ -1,8 +1,10 @@
 import { memo, useEffect, useRef, useState } from 'react';
 import { Check, Clapperboard, Eye, LogOut, Popcorn, Settings, Sparkles } from 'lucide-react';
 import { useI18n } from '../i18n';
+import type { PwaState } from '../hooks/usePwa';
 import type { MediaItemResponse } from '../types/api';
 import { handleMiddleClickNewTab, preventMiddleClickScroll } from '../utils/titleLink';
+import { InstallAppAction } from './ui/InstallAppAction';
 
 export interface ProfileStats {
   totalSeen: number;
@@ -21,6 +23,7 @@ interface ProfileBarProps {
   onDismissPrompt: () => void;
   onOpenDetails?: (item: MediaItemResponse) => void;
   stats: ProfileStats;
+  pwa?: Pick<PwaState, 'canInstall' | 'isStandalone' | 'showIosInstallTip' | 'promptInstall'>;
 }
 
 export const ProfileBar = memo(function ProfileBar({
@@ -33,6 +36,7 @@ export const ProfileBar = memo(function ProfileBar({
   onDismissPrompt,
   onOpenDetails,
   stats,
+  pwa,
 }: ProfileBarProps) {
   const { t, translateGenre, formatNumber } = useI18n();
   const progressPct =
@@ -80,7 +84,7 @@ export const ProfileBar = memo(function ProfileBar({
               onClick={onOpenAccount}
               title={t('profile.settings')}
               aria-label={t('profile.settings')}
-              className="inline-flex items-center justify-center rounded border border-[#39FF14]/50 bg-[#090118] p-1 text-green-200 transition hover:border-[#00E5FF] hover:text-[#00E5FF]"
+              className="inline-flex min-h-[34px] min-w-[34px] items-center justify-center rounded border border-[#39FF14]/50 bg-[#090118] p-1.5 text-green-200 transition hover:border-[#00E5FF] hover:text-[#00E5FF] sm:min-h-0 sm:min-w-0 sm:p-1"
             >
               <Settings className="h-3.5 w-3.5" aria-hidden="true" />
             </button>
@@ -88,7 +92,7 @@ export const ProfileBar = memo(function ProfileBar({
               type="button"
               onClick={onLogout}
               title={t('profile.signOut')}
-              className="inline-flex items-center gap-1 rounded border border-[#39FF14]/50 bg-[#090118] px-2 py-0.5 text-[11px] font-bold text-green-200 transition hover:border-[#FF2E54] hover:text-[#FF2E54]"
+              className="inline-flex min-h-[34px] items-center gap-1 rounded border border-[#39FF14]/50 bg-[#090118] px-2.5 py-1 text-[11px] font-bold text-green-200 transition hover:border-[#FF2E54] hover:text-[#FF2E54] sm:min-h-0 sm:px-2 sm:py-0.5"
             >
               <LogOut className="h-3 w-3" aria-hidden="true" />
               <span>{t('profile.signOut')}</span>
@@ -169,6 +173,12 @@ export const ProfileBar = memo(function ProfileBar({
                   ),
                 )}
               </div>
+            </div>
+          )}
+
+          {pwa && (
+            <div className="pt-0.5">
+              <InstallAppAction pwa={pwa} variant="sidebar" />
             </div>
           )}
         </div>
