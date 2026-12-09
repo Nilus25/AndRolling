@@ -596,13 +596,12 @@ export function TitleViewerModal({
     <Modal
       titleId={titleId}
       onClose={onClose}
-      mobileFullScreen
       onPanelElement={setPanelElement}
       wrapperClassName="w-full max-w-[988px]"
       panelClassName={
         projectorEnabled
-          ? 'neo-panel-projector w-full max-w-[988px] sm:!max-h-[72dvh] !p-0'
-          : 'neo-panel-projector w-full max-w-[988px] sm:!max-h-[85dvh] !p-0'
+          ? 'neo-panel-projector w-full max-w-[988px] !max-h-[88dvh] sm:!max-h-[72dvh] !p-0'
+          : 'neo-panel-projector w-full max-w-[988px] !max-h-[90dvh] sm:!max-h-[85dvh] !p-0'
       }
       backdropOverlay={
         projectorEnabled && bottom < vh - 8 ? (

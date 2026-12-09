@@ -21,7 +21,7 @@ import { formatRuntime } from '../utils/formatters';
 import { handleMiddleClickNewTab, preventMiddleClickScroll } from '../utils/titleLink';
 import { buildTmdbImageUrl } from '../utils/tmdb';
 import { getSearchItemKey } from './CatalogSearchBar';
-import { countActiveFilters, FilterPanel } from './FilterPanel';
+import { countActiveFilters, FilterControls } from './FilterPanel';
 import { Modal } from './ui/Modal';
 import { WatchlistTreeSelector } from './WatchlistTreeSelector';
 
@@ -594,11 +594,10 @@ export const CatalogSearchModal = memo(function CatalogSearchModal({
       titleId="catalog-search-modal-title"
       onClose={onClose}
       closeDisabled={closeDisabled || filterModalOpen}
-      mobileFullScreen
-      panelClassName={`neo-panel-purple w-full !p-3 sm:!p-5 sm:max-w-[94vw] sm:h-[92dvh] ${
+      panelClassName={`neo-panel-purple w-full h-[90dvh] sm:h-[92dvh] max-w-[96vw] sm:max-w-[94vw] !p-3 sm:!p-5 ${
         isWatchlistMode ? 'border-[#FF7A00]/75' : 'border-[#00E5FF]/70'
       }`}
-      wrapperClassName="w-full sm:max-w-[94vw]"
+      wrapperClassName="w-full max-w-[96vw] sm:max-w-[94vw]"
     >
       <h2 id="catalog-search-modal-title" className="sr-only">
         {t('catalogSearch.modalTitle')}
@@ -1256,46 +1255,64 @@ export const CatalogSearchModal = memo(function CatalogSearchModal({
         titleId="catalog-filter-modal-title"
         onClose={() => setFilterModalOpen(false)}
         closeDisabled={closeDisabled}
-        mobileFullScreen
-        panelClassName="neo-panel-purple w-full sm:max-w-3xl border-[#D946EF]/70 !p-0 overflow-hidden"
-        wrapperClassName="w-full sm:max-w-3xl"
+        panelClassName="neo-panel-purple w-full max-w-3xl border-[#D946EF]/70 !p-0 overflow-hidden"
+        wrapperClassName="w-full max-w-3xl"
       >
-        <div className="flex items-center justify-between gap-3 border-b border-purple-500/35 px-3 py-3 sm:px-5">
+        <div className="flex items-center justify-between gap-3 border-b border-purple-500/35 px-3.5 py-3 sm:px-5">
           <div className="flex items-center gap-2.5">
             <button
               type="button"
               onClick={() => setFilterModalOpen(false)}
               aria-label={t('common.back')}
-              className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-purple-400/35 bg-[#090118]/90 text-purple-100 transition active:scale-95 hover:border-[#00E5FF] hover:text-[#00E5FF] sm:hidden"
+              className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-purple-400/35 bg-[#090118]/90 text-purple-100 transition active:scale-95 hover:border-[#00E5FF] hover:text-[#00E5FF] sm:hidden"
             >
-              <ArrowLeft className="h-5 w-5" aria-hidden="true" />
+              <ArrowLeft className="h-4 w-4" aria-hidden="true" />
             </button>
+            <SlidersHorizontal className="hidden h-4 w-4 text-[#D946EF] sm:block" aria-hidden="true" />
             <h3 id="catalog-filter-modal-title" className="text-base font-extrabold text-white">
               {t('catalogSearch.filtersModalTitle')}
             </h3>
           </div>
-          <button
-            type="button"
-            onClick={() => setFilterModalOpen(false)}
-            aria-label="Close"
-            className="hidden sm:inline-flex rounded-md border border-purple-400/30 p-1.5 text-purple-200 transition hover:border-[#FF2E54] hover:text-[#FF2E54]"
-          >
-            <X className="h-4 w-4" aria-hidden="true" />
-          </button>
+          <div className="flex items-center gap-2">
+            {activeFilterCount > 0 && (
+              <button
+                type="button"
+                onClick={onFilterReset}
+                className="rounded border border-[#FF2E54]/60 bg-[#FF2E54]/10 px-2.5 py-1 text-xs font-bold text-[#FF6B8A] transition hover:bg-[#FF2E54] hover:text-white"
+              >
+                {t('filter.reset')}
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => setFilterModalOpen(false)}
+              aria-label="Close"
+              className="hidden sm:inline-flex rounded-md border border-purple-400/30 p-1.5 text-purple-200 transition hover:border-[#FF2E54] hover:text-[#FF2E54]"
+            >
+              <X className="h-4 w-4" aria-hidden="true" />
+            </button>
+          </div>
         </div>
-        <div className="scrollbar-none min-h-0 flex-1 overflow-y-auto sm:max-h-[78dvh]">
-          <FilterPanel
+        <div className="scrollbar-none min-h-0 flex-1 overflow-y-auto p-3.5 sm:max-h-[70dvh] sm:p-5">
+          <FilterControls
             metadata={metadata}
             filter={filter}
             flavor={flavor}
             isGuest={isGuest}
             effectiveWatchRegion={effectiveWatchRegion}
             subscriptionCount={subscriptionCount}
-            defaultOpen
             onOpenWatchSettings={onOpenWatchSettings}
             onChange={onFilterChange}
-            onReset={onFilterReset}
           />
+        </div>
+        <div className="flex items-center justify-end border-t border-purple-500/30 bg-[#090118]/75 px-3.5 py-2.5 sm:px-5">
+          <button
+            type="button"
+            onClick={() => setFilterModalOpen(false)}
+            className="rounded border-2 border-[#39FF14] bg-[#39FF14]/15 px-4 py-1.5 text-xs font-extrabold text-[#39FF14] transition hover:bg-[#39FF14] hover:text-[#090118]"
+          >
+            {t('common.done')}
+          </button>
         </div>
       </Modal>
     )}

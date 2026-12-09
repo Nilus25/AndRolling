@@ -68,12 +68,12 @@ describe('Modal', () => {
     expect(document.body.dataset.modalOpen).toBeUndefined();
   });
 
-  it('closes only the topmost modal on popstate and applies mobileFullScreen classes', () => {
+  it('closes only the topmost modal on popstate and keeps floating neon framing classes', () => {
     const onCloseOuter = vi.fn();
     const onCloseInner = vi.fn();
 
     render(
-      <Modal titleId="outer-history-title" onClose={onCloseOuter} mobileFullScreen>
+      <Modal titleId="outer-history-title" onClose={onCloseOuter}>
         <h2 id="outer-history-title">Outer</h2>
       </Modal>,
     );
@@ -86,8 +86,9 @@ describe('Modal', () => {
     );
 
     const dialogs = screen.getAllByRole('dialog');
+    expect(dialogs[0]).toHaveClass('p-2.5', 'pt-3.5');
     const outerPanel = dialogs[0]?.querySelector('[tabindex="-1"]');
-    expect(outerPanel).toHaveClass('modal-mobile-fullscreen', 'h-[100dvh]');
+    expect(outerPanel).toHaveClass('neo-panel-purple', 'max-h-[92dvh]');
 
     window.dispatchEvent(new PopStateEvent('popstate', { state: outerState }));
     expect(onCloseInner).toHaveBeenCalledTimes(1);

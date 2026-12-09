@@ -5,7 +5,6 @@ interface ModalProps {
   titleId: string;
   onClose: () => void;
   closeDisabled?: boolean;
-  mobileFullScreen?: boolean;
   panelClassName?: string;
   wrapperClassName?: string;
   backdropOverlay?: ReactNode;
@@ -55,7 +54,6 @@ export function Modal({
   titleId,
   onClose,
   closeDisabled = false,
-  mobileFullScreen = false,
   panelClassName = 'neo-panel-purple max-w-md',
   wrapperClassName = 'w-fit max-w-full',
   backdropOverlay,
@@ -137,17 +135,9 @@ export function Modal({
     };
   }, [closeDisabled]);
 
-  const overlayPaddingClass = mobileFullScreen
-    ? 'p-0 sm:p-4 sm:pt-10'
-    : 'p-4 pt-6 sm:pt-10';
-  const mobileWrapperClass = mobileFullScreen ? 'h-[100dvh] sm:h-auto' : '';
-  const mobilePanelClass = mobileFullScreen
-    ? 'modal-mobile-fullscreen h-[100dvh] max-h-[100dvh] pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] sm:h-auto sm:max-h-[85dvh] sm:pt-5 sm:pb-5'
-    : 'max-h-[90dvh] sm:max-h-[85dvh]';
-
   return (
     <div
-      className={`fixed inset-0 z-50 flex items-start justify-center overflow-hidden bg-[#04010C]/85 ${overlayPaddingClass}`}
+      className="fixed inset-0 z-50 flex items-start justify-center overflow-hidden bg-[#04010C]/85 p-2.5 pt-3.5 sm:p-4 sm:pt-10"
       role="dialog"
       aria-modal="true"
       aria-labelledby={titleId}
@@ -157,15 +147,13 @@ export function Modal({
         }
       }}
     >
-      <div
-        className={`relative z-10 flex items-center justify-center ${mobileWrapperClass} ${wrapperClassName}`}
-      >
+      <div className={`relative z-10 flex items-center justify-center ${wrapperClassName}`}>
         {sideControls}
         {backdropOverlay}
         <div
           ref={setPanelRef}
           tabIndex={-1}
-          className={`relative z-10 flex w-full flex-col overflow-hidden p-5 outline-none ${mobilePanelClass} ${panelClassName}`}
+          className={`relative z-10 flex max-h-[92dvh] w-full flex-col overflow-hidden p-4 outline-none sm:max-h-[85dvh] sm:p-5 ${panelClassName}`}
         >
           {children}
         </div>

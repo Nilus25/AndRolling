@@ -862,9 +862,8 @@ export function LibraryModal({
     <Modal
       titleId="library-modal-title"
       onClose={onClose}
-      mobileFullScreen
       wrapperClassName="w-full max-w-5xl"
-      panelClassName="neo-panel-pink w-full !p-3 sm:!p-5 sm:max-w-5xl sm:h-[78dvh] text-white"
+      panelClassName="neo-panel-pink h-[88dvh] sm:h-[78dvh] w-full !p-3.5 sm:!p-5 text-white"
     >
       <div
         className={`${
