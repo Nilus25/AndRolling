@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
-import { Check, ChevronDown, Download, Globe, KeyRound, Projector, Search, Sparkles, Tv, X } from 'lucide-react';
+import { ArrowLeft, Check, ChevronDown, Download, Globe, KeyRound, Projector, Search, Sparkles, Tv, X } from 'lucide-react';
 import { api, type ApiClient } from '../api/client';
 import type { QueryFlavor, UserSubscription, WatchProviderOption } from '../types/api';
 import { MIN_PASSWORD_LENGTH } from '../utils/constants';
@@ -279,22 +279,34 @@ export function AccountModal({
     <Modal
       titleId="account-modal-title"
       onClose={onClose}
-      panelClassName="rounded-md border-2 border-[#00E5FF]/50 bg-[#0D0620] shadow-[0_0_28px_rgba(0,229,255,0.14)] max-w-md"
+      mobileFullScreen
+      wrapperClassName="w-full sm:max-w-md"
+      panelClassName="rounded-md border-2 border-[#00E5FF]/50 bg-[#0D0620] shadow-[0_0_28px_rgba(0,229,255,0.14)] !p-4 sm:!p-5 sm:max-w-md"
     >
-      <div className="flex items-start justify-between gap-4 border-b border-purple-500/30 pb-3">
-        <div>
-          <h3 id="account-modal-title" className="font-display text-lg font-extrabold text-white">
-            {t('account.title')}
-          </h3>
-          <p className="text-xs text-purple-200/75">
-            {t('profile.signedInAs', { username })}
-          </p>
+      <div className="flex items-center justify-between gap-3 border-b border-purple-500/30 pb-3 sm:items-start">
+        <div className="flex items-center gap-2.5">
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label={t('common.back')}
+            className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-purple-400/40 bg-[#14062B] text-purple-100 transition active:scale-95 hover:border-[#00E5FF] hover:text-[#00E5FF] sm:hidden"
+          >
+            <ArrowLeft className="h-5 w-5" aria-hidden="true" />
+          </button>
+          <div>
+            <h3 id="account-modal-title" className="font-display text-lg font-extrabold text-white">
+              {t('account.title')}
+            </h3>
+            <p className="text-xs text-purple-200/75">
+              {t('profile.signedInAs', { username })}
+            </p>
+          </div>
         </div>
         <button
           type="button"
           onClick={onClose}
           aria-label="Close settings"
-          className="rounded border border-purple-400/45 bg-[#14062B] p-1 text-purple-200 transition hover:border-[#FF2E54] hover:text-[#FF2E54]"
+          className="hidden sm:inline-flex rounded border border-purple-400/45 bg-[#14062B] p-1 text-purple-200 transition hover:border-[#FF2E54] hover:text-[#FF2E54]"
         >
           <X className="h-4 w-4" aria-hidden="true" />
         </button>
