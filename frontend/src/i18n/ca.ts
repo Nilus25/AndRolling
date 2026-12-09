@@ -516,6 +516,14 @@ export const CA_TRANSLATIONS: Record<TranslationKey, string> = {
   'undo.addedToWatchlist': 'Afegit {title} a {name}',
   'undo.removedFromWatchlist': 'Eliminat {title} de {name}',
   'undo.updatedWatchlists': 'Llistes actualitzades per a {title}',
+  'pwa.installButton': 'Instal·la l’app',
+  'pwa.installSectionTitle': 'Aplicació',
+  'pwa.installDesc': 'Afegeix And... Rolling! a la pantalla d’inici per obrir-la a pantalla completa.',
+  'pwa.iosInstallHint': 'A Safari, toca Compartir i tria «Afegeix a la pantalla d’inici».',
+  'pwa.installedLabel': 'Instal·lada (mode app)',
+  'pwa.updateReady': 'Nova versió disponible.',
+  'pwa.reload': 'Recarrega',
+  'pwa.dismissUpdate': 'Tanca l’avís d’actualització',
 };
 
 export const CA_GENRES: Record<string, string> = {

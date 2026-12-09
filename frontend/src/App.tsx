@@ -13,6 +13,7 @@ import { UndoToast } from './components/UndoToast';
 import { WatchlistBrowser } from './components/WatchlistBrowser';
 import { BrandHeader } from './components/ui/BrandHeader';
 import { ErrorBanner } from './components/ui/ErrorBanner';
+import { PwaUpdateToast } from './components/ui/PwaUpdateToast';
 import { GlobalFooter } from './components/GlobalFooter';
 import { useAuth } from './hooks/useAuth';
 import { clearCatalogBrowseCache, syncCatalogBrowseWatchlists } from './hooks/useCatalogSearch';
@@ -21,6 +22,7 @@ import {
   seedMediaDetailsCache,
   updateCachedContainingWatchlists,
 } from './hooks/useMediaDetails';
+import { usePwa } from './hooks/usePwa';
 import { useRoulette } from './hooks/useRoulette';
 import { useUndoShortcuts } from './hooks/useUndoShortcuts';
 import { useUndoStack } from './hooks/useUndoStack';
@@ -112,6 +114,7 @@ export function App() {
   const [exportingCsv, setExportingCsv] = useState(false);
   const [adminPath, setAdminPath] = useState(() => window.location.pathname);
   const isAdminRoute = adminPath.startsWith('/admin');
+  const pwa = usePwa();
 
   const handleOpenDetails = useCallback((item: MediaItemResponse, surface: 'pick_card' | 'cinematheque' | 'profile') => {
     telemetry.trackEvent('title_action', { action: 'open_details', surface });
@@ -1279,8 +1282,8 @@ export function App() {
   }
 
   return (
-    <div className="min-h-screen touch-pan-y lg:touch-auto" {...swipeHandlers}>
-      <div className="mx-auto max-w-[1680px] px-4 sm:px-6 lg:px-8 pt-6 pb-24 lg:pb-6 space-y-4">
+    <div className="min-h-dvh touch-pan-y lg:touch-auto" {...swipeHandlers}>
+      <div className="mx-auto max-w-[1680px] px-4 sm:px-6 lg:px-8 pt-[calc(env(safe-area-inset-top)+1rem)] sm:pt-6 pb-[calc(env(safe-area-inset-bottom)+5.5rem)] lg:pb-6 space-y-4">
         {error && <ErrorBanner message={error} onDismiss={handleDismissError} />}
         {watchlistsState.lastImportReport && watchlistsState.lastImportReport.skippedItems.length > 0 && (
           <div className="flex items-start justify-between gap-3 rounded-md border-2 border-[#FF7A00] bg-[#240D02] px-4 py-3 text-xs text-orange-100 shadow-[4px_4px_0px_#FF7A00]">
@@ -1335,6 +1338,7 @@ export function App() {
                 onOpenAuth={handleExitGuestToAuth}
                 onOpenWatchSettings={handleOpenAccountModal}
                 watchRegion={effectiveWatchRegion}
+                pwa={pwa}
               />
             ) : (
               <ProfileBar
@@ -1347,6 +1351,7 @@ export function App() {
                 onDismissPrompt={handleDismissPrompt}
                 onOpenDetails={handleOpenProfileDetails}
                 stats={profileStats}
+                pwa={pwa}
               />
             )}
           </aside>
@@ -1447,6 +1452,11 @@ export function App() {
       </div>
 
       <UndoToast stack={undoStack} />
+      <PwaUpdateToast
+        visible={pwa.updateReady}
+        onReload={pwa.applyUpdate}
+        onDismiss={pwa.dismissUpdate}
+      />
 
       {libraryModalOpen && (
         <Suspense fallback={null}>
@@ -1623,7 +1633,7 @@ export function App() {
 
       <nav
         aria-label="Mobile navigation"
-        className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-3 border-t-2 border-[#B5179E]/75 bg-[#090118]/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-md lg:hidden"
+        className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-3 border-t-2 border-[#B5179E]/75 bg-[#090118]/[0.97] pb-[env(safe-area-inset-bottom)] lg:hidden"
       >
         {(
           [
@@ -1684,6 +1694,7 @@ export function App() {
             }}
             onOpenAdmin={navigateToAdmin}
             onClose={() => setAccountModalOpen(false)}
+            pwa={pwa}
           />
         )}
 

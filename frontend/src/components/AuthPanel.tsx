@@ -50,7 +50,7 @@ export function AuthPanel({
   };
 
   return (
-    <div className="neon-curtains min-h-screen flex flex-col items-center justify-center px-4 py-10">
+    <div className="neon-curtains min-h-dvh flex flex-col items-center justify-center px-4 pt-[calc(env(safe-area-inset-top)+2rem)] pb-[calc(env(safe-area-inset-bottom)+2rem)] sm:py-10">
       <div aria-hidden="true" className="neon-spotlight-left hidden sm:block" />
       <div aria-hidden="true" className="neon-spotlight-right hidden sm:block" />
       <div aria-hidden="true" className="neon-carpet-stage">

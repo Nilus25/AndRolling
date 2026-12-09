@@ -516,6 +516,14 @@ export const EN_TRANSLATIONS: Record<TranslationKey, string> = {
   'undo.addedToWatchlist': 'Added {title} to {name}',
   'undo.removedFromWatchlist': 'Removed {title} from {name}',
   'undo.updatedWatchlists': 'Updated watchlists for {title}',
+  'pwa.installButton': 'Install app',
+  'pwa.installSectionTitle': 'App & offline',
+  'pwa.installDesc': 'Add And... Rolling! to your home screen for quick full-screen access.',
+  'pwa.iosInstallHint': 'In Safari, tap Share and choose "Add to Home Screen".',
+  'pwa.installedLabel': 'Installed (standalone)',
+  'pwa.updateReady': 'New version ready.',
+  'pwa.reload': 'Reload',
+  'pwa.dismissUpdate': 'Dismiss update notice',
 };
 
 export const EN_GENRES: Record<string, string> = {};

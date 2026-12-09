@@ -18,7 +18,9 @@ import {
   saveGuestWatchRegion,
 } from '../utils/watchPreferences';
 import { useI18n } from '../i18n';
+import type { PwaState } from '../hooks/usePwa';
 import { ErrorBanner } from './ui/ErrorBanner';
+import { InstallAppAction } from './ui/InstallAppAction';
 import { LocaleSwitcher } from './ui/LocaleSwitcher';
 import { Modal } from './ui/Modal';
 
@@ -34,6 +36,7 @@ interface AccountModalProps {
   onOpenAdmin?: () => void;
   onClose: () => void;
   apiClient?: ApiClient;
+  pwa?: Pick<PwaState, 'canInstall' | 'isStandalone' | 'showIosInstallTip' | 'promptInstall'>;
 }
 
 export function AccountModal({
@@ -48,6 +51,7 @@ export function AccountModal({
   onOpenAdmin,
   onClose,
   apiClient = api,
+  pwa,
 }: AccountModalProps) {
   const { t, translateGenre, translateMediaType } = useI18n();
   const [selectedFlavor, setSelectedFlavor] = useState<QueryFlavor>(queryFlavor);
@@ -363,6 +367,8 @@ export function AccountModal({
               />
             </button>
           </section>
+
+        {pwa && <InstallAppAction pwa={pwa} variant="settings" />}
 
         {!isGuest && (
         <div className="space-y-2.5">

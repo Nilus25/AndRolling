@@ -1,13 +1,16 @@
 import { Check, LogIn, Ticket, Tv, UserPlus } from 'lucide-react';
 import { useI18n } from '../i18n';
+import type { PwaState } from '../hooks/usePwa';
+import { InstallAppAction } from './ui/InstallAppAction';
 
 interface GuestInfoPanelProps {
   onOpenAuth: (mode: 'login' | 'register') => void;
   onOpenWatchSettings?: () => void;
   watchRegion?: string;
+  pwa?: Pick<PwaState, 'canInstall' | 'isStandalone' | 'showIosInstallTip' | 'promptInstall'>;
 }
 
-export function GuestInfoPanel({ onOpenAuth, onOpenWatchSettings, watchRegion }: GuestInfoPanelProps) {
+export function GuestInfoPanel({ onOpenAuth, onOpenWatchSettings, watchRegion, pwa }: GuestInfoPanelProps) {
   const { t } = useI18n();
   return (
     <div className="neo-panel-green p-4 space-y-3">
@@ -64,6 +67,7 @@ export function GuestInfoPanel({ onOpenAuth, onOpenWatchSettings, watchRegion }:
             </span>
           </button>
         )}
+        {pwa && <InstallAppAction pwa={pwa} variant="sidebar" />}
       </div>
     </div>
   );
