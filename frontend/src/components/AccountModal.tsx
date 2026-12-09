@@ -279,9 +279,8 @@ export function AccountModal({
     <Modal
       titleId="account-modal-title"
       onClose={onClose}
-      mobileFullScreen
-      wrapperClassName="w-full sm:max-w-md"
-      panelClassName="rounded-md border-2 border-[#00E5FF]/50 bg-[#0D0620] shadow-[0_0_28px_rgba(0,229,255,0.14)] !p-4 sm:!p-5 sm:max-w-md"
+      wrapperClassName="w-full max-w-md"
+      panelClassName="rounded-md border-2 border-[#00E5FF]/50 bg-[#0D0620] shadow-[0_0_28px_rgba(0,229,255,0.14)] w-full max-w-md max-h-[90dvh] sm:max-h-[85dvh] !p-4 sm:!p-5"
     >
       <div className="flex items-center justify-between gap-3 border-b border-purple-500/30 pb-3 sm:items-start">
         <div className="flex items-center gap-2.5">

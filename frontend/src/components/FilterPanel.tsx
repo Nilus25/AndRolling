@@ -1,5 +1,5 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { ChevronDown, ChevronUp, EyeOff, Film, Play, RotateCcw, Search, SlidersHorizontal, Tv } from 'lucide-react';
+import { ArrowLeft, ChevronDown, ChevronUp, EyeOff, Film, Play, RotateCcw, Search, SlidersHorizontal, Tv, X } from 'lucide-react';
 import { useI18n } from '../i18n';
 import type { FilterMetadata, FilterState, QueryFlavor } from '../types/api';
 import { MIN_RELEASE_YEAR } from '../utils/constants';
@@ -12,17 +12,22 @@ import {
 } from '../utils/query';
 import { QueryConstructor } from './QueryConstructor';
 import { ClapperStripes } from './ui/ClapperStripes';
+import { Modal } from './ui/Modal';
 
-interface FilterPanelProps {
+export interface FilterControlsProps {
   metadata: FilterMetadata | null;
   filter: FilterState;
   flavor: QueryFlavor;
   isGuest?: boolean;
   effectiveWatchRegion?: string;
   subscriptionCount?: number;
-  defaultOpen?: boolean;
   onOpenWatchSettings?: () => void;
   onChange: (next: FilterState) => void;
+}
+
+interface FilterPanelProps extends FilterControlsProps {
+  defaultOpen?: boolean;
+  candidateCount?: number;
   onReset: () => void;
 }
 
@@ -118,20 +123,17 @@ function FadedScrollChips({ children, itemCount }: { children: ReactNode; itemCo
   );
 }
 
-export const FilterPanel = memo(function FilterPanel({
+export const FilterControls = memo(function FilterControls({
   metadata,
   filter,
   flavor,
   isGuest = false,
   effectiveWatchRegion = 'ES',
   subscriptionCount = 0,
-  defaultOpen = false,
   onOpenWatchSettings,
   onChange,
-  onReset,
-}: FilterPanelProps) {
+}: FilterControlsProps) {
   const { locale, t, translateGenre, translateMediaType } = useI18n();
-  const [open, setOpen] = useState(defaultOpen);
   const [catalogOpen, setCatalogOpen] = useState(false);
 
   const originCountries = filter.originCountries ?? [];
@@ -145,10 +147,6 @@ export const FilterPanel = memo(function FilterPanel({
     () => getActiveTermsFromQuery(filter.query, metadata),
     [filter.query, metadata],
   );
-
-  const activeCount = countActiveFilters(filter, isGuest);
-
-  const hasAnyFilter = activeCount > 0 || (!isGuest && filter.excludeSeen) || !excludeSequels;
 
   const toggleArrayFilter = (
     key: 'originCountries' | 'certifications' | 'originalLanguages' | 'seriesStatuses',
@@ -173,64 +171,24 @@ export const FilterPanel = memo(function FilterPanel({
   };
 
   return (
-    <div>
-      <div className="relative overflow-hidden flex min-h-[74px] flex-wrap items-center justify-between gap-2 border-b-2 border-[#D946EF]/35 bg-[#0D031F]/85 px-5 py-3">
-        <ClapperStripes direction="bottom" />
-
-        <div className="relative z-10 flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            aria-expanded={open}
-            onClick={() => setOpen((v) => !v)}
-            className="inline-flex items-center gap-2 rounded border-2 border-purple-400 bg-[#090118] px-3.5 py-1.5 text-xs font-bold text-purple-200 transition hover:border-[#39FF14] hover:text-[#39FF14]"
-          >
-            <SlidersHorizontal className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>{t('filter.title')}</span>
-            {activeCount > 0 && (
-              <span className="rounded bg-[#39FF14] px-1.5 text-[11px] font-extrabold text-[#090118]">
-                {activeCount}
-              </span>
-            )}
-            {open ? (
-              <ChevronUp className="h-3.5 w-3.5" aria-hidden="true" />
-            ) : (
-              <ChevronDown className="h-3.5 w-3.5" aria-hidden="true" />
-            )}
-          </button>
-
-          {!isGuest && (
-            <button
-              type="button"
-              aria-pressed={filter.excludeSeen}
-              onClick={() => onChange({ ...filter, excludeSeen: !filter.excludeSeen })}
-              className={`inline-flex items-center gap-1.5 rounded border-2 px-3.5 py-1.5 text-xs font-bold transition ${
-                filter.excludeSeen
-                  ? 'border-[#39FF14] bg-[#39FF14]/15 text-[#39FF14] shadow-[0_0_12px_rgba(57,255,20,0.35)]'
-                  : 'border-purple-500/60 bg-[#090118] text-purple-200 hover:border-[#39FF14] hover:text-[#39FF14]'
-              }`}
-            >
-              <EyeOff className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>{t('filter.unseenOnly')}</span>
-            </button>
-          )}
-        </div>
-
-        {hasAnyFilter && (
-          <button
-            type="button"
-            onClick={onReset}
-            className="relative z-10 inline-flex items-center gap-1 rounded border-2 border-[#FF2E54]/60 bg-[#FF2E54]/10 px-2.5 py-1.5 text-xs font-bold text-[#FF6B8A] hover:bg-[#FF2E54] hover:text-white"
-          >
-            <RotateCcw className="h-3 w-3" aria-hidden="true" />
-            <span>{t('filter.reset')}</span>
-          </button>
-        )}
-      </div>
-
-      {open && (
-        <div className="px-5 pt-5">
-          <div className="animate-pop-card space-y-4 rounded border-2 border-purple-500/70 bg-[#090118] p-4">
+    <div className="space-y-4">
           <div className="flex flex-wrap items-center gap-2">
+            {!isGuest && (
+              <button
+                type="button"
+                aria-pressed={filter.excludeSeen}
+                onClick={() => onChange({ ...filter, excludeSeen: !filter.excludeSeen })}
+                className={`inline-flex items-center gap-1.5 rounded-full border-2 px-3 py-1 text-xs font-extrabold transition ${
+                  filter.excludeSeen
+                    ? 'border-[#39FF14] bg-[#39FF14]/15 text-[#39FF14] shadow-[0_0_12px_rgba(57,255,20,0.35)]'
+                    : 'border-purple-500/60 bg-[#14062B] text-purple-200 hover:border-[#39FF14] hover:text-[#39FF14]'
+                }`}
+              >
+                <EyeOff className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>{t('filter.unseenOnly')}</span>
+              </button>
+            )}
+
             {!isGuest && (
               <button
                 type="button"
@@ -629,8 +587,157 @@ export const FilterPanel = memo(function FilterPanel({
             isGuest={isGuest}
             onChange={(nextQuery) => onChange({ ...filter, query: nextQuery })}
           />
-          </div>
+    </div>
+  );
+});
+
+export const FilterPanel = memo(function FilterPanel({
+  metadata,
+  filter,
+  flavor,
+  isGuest = false,
+  effectiveWatchRegion = 'ES',
+  subscriptionCount = 0,
+  defaultOpen = false,
+  candidateCount,
+  onOpenWatchSettings,
+  onChange,
+  onReset,
+}: FilterPanelProps) {
+  const { t, formatNumber } = useI18n();
+  const [open, setOpen] = useState(defaultOpen);
+
+  const excludeSequels = filter.excludeSequels ?? true;
+  const activeCount = countActiveFilters(filter, isGuest);
+  const hasAnyFilter = activeCount > 0 || (!isGuest && filter.excludeSeen) || !excludeSequels;
+
+  return (
+    <div>
+      <div className="relative overflow-hidden flex min-h-[74px] flex-wrap items-center justify-between gap-2 border-b-2 border-[#D946EF]/35 bg-[#0D031F]/85 px-5 py-3">
+        <ClapperStripes direction="bottom" />
+
+        <div className="relative z-10 flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            aria-expanded={open}
+            onClick={() => setOpen(true)}
+            className="inline-flex items-center gap-2 rounded border-2 border-purple-400 bg-[#090118] px-3.5 py-1.5 text-xs font-bold text-purple-200 transition hover:border-[#39FF14] hover:text-[#39FF14]"
+          >
+            <SlidersHorizontal className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>{t('filter.title')}</span>
+            {activeCount > 0 && (
+              <span className="rounded bg-[#39FF14] px-1.5 text-[11px] font-extrabold text-[#090118]">
+                {activeCount}
+              </span>
+            )}
+          </button>
+
+          {!isGuest && (
+            <button
+              type="button"
+              aria-pressed={filter.excludeSeen}
+              onClick={() => onChange({ ...filter, excludeSeen: !filter.excludeSeen })}
+              className={`inline-flex items-center gap-1.5 rounded border-2 px-3.5 py-1.5 text-xs font-bold transition ${
+                filter.excludeSeen
+                  ? 'border-[#39FF14] bg-[#39FF14]/15 text-[#39FF14] shadow-[0_0_12px_rgba(57,255,20,0.35)]'
+                  : 'border-purple-500/60 bg-[#090118] text-purple-200 hover:border-[#39FF14] hover:text-[#39FF14]'
+              }`}
+            >
+              <EyeOff className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>{t('filter.unseenOnly')}</span>
+            </button>
+          )}
         </div>
+
+        {hasAnyFilter && (
+          <button
+            type="button"
+            onClick={onReset}
+            className="relative z-10 inline-flex items-center gap-1 rounded border-2 border-[#FF2E54]/60 bg-[#FF2E54]/10 px-2.5 py-1.5 text-xs font-bold text-[#FF6B8A] hover:bg-[#FF2E54] hover:text-white"
+          >
+            <RotateCcw className="h-3 w-3" aria-hidden="true" />
+            <span>{t('filter.reset')}</span>
+          </button>
+        )}
+      </div>
+
+      {open && (
+        <Modal
+          titleId="picker-filters-modal-title"
+          onClose={() => setOpen(false)}
+          wrapperClassName="w-full max-w-3xl"
+          panelClassName="neo-panel-purple w-full max-w-3xl border-[#D946EF]/70 !p-0 overflow-hidden"
+        >
+          <div className="flex items-center justify-between gap-3 border-b border-purple-500/35 px-3.5 py-3 sm:px-5">
+            <div className="flex items-center gap-2.5">
+              <button
+                type="button"
+                onClick={() => setOpen(false)}
+                aria-label={t('common.back')}
+                className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-purple-400/35 bg-[#090118]/90 text-purple-100 transition active:scale-95 hover:border-[#00E5FF] hover:text-[#00E5FF] sm:hidden"
+              >
+                <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+              </button>
+              <SlidersHorizontal className="hidden h-4 w-4 text-[#D946EF] sm:block" aria-hidden="true" />
+              <h3 id="picker-filters-modal-title" className="text-base font-extrabold text-white">
+                {t('filter.title')}
+              </h3>
+              {activeCount > 0 && (
+                <span className="rounded bg-[#39FF14] px-1.5 py-0.5 text-[11px] font-extrabold text-[#090118]">
+                  {activeCount}
+                </span>
+              )}
+            </div>
+            <div className="flex items-center gap-2">
+              {hasAnyFilter && (
+                <button
+                  type="button"
+                  onClick={onReset}
+                  className="inline-flex items-center gap-1 rounded border border-[#FF2E54]/60 bg-[#FF2E54]/10 px-2.5 py-1 text-xs font-bold text-[#FF6B8A] transition hover:bg-[#FF2E54] hover:text-white"
+                >
+                  <RotateCcw className="h-3 w-3" aria-hidden="true" />
+                  <span>{t('filter.reset')}</span>
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => setOpen(false)}
+                aria-label={t('common.close')}
+                className="hidden sm:inline-flex rounded-md border border-purple-400/30 p-1.5 text-purple-200 transition hover:border-[#FF2E54] hover:text-[#FF2E54]"
+              >
+                <X className="h-4 w-4" aria-hidden="true" />
+              </button>
+            </div>
+          </div>
+
+          <div className="scrollbar-none min-h-0 flex-1 overflow-y-auto p-3.5 sm:max-h-[70dvh] sm:p-5">
+            <FilterControls
+              metadata={metadata}
+              filter={filter}
+              flavor={flavor}
+              isGuest={isGuest}
+              effectiveWatchRegion={effectiveWatchRegion}
+              subscriptionCount={subscriptionCount}
+              onOpenWatchSettings={onOpenWatchSettings}
+              onChange={onChange}
+            />
+          </div>
+
+          <div className="flex items-center justify-between gap-3 border-t border-purple-500/30 bg-[#090118]/75 px-3.5 py-2.5 sm:px-5">
+            <div className="text-xs font-semibold text-purple-200/85">
+              {typeof candidateCount === 'number' && (
+                <span>{t('filter.matchingCount', { count: formatNumber(candidateCount) })}</span>
+              )}
+            </div>
+            <button
+              type="button"
+              onClick={() => setOpen(false)}
+              className="rounded border-2 border-[#39FF14] bg-[#39FF14]/15 px-4 py-1.5 text-xs font-extrabold text-[#39FF14] transition hover:bg-[#39FF14] hover:text-[#090118]"
+            >
+              {t('common.done')}
+            </button>
+          </div>
+        </Modal>
       )}
     </div>
   );

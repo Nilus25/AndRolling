@@ -1362,6 +1362,7 @@ export function App() {
                 isGuest={isGuest}
                 effectiveWatchRegion={filterSubscriptionRegionLabel}
                 subscriptionCount={effectiveSubscriptions.length}
+                candidateCount={itemsState.totalItems}
                 onOpenWatchSettings={handleOpenAccountModal}
                 onChange={itemsState.setFilter}
                 onReset={itemsState.resetFilter}
