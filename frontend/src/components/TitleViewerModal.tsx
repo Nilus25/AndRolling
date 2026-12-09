@@ -26,6 +26,7 @@ import { isIgnoredStudioName } from '../constants/catalogFilters';
 import { WatchlistMembershipPicker } from './WatchlistMembershipPicker';
 import { resolveScoreSourcePrefix, resolveScoreTooltipKey } from './TitleMetaPreview';
 import { prefetchMediaDetails, useMediaDetails } from '../hooks/useMediaDetails';
+import { useSwipeTabs } from '../hooks/useSwipeTabs';
 import { SUPPORTED_WATCH_REGIONS } from '../utils/watchPreferences';
 import { useI18n } from '../i18n';
 import type { TranslationKey } from '../i18n';
@@ -427,6 +428,22 @@ export function TitleViewerModal({
     return () => document.removeEventListener('keydown', handleKeyDown);
   }, [hasNavHandlers]);
 
+  const { swipeHandlers } = useSwipeTabs({
+    onSwipeLeft: () => {
+      const current = navStateRef.current;
+      if (current.hasNext && current.onNext) {
+        current.onNext();
+      }
+    },
+    onSwipeRight: () => {
+      const current = navStateRef.current;
+      if (current.hasPrev && current.onPrev) {
+        current.onPrev();
+      }
+    },
+    disabled: watchlistPickerOpen || !hasNavHandlers,
+  });
+
   const titleId = `title-viewer-${item.id}`;
   const activeItem = details?.item ?? item;
   const isEpisodic = isEpisodicMediaType(activeItem.mediaType);
@@ -600,7 +617,7 @@ export function TitleViewerModal({
       }
       sideControls={sideControls}
     >
-      <div className="relative flex min-h-0 flex-1 flex-col">
+      <div className="relative flex min-h-0 flex-1 flex-col" {...swipeHandlers}>
         <div
           ref={scrollContainerRef}
           onScroll={scheduleScrollCueUpdate}

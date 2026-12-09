@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { X } from 'lucide-react';
+import { ArrowLeft, X } from 'lucide-react';
 import { useI18n } from '../i18n';
 import type { WatchlistResponse } from '../types/api';
 import { Modal } from './ui/Modal';
@@ -195,9 +195,19 @@ export function WatchlistMembershipModal({
       panelClassName="neo-panel-purple w-full max-w-md border-[#00E5FF]/70 p-4"
       wrapperClassName="w-full max-w-md"
     >
-      <h2 id="watchlist-membership-modal-title" className="mb-2.5 truncate text-sm font-extrabold text-white">
-        {t('titleViewer.manageWatchlists')}: {title}
-      </h2>
+      <div className="mb-2.5 flex items-center gap-2">
+        <button
+          type="button"
+          onClick={onClose}
+          aria-label={t('common.back')}
+          className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-purple-400/35 bg-[#090118]/90 text-purple-100 transition active:scale-95 hover:border-[#00E5FF] hover:text-[#00E5FF] sm:hidden"
+        >
+          <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+        </button>
+        <h2 id="watchlist-membership-modal-title" className="min-w-0 truncate text-sm font-extrabold text-white">
+          {t('titleViewer.manageWatchlists')}: {title}
+        </h2>
+      </div>
       <WatchlistMembershipPicker
         title={title}
         mediaId={mediaId}

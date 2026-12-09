@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type ChangeEvent, type FormEvent, type KeyboardEvent } from 'react';
 import {
+  ArrowLeft,
   Check,
   ChevronDown,
   ChevronRight,
@@ -861,11 +862,26 @@ export function LibraryModal({
     <Modal
       titleId="library-modal-title"
       onClose={onClose}
+      mobileFullScreen
       wrapperClassName="w-full max-w-5xl"
-      panelClassName="neo-panel-pink h-[78vh] w-full text-white"
+      panelClassName="neo-panel-pink w-full !p-3 sm:!p-5 sm:max-w-5xl sm:h-[78dvh] text-white"
     >
-      <div className="flex items-center justify-between gap-3 border-b border-[#FF1E8A]/35 pb-3">
-        <div className="flex items-center gap-2">
+      <div
+        className={`${
+          mobileSettingsList ? 'hidden sm:flex' : 'flex'
+        } items-center justify-between gap-3 border-b border-[#FF1E8A]/35 pb-3`}
+      >
+        <div className="flex items-center gap-2.5">
+          {!mobileSettingsList && (
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label={t('common.back')}
+              className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-pink-500/40 bg-[#090118]/90 text-pink-100 transition active:scale-95 hover:border-[#FF5CA8] hover:text-white sm:hidden"
+            >
+              <ArrowLeft className="h-5 w-5" aria-hidden="true" />
+            </button>
+          )}
           <FolderOpen className="h-4 w-4 text-[#FF5CA8]" aria-hidden="true" />
           <h2 id="library-modal-title" className="font-display text-base font-bold text-[#FF5CA8]">
             {isGuest ? t('library.guestSearchButton') : t('library.modalTitle')}
@@ -875,7 +891,7 @@ export function LibraryModal({
           type="button"
           onClick={onClose}
           aria-label={t('common.close')}
-          className="rounded border border-pink-500/40 p-1 text-pink-200 hover:border-[#FF2E54] hover:text-[#FF2E54]"
+          className="hidden sm:inline-flex rounded border border-pink-500/40 p-1 text-pink-200 hover:border-[#FF2E54] hover:text-[#FF2E54]"
         >
           <X className="h-4 w-4" />
         </button>

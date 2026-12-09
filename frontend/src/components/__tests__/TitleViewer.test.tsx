@@ -734,4 +734,40 @@ describe('F-19: In-App Title Viewer & Golden Ticket streaming badges', () => {
     fireEvent.click(backBtn);
     expect(onClose).toHaveBeenCalledTimes(1);
   });
+
+  it('navigates to next/previous title on horizontal swipe gestures', () => {
+    const onPrev = vi.fn();
+    const onNext = vi.fn();
+    render(
+      <I18nProvider>
+        <TitleViewerModal
+          item={sampleItem}
+          seen={false}
+          inProgress={false}
+          isGuest={true}
+          watchRegion="ES"
+          onClose={vi.fn()}
+          onToggleSeen={vi.fn()}
+          onPrev={onPrev}
+          onNext={onNext}
+          hasPrev
+          hasNext
+        />
+      </I18nProvider>,
+    );
+
+    const dialog = screen.getByRole('dialog');
+    const titleHeading = screen.getByRole('heading', { name: sampleItem.title });
+
+    fireEvent.touchStart(titleHeading, { touches: [{ clientX: 240, clientY: 200 }] });
+    fireEvent.touchMove(titleHeading, { touches: [{ clientX: 120, clientY: 205 }] });
+    fireEvent.touchEnd(titleHeading, { changedTouches: [{ clientX: 120, clientY: 205 }] });
+    expect(onNext).toHaveBeenCalledTimes(1);
+    expect(onPrev).not.toHaveBeenCalled();
+
+    fireEvent.touchStart(dialog.querySelector('h2')!, { touches: [{ clientX: 100, clientY: 200 }] });
+    fireEvent.touchMove(dialog.querySelector('h2')!, { touches: [{ clientX: 220, clientY: 205 }] });
+    fireEvent.touchEnd(dialog.querySelector('h2')!, { changedTouches: [{ clientX: 220, clientY: 205 }] });
+    expect(onPrev).toHaveBeenCalledTimes(1);
+  });
 });

@@ -1,4 +1,4 @@
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { act, render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { I18nProvider } from '../../i18n';
 import type { ApiClient } from '../../api/client';
@@ -464,8 +464,73 @@ describe('LibraryModal', () => {
     fireEvent.click(deleteButtons[deleteButtons.length - 1]);
     await waitFor(() => {
       expect(onDeleteWatchlist).toHaveBeenCalledWith('w-1', 'Weekend Watch');
-      expect(screen.queryByRole('button', { name: 'Back' })).not.toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'Save name' })).not.toBeInTheDocument();
     });
+    expect(screen.getByRole('button', { name: 'Back' })).toHaveClass('sm:hidden');
+    expect(screen.getByRole('button', { name: 'Close' })).toHaveClass('hidden', 'sm:inline-flex');
+  });
+
+  it('closes MobileWatchlistSettings sub-view on popstate before closing LibraryModal', () => {
+    const onClose = vi.fn();
+    const apiMock = makeApiMock() as ApiClient;
+    const weekendList = {
+      id: 'w-1',
+      name: 'Weekend Watch',
+      itemCount: 12,
+      updatedAt: '2026-01-01T00:00:00Z',
+      owned: true,
+      ownerName: 'You',
+      visibility: 'PRIVATE' as const,
+      shareCode: null,
+      official: false,
+      pinned: false,
+      tags: [],
+      tagLinks: [],
+    };
+    render(
+      <I18nProvider>
+        <LibraryModal
+          isGuest={false}
+          library={{
+            mine: [weekendList],
+            subscribed: [],
+            official: [],
+            virtualLists: [],
+          }}
+          watchlists={[weekendList]}
+          publicWatchlists={[]}
+          virtualLists={[]}
+          selectedWatchlistId="w-1"
+          onClose={onClose}
+          onSelectWatchlist={vi.fn()}
+          onSelectPublicHit={vi.fn()}
+          onPinWatchlist={vi.fn().mockResolvedValue(true)}
+          onRenameWatchlist={vi.fn().mockResolvedValue(true)}
+          onCloneWatchlist={vi.fn().mockResolvedValue(true)}
+          onDeleteWatchlist={vi.fn().mockResolvedValue(true)}
+          onSetWatchlistTags={vi.fn().mockResolvedValue(true)}
+          onSubscribeByCode={vi.fn().mockResolvedValue(true)}
+          onSubscribePublic={vi.fn().mockResolvedValue(true)}
+          onUnsubscribe={vi.fn().mockResolvedValue(true)}
+          apiClient={apiMock}
+        />
+      </I18nProvider>,
+    );
+
+    const libraryState = window.history.state;
+    fireEvent.click(screen.getByRole('button', { name: 'Watchlist settings: Weekend Watch' }));
+    expect(screen.getByRole('button', { name: 'Save name' })).toBeInTheDocument();
+
+    act(() => {
+      window.dispatchEvent(new PopStateEvent('popstate', { state: libraryState }));
+    });
+    expect(screen.queryByRole('button', { name: 'Save name' })).not.toBeInTheDocument();
+    expect(onClose).not.toHaveBeenCalled();
+
+    act(() => {
+      window.dispatchEvent(new PopStateEvent('popstate', { state: null }));
+    });
+    expect(onClose).toHaveBeenCalledTimes(1);
   });
 
   it('hides official lists in Public search for signed-in users since they are in My library', async () => {

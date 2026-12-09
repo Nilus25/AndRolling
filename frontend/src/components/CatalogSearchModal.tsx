@@ -1256,23 +1256,34 @@ export const CatalogSearchModal = memo(function CatalogSearchModal({
         titleId="catalog-filter-modal-title"
         onClose={() => setFilterModalOpen(false)}
         closeDisabled={closeDisabled}
-        panelClassName="neo-panel-purple w-full max-w-3xl border-[#D946EF]/70 p-0 overflow-hidden"
-        wrapperClassName="w-full max-w-3xl"
+        mobileFullScreen
+        panelClassName="neo-panel-purple w-full sm:max-w-3xl border-[#D946EF]/70 !p-0 overflow-hidden"
+        wrapperClassName="w-full sm:max-w-3xl"
       >
-        <div className="flex items-center justify-between border-b border-purple-500/35 px-5 py-3">
-          <h3 id="catalog-filter-modal-title" className="text-base font-extrabold text-white">
-            {t('catalogSearch.filtersModalTitle')}
-          </h3>
+        <div className="flex items-center justify-between gap-3 border-b border-purple-500/35 px-3 py-3 sm:px-5">
+          <div className="flex items-center gap-2.5">
+            <button
+              type="button"
+              onClick={() => setFilterModalOpen(false)}
+              aria-label={t('common.back')}
+              className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-purple-400/35 bg-[#090118]/90 text-purple-100 transition active:scale-95 hover:border-[#00E5FF] hover:text-[#00E5FF] sm:hidden"
+            >
+              <ArrowLeft className="h-5 w-5" aria-hidden="true" />
+            </button>
+            <h3 id="catalog-filter-modal-title" className="text-base font-extrabold text-white">
+              {t('catalogSearch.filtersModalTitle')}
+            </h3>
+          </div>
           <button
             type="button"
             onClick={() => setFilterModalOpen(false)}
             aria-label="Close"
-            className="rounded-md border border-purple-400/30 p-1.5 text-purple-200 transition hover:border-[#FF2E54] hover:text-[#FF2E54]"
+            className="hidden sm:inline-flex rounded-md border border-purple-400/30 p-1.5 text-purple-200 transition hover:border-[#FF2E54] hover:text-[#FF2E54]"
           >
             <X className="h-4 w-4" aria-hidden="true" />
           </button>
         </div>
-        <div className="scrollbar-none max-h-[78vh] overflow-y-auto">
+        <div className="scrollbar-none min-h-0 flex-1 overflow-y-auto sm:max-h-[78dvh]">
           <FilterPanel
             metadata={metadata}
             filter={filter}

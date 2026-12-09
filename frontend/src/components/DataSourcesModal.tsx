@@ -1,4 +1,4 @@
-import { X } from 'lucide-react';
+import { ArrowLeft, X } from 'lucide-react';
 import { useI18n } from '../i18n';
 import { Modal } from './ui/Modal';
 import { TmdbLogo } from './ui/TmdbLogo';
@@ -17,20 +17,30 @@ export function DataSourcesModal({ onClose }: DataSourcesModalProps) {
       onClose={onClose}
       panelClassName="neo-panel-cyan max-w-lg"
     >
-      <div className="flex items-start justify-between gap-4 border-b border-[#00E5FF]/25 pb-3">
-        <div>
-          <h2 id={titleId} className="font-display text-lg font-extrabold text-white">
-            {t('dataSources.title')}
-          </h2>
-          <p className="mt-0.5 text-xs text-purple-200/75">
-            {t('dataSources.subtitle')}
-          </p>
+      <div className="flex items-center justify-between gap-3 border-b border-[#00E5FF]/25 pb-3 sm:items-start sm:gap-4">
+        <div className="flex items-center gap-2.5">
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label={t('common.back')}
+            className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-[#00E5FF]/40 bg-[#090118] text-purple-100 transition active:scale-95 hover:border-[#00E5FF] hover:text-[#00E5FF] sm:hidden"
+          >
+            <ArrowLeft className="h-5 w-5" aria-hidden="true" />
+          </button>
+          <div>
+            <h2 id={titleId} className="font-display text-lg font-extrabold text-white">
+              {t('dataSources.title')}
+            </h2>
+            <p className="mt-0.5 text-xs text-purple-200/75">
+              {t('dataSources.subtitle')}
+            </p>
+          </div>
         </div>
         <button
           type="button"
           onClick={onClose}
           aria-label={t('dataSources.close')}
-          className="rounded border border-[#00E5FF]/40 bg-[#090118] p-1.5 text-purple-200 transition hover:border-[#FF2E54] hover:text-[#FF2E54]"
+          className="hidden sm:inline-flex rounded border border-[#00E5FF]/40 bg-[#090118] p-1.5 text-purple-200 transition hover:border-[#FF2E54] hover:text-[#FF2E54]"
         >
           <X className="h-4 w-4" aria-hidden="true" />
         </button>
