@@ -709,4 +709,29 @@ describe('F-19: In-App Title Viewer & Golden Ticket streaming badges', () => {
     const seenBtn = await screen.findByRole('button', { name: /^seen$/i });
     expect(seenBtn).toHaveAttribute('aria-pressed', 'true');
   });
+
+  it('renders mobile top-left Back button inside hero and keeps desktop Close hidden on mobile', async () => {
+    const onClose = vi.fn();
+    render(
+      <I18nProvider>
+        <TitleViewerModal
+          item={sampleItem}
+          seen={false}
+          inProgress={false}
+          isGuest={true}
+          watchRegion="ES"
+          onClose={onClose}
+          onToggleSeen={vi.fn()}
+        />
+      </I18nProvider>,
+    );
+
+    const backBtn = screen.getByRole('button', { name: 'Back' });
+    expect(backBtn).toHaveClass('sm:hidden', 'top-3', 'left-3');
+    const closeBtn = screen.getByRole('button', { name: 'Close title details' });
+    expect(closeBtn).toHaveClass('hidden', 'sm:inline-flex');
+
+    fireEvent.click(backBtn);
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
 });

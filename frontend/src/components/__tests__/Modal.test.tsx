@@ -1,8 +1,13 @@
 import { fireEvent, render, screen } from '@testing-library/react';
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { __resetModalHistoryForTests } from '../../utils/modalHistory';
 import { Modal } from '../ui/Modal';
 
 describe('Modal', () => {
+  beforeEach(() => {
+    __resetModalHistoryForTests();
+    window.history.replaceState(null, '', window.location.href);
+  });
   it('exposes accessible dialog attributes and closes on Escape or backdrop click', () => {
     const onClose = vi.fn();
     render(
@@ -61,5 +66,31 @@ describe('Modal', () => {
     unmountOuter();
     expect(document.body.style.overflow).toBe('');
     expect(document.body.dataset.modalOpen).toBeUndefined();
+  });
+
+  it('closes only the topmost modal on popstate and applies mobileFullScreen classes', () => {
+    const onCloseOuter = vi.fn();
+    const onCloseInner = vi.fn();
+
+    render(
+      <Modal titleId="outer-history-title" onClose={onCloseOuter} mobileFullScreen>
+        <h2 id="outer-history-title">Outer</h2>
+      </Modal>,
+    );
+    const outerState = window.history.state;
+
+    render(
+      <Modal titleId="inner-history-title" onClose={onCloseInner}>
+        <h2 id="inner-history-title">Inner</h2>
+      </Modal>,
+    );
+
+    const dialogs = screen.getAllByRole('dialog');
+    const outerPanel = dialogs[0]?.querySelector('[tabindex="-1"]');
+    expect(outerPanel).toHaveClass('modal-mobile-fullscreen', 'h-[100dvh]');
+
+    window.dispatchEvent(new PopStateEvent('popstate', { state: outerState }));
+    expect(onCloseInner).toHaveBeenCalledTimes(1);
+    expect(onCloseOuter).not.toHaveBeenCalled();
   });
 });

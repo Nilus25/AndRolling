@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useRef, type ReactNode } from 'react';
+import { registerModalHistory } from '../../utils/modalHistory';
 
 interface ModalProps {
   titleId: string;
   onClose: () => void;
   closeDisabled?: boolean;
+  mobileFullScreen?: boolean;
   panelClassName?: string;
   wrapperClassName?: string;
   backdropOverlay?: ReactNode;
@@ -53,6 +55,7 @@ export function Modal({
   titleId,
   onClose,
   closeDisabled = false,
+  mobileFullScreen = false,
   panelClassName = 'neo-panel-purple max-w-md',
   wrapperClassName = 'w-fit max-w-full',
   backdropOverlay,
@@ -62,6 +65,7 @@ export function Modal({
 }: ModalProps) {
   const panelRef = useRef<HTMLDivElement | null>(null);
   const onCloseRef = useRef(onClose);
+  const closeDisabledRef = useRef(closeDisabled);
   const onPanelElementRef = useRef(onPanelElement);
 
   useEffect(() => {
@@ -69,8 +73,21 @@ export function Modal({
   }, [onClose]);
 
   useEffect(() => {
+    closeDisabledRef.current = closeDisabled;
+  }, [closeDisabled]);
+
+  useEffect(() => {
     onPanelElementRef.current = onPanelElement;
   }, [onPanelElement]);
+
+  useEffect(
+    () =>
+      registerModalHistory({
+        onClose: () => onCloseRef.current(),
+        isCloseDisabled: () => closeDisabledRef.current,
+      }),
+    [],
+  );
 
   const setPanelRef = useCallback((node: HTMLDivElement | null) => {
     panelRef.current = node;
@@ -120,9 +137,17 @@ export function Modal({
     };
   }, [closeDisabled]);
 
+  const overlayPaddingClass = mobileFullScreen
+    ? 'p-0 sm:p-4 sm:pt-10'
+    : 'p-4 pt-6 sm:pt-10';
+  const mobileWrapperClass = mobileFullScreen ? 'h-[100dvh] sm:h-auto' : '';
+  const mobilePanelClass = mobileFullScreen
+    ? 'modal-mobile-fullscreen h-[100dvh] max-h-[100dvh] pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] sm:h-auto sm:max-h-[85dvh] sm:pt-5 sm:pb-5'
+    : 'max-h-[90dvh] sm:max-h-[85dvh]';
+
   return (
     <div
-      className="fixed inset-0 z-50 flex items-start justify-center overflow-hidden bg-[#04010C]/85 p-4 pt-6 sm:pt-10"
+      className={`fixed inset-0 z-50 flex items-start justify-center overflow-hidden bg-[#04010C]/85 ${overlayPaddingClass}`}
       role="dialog"
       aria-modal="true"
       aria-labelledby={titleId}
@@ -132,13 +157,15 @@ export function Modal({
         }
       }}
     >
-      <div className={`relative z-10 flex items-center justify-center ${wrapperClassName}`}>
+      <div
+        className={`relative z-10 flex items-center justify-center ${mobileWrapperClass} ${wrapperClassName}`}
+      >
         {sideControls}
         {backdropOverlay}
         <div
           ref={setPanelRef}
           tabIndex={-1}
-          className={`relative z-10 flex max-h-[85vh] w-full flex-col overflow-hidden p-5 outline-none ${panelClassName}`}
+          className={`relative z-10 flex w-full flex-col overflow-hidden p-5 outline-none ${mobilePanelClass} ${panelClassName}`}
         >
           {children}
         </div>

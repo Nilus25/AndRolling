@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
+  ArrowLeft,
   Award,
   BookmarkCheck,
   BookmarkPlus,
@@ -525,7 +526,7 @@ export function TitleViewerModal({
           style={{ left: `${Math.max(4, left - 64)}px` }}
           className="fixed top-[42vh] z-30 -translate-y-1/2 p-1.5 text-[#39FF14] transition hover:scale-110 focus:outline-none disabled:cursor-not-allowed disabled:opacity-20"
         >
-          <ChevronLeft className="neon-arrow-left h-12 w-12 sm:h-14 sm:w-14" aria-hidden="true" />
+          <ChevronLeft className="neon-arrow-left h-9 w-9 sm:h-14 sm:w-14" aria-hidden="true" />
         </button>
       )}
       {onNext && (
@@ -534,10 +535,10 @@ export function TitleViewerModal({
           disabled={!hasNext}
           onClick={onNext}
           aria-label={t('titleViewer.nextTitle')}
-          style={{ left: `${Math.min(vw - 56, right + 8)}px` }}
+          style={{ left: `${Math.min(vw - 48, right + 8)}px` }}
           className="fixed top-[42vh] z-30 -translate-y-1/2 p-1.5 text-[#39FF14] transition hover:scale-110 focus:outline-none disabled:cursor-not-allowed disabled:opacity-20"
         >
-          <ChevronRight className="neon-arrow-right h-12 w-12 sm:h-14 sm:w-14" aria-hidden="true" />
+          <ChevronRight className="neon-arrow-right h-9 w-9 sm:h-14 sm:w-14" aria-hidden="true" />
         </button>
       )}
       <button
@@ -545,7 +546,7 @@ export function TitleViewerModal({
         onClick={onClose}
         aria-label={t('titleViewer.close')}
         title={t('titleViewer.close')}
-        className="fixed top-4 right-4 z-30 inline-flex items-center justify-center rounded-full border border-purple-400/40 bg-[#090118]/90 p-2 text-purple-200 transition hover:border-[#FF2E54] hover:text-[#FF2E54]"
+        className="hidden sm:inline-flex fixed top-4 right-4 z-30 items-center justify-center rounded-full border border-purple-400/40 bg-[#090118]/90 p-2 text-purple-200 transition hover:border-[#FF2E54] hover:text-[#FF2E54]"
       >
         <X className="h-4 w-4" aria-hidden="true" />
       </button>
@@ -578,12 +579,13 @@ export function TitleViewerModal({
     <Modal
       titleId={titleId}
       onClose={onClose}
+      mobileFullScreen
       onPanelElement={setPanelElement}
       wrapperClassName="w-full max-w-[988px]"
       panelClassName={
         projectorEnabled
-          ? 'neo-panel-projector w-full max-w-[988px] !max-h-[72vh] !p-0'
-          : 'neo-panel-projector w-full max-w-[988px] !p-0'
+          ? 'neo-panel-projector w-full max-w-[988px] sm:!max-h-[72dvh] !p-0'
+          : 'neo-panel-projector w-full max-w-[988px] sm:!max-h-[85dvh] !p-0'
       }
       backdropOverlay={
         projectorEnabled && bottom < vh - 8 ? (
@@ -598,7 +600,7 @@ export function TitleViewerModal({
       }
       sideControls={sideControls}
     >
-      <div className="relative flex min-h-0 flex-col">
+      <div className="relative flex min-h-0 flex-1 flex-col">
         <div
           ref={scrollContainerRef}
           onScroll={scheduleScrollCueUpdate}
@@ -619,6 +621,15 @@ export function TitleViewerModal({
             aria-hidden="true"
             className="absolute inset-0 bg-gradient-to-t from-[#090118] via-[#090118]/70 to-transparent"
           />
+
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label={t('common.back')}
+            className="absolute top-3 left-3 z-20 inline-flex h-10 w-10 items-center justify-center rounded-full border border-purple-400/40 bg-[#090118]/90 text-purple-100 transition active:scale-95 hover:border-[#00E5FF] hover:text-[#00E5FF] sm:hidden"
+          >
+            <ArrowLeft className="h-5 w-5" aria-hidden="true" />
+          </button>
 
           {!isGuest && selectedOwnedWatchlist && onToggleInActiveWatchlist && (() => {
             const inActiveList = containingWatchlistIds.includes(selectedOwnedWatchlist.id);
@@ -660,7 +671,7 @@ export function TitleViewerModal({
                     setSavingWatchlists(false);
                   }
                 }}
-                className={`absolute top-3 right-3 z-20 flex h-8 w-8 items-center justify-center rounded border transition disabled:opacity-50 ${
+                className={`absolute top-3 right-3 z-20 flex h-10 w-10 sm:h-8 sm:w-8 items-center justify-center rounded border transition disabled:opacity-50 ${
                   inActiveList
                     ? 'border-[#FF7A00] bg-[#FF7A00] text-[#090118] shadow-[0_0_12px_rgba(255,122,0,0.45)] hover:bg-[#FF9E44]'
                     : 'border-[#FF7A00]/65 bg-[#090118]/90 text-[#FF9E44] hover:border-[#FF7A00] hover:bg-[#FF7A00]/20'
@@ -675,7 +686,7 @@ export function TitleViewerModal({
             );
           })()}
 
-          <div className="relative z-10 flex flex-col gap-4 px-14 pt-6 pb-5 sm:flex-row sm:items-end sm:pl-5 sm:pr-14">
+          <div className="relative z-10 flex flex-col gap-4 px-4 pt-16 pb-5 sm:flex-row sm:items-end sm:pl-5 sm:pr-14 sm:pt-6">
             <div className="aspect-[2/3] w-24 shrink-0 self-center overflow-hidden rounded border-2 border-[#FFE600]/50 bg-[#1B0938] shadow-[0_6px_20px_rgba(0,0,0,0.75)] sm:w-32 sm:self-end">
               {posterUrl && !posterFailed ? (
                 <img
