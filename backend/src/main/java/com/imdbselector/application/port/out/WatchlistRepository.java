@@ -7,10 +7,13 @@ import com.imdbselector.domain.valueobject.WatchlistId;
 import com.imdbselector.domain.valueobject.WatchlistVisibility;
 
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.Collection;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 
 public interface WatchlistRepository {
     List<Watchlist> findByOwner(UserId ownerUserId);
@@ -59,6 +62,48 @@ public interface WatchlistRepository {
             save(watchlist);
         }
         return removed;
+    }
+
+    default List<MediaId> addItems(WatchlistId watchlistId, Collection<MediaId> mediaIds, Instant updatedAt) {
+        if (mediaIds == null || mediaIds.isEmpty()) {
+            return List.of();
+        }
+        Optional<Watchlist> existing = findById(watchlistId);
+        if (existing.isEmpty()) {
+            return List.of();
+        }
+        Watchlist watchlist = existing.get();
+        List<MediaId> added = new ArrayList<>();
+        for (MediaId mediaId : new LinkedHashSet<>(mediaIds)) {
+            if (mediaId != null && watchlist.addItem(mediaId, updatedAt)) {
+                added.add(mediaId);
+            }
+        }
+        if (!added.isEmpty()) {
+            save(watchlist);
+        }
+        return List.copyOf(added);
+    }
+
+    default List<MediaId> removeItems(WatchlistId watchlistId, Collection<MediaId> mediaIds, Instant updatedAt) {
+        if (mediaIds == null || mediaIds.isEmpty()) {
+            return List.of();
+        }
+        Optional<Watchlist> existing = findById(watchlistId);
+        if (existing.isEmpty()) {
+            return List.of();
+        }
+        Watchlist watchlist = existing.get();
+        List<MediaId> removed = new ArrayList<>();
+        for (MediaId mediaId : new LinkedHashSet<>(mediaIds)) {
+            if (mediaId != null && watchlist.removeItem(mediaId, updatedAt)) {
+                removed.add(mediaId);
+            }
+        }
+        if (!removed.isEmpty()) {
+            save(watchlist);
+        }
+        return List.copyOf(removed);
     }
 
     void updateVisibility(WatchlistId id, WatchlistVisibility visibility, String shareCode, Instant updatedAt);

@@ -40,6 +40,7 @@ import com.imdbselector.domain.valueobject.TagSlug;
 import com.imdbselector.domain.valueobject.UserId;
 import com.imdbselector.domain.valueobject.UserSubscription;
 import com.imdbselector.domain.valueobject.WatchlistId;
+import com.imdbselector.domain.valueobject.WatchlistTarget;
 import com.imdbselector.domain.valueobject.WatchlistVisibility;
 import org.junit.jupiter.api.Test;
 
@@ -434,6 +435,36 @@ class JooqWatchlistQueryAdapterIntegrationTest extends PostgresTestBase {
         PagedWatchlistItems guestPage = sqlUseCase.executePaged(
                 null, publicWatchlist.id(), FilterCriteria.unfiltered(), SortBy.DEFAULT, SortDirection.DESC, 0, 100);
         assertThat(guestPage.items()).hasSize(1);
+
+        FilterCriteria sliceCriteria = new FilterCriteria(
+                null, null, null, null, null, null, null, null,
+                Set.of(), Set.of(), List.of(), false, false,
+                "(genre:sci-fi OR genre:thriller) AND NOT seen",
+                null, null,
+                Set.of(), Set.of(), Set.of(), null, null, Set.of(), true, false, RegionCode.of("ES"), Set.of()
+        );
+        List<MediaId> expectedSliceIds = inMemoryUseCase.executePaged(
+                        userId, watchlist.id(), sliceCriteria, SortBy.DEFAULT, SortDirection.DESC, 0, 100)
+                .items().stream().map(v -> v.item().id()).toList();
+        List<MediaId> actualSliceIds = queryAdapter.queryMatchingMediaIds(
+                new WatchlistTarget.Persisted(watchlist.id()),
+                userId,
+                sliceCriteria,
+                RegionCode.of("ES"),
+                user.subscriptions(),
+                ScoreSourcePreference.OMDB,
+                100
+        );
+        assertThat(actualSliceIds).containsExactlyElementsOf(expectedSliceIds);
+
+        List<MediaId> added = watchlistRepo.addItems(
+                publicWatchlist.id(), List.of(item1.id(), item3.id(), item4.id()), FIXED_NOW);
+        assertThat(added).containsExactlyInAnyOrder(item3.id(), item4.id());
+        List<MediaId> removed = watchlistRepo.removeItems(
+                publicWatchlist.id(), List.of(item3.id(), item4.id()), FIXED_NOW);
+        assertThat(removed).containsExactlyInAnyOrder(item3.id(), item4.id());
+        assertThat(watchlistRepo.findById(publicWatchlist.id()).orElseThrow().mediaItemIds())
+                .containsExactlyInAnyOrder(item1.id(), item2.id());
     }
 
     private static void assertParity(

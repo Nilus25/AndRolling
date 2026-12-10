@@ -6,6 +6,7 @@ import {
   Check,
   ChevronDown,
   Download,
+  Layers,
   ListVideo,
   Search,
   X,
@@ -36,6 +37,7 @@ interface WatchlistBrowserProps {
   isGuest?: boolean;
   onExportCsv?: () => Promise<void> | void;
   exporting?: boolean;
+  onSaveFilteredSlice?: () => void;
   onQuickSearchChange: (next: string) => void;
   onChangeSort: (nextSortBy: SortBy, nextSortDir: SortDirection) => void;
   onLoadMore: () => void;
@@ -77,6 +79,7 @@ export const WatchlistBrowser = memo(function WatchlistBrowser({
   isGuest = false,
   onExportCsv,
   exporting = false,
+  onSaveFilteredSlice,
   onQuickSearchChange,
   onChangeSort,
   onLoadMore,
@@ -437,19 +440,34 @@ export const WatchlistBrowser = memo(function WatchlistBrowser({
         </div>
       )}
 
-      {!isGuest && onExportCsv && (
-        <div className="flex justify-end border-t border-[#FF7A00]/25 pt-2.5">
-          <button
-            type="button"
-            disabled={totalItems === 0 || loading || exporting}
-            onClick={() => void onExportCsv()}
-            title="Export filtered watchlist as CSV"
-            aria-label="Export filtered watchlist as CSV"
-            className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded border border-[#FF7A00]/45 bg-[#090118] px-2.5 py-1 text-[11px] font-bold text-orange-200/85 transition hover:border-[#FF9E44] hover:text-[#FF9E44] disabled:opacity-40 disabled:cursor-not-allowed"
-          >
-            <Download className="h-3 w-3 shrink-0" aria-hidden="true" />
-            <span>{t('browser.exportCsv')}</span>
-          </button>
+      {!isGuest && (onExportCsv || onSaveFilteredSlice) && (
+        <div className="flex flex-wrap justify-end gap-1.5 border-t border-[#FF7A00]/25 pt-2.5">
+          {onSaveFilteredSlice && (
+            <button
+              type="button"
+              disabled={totalItems === 0 || loading}
+              onClick={onSaveFilteredSlice}
+              title={t('browser.saveFilteredList')}
+              aria-label={t('browser.saveFilteredList')}
+              className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded border border-[#00E5FF]/50 bg-[#061326] px-2.5 py-1 text-[11px] font-bold text-[#00E5FF] transition hover:border-[#00E5FF] hover:bg-[#00E5FF]/15 disabled:opacity-40 disabled:cursor-not-allowed"
+            >
+              <Layers className="h-3 w-3 shrink-0" aria-hidden="true" />
+              <span>{t('browser.saveFilteredList')}</span>
+            </button>
+          )}
+          {onExportCsv && (
+            <button
+              type="button"
+              disabled={totalItems === 0 || loading || exporting}
+              onClick={() => void onExportCsv()}
+              title="Export filtered watchlist as CSV"
+              aria-label="Export filtered watchlist as CSV"
+              className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded border border-[#FF7A00]/45 bg-[#090118] px-2.5 py-1 text-[11px] font-bold text-orange-200/85 transition hover:border-[#FF9E44] hover:text-[#FF9E44] disabled:opacity-40 disabled:cursor-not-allowed"
+            >
+              <Download className="h-3 w-3 shrink-0" aria-hidden="true" />
+              <span>{t('browser.exportCsv')}</span>
+            </button>
+          )}
         </div>
       )}
     </section>

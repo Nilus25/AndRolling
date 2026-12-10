@@ -594,3 +594,84 @@ export interface FilterState {
   watchRegion?: string;
   subscriptions?: UserSubscription[];
 }
+
+export type WatchlistOperationMode =
+  | 'COPY'
+  | 'UNION'
+  | 'INTERSECTION'
+  | 'DIFFERENCE'
+  | 'FILTER_SLICE';
+
+export interface FilterSliceRequest {
+  minRating: number | null;
+  maxRating: number | null;
+  minYear: number | null;
+  maxYear: number | null;
+  minRuntime: number | null;
+  maxRuntime: number | null;
+  minVotes: number | null;
+  maxVotes: number | null;
+  genres: string[];
+  mediaTypes: string[];
+  keywords: string[];
+  excludeSeen: boolean;
+  startedOnly: boolean;
+  query: string | null;
+  quickSearch: string | null;
+  originCountries: string[];
+  certifications: string[];
+  originalLanguages: string[];
+  minSeasons: number | null;
+  maxSeasons: number | null;
+  seriesStatuses: string[];
+  excludeSequels: boolean;
+  onlyOnMySubscriptions: boolean;
+  watchRegion: string | null;
+  subscriptions: UserSubscription[];
+}
+
+export interface WatchlistOperationRequest {
+  mode: WatchlistOperationMode;
+  sourceA: string;
+  sourceB?: string | null;
+  filter?: FilterSliceRequest | null;
+  targetWatchlistId?: string | null;
+  newWatchlistName?: string | null;
+  excludedMediaIds?: string[];
+}
+
+export interface PreviewMediaItemResponse {
+  id: string;
+  imdbId: string | null;
+  title: string;
+  releaseYear: number | null;
+  mediaType: string;
+  rating: number | null;
+  posterPath: string | null;
+}
+
+export interface WatchlistOperationPreviewResponse {
+  mode: WatchlistOperationMode;
+  sourceACount: number;
+  sourceBCount: number;
+  matchedCount: number;
+  newItemCount: number;
+  duplicateCount: number;
+  truncated: boolean;
+  newItems: PreviewMediaItemResponse[];
+  duplicateItems: PreviewMediaItemResponse[];
+}
+
+export interface WatchlistOperationApplyResponse {
+  watchlist: WatchlistResponse;
+  createdNewWatchlist: boolean;
+  addedMediaIds: string[];
+  skippedDuplicateCount: number;
+  excludedCount: number;
+}
+
+export interface BatchWatchlistItemsResponse {
+  watchlistId: string;
+  affectedMediaIds: string[];
+  totalItems: number;
+}

@@ -60,10 +60,13 @@ import com.imdbselector.application.usecase.user.UnmarkMediaSeenUseCase;
 import com.imdbselector.application.usecase.user.UpdateQueryFlavorUseCase;
 import com.imdbselector.application.usecase.user.UpdateReviewUseCase;
 import com.imdbselector.application.usecase.watchlist.AddWatchlistItemUseCase;
+import com.imdbselector.application.usecase.watchlist.BatchAddWatchlistItemsUseCase;
+import com.imdbselector.application.usecase.watchlist.BatchRemoveWatchlistItemsUseCase;
 import com.imdbselector.application.usecase.watchlist.ChangeWatchlistVisibilityUseCase;
 import com.imdbselector.application.usecase.watchlist.CloneWatchlistUseCase;
 import com.imdbselector.application.usecase.watchlist.CreateEmptyWatchlistUseCase;
 import com.imdbselector.application.usecase.watchlist.DeleteWatchlistUseCase;
+import com.imdbselector.application.usecase.watchlist.ExecuteWatchlistOperationUseCase;
 import com.imdbselector.application.usecase.watchlist.ExportWatchlistCsvUseCase;
 import com.imdbselector.application.usecase.watchlist.GetWatchlistItemsUseCase;
 import com.imdbselector.application.usecase.watchlist.GetWatchlistLibraryUseCase;
@@ -72,6 +75,7 @@ import com.imdbselector.application.usecase.watchlist.ListAccessibleWatchlistsUs
 import com.imdbselector.application.usecase.watchlist.ListPublicWatchlistsUseCase;
 import com.imdbselector.application.usecase.watchlist.PinWatchlistUseCase;
 import com.imdbselector.application.usecase.watchlist.PreviewWatchlistImportUseCase;
+import com.imdbselector.application.usecase.watchlist.PreviewWatchlistOperationUseCase;
 import com.imdbselector.application.usecase.watchlist.PreviewWatchlistUpdateUseCase;
 import com.imdbselector.application.usecase.watchlist.PurgeDeletedWatchlistsUseCase;
 import com.imdbselector.application.usecase.watchlist.RemoveWatchlistItemUseCase;
@@ -102,6 +106,7 @@ import com.imdbselector.infrastructure.adapter.in.http.UserController;
 import com.imdbselector.infrastructure.adapter.in.http.WatchlistBrowseController;
 import com.imdbselector.infrastructure.adapter.in.http.WatchlistCrudController;
 import com.imdbselector.infrastructure.adapter.in.http.WatchlistLibraryController;
+import com.imdbselector.infrastructure.adapter.in.http.WatchlistOperationsController;
 import com.imdbselector.infrastructure.adapter.in.http.WatchlistSharingController;
 import com.imdbselector.infrastructure.adapter.in.scheduler.CatalogSyncScheduler;
 import com.imdbselector.infrastructure.adapter.in.scheduler.TelemetryRetentionScheduler;
@@ -350,6 +355,36 @@ public final class AppAssembler implements AutoCloseable {
                 watchlistRepo, txManager, clock);
         SyncMediaWatchlistMembershipUseCase syncMediaWatchlistsUseCase = new SyncMediaWatchlistMembershipUseCase(
                 watchlistRepo, mediaRepo, txManager, clock);
+        PreviewWatchlistOperationUseCase previewWatchlistOperationUseCase = new PreviewWatchlistOperationUseCase(
+                watchlistRepo,
+                subscriptionRepo,
+                virtualReadAdapter,
+                watchlistQueryAdapter,
+                mediaRepo,
+                userRepo,
+                reviewRepo,
+                mediaFilterLookupAdapter,
+                catalogSettings.defaultWatchRegion(),
+                catalogSettings.scoreSource()
+        );
+        ExecuteWatchlistOperationUseCase executeWatchlistOperationUseCase = new ExecuteWatchlistOperationUseCase(
+                watchlistRepo,
+                subscriptionRepo,
+                virtualReadAdapter,
+                watchlistQueryAdapter,
+                mediaRepo,
+                userRepo,
+                reviewRepo,
+                mediaFilterLookupAdapter,
+                txManager,
+                clock,
+                catalogSettings.defaultWatchRegion(),
+                catalogSettings.scoreSource()
+        );
+        BatchAddWatchlistItemsUseCase batchAddWatchlistItemsUseCase = new BatchAddWatchlistItemsUseCase(
+                watchlistRepo, mediaRepo, txManager, clock);
+        BatchRemoveWatchlistItemsUseCase batchRemoveWatchlistItemsUseCase = new BatchRemoveWatchlistItemsUseCase(
+                watchlistRepo, txManager, clock);
         LetterboxdImportJobRegistry letterboxdImportJobRegistry = new LetterboxdImportJobRegistry(
                 clock,
                 (jobId, failure) -> log.error("Letterboxd import job {} failed unexpectedly", jobId, failure)
@@ -498,6 +533,10 @@ public final class AppAssembler implements AutoCloseable {
                 addWatchlistItemUseCase,
                 removeWatchlistItemUseCase,
                 syncMediaWatchlistsUseCase,
+                previewWatchlistOperationUseCase,
+                executeWatchlistOperationUseCase,
+                batchAddWatchlistItemsUseCase,
+                batchRemoveWatchlistItemsUseCase,
                 new GetSitemapUseCase(catalogSeoReadAdapter, seoSettings.publicSiteUrl(), seoSettings.noIndex()),
                 new RenderPublicSeoPageUseCase(
                         enrichmentReadAdapter,
@@ -570,7 +609,15 @@ public final class AppAssembler implements AutoCloseable {
                 "/api/watchlists/empty",
                 "/api/watchlists/{watchlistId}/items",
                 "/api/watchlists/{watchlistId}/items/{mediaId}",
+                "/api/watchlists/{watchlistId}/items/batch-add",
+                "/api/watchlists/{watchlistId}/items/batch-remove",
+                "/api/watchlists/operations/preview",
                 "/api/media/{mediaId}/watchlists");
+
+        RateLimitFilter watchlistOpsApplyRateLimiter = new RateLimitFilter(
+                20, Duration.ofMinutes(1), clock, settings.trustProxy(), RateLimitFilter.DEFAULT_MAX_TRACKED_KEYS,
+                Set.of("POST"));
+        watchlistOpsApplyRateLimiter.register(app, "/api/watchlists/operations/apply");
 
         RateLimitFilter catalogSearchRateLimiter = new RateLimitFilter(
                 40, Duration.ofMinutes(1), clock, settings.trustProxy(), RateLimitFilter.DEFAULT_MAX_TRACKED_KEYS,
@@ -703,6 +750,14 @@ public final class AppAssembler implements AutoCloseable {
                 useCases.pinWatchlist(),
                 useCases.setTags(),
                 authContext
+        ).registerRoutes(app);
+        new WatchlistOperationsController(
+                useCases.previewWatchlistOperation(),
+                useCases.executeWatchlistOperation(),
+                useCases.batchAddWatchlistItems(),
+                useCases.batchRemoveWatchlistItems(),
+                authContext,
+                useCases.scoreSource()
         ).registerRoutes(app);
         new SelectionController(
                 useCases.selectRandomMedia(),
@@ -879,6 +934,10 @@ public final class AppAssembler implements AutoCloseable {
             AddWatchlistItemUseCase addWatchlistItem,
             RemoveWatchlistItemUseCase removeWatchlistItem,
             SyncMediaWatchlistMembershipUseCase syncMediaWatchlists,
+            PreviewWatchlistOperationUseCase previewWatchlistOperation,
+            ExecuteWatchlistOperationUseCase executeWatchlistOperation,
+            BatchAddWatchlistItemsUseCase batchAddWatchlistItems,
+            BatchRemoveWatchlistItemsUseCase batchRemoveWatchlistItems,
             GetSitemapUseCase getSitemap,
             RenderPublicSeoPageUseCase renderPublicSeoPage,
             ScoreSourcePreference scoreSource

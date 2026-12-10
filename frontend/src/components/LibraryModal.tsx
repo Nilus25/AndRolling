@@ -8,6 +8,7 @@ import {
   Eye,
   FolderOpen,
   Globe,
+  Layers,
   Link2,
   ListVideo,
   Lock,
@@ -26,10 +27,15 @@ import { api, type ApiClient } from '../api/client';
 import { useI18n } from '../i18n';
 import { usePublicWatchlistSearch } from '../hooks/usePublicWatchlistSearch';
 import type {
+  FilterMetadata,
+  FilterState,
   PublicWatchlistHitResponse,
+  QueryFlavor,
   VirtualWatchlistKind,
   VirtualWatchlistResponse,
   WatchlistLibraryResponse,
+  WatchlistOperationApplyResponse,
+  WatchlistOperationRequest,
   WatchlistResponse,
   WatchlistTagLinkResponse,
   WatchlistTagResponse,
@@ -40,6 +46,7 @@ import { buildTagTree, countNodeLists, type TagTreeNode } from '../utils/watchli
 import { ConfirmDialog } from './ui/ConfirmDialog';
 import { Modal } from './ui/Modal';
 import { MobileWatchlistSettings } from './MobileWatchlistSettings';
+import { WatchlistMixerTab, type WatchlistMixerPreset } from './WatchlistMixerTab';
 import { WatchlistTagEditor } from './WatchlistTagEditor';
 
 interface LibraryModalProps {
@@ -76,6 +83,18 @@ interface LibraryModalProps {
   onSubscribePublic: (id: string) => Promise<boolean>;
   onUnsubscribe: (id: string) => Promise<boolean>;
   onOpenImport?: () => void;
+  initialTab?: 'tree' | 'search' | 'mixer';
+  initialMixerPreset?: WatchlistMixerPreset | null;
+  filter?: FilterState;
+  quickSearch?: string;
+  filterMetadata?: FilterMetadata | null;
+  queryFlavor?: QueryFlavor;
+  effectiveWatchRegion?: string;
+  subscriptionCount?: number;
+  onFilterChange?: (next: FilterState) => void;
+  onFilterReset?: () => void;
+  onOpenWatchSettings?: () => void;
+  onApplyWatchlistOperation?: (req: WatchlistOperationRequest) => Promise<WatchlistOperationApplyResponse | null>;
   closeDisabled?: boolean;
   apiClient?: ApiClient;
 }
@@ -104,11 +123,32 @@ export function LibraryModal({
   onSubscribePublic,
   onUnsubscribe,
   onOpenImport,
+  initialTab,
+  initialMixerPreset = null,
+  filter,
+  quickSearch,
+  filterMetadata,
+  queryFlavor,
+  effectiveWatchRegion,
+  subscriptionCount,
+  onFilterChange,
+  onFilterReset,
+  onOpenWatchSettings,
+  onApplyWatchlistOperation,
   closeDisabled = false,
   apiClient = api,
 }: LibraryModalProps) {
   const { t, translateWatchlistName, formatNumber } = useI18n();
-  const [activeTab, setActiveTab] = useState<'tree' | 'search'>(isGuest ? 'search' : 'tree');
+  const [activeTab, setActiveTab] = useState<'tree' | 'search' | 'mixer'>(
+    isGuest ? 'search' : (initialTab ?? 'tree'),
+  );
+  const [mixerPreset, setMixerPreset] = useState<WatchlistMixerPreset | null>(initialMixerPreset);
+  const [mixerFiltersOpen, setMixerFiltersOpen] = useState(false);
+
+  const openMixerWithSource = (sourceId: string) => {
+    setMixerPreset({ mode: 'COPY', sourceAId: sourceId, autoPreview: false });
+    setActiveTab('mixer');
+  };
 
   const [expandedSources, setExpandedSources] = useState<Record<TreeSourceKey, boolean>>({
     mine: true,
@@ -505,6 +545,18 @@ export function LibraryModal({
               {clonedId === list.id ? t('library.clonedAction') : t('library.cloneAction')}
             </span>
           </button>
+          {!isGuest && onApplyWatchlistOperation && (
+            <button
+              type="button"
+              onClick={() => openMixerWithSource(list.id)}
+              title={t('library.mixAction')}
+              aria-label={`${t('library.mixAction')}: ${translateWatchlistName(list.name, list.official)}`}
+              className="inline-flex items-center gap-1.5 rounded border border-[#00E5FF]/40 px-2.5 py-1.5 text-xs font-semibold text-[#00E5FF] transition hover:border-[#00E5FF] hover:bg-[#00E5FF]/15"
+            >
+              <Layers className="h-3.5 w-3.5" aria-hidden="true" />
+              <span className="hidden sm:inline">{t('library.mixAction')}</span>
+            </button>
+          )}
           {canEdit && (
             <>
               {onUpdateWatchlistCsv && (
@@ -863,7 +915,7 @@ export function LibraryModal({
     <Modal
       titleId="library-modal-title"
       onClose={onClose}
-      closeDisabled={closeDisabled}
+      closeDisabled={closeDisabled || mixerFiltersOpen}
       wrapperClassName="w-full max-w-5xl"
       panelClassName="neo-panel-pink h-[88dvh] sm:h-[78dvh] w-full !p-3.5 sm:!p-5 text-white"
     >
@@ -923,6 +975,20 @@ export function LibraryModal({
             >
               {t('library.tabPublicSearch')}
             </button>
+            {onApplyWatchlistOperation && (
+              <button
+                type="button"
+                onClick={() => setActiveTab('mixer')}
+                className={`inline-flex items-center gap-1.5 rounded px-3 py-1.5 transition ${
+                  activeTab === 'mixer'
+                    ? 'bg-[#00E5FF] text-[#061326]'
+                    : 'text-cyan-200/85 hover:bg-[#00E5FF]/15 hover:text-[#00E5FF]'
+                }`}
+              >
+                <Layers className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>{t('library.tabMixer')}</span>
+              </button>
+            )}
           </div>
 
           {activeTab === 'tree' && onOpenImport && (
@@ -1033,24 +1099,37 @@ export function LibraryModal({
                             {t('library.readOnlyBadge')}
                           </span>
                         </button>
-                        <button
-                          type="button"
-                          disabled={cloningId === v.id}
-                          onClick={() => void handleClone(v.id)}
-                          title={clonedId === v.id ? t('library.clonedAction') : t('library.cloneAction')}
-                          aria-label={clonedId === v.id ? t('library.clonedAction') : t('library.cloneAction')}
-                          className={`rounded border p-1 transition disabled:opacity-50 ${
-                            clonedId === v.id
-                              ? 'border-[#39FF14] bg-[#39FF14]/15 text-[#39FF14]'
-                              : 'border-pink-500/35 text-pink-200/80 hover:border-[#FF5CA8] hover:text-white'
-                          }`}
-                        >
-                          {clonedId === v.id ? (
-                            <Check className="h-3 w-3" aria-hidden="true" />
-                          ) : (
-                            <Copy className="h-3 w-3" aria-hidden="true" />
+                        <div className="flex items-center gap-1.5">
+                          {onApplyWatchlistOperation && (
+                            <button
+                              type="button"
+                              onClick={() => openMixerWithSource(v.id)}
+                              title={t('library.mixAction')}
+                              aria-label={`${t('library.mixAction')}: ${virtualLabel(v.kind)}`}
+                              className="rounded border border-[#00E5FF]/40 p-1 text-[#00E5FF] transition hover:border-[#00E5FF] hover:bg-[#00E5FF]/15"
+                            >
+                              <Layers className="h-3 w-3" aria-hidden="true" />
+                            </button>
                           )}
-                        </button>
+                          <button
+                            type="button"
+                            disabled={cloningId === v.id}
+                            onClick={() => void handleClone(v.id)}
+                            title={clonedId === v.id ? t('library.clonedAction') : t('library.cloneAction')}
+                            aria-label={clonedId === v.id ? t('library.clonedAction') : t('library.cloneAction')}
+                            className={`rounded border p-1 transition disabled:opacity-50 ${
+                              clonedId === v.id
+                                ? 'border-[#39FF14] bg-[#39FF14]/15 text-[#39FF14]'
+                                : 'border-pink-500/35 text-pink-200/80 hover:border-[#FF5CA8] hover:text-white'
+                            }`}
+                          >
+                            {clonedId === v.id ? (
+                              <Check className="h-3 w-3" aria-hidden="true" />
+                            ) : (
+                              <Copy className="h-3 w-3" aria-hidden="true" />
+                            )}
+                          </button>
+                        </div>
                       </div>
                     );
                   })}
@@ -1058,6 +1137,28 @@ export function LibraryModal({
               )}
             </div>
           </div>
+        ) : activeTab === 'mixer' && !isGuest && onApplyWatchlistOperation ? (
+          <WatchlistMixerTab
+            mineLists={mineLists}
+            subscribedLists={subscribedLists}
+            officialLists={officialLists}
+            virtualLists={effectiveVirtual}
+            selectedWatchlistId={selectedWatchlistId}
+            preset={mixerPreset}
+            filter={filter}
+            quickSearch={quickSearch}
+            filterMetadata={filterMetadata}
+            queryFlavor={queryFlavor}
+            effectiveWatchRegion={effectiveWatchRegion}
+            subscriptionCount={subscriptionCount}
+            onFilterChange={onFilterChange}
+            onFilterReset={onFilterReset}
+            onOpenWatchSettings={onOpenWatchSettings}
+            onFiltersModalOpenChange={setMixerFiltersOpen}
+            onApplyOperation={onApplyWatchlistOperation}
+            onAppliedClose={onClose}
+            apiClient={apiClient}
+          />
         ) : (
           <div className="space-y-3">
             {!isGuest && (

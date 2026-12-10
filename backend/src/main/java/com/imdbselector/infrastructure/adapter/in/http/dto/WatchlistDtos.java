@@ -6,8 +6,14 @@ import com.imdbselector.application.usecase.watchlist.GetWatchlistLibraryUseCase
 import com.imdbselector.application.usecase.watchlist.PagedWatchlistItems;
 import com.imdbselector.application.usecase.watchlist.WatchlistImportPreview;
 import com.imdbselector.application.usecase.watchlist.WatchlistItemView;
+import com.imdbselector.application.usecase.watchlist.WatchlistOperationPreview;
+import com.imdbselector.application.usecase.watchlist.WatchlistOperationResult;
 import com.imdbselector.application.usecase.watchlist.WatchlistSummary;
+import com.imdbselector.application.usecase.watchlist.BatchWatchlistItemsResult;
+import com.imdbselector.domain.model.MediaItem;
 import com.imdbselector.domain.model.Tag;
+import com.imdbselector.domain.valueobject.MediaId;
+import com.imdbselector.domain.valueobject.Rating;
 import com.imdbselector.domain.valueobject.ScoreSourcePreference;
 import com.imdbselector.domain.valueobject.TagLink;
 import com.imdbselector.domain.valueobject.WatchlistDiff;
@@ -326,6 +332,138 @@ public final class WatchlistDtos {
                     page.official().stream().map(PublicWatchlistHitResponse::from).toList(),
                     page.community().stream().map(PublicWatchlistHitResponse::from).toList(),
                     page.hasMore()
+            );
+        }
+    }
+
+    public record FilterSliceRequest(
+            BigDecimal minRating,
+            BigDecimal maxRating,
+            Integer minYear,
+            Integer maxYear,
+            Integer minRuntime,
+            Integer maxRuntime,
+            Integer minVotes,
+            Integer maxVotes,
+            List<String> genres,
+            List<String> mediaTypes,
+            List<String> keywords,
+            boolean excludeSeen,
+            boolean startedOnly,
+            String query,
+            String quickSearch,
+            List<String> originCountries,
+            List<String> certifications,
+            List<String> originalLanguages,
+            Integer minSeasons,
+            Integer maxSeasons,
+            List<String> seriesStatuses,
+            boolean excludeSequels,
+            boolean onlyOnMySubscriptions,
+            String watchRegion,
+            List<UserDtos.SubscriptionDto> subscriptions
+    ) {
+    }
+
+    public record WatchlistOperationRequest(
+            String mode,
+            String sourceA,
+            String sourceB,
+            FilterSliceRequest filter,
+            String targetWatchlistId,
+            String newWatchlistName,
+            List<String> excludedMediaIds
+    ) {
+    }
+
+    public record PreviewMediaItemResponse(
+            UUID id,
+            String imdbId,
+            String title,
+            Integer releaseYear,
+            String mediaType,
+            BigDecimal rating,
+            String posterPath
+    ) {
+        public static PreviewMediaItemResponse from(MediaItem item, ScoreSourcePreference preference) {
+            ScoreSourcePreference effectivePreference = preference == null ? ScoreSourcePreference.OMDB : preference;
+            Rating effectiveRating = item.rating(effectivePreference);
+            return new PreviewMediaItemResponse(
+                    item.id().value(),
+                    item.imdbId() == null ? null : item.imdbId().value(),
+                    item.title(),
+                    item.releaseYear() == null ? null : item.releaseYear().value(),
+                    item.mediaType().label(),
+                    effectiveRating == null ? null : effectiveRating.value(),
+                    item.posterPath()
+            );
+        }
+    }
+
+    public record WatchlistOperationPreviewResponse(
+            String mode,
+            int sourceACount,
+            int sourceBCount,
+            int matchedCount,
+            int newItemCount,
+            int duplicateCount,
+            boolean truncated,
+            List<PreviewMediaItemResponse> newItems,
+            List<PreviewMediaItemResponse> duplicateItems
+    ) {
+        public static WatchlistOperationPreviewResponse from(
+                WatchlistOperationPreview preview,
+                ScoreSourcePreference preference
+        ) {
+            return new WatchlistOperationPreviewResponse(
+                    preview.mode().name(),
+                    preview.sourceACount(),
+                    preview.sourceBCount(),
+                    preview.matchedCount(),
+                    preview.newItemCount(),
+                    preview.duplicateCount(),
+                    preview.truncated(),
+                    preview.newItems().stream()
+                            .map(item -> PreviewMediaItemResponse.from(item, preference))
+                            .toList(),
+                    preview.duplicateItems().stream()
+                            .map(item -> PreviewMediaItemResponse.from(item, preference))
+                            .toList()
+            );
+        }
+    }
+
+    public record WatchlistOperationApplyResponse(
+            WatchlistResponse watchlist,
+            boolean createdNewWatchlist,
+            List<UUID> addedMediaIds,
+            int skippedDuplicateCount,
+            int excludedCount
+    ) {
+        public static WatchlistOperationApplyResponse from(WatchlistOperationResult result) {
+            return new WatchlistOperationApplyResponse(
+                    WatchlistResponse.from(result.watchlist()),
+                    result.createdNewWatchlist(),
+                    result.addedMediaIds().stream().map(MediaId::value).toList(),
+                    result.skippedDuplicateCount(),
+                    result.excludedCount()
+            );
+        }
+    }
+
+    public record BatchWatchlistItemsRequest(List<String> mediaIds) {
+    }
+
+    public record BatchWatchlistItemsResponse(
+            UUID watchlistId,
+            List<UUID> affectedMediaIds,
+            int totalItems
+    ) {
+        public static BatchWatchlistItemsResponse from(BatchWatchlistItemsResult result) {
+            return new BatchWatchlistItemsResponse(
+                    result.watchlistId().value(),
+                    result.affectedMediaIds().stream().map(MediaId::value).toList(),
+                    result.totalItems()
             );
         }
     }
