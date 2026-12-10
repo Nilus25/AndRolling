@@ -19,6 +19,7 @@ import { useAuth } from './hooks/useAuth';
 import { clearCatalogBrowseCache, syncCatalogBrowseWatchlists } from './hooks/useCatalogSearch';
 import {
   clearMediaDetailsCache,
+  getCachedMediaDetails,
   seedMediaDetailsCache,
   updateCachedContainingWatchlists,
 } from './hooks/useMediaDetails';
@@ -126,6 +127,7 @@ export function App() {
     containingWatchlistIds: string[];
   } | null>(null);
   const [resolvingSearchKey, setResolvingSearchKey] = useState<string | null>(null);
+  const openingPickerMediaIdRef = useRef<string | null>(null);
   const [mobileTab, setMobileTab] = useState<MobileTab>(
     () => router.initialSnapshot.mobileTab,
   );
@@ -975,12 +977,69 @@ export function App() {
     [applyWatchlistUpdateToCaches, isGuest, pushUndo, reloadActiveWatchlistIfAffected, selectedOwnedWatchlist, t, watchlistsState],
   );
 
+  const openWatchlistPickerForMedia = useCallback(
+    async (mediaId: string, title: string) => {
+      if (isGuest) return;
+      const overrideIds = catalogWatchlistOverrides[mediaId];
+      if (overrideIds !== undefined) {
+        setWatchlistPickerTarget({
+          mediaId,
+          title,
+          containingWatchlistIds: overrideIds,
+        });
+        return;
+      }
+      const cached = getCachedMediaDetails(mediaId, effectiveWatchRegion);
+      const cachedIds = cached?.userState?.containingWatchlistIds;
+      if (cachedIds !== undefined) {
+        setWatchlistPickerTarget({
+          mediaId,
+          title,
+          containingWatchlistIds: cachedIds,
+        });
+        return;
+      }
+      if (openingPickerMediaIdRef.current === mediaId) return;
+      openingPickerMediaIdRef.current = mediaId;
+      try {
+        const details = await api.getMediaDetails(mediaId, effectiveWatchRegion);
+        seedMediaDetailsCache(details, effectiveWatchRegion);
+        setWatchlistPickerTarget({
+          mediaId,
+          title,
+          containingWatchlistIds: details.userState?.containingWatchlistIds ?? [],
+        });
+      } catch (err) {
+        setError(getErrorMessage(err));
+      } finally {
+        if (openingPickerMediaIdRef.current === mediaId) {
+          openingPickerMediaIdRef.current = null;
+        }
+      }
+    },
+    [catalogWatchlistOverrides, effectiveWatchRegion, isGuest],
+  );
+
+  const handleOpenMediaWatchlistPicker = useCallback(
+    (item: MediaItemResponse) => {
+      void openWatchlistPickerForMedia(item.id, item.title);
+    },
+    [openWatchlistPickerForMedia],
+  );
+
   const handleOpenCatalogWatchlistPicker = useCallback(
-    async (item: CatalogSearchItemResponse) => {
+    async (
+      item: CatalogSearchItemResponse,
+      options?: { resolveMembership?: boolean },
+    ) => {
       if (isGuest) return;
       let mediaId = item.mediaId;
       let containingIds: string[];
       if (mediaId) {
+        if (options?.resolveMembership) {
+          await openWatchlistPickerForMedia(mediaId, item.title);
+          return;
+        }
         containingIds = catalogWatchlistOverrides[mediaId] ?? item.inOwnedWatchlistIds;
       } else {
         if (!item.tmdbId) return;
@@ -1026,7 +1085,7 @@ export function App() {
         containingWatchlistIds: containingIds,
       });
     },
-    [catalogWatchlistOverrides, effectiveWatchRegion, isGuest],
+    [catalogWatchlistOverrides, effectiveWatchRegion, isGuest, openWatchlistPickerForMedia],
   );
 
   const handleToggleCatalogItemInWatchlist = useCallback(
@@ -1793,6 +1852,7 @@ export function App() {
                   onToggleProgress={handlePickToggleProgress}
                   onOpenReview={!isGuest ? setReviewModalItem : undefined}
                   onOpenDetails={handleOpenPickDetails}
+                  onSaveToWatchlists={!isGuest ? handleOpenMediaWatchlistPicker : undefined}
                 />
               </div>
             </section>
@@ -1837,6 +1897,9 @@ export function App() {
                 onOpenDetails={handleOpenCinemathequeDetails}
                 onRemoveItem={
                   !isGuest && selectedOwnedWatchlist ? handleRemoveWatchlistItemWithUndo : undefined
+                }
+                onBookmarkItem={
+                  !isGuest && !selectedOwnedWatchlist ? handleOpenMediaWatchlistPicker : undefined
                 }
               />
             )}

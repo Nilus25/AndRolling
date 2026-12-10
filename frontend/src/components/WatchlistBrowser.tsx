@@ -44,6 +44,7 @@ interface WatchlistBrowserProps {
   onOpenReview?: (item: MediaItemResponse) => void;
   onOpenDetails?: (item: MediaItemResponse) => void;
   onRemoveItem?: (item: MediaItemResponse) => Promise<void> | void;
+  onBookmarkItem?: (item: MediaItemResponse) => void;
 }
 
 const SORT_OPTIONS: { value: SortBy; labelKey: TranslationKey; defaultDir: SortDirection; authOnly?: boolean }[] = [
@@ -83,6 +84,7 @@ export const WatchlistBrowser = memo(function WatchlistBrowser({
   onOpenReview,
   onOpenDetails,
   onRemoveItem,
+  onBookmarkItem,
 }: WatchlistBrowserProps) {
   const { t } = useI18n();
   const [sortMenuOpen, setSortMenuOpen] = useState(false);
@@ -93,12 +95,41 @@ export const WatchlistBrowser = memo(function WatchlistBrowser({
   const scrollCueRafRef = useRef<number | null>(null);
   const { isDragging, dragHandlers } = useDragScroll(scrollParentRef);
 
+  const observeElementRect = useCallback(
+    (
+      instance: { scrollElement: HTMLDivElement | null },
+      cb: (rect: { width: number; height: number }) => void,
+    ) => {
+      const el = instance.scrollElement;
+      if (!el) return;
+      const emit = () => {
+        const rect = el.getBoundingClientRect();
+        cb(
+          rect.height > 0
+            ? { width: rect.width, height: rect.height }
+            : { width: 310, height: 420 },
+        );
+      };
+      emit();
+      if (typeof ResizeObserver === 'undefined') {
+        window.addEventListener('resize', emit);
+        return () => window.removeEventListener('resize', emit);
+      }
+      const observer = new ResizeObserver(emit);
+      observer.observe(el);
+      return () => observer.disconnect();
+    },
+    [],
+  );
+
   const rowVirtualizer = useVirtualizer({
     count: items.length,
     getScrollElement: () => scrollParentRef.current,
     estimateSize: () => VIRTUAL_ROW_ESTIMATE_PX,
     gap: 8,
     overscan: VIRTUAL_OVERSCAN,
+    initialRect: { width: 310, height: 420 },
+    observeElementRect,
     getItemKey: (index) => items[index]?.item.imdbId ?? index,
   });
 
@@ -363,6 +394,7 @@ export const WatchlistBrowser = memo(function WatchlistBrowser({
                         onOpenReview={onOpenReview}
                         onOpenDetails={onOpenDetails}
                         onRemoveItem={onRemoveItem}
+                        onBookmarkItem={onBookmarkItem}
                       />
                     </div>
                   );
