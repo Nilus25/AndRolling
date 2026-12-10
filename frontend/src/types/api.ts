@@ -367,6 +367,7 @@ export interface WatchlistItemResponse {
   seen: boolean;
   inProgress?: boolean;
   matchedOffers?: MatchedStreamingOfferResponse[];
+  inOwnedWatchlistIds?: string[];
 }
 
 export interface PagedWatchlistItemsResponse {

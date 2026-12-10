@@ -187,10 +187,25 @@ public final class WatchlistDtos {
             MediaItemResponse item,
             boolean seen,
             boolean inProgress,
-            List<MatchedOfferResponse> matchedOffers
+            List<MatchedOfferResponse> matchedOffers,
+            List<String> inOwnedWatchlistIds
     ) {
+        public WatchlistItemResponse {
+            matchedOffers = matchedOffers == null ? List.of() : List.copyOf(matchedOffers);
+            inOwnedWatchlistIds = inOwnedWatchlistIds == null ? List.of() : List.copyOf(inOwnedWatchlistIds);
+        }
+
         public WatchlistItemResponse(MediaItemResponse item, boolean seen, boolean inProgress) {
-            this(item, seen, inProgress, List.of());
+            this(item, seen, inProgress, List.of(), List.of());
+        }
+
+        public WatchlistItemResponse(
+                MediaItemResponse item,
+                boolean seen,
+                boolean inProgress,
+                List<MatchedOfferResponse> matchedOffers
+        ) {
+            this(item, seen, inProgress, matchedOffers, List.of());
         }
 
         public static WatchlistItemResponse from(WatchlistItemView view) {
@@ -202,7 +217,8 @@ public final class WatchlistDtos {
                     MediaItemResponse.from(view.item(), preference, view.userRating(), view.lastWatchedAt()),
                     view.seen(),
                     view.inProgress(),
-                    view.matchedOffers().stream().map(MatchedOfferResponse::from).toList()
+                    view.matchedOffers().stream().map(MatchedOfferResponse::from).toList(),
+                    view.inOwnedWatchlistIds().stream().map(id -> id.value().toString()).toList()
             );
         }
     }

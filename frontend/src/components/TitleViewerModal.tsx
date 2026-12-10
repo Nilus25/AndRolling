@@ -2,8 +2,6 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import {
   ArrowLeft,
   Award,
-  BookmarkCheck,
-  BookmarkPlus,
   Check,
   ChevronDown,
   ChevronLeft,
@@ -22,6 +20,7 @@ import {
   Users,
   X,
 } from 'lucide-react';
+import { BookmarkActionIcon } from './ui/BookmarkActionIcon';
 import { isIgnoredStudioName } from '../constants/catalogFilters';
 import { WatchlistMembershipPicker } from './WatchlistMembershipPicker';
 import { resolveScoreSourcePrefix, resolveScoreTooltipKey } from './TitleMetaPreview';
@@ -689,17 +688,13 @@ export function TitleViewerModal({
                       setSavingWatchlists(false);
                     }
                   }}
-                  className={`absolute top-3 right-3 z-20 flex h-10 w-10 sm:h-8 sm:w-8 items-center justify-center rounded border transition disabled:opacity-50 ${
+                  className={`group/bm absolute top-3 right-3 z-20 flex h-10 w-10 sm:h-8 sm:w-8 items-center justify-center rounded border transition disabled:opacity-50 ${
                     inActiveList
-                      ? 'border-[#FF7A00] bg-[#FF7A00] text-[#090118] shadow-[0_0_12px_rgba(255,122,0,0.45)] hover:bg-[#FF9E44]'
+                      ? 'border-[#FF7A00] bg-[#FF7A00] text-[#090118] shadow-[0_0_12px_rgba(255,122,0,0.45)] hover:border-[#FF2E54] hover:bg-[#FF2E54] hover:text-white'
                       : 'border-[#FF7A00]/65 bg-[#090118]/90 text-[#FF9E44] hover:border-[#FF7A00] hover:bg-[#FF7A00]/20'
                   }`}
                 >
-                  {inActiveList ? (
-                    <BookmarkCheck className="h-4 w-4" aria-hidden="true" />
-                  ) : (
-                    <BookmarkPlus className="h-4 w-4" aria-hidden="true" />
-                  )}
+                  <BookmarkActionIcon inList={inActiveList} showMinusOnHover className="h-4 w-4" />
                 </button>
               );
             }
@@ -722,11 +717,7 @@ export function TitleViewerModal({
                     : 'border-[#00E5FF]/65 bg-[#090118]/90 text-[#00E5FF] hover:border-[#00E5FF] hover:bg-[#00E5FF]/20'
                 }`}
               >
-                {inAnyList ? (
-                  <BookmarkCheck className="h-4 w-4" aria-hidden="true" />
-                ) : (
-                  <BookmarkPlus className="h-4 w-4" aria-hidden="true" />
-                )}
+                <BookmarkActionIcon inList={inAnyList} className="h-4 w-4" />
               </button>
             );
           })()}

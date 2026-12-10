@@ -1,5 +1,6 @@
 package com.imdbselector.application.usecase;
 
+import com.imdbselector.application.port.out.CatalogSearchReadPort;
 import com.imdbselector.application.usecase.selection.SelectRandomMediaUseCase;
 import com.imdbselector.application.usecase.watchlist.CloneWatchlistUseCase;
 import com.imdbselector.application.usecase.watchlist.DeleteWatchlistUseCase;
@@ -7,6 +8,7 @@ import com.imdbselector.application.usecase.watchlist.ExportWatchlistCsvUseCase;
 import com.imdbselector.application.usecase.watchlist.GetWatchlistItemsUseCase;
 import com.imdbselector.application.usecase.watchlist.GetWatchlistLibraryUseCase;
 import com.imdbselector.application.usecase.watchlist.ListAccessibleWatchlistsUseCase;
+import com.imdbselector.application.usecase.watchlist.PagedWatchlistItems;
 import com.imdbselector.application.usecase.watchlist.PinWatchlistUseCase;
 import com.imdbselector.application.usecase.watchlist.PurgeDeletedWatchlistsUseCase;
 import com.imdbselector.application.usecase.watchlist.RenameWatchlistUseCase;
@@ -29,6 +31,7 @@ import com.imdbselector.domain.valueobject.MediaId;
 import com.imdbselector.domain.valueobject.MediaType;
 import com.imdbselector.domain.valueobject.MetadataSource;
 import com.imdbselector.domain.valueobject.Rating;
+import com.imdbselector.domain.valueobject.RegionCode;
 import com.imdbselector.domain.valueobject.ReleaseYear;
 import com.imdbselector.domain.valueobject.ScoreSourcePreference;
 import com.imdbselector.domain.valueobject.SortBy;
@@ -43,6 +46,7 @@ import com.imdbselector.domain.valueobject.WatchlistId;
 import com.imdbselector.domain.valueobject.WatchlistPin;
 import com.imdbselector.domain.valueobject.WatchlistTarget;
 import com.imdbselector.domain.valueobject.WatchlistVisibility;
+import com.imdbselector.infrastructure.adapter.in.http.dto.WatchlistDtos;
 import com.imdbselector.infrastructure.adapter.out.csv.OpenCsvWatchlistWriter;
 import com.imdbselector.testdoubles.InMemoryMediaItemRepository;
 import com.imdbselector.testdoubles.InMemoryUserRepository;
@@ -60,7 +64,10 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
+import java.util.Collection;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Random;
 import java.util.Set;
 
@@ -333,5 +340,79 @@ class WatchlistLibraryUseCaseTest {
                         new SetWatchlistTagsUseCase.TagLinkInput("cyberpunk", "fantasy")
                 )
         )).isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
+    void executePagedEnrichesInOwnedWatchlistIdsForAuthenticatedActorOnly() {
+        UserId curatorId = UserId.random();
+        UserId viewerId = UserId.random();
+        MediaItem filmA = movie("tt0000101", "Official A");
+        MediaItem filmB = movie("tt0000102", "Official B");
+        Watchlist official = Watchlist.createOfficial(curatorId, "Top Official", List.of(filmA.id(), filmB.id()), T0);
+        Watchlist viewerOwned = Watchlist.create(viewerId, "My Saved", List.of(filmA.id()), T0);
+
+        InMemoryWatchlistRepository repo = new InMemoryWatchlistRepository(official, viewerOwned);
+        InMemoryWatchlistSubscriptionRepository subRepo = new InMemoryWatchlistSubscriptionRepository();
+        InMemoryMediaItemRepository mediaRepo = new InMemoryMediaItemRepository(List.of(filmA, filmB));
+        InMemoryUserRepository userRepo = new InMemoryUserRepository(
+                new User(viewerId, "viewer", "hash", Set.of(), Set.of(), null, T0, T0, null, 0, UserRole.USER));
+
+        CatalogSearchReadPort searchPort = new CatalogSearchReadPort() {
+            @Override
+            public LocalBrowsePage browseLocalCatalog(MediaTypeFilter typeFilter, int offset, int limit) {
+                return new LocalBrowsePage(List.of(), false);
+            }
+
+            @Override
+            public List<LocalSearchHit> searchLocalCatalog(String query, MediaTypeFilter typeFilter, int limit) {
+                return List.of();
+            }
+
+            @Override
+            public Map<MediaId, List<WatchlistId>> findOwnedWatchlistsContaining(
+                    UserId ownerId,
+                    Collection<MediaId> mediaIds
+            ) {
+                if (!viewerId.equals(ownerId)) {
+                    return Map.of();
+                }
+                Map<MediaId, List<WatchlistId>> map = new HashMap<>();
+                for (MediaId mediaId : mediaIds) {
+                    if (filmA.id().equals(mediaId)) {
+                        map.put(mediaId, List.of(viewerOwned.id()));
+                    }
+                }
+                return map;
+            }
+        };
+
+        GetWatchlistItemsUseCase getItems = new GetWatchlistItemsUseCase(
+                repo,
+                subRepo,
+                mediaRepo,
+                userRepo,
+                null,
+                null,
+                null,
+                null,
+                searchPort,
+                RegionCode.of("ES"),
+                ScoreSourcePreference.OMDB
+        );
+
+        PagedWatchlistItems signedInPage = getItems.executePaged(
+                viewerId, official.id(), FilterCriteria.unfiltered(), SortBy.TITLE, SortDirection.ASC, 0, 10);
+        assertThat(signedInPage.items()).hasSize(2);
+        assertThat(signedInPage.items().get(0).inOwnedWatchlistIds()).containsExactly(viewerOwned.id());
+        assertThat(signedInPage.items().get(1).inOwnedWatchlistIds()).isEmpty();
+
+        WatchlistDtos.PagedWatchlistItemsResponse dto = WatchlistDtos.PagedWatchlistItemsResponse.from(signedInPage);
+        assertThat(dto.items().get(0).inOwnedWatchlistIds())
+                .containsExactly(viewerOwned.id().value().toString());
+        assertThat(dto.items().get(1).inOwnedWatchlistIds()).isEmpty();
+
+        PagedWatchlistItems guestPage = getItems.executePaged(
+                null, official.id(), FilterCriteria.unfiltered(), SortBy.TITLE, SortDirection.ASC, 0, 10);
+        assertThat(guestPage.items()).allSatisfy(item -> assertThat(item.inOwnedWatchlistIds()).isEmpty());
     }
 }

@@ -312,6 +312,7 @@ public final class AppAssembler implements AutoCloseable {
                 virtualReadAdapter,
                 mediaFilterLookupAdapter,
                 watchlistQueryAdapter,
+                catalogSearchReadAdapter,
                 catalogSettings.defaultWatchRegion(),
                 catalogSettings.scoreSource());
         DeleteUserUseCase deleteUserUseCase = new DeleteUserUseCase(

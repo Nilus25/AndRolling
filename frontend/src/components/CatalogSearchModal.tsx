@@ -1,6 +1,7 @@
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useVirtualizer } from '@tanstack/react-virtual';
-import { ArrowLeft, BookmarkCheck, BookmarkPlus, Check, ChevronDown, Clock, Eye, Film, ListVideo, Loader2, Search, SlidersHorizontal, Sparkles, Star, Tv, X } from 'lucide-react';
+import { ArrowLeft, Check, ChevronDown, Clock, Eye, Film, ListVideo, Loader2, Search, SlidersHorizontal, Sparkles, Star, Tv, X } from 'lucide-react';
+import { BookmarkActionIcon } from './ui/BookmarkActionIcon';
 import { api, type ApiClient } from '../api/client';
 import { useCatalogSearch } from '../hooks/useCatalogSearch';
 import { useI18n, type TranslationKey } from '../i18n';
@@ -73,7 +74,8 @@ function mapWatchlistRowToCatalogItem(
     overview: item.overview ?? null,
     genres: item.genres ?? [],
     inLocalCatalog: true,
-    inOwnedWatchlistIds: ownedWatchlistId ? [ownedWatchlistId] : [],
+    inOwnedWatchlistIds:
+      row.inOwnedWatchlistIds ?? (ownedWatchlistId ? [ownedWatchlistId] : []),
   };
 }
 
@@ -247,6 +249,7 @@ export const CatalogSearchModal = memo(function CatalogSearchModal({
   const [watchlistLoadingMore, setWatchlistLoadingMore] = useState(false);
   const [watchlistError, setWatchlistError] = useState<string | null>(null);
   const loadMoreAbortRef = useRef<AbortController | null>(null);
+  const partialMembershipKeysRef = useRef<Set<string>>(new Set());
 
   useEffect(() => {
     const trimmedWatchlist = watchlistQuery.trim();
@@ -331,7 +334,15 @@ export const CatalogSearchModal = memo(function CatalogSearchModal({
       .then((res) => {
         if (controller.signal.aborted) return;
         const ownedId = isSelectedTabWatchlistOwned ? effectiveWatchlistId : null;
-        setWatchlistItems(res.items.map((row) => mapWatchlistRowToCatalogItem(row, ownedId)));
+        partialMembershipKeysRef.current.clear();
+        const mapped = res.items.map((row) => {
+          const item = mapWatchlistRowToCatalogItem(row, ownedId);
+          if (row.inOwnedWatchlistIds === undefined) {
+            partialMembershipKeysRef.current.add(getSearchItemKey(item));
+          }
+          return item;
+        });
+        setWatchlistItems(mapped);
         setWatchlistTotalItems(res.totalItems);
         setWatchlistHasMore(res.hasMore);
       })
@@ -392,7 +403,13 @@ export const CatalogSearchModal = memo(function CatalogSearchModal({
       .then((res) => {
         if (controller.signal.aborted) return;
         const ownedId = isSelectedTabWatchlistOwned ? effectiveWatchlistId : null;
-        const nextMapped = res.items.map((row) => mapWatchlistRowToCatalogItem(row, ownedId));
+        const nextMapped = res.items.map((row) => {
+          const item = mapWatchlistRowToCatalogItem(row, ownedId);
+          if (row.inOwnedWatchlistIds === undefined) {
+            partialMembershipKeysRef.current.add(getSearchItemKey(item));
+          }
+          return item;
+        });
         setWatchlistItems((prev) => {
           const seenKeys = new Set(prev.map(getSearchItemKey));
           const merged = [...prev];
@@ -1129,7 +1146,7 @@ export const CatalogSearchModal = memo(function CatalogSearchModal({
                                     if (!onOpenWatchlistPicker) return;
                                     e.preventDefault();
                                     e.stopPropagation();
-                                    if (isWatchlistMode) {
+                                    if (isWatchlistMode && partialMembershipKeysRef.current.has(key)) {
                                       onOpenWatchlistPicker(item, { resolveMembership: true });
                                     } else {
                                       onOpenWatchlistPicker(item);
@@ -1147,11 +1164,11 @@ export const CatalogSearchModal = memo(function CatalogSearchModal({
                                       setTogglingKey(null);
                                     }
                                   }}
-                                  className={`flex h-7 w-7 items-center justify-center rounded border transition disabled:opacity-50 ${
+                                  className={`group/bm flex h-7 w-7 items-center justify-center rounded border transition disabled:opacity-50 ${
                                     inActiveList
                                       ? isWatchlistMode
-                                        ? 'border-[#FF7A00] bg-[#FF7A00] text-[#090118] hover:bg-[#FF9E44]'
-                                        : 'border-[#00E5FF] bg-[#00E5FF] text-[#061326] hover:bg-[#5CEEFF]'
+                                        ? 'border-[#FF7A00] bg-[#FF7A00] text-[#090118] hover:border-[#FF2E54] hover:bg-[#FF2E54] hover:text-white'
+                                        : 'border-[#00E5FF] bg-[#00E5FF] text-[#061326] hover:border-[#FF2E54] hover:bg-[#FF2E54] hover:text-white'
                                       : isWatchlistMode
                                         ? 'border-purple-400/45 bg-[#14062B] text-purple-200 hover:border-[#FF7A00] hover:text-[#FF9E44]'
                                         : 'border-purple-400/45 bg-[#14062B] text-purple-200 hover:border-[#00E5FF] hover:text-[#00E5FF]'
@@ -1159,10 +1176,8 @@ export const CatalogSearchModal = memo(function CatalogSearchModal({
                                 >
                                   {isToggling ? (
                                     <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
-                                  ) : inActiveList ? (
-                                    <BookmarkCheck className="h-3.5 w-3.5" aria-hidden="true" />
                                   ) : (
-                                    <BookmarkPlus className="h-3.5 w-3.5" aria-hidden="true" />
+                                    <BookmarkActionIcon inList={inActiveList} showMinusOnHover className="h-3.5 w-3.5" />
                                   )}
                                 </button>
                               );
@@ -1177,7 +1192,7 @@ export const CatalogSearchModal = memo(function CatalogSearchModal({
                                 onClick={(e) => {
                                   e.stopPropagation();
                                   if (!onOpenWatchlistPicker) return;
-                                  if (isWatchlistMode) {
+                                  if (isWatchlistMode && partialMembershipKeysRef.current.has(key)) {
                                     onOpenWatchlistPicker(item, { resolveMembership: true });
                                   } else {
                                     onOpenWatchlistPicker(item);
@@ -1193,11 +1208,7 @@ export const CatalogSearchModal = memo(function CatalogSearchModal({
                                       : 'border-purple-400/45 bg-[#14062B] text-purple-200 hover:border-[#00E5FF] hover:text-[#00E5FF]'
                                 }`}
                               >
-                                {inAnyList ? (
-                                  <BookmarkCheck className="h-3.5 w-3.5" aria-hidden="true" />
-                                ) : (
-                                  <BookmarkPlus className="h-3.5 w-3.5" aria-hidden="true" />
-                                )}
+                                <BookmarkActionIcon inList={inAnyList} className="h-3.5 w-3.5" />
                               </button>
                             );
                           })()}

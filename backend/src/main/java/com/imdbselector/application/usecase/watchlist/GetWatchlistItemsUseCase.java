@@ -1,5 +1,6 @@
 package com.imdbselector.application.usecase.watchlist;
 
+import com.imdbselector.application.port.out.CatalogSearchReadPort;
 import com.imdbselector.application.port.out.MediaFilterLookupPort;
 import com.imdbselector.application.port.out.MediaItemRepository;
 import com.imdbselector.application.port.out.ReviewRepository;
@@ -44,6 +45,7 @@ public final class GetWatchlistItemsUseCase {
     private final VirtualWatchlistReadPort virtualWatchlistReadPort;
     private final MediaFilterLookupPort mediaFilterLookupPort;
     private final WatchlistQueryReadPort watchlistQueryReadPort;
+    private final CatalogSearchReadPort catalogSearchReadPort;
     private final RegionCode defaultWatchRegion;
     private final ScoreSourcePreference scoreSourcePreference;
 
@@ -136,6 +138,34 @@ public final class GetWatchlistItemsUseCase {
             RegionCode defaultWatchRegion,
             ScoreSourcePreference scoreSourcePreference
     ) {
+        this(
+                watchlistRepository,
+                subscriptionRepository,
+                mediaItemRepository,
+                userRepository,
+                reviewRepository,
+                virtualWatchlistReadPort,
+                mediaFilterLookupPort,
+                watchlistQueryReadPort,
+                null,
+                defaultWatchRegion,
+                scoreSourcePreference
+        );
+    }
+
+    public GetWatchlistItemsUseCase(
+            WatchlistRepository watchlistRepository,
+            WatchlistSubscriptionRepository subscriptionRepository,
+            MediaItemRepository mediaItemRepository,
+            UserRepository userRepository,
+            ReviewRepository reviewRepository,
+            VirtualWatchlistReadPort virtualWatchlistReadPort,
+            MediaFilterLookupPort mediaFilterLookupPort,
+            WatchlistQueryReadPort watchlistQueryReadPort,
+            CatalogSearchReadPort catalogSearchReadPort,
+            RegionCode defaultWatchRegion,
+            ScoreSourcePreference scoreSourcePreference
+    ) {
         this.watchlistRepository = Objects.requireNonNull(watchlistRepository);
         this.subscriptionRepository = Objects.requireNonNull(subscriptionRepository);
         this.mediaItemRepository = Objects.requireNonNull(mediaItemRepository);
@@ -144,6 +174,7 @@ public final class GetWatchlistItemsUseCase {
         this.virtualWatchlistReadPort = virtualWatchlistReadPort;
         this.mediaFilterLookupPort = mediaFilterLookupPort;
         this.watchlistQueryReadPort = watchlistQueryReadPort;
+        this.catalogSearchReadPort = catalogSearchReadPort;
         this.defaultWatchRegion = defaultWatchRegion == null ? RegionCode.of("ES") : defaultWatchRegion;
         this.scoreSourcePreference = Objects.requireNonNull(scoreSourcePreference);
     }
@@ -268,7 +299,10 @@ public final class GetWatchlistItemsUseCase {
         }
 
         if (watchlistQueryReadPort != null) {
-            return executePagedViaSql(actorId, target, criteria, sortBy, sortDirection, page, size);
+            return enrichOwnedWatchlistIds(
+                    actorId,
+                    executePagedViaSql(actorId, target, criteria, sortBy, sortDirection, page, size)
+            );
         }
 
         List<WatchlistItemView> allSorted = execute(actorId, target, criteria, sortBy, sortDirection);
@@ -282,16 +316,44 @@ public final class GetWatchlistItemsUseCase {
 
         WatchlistStatisticsCalculator.WatchlistStatistics stats =
                 WatchlistStatisticsCalculator.calculate(allSorted, scoreSourcePreference);
+        return enrichOwnedWatchlistIds(
+                actorId,
+                new PagedWatchlistItems(
+                        slice,
+                        page,
+                        size,
+                        totalItems,
+                        totalPages,
+                        hasMore,
+                        stats.unseenCount(),
+                        stats.avgRating(),
+                        stats.topGenre()
+                )
+        );
+    }
+
+    private PagedWatchlistItems enrichOwnedWatchlistIds(UserId actorId, PagedWatchlistItems result) {
+        if (actorId == null || catalogSearchReadPort == null || result.items().isEmpty()) {
+            return result;
+        }
+        List<MediaId> pageMediaIds = result.items().stream()
+                .map(view -> view.item().id())
+                .distinct()
+                .toList();
+        Map<MediaId, List<WatchlistId>> ownedByMedia = catalogSearchReadPort.findOwnedWatchlistsContaining(actorId, pageMediaIds);
+        List<WatchlistItemView> enriched = result.items().stream()
+                .map(view -> view.withInOwnedWatchlistIds(ownedByMedia.getOrDefault(view.item().id(), List.of())))
+                .toList();
         return new PagedWatchlistItems(
-                slice,
-                page,
-                size,
-                totalItems,
-                totalPages,
-                hasMore,
-                stats.unseenCount(),
-                stats.avgRating(),
-                stats.topGenre()
+                enriched,
+                result.page(),
+                result.size(),
+                result.totalItems(),
+                result.totalPages(),
+                result.hasMore(),
+                result.unseenCount(),
+                result.avgRating(),
+                result.topGenre()
         );
     }
 
