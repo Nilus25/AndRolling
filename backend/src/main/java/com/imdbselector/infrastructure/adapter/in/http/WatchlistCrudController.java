@@ -5,9 +5,11 @@ import com.imdbselector.application.usecase.watchlist.CreateEmptyWatchlistUseCas
 import com.imdbselector.application.usecase.watchlist.DeleteWatchlistUseCase;
 import com.imdbselector.application.usecase.watchlist.ImportWatchlistUseCase;
 import com.imdbselector.application.usecase.watchlist.ImportWatchlistUseCase.ImportResult;
+import com.imdbselector.application.usecase.watchlist.PreviewWatchlistImportUseCase;
 import com.imdbselector.application.usecase.watchlist.PreviewWatchlistUpdateUseCase;
 import com.imdbselector.application.usecase.watchlist.RemoveWatchlistItemUseCase;
 import com.imdbselector.application.usecase.watchlist.UpdateWatchlistUseCase;
+import com.imdbselector.application.usecase.watchlist.WatchlistImportPreview;
 import com.imdbselector.application.usecase.watchlist.WatchlistSummary;
 import com.imdbselector.domain.model.Watchlist;
 import com.imdbselector.domain.valueobject.MediaId;
@@ -25,6 +27,7 @@ import java.util.Set;
 
 public final class WatchlistCrudController {
     private final ImportWatchlistUseCase importWatchlist;
+    private final PreviewWatchlistImportUseCase previewWatchlistImport;
     private final PreviewWatchlistUpdateUseCase previewWatchlistUpdate;
     private final UpdateWatchlistUseCase updateWatchlist;
     private final DeleteWatchlistUseCase deleteWatchlist;
@@ -56,7 +59,34 @@ public final class WatchlistCrudController {
             AuthRequestContext authContext,
             long maxUploadBytes
     ) {
+        this(
+                importWatchlist,
+                null,
+                previewWatchlistUpdate,
+                updateWatchlist,
+                deleteWatchlist,
+                createEmptyWatchlist,
+                addWatchlistItem,
+                removeWatchlistItem,
+                authContext,
+                maxUploadBytes
+        );
+    }
+
+    public WatchlistCrudController(
+            ImportWatchlistUseCase importWatchlist,
+            PreviewWatchlistImportUseCase previewWatchlistImport,
+            PreviewWatchlistUpdateUseCase previewWatchlistUpdate,
+            UpdateWatchlistUseCase updateWatchlist,
+            DeleteWatchlistUseCase deleteWatchlist,
+            CreateEmptyWatchlistUseCase createEmptyWatchlist,
+            AddWatchlistItemUseCase addWatchlistItem,
+            RemoveWatchlistItemUseCase removeWatchlistItem,
+            AuthRequestContext authContext,
+            long maxUploadBytes
+    ) {
         this.importWatchlist = Objects.requireNonNull(importWatchlist);
+        this.previewWatchlistImport = previewWatchlistImport;
         this.previewWatchlistUpdate = Objects.requireNonNull(previewWatchlistUpdate);
         this.updateWatchlist = Objects.requireNonNull(updateWatchlist);
         this.deleteWatchlist = Objects.requireNonNull(deleteWatchlist);
@@ -71,13 +101,30 @@ public final class WatchlistCrudController {
     }
 
     public void registerRoutes(Javalin app) {
+        if (previewWatchlistImport != null) {
+            app.post("/api/watchlists/import/preview", ctx -> {
+                UserId userId = authContext.requireAuthenticatedUser(ctx);
+                ctx.header("Cache-Control", "no-store");
+                boolean applyPersonalData = parseBooleanOrDefault(ctx.formParam("applyPersonalData"), true);
+                boolean overwriteConflicts = parseBooleanOrDefault(ctx.formParam("overwriteConflicts"), false);
+                UploadedFile file = requireBoundedCsv(ctx);
+                try (InputStream is = file.content()) {
+                    WatchlistImportPreview preview = previewWatchlistImport.execute(
+                            userId, is, applyPersonalData, overwriteConflicts);
+                    ctx.json(WatchlistDtos.WatchlistImportPreviewResponse.from(preview));
+                }
+            });
+        }
+
         app.post("/api/watchlists", ctx -> {
             UserId userId = authContext.requireAuthenticatedUser(ctx);
             String name = ctx.formParam("name");
             boolean applyPersonalData = parseBooleanOrDefault(ctx.formParam("applyPersonalData"), true);
+            boolean overwriteConflicts = parseBooleanOrDefault(ctx.formParam("overwriteConflicts"), false);
             UploadedFile file = requireBoundedCsv(ctx);
             try (InputStream is = file.content()) {
-                ImportResult result = importWatchlist.executeWithReport(userId, name, is, applyPersonalData);
+                ImportResult result = importWatchlist.executeWithReport(
+                        userId, name, is, applyPersonalData, overwriteConflicts);
                 ctx.status(201).json(WatchlistDtos.WatchlistResponse.from(
                         WatchlistSummary.from(result.watchlist(), true, "You"), result.report()));
             }
@@ -101,9 +148,11 @@ public final class WatchlistCrudController {
             Set<MediaId> keepRemovedIds = FilterCriteriaParser.parseMediaIdSet(ctx.formParam("keepRemovedIds"));
             Set<MediaId> markSeenIds = FilterCriteriaParser.parseMediaIdSet(ctx.formParam("markSeenIds"));
             boolean applyPersonalData = parseBooleanOrDefault(ctx.formParam("applyPersonalData"), true);
+            boolean overwriteConflicts = parseBooleanOrDefault(ctx.formParam("overwriteConflicts"), false);
             try (InputStream is = file.content()) {
                 ImportResult result = updateWatchlist.executeWithReport(
-                        userId, watchlistId, is, excludeAddedIds, keepRemovedIds, markSeenIds, applyPersonalData);
+                        userId, watchlistId, is, excludeAddedIds, keepRemovedIds, markSeenIds,
+                        applyPersonalData, overwriteConflicts);
                 ctx.json(WatchlistDtos.WatchlistResponse.from(
                         WatchlistSummary.from(result.watchlist(), true, "You"), result.report()));
             }

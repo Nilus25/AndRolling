@@ -145,9 +145,13 @@ export function useWatchlists({
   );
 
   const importWatchlist = useCallback(
-    (name: string, file: File) =>
+    (
+      name: string,
+      file: File,
+      options?: { applyPersonalData?: boolean; overwriteConflicts?: boolean },
+    ) =>
       runAction(async () => {
-        const created = await apiClient.importWatchlist(name, file);
+        const created = await apiClient.importWatchlist(name, file, options);
         setLastImportReport(created.importReport ?? null);
         telemetry.trackEvent('watchlist_csv_imported', {
           rowBucket: rowCountBucket(created.itemCount),

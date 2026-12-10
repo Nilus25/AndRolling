@@ -15,6 +15,7 @@ import com.imdbselector.application.usecase.user.ClearMediaProgressUseCase;
 import com.imdbselector.application.usecase.user.DeleteUserUseCase;
 import com.imdbselector.application.usecase.user.ExportUserDataUseCase;
 import com.imdbselector.application.usecase.user.GetUserDetailsUseCase;
+import com.imdbselector.application.usecase.user.ImportImdbRatingsUseCase;
 import com.imdbselector.application.usecase.user.ImportUserDataUseCase;
 import com.imdbselector.application.usecase.user.MarkMediaSeenUseCase;
 import com.imdbselector.application.usecase.user.StartMediaProgressUseCase;
@@ -28,6 +29,7 @@ import com.imdbselector.domain.valueobject.ImdbId;
 import com.imdbselector.domain.valueobject.MediaId;
 import com.imdbselector.domain.valueobject.MediaType;
 import com.imdbselector.domain.valueobject.MetadataSource;
+import com.imdbselector.infrastructure.adapter.out.csv.OpenCsvWatchlistParser;
 import com.imdbselector.infrastructure.adapter.out.security.BcryptPasswordHasher;
 import com.imdbselector.infrastructure.adapter.out.security.JwtTokenAdapter;
 import com.imdbselector.testdoubles.InMemoryMediaItemRepository;
@@ -97,6 +99,8 @@ class HttpApiTest {
                         userRepo, watchlistRepo, subRepo, mediaRepo, reviewRepo, pinRepo, tagRepo, tagVoteRepo, Clock.systemUTC()),
                 new ImportUserDataUseCase(
                         userRepo, watchlistRepo, subRepo, pinRepo, tagRepo, reviewRepo, tagVoteRepo, mediaRepo, null, noopTx, Clock.systemUTC()),
+                new ImportImdbRatingsUseCase(
+                        userRepo, mediaRepo, reviewRepo, new OpenCsvWatchlistParser(), null, null, noopTx, Clock.systemUTC()),
                 new UpdateQueryFlavorUseCase(userRepo, noopTx),
                 new DeleteUserUseCase(userRepo, watchlistRepo, subRepo, noopTx),
                 new MarkMediaSeenUseCase(userRepo, mediaRepo, noopTx, Clock.systemUTC()),

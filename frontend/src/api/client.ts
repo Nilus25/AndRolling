@@ -8,6 +8,7 @@ import type {
   CatalogSyncReportResponse,
   FilterMetadata,
   FilterState,
+  ImdbRatingsImportReportResponse,
   MediaDetailsResponse,
   MediaReviewsResponse,
   PagedWatchlistItemsResponse,
@@ -25,6 +26,7 @@ import type {
   UserResponse,
   UserRole,
   UserSubscription,
+  WatchlistImportPreviewResponse,
   WatchlistLibraryResponse,
   WatchlistResponse,
   WatchlistTagLinkResponse,
@@ -147,6 +149,8 @@ export interface ApiClient {
   fetchUserExport(signal?: AbortSignal): Promise<{ blob: Blob; filename: string }>;
   previewAccountImport(file: File, overwriteConflicts?: boolean): Promise<AccountImportReportResponse>;
   importAccountBackup(file: File, overwriteConflicts?: boolean): Promise<AccountImportReportResponse>;
+  previewImdbRatingsImport(file: File, overwriteConflicts?: boolean): Promise<ImdbRatingsImportReportResponse>;
+  importImdbRatings(file: File, overwriteConflicts?: boolean): Promise<ImdbRatingsImportReportResponse>;
   markSeen(mediaId: string): Promise<UserResponse>;
   unmarkSeen(mediaId: string): Promise<UserResponse>;
   startProgress(mediaId: string): Promise<void>;
@@ -179,7 +183,15 @@ export interface ApiClient {
   deleteUserRating(mediaId: string): Promise<void>;
   listWatchlists(signal?: AbortSignal): Promise<WatchlistResponse[]>;
   listPublicWatchlists(signal?: AbortSignal, officialOnly?: boolean): Promise<WatchlistResponse[]>;
-  importWatchlist(name: string, file: File): Promise<WatchlistResponse>;
+  previewWatchlistImport(
+    file: File,
+    options?: { applyPersonalData?: boolean; overwriteConflicts?: boolean },
+  ): Promise<WatchlistImportPreviewResponse>;
+  importWatchlist(
+    name: string,
+    file: File,
+    options?: { applyPersonalData?: boolean; overwriteConflicts?: boolean },
+  ): Promise<WatchlistResponse>;
   previewWatchlistCsv(watchlistId: string, file: File): Promise<WatchlistUpdatePreviewResponse>;
   updateWatchlistCsv(
     watchlistId: string,
@@ -353,6 +365,26 @@ export const api: ApiClient = {
     });
   },
 
+  previewImdbRatingsImport: (file, overwriteConflicts = false) => {
+    const form = new FormData();
+    form.append('file', file);
+    form.append('overwriteConflicts', String(overwriteConflicts));
+    return request<ImdbRatingsImportReportResponse>('/api/users/me/import/imdb-ratings/preview', {
+      method: 'POST',
+      body: form,
+    });
+  },
+
+  importImdbRatings: (file, overwriteConflicts = false) => {
+    const form = new FormData();
+    form.append('file', file);
+    form.append('overwriteConflicts', String(overwriteConflicts));
+    return request<ImdbRatingsImportReportResponse>('/api/users/me/import/imdb-ratings', {
+      method: 'POST',
+      body: form,
+    });
+  },
+
   markSeen: (mediaId) =>
     request<UserResponse>(`/api/users/me/seen/${encodeURIComponent(mediaId)}`, { method: 'POST' }),
 
@@ -475,10 +507,31 @@ export const api: ApiClient = {
       { signal },
     ),
 
-  importWatchlist: (name, file) => {
+  previewWatchlistImport: (file, options) => {
+    const form = new FormData();
+    form.append('file', file);
+    if (options?.applyPersonalData !== undefined) {
+      form.append('applyPersonalData', String(options.applyPersonalData));
+    }
+    if (options?.overwriteConflicts !== undefined) {
+      form.append('overwriteConflicts', String(options.overwriteConflicts));
+    }
+    return request<WatchlistImportPreviewResponse>('/api/watchlists/import/preview', {
+      method: 'POST',
+      body: form,
+    });
+  },
+
+  importWatchlist: (name, file, options) => {
     const form = new FormData();
     form.append('name', name);
     form.append('file', file);
+    if (options?.applyPersonalData !== undefined) {
+      form.append('applyPersonalData', String(options.applyPersonalData));
+    }
+    if (options?.overwriteConflicts !== undefined) {
+      form.append('overwriteConflicts', String(options.overwriteConflicts));
+    }
     return request<WatchlistResponse>('/api/watchlists', { method: 'POST', body: form });
   },
 

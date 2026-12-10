@@ -1,5 +1,7 @@
 package com.imdbselector.infrastructure.adapter.out.csv;
 
+import com.imdbselector.application.port.out.CsvWatchlistParserPort.CsvParseResult;
+import com.imdbselector.application.port.out.CsvWatchlistParserPort.SkipReason;
 import com.imdbselector.domain.model.MediaItem;
 import com.imdbselector.domain.valueobject.Genre;
 import com.imdbselector.domain.valueobject.ImdbId;
@@ -9,6 +11,7 @@ import org.junit.jupiter.api.Test;
 
 import java.io.ByteArrayInputStream;
 import java.nio.charset.StandardCharsets;
+import java.time.LocalDate;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -36,5 +39,37 @@ class OpenCsvWatchlistParserTest {
         assertThat(items.get(1).mediaType()).isEqualTo(MediaType.SHORT);
         assertThat(items.get(1).rating()).isNull();
         assertThat(items.get(1).releaseYear()).isNull();
+    }
+
+    @Test
+    void normalizesImdbTitleTypeVariantsAndParsesRatingsNotesAndYears() {
+        String csv = """
+                Const,Your Rating,Date Rated,Title,Title Type,Year,Description
+                tt0903747,9.5,2026-03-10,Breaking Bad,tvSeries,2008,Masterpiece
+                tt7366338,10,2026-03-11,Chernobyl,tvMiniSeries,2019,
+                tt0080117,7,2026-03-12,TV Film,tvMovie,1999,
+                tt1234567,8,2026-03-13,Special Event,tvSpecial,2020,
+                tt7654321,6,2026-03-14,Mini Short,tvShort,2021,
+                tt9990001,8,2026-03-15,Episode 1,tvEpisode,2022,
+                tt9990002,9,2026-03-16,Game Title,videoGame,2023,
+                """;
+
+        OpenCsvWatchlistParser parser = new OpenCsvWatchlistParser();
+        CsvParseResult result = parser.parseEntries(new ByteArrayInputStream(csv.getBytes(StandardCharsets.UTF_8)));
+
+        assertThat(result.validEntries()).hasSize(5);
+        assertThat(result.validEntries().get(0).mediaType()).isEqualTo(MediaType.TV_SERIES);
+        assertThat(result.validEntries().get(0).releaseYear()).isEqualTo(2008);
+        assertThat(result.validEntries().get(0).userRating()).isEqualTo(Rating.of("9.5"));
+        assertThat(result.validEntries().get(0).lastWatchedAt()).isEqualTo(LocalDate.of(2026, 3, 10));
+        assertThat(result.validEntries().get(0).note()).isEqualTo("Masterpiece");
+        assertThat(result.validEntries().get(1).mediaType()).isEqualTo(MediaType.TV_MINI_SERIES);
+        assertThat(result.validEntries().get(2).mediaType()).isEqualTo(MediaType.TV_MOVIE);
+        assertThat(result.validEntries().get(3).mediaType()).isEqualTo(MediaType.TV_MOVIE);
+        assertThat(result.validEntries().get(4).mediaType()).isEqualTo(MediaType.SHORT);
+
+        assertThat(result.skippedEntries()).hasSize(2);
+        assertThat(result.skippedEntries())
+                .allMatch(entry -> entry.reason() == SkipReason.UNSUPPORTED_MEDIA_TYPE);
     }
 }

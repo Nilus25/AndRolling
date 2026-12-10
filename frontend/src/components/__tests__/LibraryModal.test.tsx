@@ -364,6 +364,69 @@ describe('LibraryModal', () => {
     });
   });
 
+  it('previews a new watchlist CSV upload with personal rating options when previewWatchlistImport is available', async () => {
+    const apiMock = {
+      ...makeApiMock(),
+      previewWatchlistImport: vi.fn().mockResolvedValue({
+        totalRows: 2,
+        matchedInCatalog: 2,
+        needsExternalLookup: 0,
+        hasPersonalData: true,
+        watchStatusToAdd: 2,
+        ratingsToAdd: 2,
+        ratingsToUpdate: 0,
+        reviewsToAdd: 2,
+        skippedItems: [],
+      }),
+    } as unknown as ApiClient;
+    const onImportWatchlist = vi.fn().mockResolvedValue(true);
+
+    render(
+      <I18nProvider>
+        <LibraryModal
+          isGuest={false}
+          library={{ mine: [], subscribed: [], official: [], virtualLists: [] }}
+          watchlists={[]}
+          publicWatchlists={[]}
+          virtualLists={[]}
+          selectedWatchlistId={null}
+          onClose={vi.fn()}
+          onSelectWatchlist={vi.fn()}
+          onSelectPublicHit={vi.fn()}
+          onPinWatchlist={vi.fn().mockResolvedValue(true)}
+          onImportWatchlist={onImportWatchlist}
+          onRenameWatchlist={vi.fn().mockResolvedValue(true)}
+          onCloneWatchlist={vi.fn().mockResolvedValue(true)}
+          onDeleteWatchlist={vi.fn().mockResolvedValue(true)}
+          onSetWatchlistTags={vi.fn().mockResolvedValue(true)}
+          onSubscribeByCode={vi.fn().mockResolvedValue(true)}
+          onSubscribePublic={vi.fn().mockResolvedValue(true)}
+          onUnsubscribe={vi.fn().mockResolvedValue(true)}
+          apiClient={apiMock}
+        />
+      </I18nProvider>,
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Import CSV' }));
+    fireEvent.change(screen.getByLabelText('New watchlist name'), { target: { value: 'Rated Picks' } });
+    const csvFile = new File(['Const,Your Rating\ntt0133093,9\n'], 'rated.csv', { type: 'text/csv' });
+    const importFileInput = document.querySelector('form input[type="file"]') as HTMLInputElement;
+    fireEvent.change(importFileInput, { target: { files: [csvFile] } });
+
+    expect(await screen.findByText(/2 in catalog/i)).toBeInTheDocument();
+    expect(screen.getByText(/Apply ratings and Seen status/i)).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('checkbox', { name: /Overwrite existing ratings/i }));
+    fireEvent.click(screen.getByRole('button', { name: 'Upload Watchlist' }));
+
+    await waitFor(() => {
+      expect(onImportWatchlist).toHaveBeenCalledWith('Rated Picks', csvFile, {
+        applyPersonalData: true,
+        overwriteConflicts: true,
+      });
+    });
+  });
+
   it('opens mobile watchlist settings sub-view and supports rename, visibility, tags, back, and delete', async () => {
     const apiMock = makeApiMock() as ApiClient;
     const onRenameWatchlist = vi.fn().mockResolvedValue(true);

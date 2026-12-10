@@ -49,6 +49,7 @@ import com.imdbselector.application.usecase.user.DeleteUserUseCase;
 import com.imdbselector.application.usecase.user.ExportUserDataUseCase;
 import com.imdbselector.application.usecase.user.GetMediaReviewsUseCase;
 import com.imdbselector.application.usecase.user.GetUserDetailsUseCase;
+import com.imdbselector.application.usecase.user.ImportImdbRatingsUseCase;
 import com.imdbselector.application.usecase.user.ImportUserDataUseCase;
 import com.imdbselector.application.usecase.user.ListUserReviewsUseCase;
 import com.imdbselector.application.usecase.user.MarkMediaSeenUseCase;
@@ -68,6 +69,7 @@ import com.imdbselector.application.usecase.watchlist.ImportWatchlistUseCase;
 import com.imdbselector.application.usecase.watchlist.ListAccessibleWatchlistsUseCase;
 import com.imdbselector.application.usecase.watchlist.ListPublicWatchlistsUseCase;
 import com.imdbselector.application.usecase.watchlist.PinWatchlistUseCase;
+import com.imdbselector.application.usecase.watchlist.PreviewWatchlistImportUseCase;
 import com.imdbselector.application.usecase.watchlist.PreviewWatchlistUpdateUseCase;
 import com.imdbselector.application.usecase.watchlist.PurgeDeletedWatchlistsUseCase;
 import com.imdbselector.application.usecase.watchlist.RemoveWatchlistItemUseCase;
@@ -360,6 +362,16 @@ public final class AppAssembler implements AutoCloseable {
                         txManager,
                         clock
                 ),
+                new ImportImdbRatingsUseCase(
+                        userRepo,
+                        mediaRepo,
+                        reviewRepo,
+                        csvParser,
+                        catalogLookup,
+                        enrichmentRepo,
+                        txManager,
+                        clock
+                ),
                 new UpdateQueryFlavorUseCase(userRepo, txManager),
                 deleteUserUseCase,
                 new MarkMediaSeenUseCase(userRepo, mediaRepo, txManager, clock),
@@ -374,9 +386,12 @@ public final class AppAssembler implements AutoCloseable {
                 new DeleteUserRatingUseCase(reviewRepo, txManager),
                 new GetMediaReviewsUseCase(reviewRepo, mediaRepo),
                 new ListUserReviewsUseCase(reviewRepo),
-                new ImportWatchlistUseCase(watchlistRepo, mediaRepo, csvParser, catalogLookup, userRepo, reviewRepo, txManager, clock),
+                new ImportWatchlistUseCase(
+                        watchlistRepo, mediaRepo, csvParser, catalogLookup, enrichmentRepo, userRepo, reviewRepo, txManager, clock),
+                new PreviewWatchlistImportUseCase(userRepo, mediaRepo, reviewRepo, csvParser, clock),
                 new PreviewWatchlistUpdateUseCase(watchlistRepo, mediaRepo, csvParser, catalogLookup),
-                new UpdateWatchlistUseCase(watchlistRepo, mediaRepo, userRepo, reviewRepo, csvParser, catalogLookup, txManager, clock),
+                new UpdateWatchlistUseCase(
+                        watchlistRepo, mediaRepo, userRepo, reviewRepo, csvParser, catalogLookup, enrichmentRepo, txManager, clock),
                 new DeleteWatchlistUseCase(watchlistRepo, subscriptionRepo, txManager, clock),
                 new ChangeWatchlistVisibilityUseCase(watchlistRepo, txManager, clock),
                 new ListAccessibleWatchlistsUseCase(watchlistRepo, subscriptionRepo, userRepo, pinRepo, tagRepo),
@@ -538,7 +553,13 @@ public final class AppAssembler implements AutoCloseable {
         RateLimitFilter backupImportRateLimiter = new RateLimitFilter(
                 10, Duration.ofMinutes(1), clock, settings.trustProxy(), RateLimitFilter.DEFAULT_MAX_TRACKED_KEYS,
                 Set.of("POST"));
-        backupImportRateLimiter.register(app, "/api/users/me/import", "/api/users/me/import/preview");
+        backupImportRateLimiter.register(
+                app,
+                "/api/users/me/import",
+                "/api/users/me/import/preview",
+                "/api/users/me/import/imdb-ratings",
+                "/api/users/me/import/imdb-ratings/preview",
+                "/api/watchlists/import/preview");
 
         RateLimitFilter adminRateLimiter = new RateLimitFilter(
                 60, Duration.ofMinutes(1), clock, settings.trustProxy(), RateLimitFilter.DEFAULT_MAX_TRACKED_KEYS,
@@ -577,6 +598,7 @@ public final class AppAssembler implements AutoCloseable {
                 useCases.getUserDetails(),
                 useCases.exportUserData(),
                 useCases.importUserData(),
+                useCases.importImdbRatings(),
                 useCases.updateQueryFlavor(),
                 useCases.deleteUser(),
                 useCases.markMediaSeen(),
@@ -600,6 +622,7 @@ public final class AppAssembler implements AutoCloseable {
         ).registerRoutes(app);
         new WatchlistCrudController(
                 useCases.importWatchlist(),
+                useCases.previewWatchlistImport(),
                 useCases.previewWatchlistUpdate(),
                 useCases.updateWatchlist(),
                 useCases.deleteWatchlist(),
@@ -712,6 +735,7 @@ public final class AppAssembler implements AutoCloseable {
             GetUserDetailsUseCase getUserDetails,
             ExportUserDataUseCase exportUserData,
             ImportUserDataUseCase importUserData,
+            ImportImdbRatingsUseCase importImdbRatings,
             UpdateQueryFlavorUseCase updateQueryFlavor,
             DeleteUserUseCase deleteUser,
             MarkMediaSeenUseCase markMediaSeen,
@@ -727,6 +751,7 @@ public final class AppAssembler implements AutoCloseable {
             GetMediaReviewsUseCase getMediaReviews,
             ListUserReviewsUseCase listUserReviews,
             ImportWatchlistUseCase importWatchlist,
+            PreviewWatchlistImportUseCase previewWatchlistImport,
             PreviewWatchlistUpdateUseCase previewWatchlistUpdate,
             UpdateWatchlistUseCase updateWatchlist,
             DeleteWatchlistUseCase deleteWatchlist,

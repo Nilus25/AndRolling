@@ -125,4 +125,101 @@ describe('AccountModal backup and restore', () => {
       URL.revokeObjectURL = originalRevokeObjectUrl;
     }
   });
+
+  it('previews, toggles overwrite, and imports an IMDb ratings CSV', async () => {
+    const previewImdbRatingsImport = vi
+      .fn()
+      .mockResolvedValueOnce({
+        dryRun: true,
+        overwriteConflicts: false,
+        totalRows: 5,
+        matchedInCatalog: 4,
+        newlyCatalogedCount: 0,
+        needsExternalLookup: 1,
+        watchStatusToAdd: 3,
+        ratingsToAdd: 3,
+        ratingsToUpdate: 0,
+        reviewsToAdd: 3,
+        reviewsSkippedAsDuplicate: 0,
+        skippedItems: [],
+      })
+      .mockResolvedValueOnce({
+        dryRun: true,
+        overwriteConflicts: true,
+        totalRows: 5,
+        matchedInCatalog: 4,
+        newlyCatalogedCount: 0,
+        needsExternalLookup: 1,
+        watchStatusToAdd: 3,
+        ratingsToAdd: 3,
+        ratingsToUpdate: 1,
+        reviewsToAdd: 3,
+        reviewsSkippedAsDuplicate: 0,
+        skippedItems: [],
+      });
+    const importImdbRatings = vi.fn().mockResolvedValueOnce({
+      dryRun: false,
+      overwriteConflicts: true,
+      totalRows: 5,
+      matchedInCatalog: 4,
+      newlyCatalogedCount: 1,
+      needsExternalLookup: 0,
+      watchStatusToAdd: 3,
+      ratingsToAdd: 3,
+      ratingsToUpdate: 1,
+      reviewsToAdd: 3,
+      reviewsSkippedAsDuplicate: 0,
+      skippedItems: [],
+    });
+    const onAccountRestored = vi.fn().mockResolvedValue(undefined);
+
+    const apiMock = {
+      getWatchProviders: vi.fn().mockResolvedValue([]),
+      previewImdbRatingsImport,
+      importImdbRatings,
+    } as unknown as ApiClient;
+
+    render(
+      <I18nProvider>
+        <AccountModal
+          username="alice"
+          queryFlavor="NETFLIX_AND_CHILL"
+          watchRegion="ES"
+          subscriptions={[]}
+          onFlavorUpdated={vi.fn()}
+          onAccountRestored={onAccountRestored}
+          onClose={vi.fn()}
+          apiClient={apiMock}
+        />
+      </I18nProvider>,
+    );
+
+    const csvInput = screen.getByLabelText(/import imdb ratings csv/i) as HTMLInputElement;
+    const csvFile = new File(['Const,Your Rating\ntt0133093,9\n'], 'ratings.csv', { type: 'text/csv' });
+    fireEvent.change(csvInput, { target: { files: [csvFile] } });
+
+    await waitFor(() => {
+      expect(previewImdbRatingsImport).toHaveBeenCalledWith(csvFile, false);
+    });
+    expect(await screen.findByText(/imdb ratings preview/i)).toBeInTheDocument();
+
+    const overwriteCheckbox = screen.getByRole('checkbox', {
+      name: /overwrite conflicting existing ratings/i,
+    });
+    fireEvent.click(overwriteCheckbox);
+
+    await waitFor(() => {
+      expect(previewImdbRatingsImport).toHaveBeenLastCalledWith(csvFile, true);
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: /import ratings/i }));
+
+    await waitFor(() => {
+      expect(importImdbRatings).toHaveBeenCalledWith(csvFile, true);
+    });
+    await waitFor(() => {
+      expect(onAccountRestored).toHaveBeenCalledTimes(1);
+    });
+    expect(await screen.findByText(/imdb ratings imported/i)).toBeInTheDocument();
+  });
 });

@@ -5,6 +5,8 @@ import com.imdbselector.application.usecase.user.ClearMediaProgressUseCase;
 import com.imdbselector.application.usecase.user.DeleteUserUseCase;
 import com.imdbselector.application.usecase.user.ExportUserDataUseCase;
 import com.imdbselector.application.usecase.user.GetUserDetailsUseCase;
+import com.imdbselector.application.usecase.user.ImdbRatingsImportReport;
+import com.imdbselector.application.usecase.user.ImportImdbRatingsUseCase;
 import com.imdbselector.application.usecase.user.ImportUserDataUseCase;
 import com.imdbselector.application.usecase.user.MarkMediaSeenUseCase;
 import com.imdbselector.application.usecase.user.StartMediaProgressUseCase;
@@ -42,6 +44,7 @@ public final class UserController {
     private final GetUserDetailsUseCase getUserDetails;
     private final ExportUserDataUseCase exportUserData;
     private final ImportUserDataUseCase importUserData;
+    private final ImportImdbRatingsUseCase importImdbRatings;
     private final UpdateQueryFlavorUseCase updateQueryFlavor;
     private final DeleteUserUseCase deleteUser;
     private final MarkMediaSeenUseCase markMediaSeen;
@@ -160,9 +163,46 @@ public final class UserController {
             Clock clock,
             long maxBackupUploadBytes
     ) {
+        this(
+                getUserDetails,
+                exportUserData,
+                importUserData,
+                null,
+                updateQueryFlavor,
+                deleteUser,
+                markMediaSeen,
+                unmarkMediaSeen,
+                startMediaProgress,
+                clearMediaProgress,
+                updateUserPreferences,
+                updateUserSubscriptions,
+                authContext,
+                clock,
+                maxBackupUploadBytes
+        );
+    }
+
+    public UserController(
+            GetUserDetailsUseCase getUserDetails,
+            ExportUserDataUseCase exportUserData,
+            ImportUserDataUseCase importUserData,
+            ImportImdbRatingsUseCase importImdbRatings,
+            UpdateQueryFlavorUseCase updateQueryFlavor,
+            DeleteUserUseCase deleteUser,
+            MarkMediaSeenUseCase markMediaSeen,
+            UnmarkMediaSeenUseCase unmarkMediaSeen,
+            StartMediaProgressUseCase startMediaProgress,
+            ClearMediaProgressUseCase clearMediaProgress,
+            UpdateUserPreferencesUseCase updateUserPreferences,
+            UpdateUserSubscriptionsUseCase updateUserSubscriptions,
+            AuthRequestContext authContext,
+            Clock clock,
+            long maxBackupUploadBytes
+    ) {
         this.getUserDetails = Objects.requireNonNull(getUserDetails);
         this.exportUserData = Objects.requireNonNull(exportUserData);
         this.importUserData = importUserData;
+        this.importImdbRatings = importImdbRatings;
         this.updateQueryFlavor = Objects.requireNonNull(updateQueryFlavor);
         this.deleteUser = Objects.requireNonNull(deleteUser);
         this.markMediaSeen = Objects.requireNonNull(markMediaSeen);
@@ -262,6 +302,30 @@ public final class UserController {
             });
         }
 
+        if (importImdbRatings != null) {
+            app.post("/api/users/me/import/imdb-ratings/preview", ctx -> {
+                UserId userId = authContext.requireAuthenticatedUser(ctx);
+                ctx.header("Cache-Control", "no-store");
+                UploadedFile file = requireBoundedCsv(ctx);
+                boolean overwriteConflicts = parseOverwriteConflicts(ctx);
+                try (InputStream is = file.content()) {
+                    ImdbRatingsImportReport report = importImdbRatings.preview(userId, is, overwriteConflicts);
+                    ctx.json(UserDtos.ImdbRatingsImportReportResponse.from(report));
+                }
+            });
+
+            app.post("/api/users/me/import/imdb-ratings", ctx -> {
+                UserId userId = authContext.requireAuthenticatedUser(ctx);
+                ctx.header("Cache-Control", "no-store");
+                UploadedFile file = requireBoundedCsv(ctx);
+                boolean overwriteConflicts = parseOverwriteConflicts(ctx);
+                try (InputStream is = file.content()) {
+                    ImdbRatingsImportReport report = importImdbRatings.execute(userId, is, overwriteConflicts);
+                    ctx.json(UserDtos.ImdbRatingsImportReportResponse.from(report));
+                }
+            });
+        }
+
         app.delete("/api/users/me", ctx -> {
             UserId userId = authContext.requireAuthenticatedUser(ctx);
             deleteUser.execute(userId);
@@ -336,6 +400,17 @@ public final class UserController {
             throw new IllegalArgumentException("Request body must not be empty");
         }
         return payload.toDocument();
+    }
+
+    private UploadedFile requireBoundedCsv(Context ctx) {
+        UploadedFile file = ctx.uploadedFile("file");
+        if (file == null) {
+            throw new IllegalArgumentException("Missing CSV file part 'file'");
+        }
+        if (file.size() > maxBackupUploadBytes) {
+            throw new IllegalArgumentException("CSV file exceeds maximum allowed size");
+        }
+        return file;
     }
 
     private static boolean parseOverwriteConflicts(Context ctx) {

@@ -165,6 +165,36 @@ export interface WatchlistImportReportResponse {
   linkedCount: number;
   newlyCatalogedCount: number;
   skippedItems: SkippedImportItemResponse[];
+  seenApplied?: number;
+  ratingsApplied?: number;
+  reviewsAdded?: number;
+}
+
+export interface WatchlistImportPreviewResponse {
+  totalRows: number;
+  matchedInCatalog: number;
+  needsExternalLookup: number;
+  hasPersonalData: boolean;
+  watchStatusToAdd: number;
+  ratingsToAdd: number;
+  ratingsToUpdate: number;
+  reviewsToAdd: number;
+  skippedItems: SkippedImportItemResponse[];
+}
+
+export interface ImdbRatingsImportReportResponse {
+  dryRun: boolean;
+  overwriteConflicts: boolean;
+  totalRows: number;
+  matchedInCatalog: number;
+  newlyCatalogedCount: number;
+  needsExternalLookup: number;
+  watchStatusToAdd: number;
+  ratingsToAdd: number;
+  ratingsToUpdate: number;
+  reviewsToAdd: number;
+  reviewsSkippedAsDuplicate: number;
+  skippedItems: SkippedImportItemResponse[];
 }
 
 export interface CatalogSyncReportResponse {

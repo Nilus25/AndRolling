@@ -4,6 +4,7 @@ import com.imdbselector.application.port.out.PublicWatchlistSearchPort;
 import com.imdbselector.application.usecase.catalog.WatchlistImportReport;
 import com.imdbselector.application.usecase.watchlist.GetWatchlistLibraryUseCase;
 import com.imdbselector.application.usecase.watchlist.PagedWatchlistItems;
+import com.imdbselector.application.usecase.watchlist.WatchlistImportPreview;
 import com.imdbselector.application.usecase.watchlist.WatchlistItemView;
 import com.imdbselector.application.usecase.watchlist.WatchlistSummary;
 import com.imdbselector.domain.model.Tag;
@@ -78,7 +79,10 @@ public final class WatchlistDtos {
     public record WatchlistImportReportResponse(
             int linkedCount,
             int newlyCatalogedCount,
-            List<SkippedImportItemResponse> skippedItems
+            List<SkippedImportItemResponse> skippedItems,
+            int seenApplied,
+            int ratingsApplied,
+            int reviewsAdded
     ) {
         public static WatchlistImportReportResponse from(WatchlistImportReport report) {
             if (report == null) {
@@ -87,7 +91,36 @@ public final class WatchlistDtos {
             return new WatchlistImportReportResponse(
                     report.linkedCount(),
                     report.newlyCatalogedCount(),
-                    report.skippedItems().stream().map(SkippedImportItemResponse::from).toList()
+                    report.skippedItems().stream().map(SkippedImportItemResponse::from).toList(),
+                    report.seenApplied(),
+                    report.ratingsApplied(),
+                    report.reviewsAdded()
+            );
+        }
+    }
+
+    public record WatchlistImportPreviewResponse(
+            int totalRows,
+            int matchedInCatalog,
+            int needsExternalLookup,
+            boolean hasPersonalData,
+            int watchStatusToAdd,
+            int ratingsToAdd,
+            int ratingsToUpdate,
+            int reviewsToAdd,
+            List<SkippedImportItemResponse> skippedItems
+    ) {
+        public static WatchlistImportPreviewResponse from(WatchlistImportPreview preview) {
+            return new WatchlistImportPreviewResponse(
+                    preview.totalRows(),
+                    preview.matchedInCatalog(),
+                    preview.needsExternalLookup(),
+                    preview.hasPersonalData(),
+                    preview.watchStatusToAdd(),
+                    preview.ratingsToAdd(),
+                    preview.ratingsToUpdate(),
+                    preview.reviewsToAdd(),
+                    preview.skippedItems().stream().map(SkippedImportItemResponse::from).toList()
             );
         }
     }
