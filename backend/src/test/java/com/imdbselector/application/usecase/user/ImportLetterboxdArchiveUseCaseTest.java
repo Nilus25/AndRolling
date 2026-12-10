@@ -1,9 +1,13 @@
 package com.imdbselector.application.usecase.user;
 
+import com.imdbselector.application.port.out.CatalogEnrichmentRepositoryPort;
 import com.imdbselector.application.port.out.LetterboxdArchiveParserPort.LetterboxdArchive;
 import com.imdbselector.application.port.out.LetterboxdLinkResolverPort;
 import com.imdbselector.application.port.out.MediaCatalogLookupPort;
 import com.imdbselector.domain.exception.DuplicateResourceException;
+import com.imdbselector.domain.exception.InvalidCsvException;
+import com.imdbselector.domain.model.CatalogEnrichment;
+import com.imdbselector.domain.model.Franchise;
 import com.imdbselector.domain.model.MediaItem;
 import com.imdbselector.domain.model.Review;
 import com.imdbselector.domain.model.User;
@@ -35,10 +39,13 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
 
@@ -269,6 +276,208 @@ class ImportLetterboxdArchiveUseCaseTest {
             assertThatThrownBy(() -> registry.enqueue(alice.id(), 5, handle -> {}))
                     .isInstanceOf(DuplicateResourceException.class);
         }
+    }
+
+    @Test
+    void resolvesCanonicalPersistedMediaIdsOnCollisionBeforeSavingEnrichmentAndUserState() throws Exception {
+        InMemoryUserRepository userRepo = new InMemoryUserRepository();
+        InMemoryMediaItemRepository mediaRepo = new InMemoryMediaItemRepository();
+        InMemoryReviewRepository reviewRepo = new InMemoryReviewRepository();
+        InMemoryWatchlistRepository watchlistRepo = new InMemoryWatchlistRepository();
+        InMemoryWatchlistTagRepository tagRepo = new InMemoryWatchlistTagRepository();
+
+        User alice = User.register("alice", "hash", T0);
+        userRepo.save(alice);
+
+        MediaItem canonicalExisting = new MediaItem(
+                MediaId.random(), new ImdbId("tt9990001"), null, "Canonical DB Title", "Canonical DB Title",
+                "Director One", new ReleaseYear(2010), Rating.of("7.5"), 10_000,
+                Rating.of("7.5"), 1_000, null, null, 110, MediaType.MOVIE,
+                null, "en", "US", "PG-13", null, null, Set.of(Genre.DRAMA), MetadataSource.TMDB, null
+        );
+        mediaRepo.upsertAuthoritative(List.of(canonicalExisting));
+
+        List<MediaId> persistedEnrichmentTargets = Collections.synchronizedList(new ArrayList<>());
+        CatalogEnrichmentRepositoryPort enrichmentRepo = new CatalogEnrichmentRepositoryPort() {
+            @Override
+            public void saveEnrichment(MediaId mediaId, CatalogEnrichment enrichment) {
+                if (mediaRepo.findById(mediaId).isEmpty()) {
+                    throw new IllegalStateException("FK violation: missing media_items row for " + mediaId);
+                }
+                persistedEnrichmentTargets.add(mediaId);
+            }
+
+            @Override
+            public void saveOmdbAwards(MediaId mediaId, String awardsText) {
+            }
+
+            @Override
+            public Optional<Franchise> findFranchise(long tmdbCollectionId) {
+                return Optional.empty();
+            }
+
+            @Override
+            public void saveFranchise(Franchise franchise) {
+            }
+        };
+
+        MediaId phantomExistingDuplicateId = MediaId.random();
+        MediaCatalogLookupPort catalogLookup = new MediaCatalogLookupPort() {
+            @Override
+            public LookupOutcome lookupByImdbId(ImdbId imdbId) {
+                return new LookupOutcome.NotFound();
+            }
+
+            @Override
+            public LookupOutcome lookupByTmdbId(long tmdbId, MediaType mediaType) {
+                if (tmdbId == 9990001L) {
+                    MediaItem phantomDuplicate = new MediaItem(
+                            phantomExistingDuplicateId, new ImdbId("tt9990001"), 9990001L,
+                            "Letterboxd Alias One", "Letterboxd Alias One",
+                            "Director One", new ReleaseYear(2010), Rating.of("7.5"), 10_000,
+                            Rating.of("7.5"), 1_000, null, null, 110, MediaType.MOVIE,
+                            null, "en", "US", "PG-13", null, null, Set.of(Genre.DRAMA), MetadataSource.TMDB, null
+                    );
+                    return new LookupOutcome.Found(phantomDuplicate, CatalogEnrichment.empty().withAwardsText("Award One"));
+                }
+                if (tmdbId == 8880001L) {
+                    MediaItem freshCopy = new MediaItem(
+                            MediaId.random(), null, 8880001L,
+                            "In-Batch Collision Film", "In-Batch Collision Film",
+                            "Director Two", new ReleaseYear(2018), Rating.of("8.0"), 5_000,
+                            Rating.of("8.0"), 500, null, null, 95, MediaType.MOVIE,
+                            null, "en", "US", "R", null, null, Set.of(Genre.THRILLER), MetadataSource.TMDB, null
+                    );
+                    return new LookupOutcome.Found(freshCopy, CatalogEnrichment.empty().withAwardsText("Award Two"));
+                }
+                return new LookupOutcome.NotFound();
+            }
+
+            @Override
+            public List<MediaItem> discoverPage(String feedName, int page, int minVotes) {
+                return List.of();
+            }
+
+            @Override
+            public Optional<MediaItem> enrichFromOmdb(MediaItem existing) {
+                return Optional.empty();
+            }
+        };
+
+        LetterboxdLinkResolverPort linkResolver = uri -> switch (uri) {
+            case "https://boxd.it/dup1" -> new LetterboxdLinkResolverPort.ResolveOutcome.Resolved(9990001L, MediaType.MOVIE, null);
+            case "https://boxd.it/inb1", "https://boxd.it/inb2" ->
+                    new LetterboxdLinkResolverPort.ResolveOutcome.Resolved(8880001L, MediaType.MOVIE, null);
+            default -> new LetterboxdLinkResolverPort.ResolveOutcome.NotFound();
+        };
+
+        ByteArrayOutputStream baos = new ByteArrayOutputStream();
+        try (ZipOutputStream zos = new ZipOutputStream(baos, StandardCharsets.UTF_8)) {
+            writeEntry(zos, "watched.csv", """
+                    Date,Name,Year,Letterboxd URI
+                    2021-01-10,Letterboxd Alias One,2010,https://boxd.it/dup1
+                    2021-02-15,In-Batch Collision Film,2018,https://boxd.it/inb1
+                    2021-03-20,In-Batch Collision Film Alt,2018,https://boxd.it/inb2
+                    """);
+            writeEntry(zos, "watchlist.csv", """
+                    Date,Name,Year,Letterboxd URI
+                    2021-04-01,Letterboxd Alias One,2010,https://boxd.it/dup1
+                    """);
+        }
+
+        try (LetterboxdImportJobRegistry registry = new LetterboxdImportJobRegistry(FIXED_CLOCK)) {
+            ImportLetterboxdArchiveUseCase useCase = new ImportLetterboxdArchiveUseCase(
+                    userRepo,
+                    mediaRepo,
+                    enrichmentRepo,
+                    reviewRepo,
+                    watchlistRepo,
+                    tagRepo,
+                    new ZipLetterboxdArchiveParser(),
+                    catalogLookup,
+                    linkResolver,
+                    new NoopTransactionPort(),
+                    registry,
+                    FIXED_CLOCK,
+                    3000,
+                    300,
+                    200,
+                    200
+            );
+
+            LetterboxdImportJobStatus started = useCase.startImport(
+                    alice.id(), baos.toByteArray(), LetterboxdImportOptions.defaults()
+            );
+            LetterboxdImportJobStatus done = awaitCompletion(useCase, alice.id(), started.jobId());
+
+            assertThat(done.phase()).isEqualTo(LetterboxdImportJobStatus.Phase.COMPLETED);
+            MediaItem persistedTmdb888 = mediaRepo.findByTmdbId(8880001L).orElseThrow();
+            assertThat(persistedEnrichmentTargets)
+                    .containsExactlyInAnyOrder(canonicalExisting.id(), persistedTmdb888.id())
+                    .doesNotContain(phantomExistingDuplicateId);
+
+            User refreshed = userRepo.findById(alice.id()).orElseThrow();
+            assertThat(refreshed.seenMediaIds())
+                    .containsExactlyInAnyOrder(canonicalExisting.id(), persistedTmdb888.id());
+
+            List<Watchlist> watchlists = watchlistRepo.findByOwner(alice.id());
+            assertThat(watchlists).hasSize(1);
+            assertThat(watchlists.getFirst().mediaItemIds()).containsExactly(canonicalExisting.id());
+        }
+    }
+
+    @Test
+    void sanitizesUnexpectedTechnicalErrorsWhilePreservingDomainErrorsInAsyncJobs() throws Exception {
+        User alice = User.register("alice", "hash", T0);
+        AtomicReference<java.util.UUID> observedJobId = new AtomicReference<>();
+        AtomicReference<Throwable> observedError = new AtomicReference<>();
+        try (LetterboxdImportJobRegistry registry = new LetterboxdImportJobRegistry(
+                FIXED_CLOCK,
+                (jobId, error) -> {
+                    observedJobId.set(jobId);
+                    observedError.set(error);
+                }
+        )) {
+            LetterboxdImportJobStatus techStarted = registry.enqueue(alice.id(), 1, handle -> {
+                throw new IllegalStateException("SQL [insert into \"media_credits\" ...]");
+            });
+            LetterboxdImportJobStatus techFailed = awaitRegistryTerminal(registry, alice.id(), techStarted.jobId());
+            assertThat(techFailed.phase()).isEqualTo(LetterboxdImportJobStatus.Phase.FAILED);
+            assertThat(techFailed.error())
+                    .contains("unexpected server error")
+                    .contains(techStarted.jobId().toString())
+                    .doesNotContain("SQL")
+                    .doesNotContain("media_credits");
+            assertThat(observedJobId.get()).isEqualTo(techStarted.jobId());
+            assertThat(observedError.get()).isInstanceOf(IllegalStateException.class);
+
+            observedJobId.set(null);
+            observedError.set(null);
+
+            LetterboxdImportJobStatus domainStarted = registry.enqueue(alice.id(), 1, handle -> {
+                throw new InvalidCsvException("Archive does not look like a Letterboxd export");
+            });
+            LetterboxdImportJobStatus domainFailed = awaitRegistryTerminal(registry, alice.id(), domainStarted.jobId());
+            assertThat(domainFailed.phase()).isEqualTo(LetterboxdImportJobStatus.Phase.FAILED);
+            assertThat(domainFailed.error()).isEqualTo("Archive does not look like a Letterboxd export");
+            assertThat(observedJobId.get()).isNull();
+            assertThat(observedError.get()).isNull();
+        }
+    }
+
+    private static LetterboxdImportJobStatus awaitRegistryTerminal(
+            LetterboxdImportJobRegistry registry,
+            UserId userId,
+            java.util.UUID jobId
+    ) throws InterruptedException {
+        for (int i = 0; i < 100; i++) {
+            Optional<LetterboxdImportJobStatus> status = registry.findJob(userId, jobId);
+            if (status.isPresent() && status.get().phase().isTerminal()) {
+                return status.get();
+            }
+            Thread.sleep(20);
+        }
+        throw new AssertionError("Timed out waiting for job terminal state");
     }
 
     private static LetterboxdImportJobStatus awaitCompletion(

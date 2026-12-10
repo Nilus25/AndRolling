@@ -1,6 +1,7 @@
 package com.imdbselector.application.usecase.user;
 
 import com.imdbselector.application.usecase.user.LetterboxdImportJobStatus.Phase;
+import com.imdbselector.domain.exception.DomainException;
 import com.imdbselector.domain.exception.DuplicateResourceException;
 import com.imdbselector.domain.valueobject.UserId;
 
@@ -16,23 +17,49 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.BiConsumer;
 
 public final class LetterboxdImportJobRegistry implements AutoCloseable {
+    private static final System.Logger FALLBACK_LOGGER = System.getLogger(LetterboxdImportJobRegistry.class.getName());
     private static final Duration JOB_RETENTION = Duration.ofMinutes(15);
     private static final int MAX_CONCURRENT_JOBS = 2;
 
     private final Clock clock;
     private final ExecutorService jobExecutor;
+    private final BiConsumer<UUID, Throwable> unexpectedFailureObserver;
     private final Map<UUID, JobRecord> jobsById = new ConcurrentHashMap<>();
     private final Map<UserId, UUID> activeJobByUser = new ConcurrentHashMap<>();
 
     public LetterboxdImportJobRegistry(Clock clock) {
-        this(clock, createDefaultExecutor());
+        this(clock, createDefaultExecutor(), defaultFailureObserver());
+    }
+
+    public LetterboxdImportJobRegistry(Clock clock, BiConsumer<UUID, Throwable> unexpectedFailureObserver) {
+        this(clock, createDefaultExecutor(), unexpectedFailureObserver);
     }
 
     public LetterboxdImportJobRegistry(Clock clock, ExecutorService jobExecutor) {
+        this(clock, jobExecutor, defaultFailureObserver());
+    }
+
+    public LetterboxdImportJobRegistry(
+            Clock clock,
+            ExecutorService jobExecutor,
+            BiConsumer<UUID, Throwable> unexpectedFailureObserver
+    ) {
         this.clock = Objects.requireNonNull(clock, "clock must not be null");
         this.jobExecutor = Objects.requireNonNull(jobExecutor, "jobExecutor must not be null");
+        this.unexpectedFailureObserver = Objects.requireNonNull(
+                unexpectedFailureObserver, "unexpectedFailureObserver must not be null"
+        );
+    }
+
+    private static BiConsumer<UUID, Throwable> defaultFailureObserver() {
+        return (jobId, failure) -> FALLBACK_LOGGER.log(
+                System.Logger.Level.ERROR,
+                "Letterboxd import job " + jobId + " failed unexpectedly",
+                failure
+        );
     }
 
     private static ExecutorService createDefaultExecutor() {
@@ -82,15 +109,23 @@ public final class LetterboxdImportJobRegistry implements AutoCloseable {
         jobExecutor.submit(() -> {
             try {
                 runner.run(handle);
-            } catch (RuntimeException ex) {
-                handle.fail(ex.getMessage() == null || ex.getMessage().isBlank()
-                        ? "Letterboxd import failed unexpectedly"
-                        : ex.getMessage());
+            } catch (DomainException | IllegalArgumentException ex) {
+                handle.fail(sanitizeClientMessage(ex.getMessage()));
+            } catch (Throwable ex) {
+                unexpectedFailureObserver.accept(jobId, ex);
+                handle.fail("Letterboxd import failed due to an unexpected server error. Reference: " + jobId);
             } finally {
                 activeJobByUser.remove(actorId, jobId);
             }
         });
         return initial;
+    }
+
+    private static String sanitizeClientMessage(String message) {
+        if (message == null || message.isBlank()) {
+            return "Letterboxd import could not be completed.";
+        }
+        return message.trim();
     }
 
     public Optional<LetterboxdImportJobStatus> findJob(UserId actorId, UUID jobId) {

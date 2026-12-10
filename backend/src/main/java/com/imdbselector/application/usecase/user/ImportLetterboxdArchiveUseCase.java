@@ -19,6 +19,7 @@ import com.imdbselector.application.port.out.TransactionPort;
 import com.imdbselector.application.port.out.UserRepository;
 import com.imdbselector.application.port.out.WatchlistRepository;
 import com.imdbselector.application.port.out.WatchlistTagRepository;
+import com.imdbselector.application.usecase.catalog.CatalogMediaResolution;
 import com.imdbselector.application.usecase.catalog.CsvPersonalDataApplier;
 import com.imdbselector.application.usecase.catalog.CsvPersonalDataApplier.PersonalDataSummary;
 import com.imdbselector.application.usecase.user.LetterboxdImportJobStatus.Phase;
@@ -57,6 +58,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -358,8 +360,9 @@ public final class ImportLetterboxdArchiveUseCase {
 
         for (ExternalResolveOutcome outcome : outcomes) {
             if (outcome.item != null) {
-                resolvedByFilmKey.put(outcome.film.key(), outcome.item);
-                if (!outcome.alreadyInCatalog) {
+                MediaItem canonical = batchPersister.canonicalItemFor(outcome.item);
+                resolvedByFilmKey.put(outcome.film.key(), canonical);
+                if (!outcome.alreadyInCatalog && canonical.id().equals(outcome.item.id())) {
                     newlyCataloged++;
                 }
                 if (outcome.viaBoxdIt) {
@@ -502,6 +505,12 @@ public final class ImportLetterboxdArchiveUseCase {
         tmdbPacer.acquire();
         LookupOutcome details = catalogLookup.lookupByTmdbId(match.tmdbId(), match.mediaType());
         if (details instanceof LookupOutcome.Found found) {
+            if (found.item().imdbId() != null) {
+                Optional<MediaItem> existingByImdb = mediaItemRepository.findByImdbId(found.item().imdbId());
+                if (existingByImdb.isPresent()) {
+                    return ExternalResolveOutcome.existing(film, existingByImdb.get(), false);
+                }
+            }
             return ExternalResolveOutcome.cataloged(film, found.item(), found.enrichment(), false);
         }
         return null;
@@ -602,6 +611,7 @@ public final class ImportLetterboxdArchiveUseCase {
         private final CatalogEnrichmentRepositoryPort enrichmentRepository;
         private final List<MediaItem> pendingItems = new ArrayList<>();
         private final Map<MediaId, CatalogEnrichment> pendingEnrichments = new LinkedHashMap<>();
+        private final Map<MediaId, MediaItem> canonicalByRequestedId = new ConcurrentHashMap<>();
 
         private CatalogBatchPersister(
                 MediaItemRepository mediaItemRepository,
@@ -609,6 +619,10 @@ public final class ImportLetterboxdArchiveUseCase {
         ) {
             this.mediaItemRepository = mediaItemRepository;
             this.enrichmentRepository = enrichmentRepository;
+        }
+
+        private MediaItem canonicalItemFor(MediaItem requested) {
+            return canonicalByRequestedId.getOrDefault(requested.id(), requested);
         }
 
         private void enqueue(MediaItem item, CatalogEnrichment enrichment) {
@@ -647,15 +661,13 @@ public final class ImportLetterboxdArchiveUseCase {
         }
 
         private void writeBatch(List<MediaItem> items, Map<MediaId, CatalogEnrichment> enrichments) {
-            mediaItemRepository.insertMissing(items);
-            if (enrichmentRepository != null && !enrichments.isEmpty()) {
-                for (MediaItem item : items) {
-                    CatalogEnrichment enrichment = enrichments.get(item.id());
-                    if (enrichment != null) {
-                        enrichmentRepository.saveEnrichment(item.id(), enrichment);
-                    }
-                }
-            }
+            Map<MediaId, MediaItem> resolved = CatalogMediaResolution.persistMissingAndResolveCanonical(
+                    mediaItemRepository,
+                    enrichmentRepository,
+                    items,
+                    enrichments
+            );
+            canonicalByRequestedId.putAll(resolved);
         }
     }
 

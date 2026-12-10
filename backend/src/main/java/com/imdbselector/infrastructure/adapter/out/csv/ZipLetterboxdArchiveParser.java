@@ -6,6 +6,8 @@ import com.imdbselector.domain.valueobject.Rating;
 import com.imdbselector.domain.valueobject.ReleaseYear;
 import com.opencsv.CSVReader;
 import com.opencsv.exceptions.CsvValidationException;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
@@ -27,6 +29,7 @@ import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
 
 public final class ZipLetterboxdArchiveParser implements LetterboxdArchiveParserPort {
+    private static final Logger log = LoggerFactory.getLogger(ZipLetterboxdArchiveParser.class);
     public static final int DEFAULT_MAX_ENTRIES = 150;
     public static final int DEFAULT_MAX_ENTRY_BYTES = 5 * 1024 * 1024;
     public static final long DEFAULT_MAX_TOTAL_UNCOMPRESSED_BYTES = 25L * 1024 * 1024;
@@ -135,7 +138,8 @@ public final class ZipLetterboxdArchiveParser implements LetterboxdArchiveParser
         } catch (InvalidCsvException ex) {
             throw ex;
         } catch (IOException ex) {
-            throw new InvalidCsvException("Failed to read Letterboxd ZIP archive: " + ex.getMessage());
+            log.warn("Failed to read Letterboxd ZIP archive", ex);
+            throw new InvalidCsvException("Failed to read Letterboxd ZIP archive. Please verify the file is a valid ZIP export.");
         }
 
         if (!recognizedAnySection) {
@@ -347,7 +351,8 @@ public final class ZipLetterboxdArchiveParser implements LetterboxdArchiveParser
             }
             return java.util.Optional.of(new LetterboxdListExport(slug, listName, tags, items));
         } catch (IOException | CsvValidationException ex) {
-            throw new InvalidCsvException("Failed to parse Letterboxd list '" + safePath + "': " + ex.getMessage());
+            log.warn("Failed to parse Letterboxd list '{}'", safePath, ex);
+            throw new InvalidCsvException("Failed to parse Letterboxd list '" + safePath + "'. Please verify the CSV formatting.");
         }
     }
 
@@ -373,7 +378,8 @@ public final class ZipLetterboxdArchiveParser implements LetterboxdArchiveParser
             }
             return rows;
         } catch (IOException | CsvValidationException ex) {
-            throw new InvalidCsvException("Failed to parse Letterboxd file '" + sourceName + "': " + ex.getMessage());
+            log.warn("Failed to parse Letterboxd file '{}'", sourceName, ex);
+            throw new InvalidCsvException("Failed to parse Letterboxd file '" + sourceName + "'. Please verify the CSV formatting.");
         }
     }
 

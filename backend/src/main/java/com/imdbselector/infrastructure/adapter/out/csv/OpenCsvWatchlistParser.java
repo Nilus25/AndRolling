@@ -14,6 +14,8 @@ import com.imdbselector.domain.valueobject.ReleaseYear;
 import com.opencsv.CSVReader;
 import com.opencsv.CSVReaderHeaderAware;
 import com.opencsv.exceptions.CsvValidationException;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -35,6 +37,7 @@ import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
 public final class OpenCsvWatchlistParser implements CsvWatchlistParserPort {
+    private static final Logger log = LoggerFactory.getLogger(OpenCsvWatchlistParser.class);
     public static final int MAX_CSV_ROWS = 20_000;
     private static final String UTF8_BOM = "\uFEFF";
     private static final Pattern IMDB_ID_PATTERN = Pattern.compile("^tt\\d{5,}$");
@@ -160,8 +163,11 @@ public final class OpenCsvWatchlistParser implements CsvWatchlistParserPort {
                         note
                 ));
             }
-        } catch (IOException | CsvValidationException | IllegalArgumentException e) {
+        } catch (IllegalArgumentException e) {
             throw new InvalidCsvException("Failed to parse watchlist CSV: " + e.getMessage());
+        } catch (IOException | CsvValidationException e) {
+            log.warn("Failed to parse watchlist CSV entries", e);
+            throw new InvalidCsvException("Failed to parse watchlist CSV. Please verify the CSV formatting.");
         }
         if (validEntries.isEmpty() && skippedEntries.isEmpty()) {
             throw new InvalidCsvException("CSV contained no valid media items");
@@ -231,8 +237,11 @@ public final class OpenCsvWatchlistParser implements CsvWatchlistParserPort {
                         null
                 ));
             }
-        } catch (IOException | CsvValidationException | IllegalArgumentException e) {
+        } catch (IllegalArgumentException e) {
             throw new InvalidCsvException("Failed to parse watchlist CSV: " + e.getMessage());
+        } catch (IOException | CsvValidationException e) {
+            log.warn("Failed to parse watchlist CSV", e);
+            throw new InvalidCsvException("Failed to parse watchlist CSV. Please verify the CSV formatting.");
         }
         if (items.isEmpty()) {
             throw new InvalidCsvException("CSV contained no valid media items");
