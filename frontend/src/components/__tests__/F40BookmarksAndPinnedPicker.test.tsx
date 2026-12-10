@@ -437,6 +437,53 @@ describe('F-40: Always-Visible Bookmark ("Save to watchlists") & Pinned-First Pi
 
     rerender(
       <I18nProvider>
+        <WatchlistBrowser
+          listTitle="Official Picks"
+          items={[{ item: SAMPLE_ITEM, seen: false, inOwnedWatchlistIds: ['wl-1'] }]}
+          totalItems={1}
+          hasMore={false}
+          loading={false}
+          loadingMore={false}
+          sortBy="ADDED_AT"
+          sortDir="DESC"
+          quickSearch=""
+          listResetKey="official"
+          isGuest={false}
+          onQuickSearchChange={vi.fn()}
+          onChangeSort={vi.fn()}
+          onLoadMore={vi.fn()}
+          onToggleSeen={vi.fn()}
+          onOpenDetails={onOpenDetails}
+          onBookmarkItem={onBookmarkItem}
+        />
+      </I18nProvider>,
+    );
+
+    const savedRowBtn = screen.getByRole('button', {
+      name: 'Save to watchlists: Blade Runner 2049',
+    });
+    expect(savedRowBtn).toHaveClass('bg-[#00E5FF]');
+    expect(savedRowBtn.querySelector('svg.lucide-bookmark-check')).not.toBeNull();
+
+    rerender(
+      <I18nProvider>
+        <WatchlistRow
+          item={SAMPLE_ITEM}
+          seen={false}
+          onToggleSeen={vi.fn()}
+          onOpenDetails={onOpenDetails}
+          onRemoveItem={vi.fn()}
+        />
+      </I18nProvider>,
+    );
+
+    const removeBtn = screen.getByRole('button', {
+      name: 'Remove from watchlist: Blade Runner 2049',
+    });
+    expect(removeBtn.querySelector('svg.lucide-bookmark-minus')).not.toBeNull();
+
+    rerender(
+      <I18nProvider>
         <WatchlistRow
           item={SAMPLE_ITEM}
           seen={false}
@@ -451,6 +498,163 @@ describe('F-40: Always-Visible Bookmark ("Save to watchlists") & Pinned-First Pi
     expect(
       screen.queryByRole('button', { name: 'Save to watchlists: Blade Runner 2049' }),
     ).not.toBeInTheDocument();
+  });
+
+  it('shows BookmarkCheck on PickCard when winner is already in an owned watchlist and BookmarkPlus otherwise', async () => {
+    vi.spyOn(api, 'getMediaDetails').mockResolvedValue({
+      ...SAMPLE_DETAILS,
+      userState: {
+        seen: false,
+        inProgress: false,
+        userRating: null,
+        lastWatchedAt: null,
+        containingWatchlistIds: ['wl-1'],
+      },
+    });
+    const onSaveToWatchlists = vi.fn();
+
+    render(
+      <I18nProvider>
+        <PickCard
+          hasWatchlist
+          queryValid
+          isGuest={false}
+          candidates={[SAMPLE_ITEM]}
+          candidateCount={1}
+          loading={false}
+          spinning={false}
+          spinKey={1}
+          reelWinner={null}
+          picked={SAMPLE_ITEM}
+          pickedIsSeen={false}
+          spinHistory={[]}
+          onPick={vi.fn()}
+          onSpinComplete={vi.fn()}
+          onSelectFromHistory={vi.fn()}
+          onToggleSeen={vi.fn()}
+          onOpenDetails={vi.fn()}
+          onSaveToWatchlists={onSaveToWatchlists}
+        />
+      </I18nProvider>,
+    );
+
+    const saveBtn = await screen.findByRole('button', { name: 'Save to watchlists' });
+    await waitFor(() => {
+      expect(saveBtn).toHaveClass('bg-[#00E5FF]');
+      expect(saveBtn.querySelector('svg.lucide-bookmark-check')).not.toBeNull();
+    });
+  });
+
+  it('shows BookmarkCheck at rest and BookmarkMinus on hover/focus when active owned watchlist contains the title', async () => {
+    const ownedList = makeWatchlist('wl-1', 'My Sci-Fi');
+    vi.spyOn(api, 'getMediaDetails').mockResolvedValue({
+      ...SAMPLE_DETAILS,
+      userState: {
+        seen: false,
+        inProgress: false,
+        userRating: null,
+        lastWatchedAt: null,
+        containingWatchlistIds: ['wl-1'],
+      },
+    });
+
+    render(
+      <I18nProvider>
+        <TitleViewerModal
+          item={SAMPLE_ITEM}
+          seen={false}
+          inProgress={false}
+          isGuest={false}
+          watchRegion="ES"
+          onClose={vi.fn()}
+          onToggleSeen={vi.fn()}
+          ownedWatchlists={[ownedList]}
+          selectedOwnedWatchlist={ownedList}
+          onToggleInActiveWatchlist={vi.fn().mockResolvedValue(true)}
+          onSaveWatchlistMembership={vi.fn().mockResolvedValue([])}
+        />
+      </I18nProvider>,
+    );
+
+    const activeBtn = await screen.findByRole('button', { name: 'Remove from My Sci-Fi' });
+    expect(activeBtn.querySelector('svg.lucide-bookmark-check')).not.toBeNull();
+    expect(activeBtn.querySelector('svg.lucide-bookmark-minus')).not.toBeNull();
+
+    const searchCatalog = vi.fn().mockResolvedValue({
+      query: 'blade',
+      tmdbIncluded: false,
+      items: [{ ...SAMPLE_SEARCH_ITEM, inOwnedWatchlistIds: ['wl-1'] }],
+    });
+    const mockApi = {
+      browseCatalog: vi.fn().mockResolvedValue({ items: [], hasMore: false, nextOffset: null }),
+      searchCatalog,
+    } as unknown as ApiClient;
+
+    render(
+      <I18nProvider>
+        <CatalogSearchBar
+          isGuest={false}
+          resolvingKey={null}
+          selectedOwnedWatchlist={ownedList}
+          onToggleInActiveWatchlist={vi.fn().mockResolvedValue(SAMPLE_SEARCH_ITEM)}
+          onSelectResult={vi.fn()}
+          onOpenModal={vi.fn()}
+          apiClient={mockApi}
+        />
+      </I18nProvider>,
+    );
+
+    const searchInput = screen.getByRole('searchbox');
+    fireEvent.focus(searchInput);
+    fireEvent.change(searchInput, { target: { value: 'blade' } });
+    const barActiveBtn = await screen.findByRole('button', { name: 'Remove from My Sci-Fi' });
+    expect(barActiveBtn.querySelector('svg.lucide-bookmark-check')).not.toBeNull();
+    expect(barActiveBtn.querySelector('svg.lucide-bookmark-minus')).not.toBeNull();
+  });
+
+  it('uses batch inOwnedWatchlistIds in CatalogSearchModal Browse watchlist tab without extra membership lookup', async () => {
+    const getWatchlistItems = vi.fn().mockResolvedValue({
+      items: [{ item: SAMPLE_ITEM, seen: false, inProgress: false, inOwnedWatchlistIds: ['wl-owned'] }],
+      totalItems: 1,
+      hasMore: false,
+    });
+    const mockApi = {
+      browseCatalog: vi.fn().mockResolvedValue({ items: [], hasMore: false, nextOffset: null }),
+      searchCatalog: vi.fn(),
+      getWatchlistItems,
+    } as unknown as ApiClient;
+    const onOpenWatchlistPicker = vi.fn();
+    const officialList = makeWatchlist('wl-official', 'Official Picks', {
+      owned: false,
+      official: true,
+      visibility: 'PUBLIC',
+    });
+
+    render(
+      <I18nProvider>
+        <CatalogSearchModal
+          isGuest={false}
+          resolvingKey={null}
+          selectedWatchlistId={officialList.id}
+          selectedOwnedWatchlist={null}
+          publicWatchlists={[officialList]}
+          onOpenWatchlistPicker={onOpenWatchlistPicker}
+          onSelectResult={vi.fn()}
+          onClose={vi.fn()}
+          apiClient={mockApi}
+        />
+      </I18nProvider>,
+    );
+
+    fireEvent.click(screen.getByRole('tab', { name: /Browse watchlist/i }));
+    const saveBtn = await screen.findByRole('button', { name: 'Save to watchlists' });
+    expect(saveBtn).toHaveClass('bg-[#FF7A00]');
+    expect(saveBtn.querySelector('svg.lucide-bookmark-check')).not.toBeNull();
+
+    fireEvent.click(saveBtn);
+    expect(onOpenWatchlistPicker).toHaveBeenCalledWith(
+      expect.objectContaining({ mediaId: SAMPLE_ITEM.id, inOwnedWatchlistIds: ['wl-owned'] }),
+    );
   });
 
   it('renders BookmarkPlus in PickCard .ticket-perforation for signed-in users and hides it for guests', async () => {

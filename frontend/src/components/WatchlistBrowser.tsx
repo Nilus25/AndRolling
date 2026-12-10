@@ -45,6 +45,7 @@ interface WatchlistBrowserProps {
   onOpenDetails?: (item: MediaItemResponse) => void;
   onRemoveItem?: (item: MediaItemResponse) => Promise<void> | void;
   onBookmarkItem?: (item: MediaItemResponse) => void;
+  watchlistOverrides?: Record<string, string[]>;
 }
 
 const SORT_OPTIONS: { value: SortBy; labelKey: TranslationKey; defaultDir: SortDirection; authOnly?: boolean }[] = [
@@ -85,6 +86,7 @@ export const WatchlistBrowser = memo(function WatchlistBrowser({
   onOpenDetails,
   onRemoveItem,
   onBookmarkItem,
+  watchlistOverrides,
 }: WatchlistBrowserProps) {
   const { t } = useI18n();
   const [sortMenuOpen, setSortMenuOpen] = useState(false);
@@ -370,6 +372,12 @@ export const WatchlistBrowser = memo(function WatchlistBrowser({
                 {virtualRows.map((virtualRow) => {
                   const row = items[virtualRow.index];
                   if (!row) return null;
+                  const effectiveOwnedIds = !isGuest
+                    ? (watchlistOverrides?.[row.item.id] ?? row.inOwnedWatchlistIds)
+                    : undefined;
+                  const inAnyOwnedWatchlist = Boolean(
+                    effectiveOwnedIds && effectiveOwnedIds.length > 0,
+                  );
                   return (
                     <div
                       key={row.item.id}
@@ -395,6 +403,7 @@ export const WatchlistBrowser = memo(function WatchlistBrowser({
                         onOpenDetails={onOpenDetails}
                         onRemoveItem={onRemoveItem}
                         onBookmarkItem={onBookmarkItem}
+                        inAnyOwnedWatchlist={inAnyOwnedWatchlist}
                       />
                     </div>
                   );

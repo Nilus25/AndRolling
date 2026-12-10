@@ -1,5 +1,6 @@
 import { memo, type MouseEvent } from 'react';
-import { BookmarkPlus, Check, ExternalLink, Eye, Minus, Play, Star } from 'lucide-react';
+import { BookmarkMinus, Check, ExternalLink, Eye, Play, Star } from 'lucide-react';
+import { BookmarkActionIcon } from './ui/BookmarkActionIcon';
 import { useI18n } from '../i18n';
 import { telemetry } from '../telemetry';
 import type { MatchedStreamingOfferResponse, MediaItemResponse } from '../types/api';
@@ -19,6 +20,7 @@ interface WatchlistRowProps {
   onOpenDetails?: (item: MediaItemResponse) => void;
   onRemoveItem?: (item: MediaItemResponse) => Promise<void> | void;
   onBookmarkItem?: (item: MediaItemResponse) => void;
+  inAnyOwnedWatchlist?: boolean;
 }
 
 export const WatchlistRow = memo(function WatchlistRow({
@@ -33,6 +35,7 @@ export const WatchlistRow = memo(function WatchlistRow({
   onOpenDetails,
   onRemoveItem,
   onBookmarkItem,
+  inAnyOwnedWatchlist = false,
 }: WatchlistRowProps) {
   const { t } = useI18n();
   const isEpisodic = isEpisodicMediaType(item.mediaType);
@@ -117,7 +120,7 @@ export const WatchlistRow = memo(function WatchlistRow({
               onClick={() => void onRemoveItem(item)}
               className="relative z-10 inline-flex h-5 w-5 shrink-0 items-center justify-center rounded border border-[#D9534F]/30 bg-[#1C0A0C]/70 text-[#E06C65]/75 transition hover:border-[#E06C65]/75 hover:bg-[#3B1014]/85 hover:text-[#FCA5A5] focus:outline-none focus-visible:ring-1 focus-visible:ring-[#E06C65]"
             >
-              <Minus className="h-3 w-3" strokeWidth={2.5} aria-hidden="true" />
+              <BookmarkMinus className="h-3.5 w-3.5" aria-hidden="true" />
             </button>
           ) : (
             !isGuest && onBookmarkItem && (
@@ -129,9 +132,13 @@ export const WatchlistRow = memo(function WatchlistRow({
                   e.stopPropagation();
                   onBookmarkItem(item);
                 }}
-                className="relative z-10 inline-flex h-5 w-5 shrink-0 items-center justify-center rounded border border-[#FF7A00]/40 bg-[#090118] text-orange-200/80 transition hover:border-[#00E5FF] hover:text-[#00E5FF] focus:outline-none focus-visible:ring-1 focus-visible:ring-[#00E5FF]"
+                className={`relative z-10 inline-flex h-5 w-5 shrink-0 items-center justify-center rounded border transition focus:outline-none focus-visible:ring-1 focus-visible:ring-[#00E5FF] ${
+                  inAnyOwnedWatchlist
+                    ? 'border-[#00E5FF] bg-[#00E5FF] text-[#061326] hover:bg-[#5CEEFF]'
+                    : 'border-[#FF7A00]/40 bg-[#090118] text-orange-200/80 hover:border-[#00E5FF] hover:text-[#00E5FF]'
+                }`}
               >
-                <BookmarkPlus className="h-3 w-3" aria-hidden="true" />
+                <BookmarkActionIcon inList={inAnyOwnedWatchlist} className="h-3.5 w-3.5" />
               </button>
             )
           )}

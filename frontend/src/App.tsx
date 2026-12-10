@@ -128,6 +128,7 @@ export function App() {
   } | null>(null);
   const [resolvingSearchKey, setResolvingSearchKey] = useState<string | null>(null);
   const openingPickerMediaIdRef = useRef<string | null>(null);
+  const watchlistItemsRef = useRef<typeof itemsState.items>([]);
   const [mobileTab, setMobileTab] = useState<MobileTab>(
     () => router.initialSnapshot.mobileTab,
   );
@@ -300,6 +301,7 @@ export function App() {
     buildProgressLabel,
     buildReviewAction,
   });
+  watchlistItemsRef.current = itemsState.items;
 
   const rouletteFilter = useMemo(
     () => ({
@@ -822,12 +824,17 @@ export function App() {
   const applyWatchlistUpdateToCaches = useCallback(
     (mediaId: string, updater: (prev: string[]) => string[]) => {
       let nextIds: string[] = [];
+      let hadCached = false;
       updateCachedContainingWatchlists(mediaId, (prev) => {
+        hadCached = true;
         nextIds = updater(prev);
         return nextIds;
       });
       setCatalogWatchlistOverrides((prev) => {
-        const base = prev[mediaId] ?? nextIds;
+        const rowFallback = watchlistItemsRef.current.find(
+          (row) => row.item.id === mediaId,
+        )?.inOwnedWatchlistIds;
+        const base = prev[mediaId] ?? (hadCached ? nextIds : (rowFallback ?? nextIds));
         const updated = updater(base);
         syncCatalogBrowseWatchlists(mediaId, updated);
         return { ...prev, [mediaId]: updated };
@@ -996,6 +1003,17 @@ export function App() {
           mediaId,
           title,
           containingWatchlistIds: cachedIds,
+        });
+        return;
+      }
+      const rowOwnedIds = watchlistItemsRef.current.find(
+        (row) => row.item.id === mediaId,
+      )?.inOwnedWatchlistIds;
+      if (rowOwnedIds !== undefined) {
+        setWatchlistPickerTarget({
+          mediaId,
+          title,
+          containingWatchlistIds: rowOwnedIds,
         });
         return;
       }
@@ -1853,6 +1871,7 @@ export function App() {
                   onOpenReview={!isGuest ? setReviewModalItem : undefined}
                   onOpenDetails={handleOpenPickDetails}
                   onSaveToWatchlists={!isGuest ? handleOpenMediaWatchlistPicker : undefined}
+                  watchlistOverrides={!isGuest ? catalogWatchlistOverrides : undefined}
                 />
               </div>
             </section>
@@ -1901,6 +1920,7 @@ export function App() {
                 onBookmarkItem={
                   !isGuest && !selectedOwnedWatchlist ? handleOpenMediaWatchlistPicker : undefined
                 }
+                watchlistOverrides={!isGuest ? catalogWatchlistOverrides : undefined}
               />
             )}
           </aside>

@@ -1,5 +1,6 @@
 import { memo, useEffect, useRef, useState, type KeyboardEvent } from 'react';
-import { BookmarkCheck, BookmarkPlus, Check, Clock, Eye, Film, LayoutGrid, Loader2, Search, Sparkles, Star, Tv, X } from 'lucide-react';
+import { Check, Clock, Eye, Film, LayoutGrid, Loader2, Search, Sparkles, Star, Tv, X } from 'lucide-react';
+import { BookmarkActionIcon } from './ui/BookmarkActionIcon';
 import {
   clearCatalogBrowseCache,
   prefetchCatalogBrowse,
@@ -364,18 +365,16 @@ export const CatalogSearchBar = memo(function CatalogSearchBar({
                                   setTogglingKey(null);
                                 }
                               }}
-                              className={`flex h-7 w-7 items-center justify-center rounded border transition disabled:opacity-50 ${
+                              className={`group/bm flex h-7 w-7 items-center justify-center rounded border transition disabled:opacity-50 ${
                                 inActiveList
-                                  ? 'border-[#00E5FF] bg-[#00E5FF] text-[#061326] hover:bg-[#5CEEFF]'
+                                  ? 'border-[#00E5FF] bg-[#00E5FF] text-[#061326] hover:border-[#FF2E54] hover:bg-[#FF2E54] hover:text-white'
                                   : 'border-purple-400/45 bg-[#14062B] text-purple-200 hover:border-[#00E5FF] hover:text-[#00E5FF]'
                               }`}
                             >
                               {isToggling ? (
                                 <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
-                              ) : inActiveList ? (
-                                <BookmarkCheck className="h-3.5 w-3.5" aria-hidden="true" />
                               ) : (
-                                <BookmarkPlus className="h-3.5 w-3.5" aria-hidden="true" />
+                                <BookmarkActionIcon inList={inActiveList} showMinusOnHover className="h-3.5 w-3.5" />
                               )}
                             </button>
                           );
@@ -399,9 +398,9 @@ export const CatalogSearchBar = memo(function CatalogSearchBar({
                             }`}
                           >
                             {inAnyList ? (
-                              <BookmarkCheck className="h-3.5 w-3.5" aria-hidden="true" />
+                              <BookmarkActionIcon inList className="h-3.5 w-3.5" />
                             ) : (
-                              <BookmarkPlus className="h-3.5 w-3.5" aria-hidden="true" />
+                              <BookmarkActionIcon inList={false} className="h-3.5 w-3.5" />
                             )}
                           </button>
                         );

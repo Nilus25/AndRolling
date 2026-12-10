@@ -1,5 +1,6 @@
 import { memo, useEffect, useState } from 'react';
-import { BookmarkPlus, Check, Clock, Eye, Film, History, Info, Play, Star, Ticket, Tv, Users } from 'lucide-react';
+import { Check, Clock, Eye, Film, History, Info, Play, Star, Ticket, Tv, Users } from 'lucide-react';
+import { BookmarkActionIcon } from './ui/BookmarkActionIcon';
 import { prefetchMediaDetails, useMediaDetails } from '../hooks/useMediaDetails';
 import { useI18n } from '../i18n';
 import { telemetry } from '../telemetry';
@@ -110,6 +111,7 @@ interface PickCardProps {
   onOpenReview?: (item: MediaItemResponse) => void;
   onOpenDetails?: (item: MediaItemResponse) => void;
   onSaveToWatchlists?: (item: MediaItemResponse) => void;
+  watchlistOverrides?: Record<string, string[]>;
 }
 
 interface GoldenTicketStubProps {
@@ -125,6 +127,7 @@ interface GoldenTicketStubProps {
   onOpenReview?: (item: MediaItemResponse) => void;
   onOpenDetails?: (item: MediaItemResponse) => void;
   onSaveToWatchlists?: (item: MediaItemResponse) => void;
+  watchlistOverrides?: Record<string, string[]>;
 }
 
 function GoldenTicketStub({
@@ -140,10 +143,15 @@ function GoldenTicketStub({
   onOpenReview,
   onOpenDetails,
   onSaveToWatchlists,
+  watchlistOverrides,
 }: GoldenTicketStubProps) {
   const { t, translateGenre, translateMediaType } = useI18n();
   const [posterFailed, setPosterFailed] = useState(false);
   const { details } = useMediaDetails(picked.id, effectiveWatchRegion);
+  const containingIds = !isGuest
+    ? (watchlistOverrides?.[picked.id] ?? details?.userState?.containingWatchlistIds)
+    : undefined;
+  const inAnyWatchlist = Boolean(containingIds && containingIds.length > 0);
 
   const isSeries = picked.mediaType.toLowerCase().includes('tv');
   const isEpisodic = isEpisodicMediaType(picked.mediaType);
@@ -428,9 +436,13 @@ function GoldenTicketStub({
                     onClick={() => onSaveToWatchlists(picked)}
                     aria-label={t('titleViewer.manageWatchlists')}
                     title={t('titleViewer.manageWatchlists')}
-                    className="inline-flex h-[40px] w-[40px] shrink-0 items-center justify-center rounded border-2 border-purple-400/60 bg-[#14062B] text-purple-100 transition hover:border-[#00E5FF] hover:text-[#00E5FF]"
+                    className={`inline-flex h-[40px] w-[40px] shrink-0 items-center justify-center rounded border-2 transition ${
+                      inAnyWatchlist
+                        ? 'border-[#00E5FF] bg-[#00E5FF] text-[#061326] shadow-[0_0_12px_rgba(0,229,255,0.35)] hover:bg-[#5CEEFF]'
+                        : 'border-purple-400/60 bg-[#14062B] text-purple-100 hover:border-[#00E5FF] hover:text-[#00E5FF]'
+                    }`}
                   >
-                    <BookmarkPlus className="h-4 w-4" aria-hidden="true" />
+                    <BookmarkActionIcon inList={inAnyWatchlist} className="h-4 w-4" />
                   </button>
                 )}
                 {!isGuest && pickedIsSeen && onOpenReview && (
@@ -546,6 +558,7 @@ export const PickCard = memo(function PickCard({
   onOpenReview,
   onOpenDetails,
   onSaveToWatchlists,
+  watchlistOverrides,
 }: PickCardProps) {
   const { t } = useI18n();
   const canPick = hasWatchlist && queryValid && candidateCount > 0;
@@ -607,6 +620,7 @@ export const PickCard = memo(function PickCard({
           onOpenReview={onOpenReview}
           onOpenDetails={onOpenDetails}
           onSaveToWatchlists={onSaveToWatchlists}
+          watchlistOverrides={watchlistOverrides}
         />
       )}
 
