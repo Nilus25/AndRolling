@@ -302,7 +302,7 @@ export function LetterboxdImportSection({
                 </span>
               </button>
               {showUnresolved && (
-                <ul className="mt-1.5 max-h-32 overflow-y-auto space-y-0.5 rounded border border-amber-400/30 bg-[#090118]/80 p-2 text-[11px] text-amber-200/90">
+                <ul className="scrollbar-none mt-1.5 max-h-32 overflow-y-auto space-y-0.5 rounded border border-amber-400/30 bg-[#090118]/80 p-2 text-[11px] text-amber-200/90">
                   {job.report.unresolvedTitles.slice(0, 100).map((item, idx) => (
                     <li key={`${item.title}-${item.year ?? 'x'}-${idx}`}>
                       {item.title}
@@ -434,7 +434,7 @@ export function LetterboxdImportSection({
                   </button>
                 </div>
               </div>
-              <div className="max-h-36 overflow-y-auto space-y-1 pr-1">
+              <div className="scrollbar-none max-h-36 overflow-y-auto space-y-1 pr-1">
                 {preview.detectedLists.map((list) => (
                   <label key={list.slug} className="flex items-center justify-between gap-2 cursor-pointer text-purple-100/90">
                     <span className="flex items-center gap-2 min-w-0">

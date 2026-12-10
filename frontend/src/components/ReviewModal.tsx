@@ -308,7 +308,7 @@ export function ReviewModal({ item, apiClient, onClose, onUpdated }: ReviewModal
           </button>
         </div>
 
-        <div className="flex-1 space-y-4 overflow-y-auto px-5 py-4">
+        <div className="scrollbar-none flex-1 space-y-4 overflow-y-auto px-5 py-4">
           {error && (
             <div className="rounded-xl border border-[#FF2E54]/60 bg-[#FF2E54]/10 px-3 py-2 text-xs font-semibold text-[#FF8CA0]">
               {error}

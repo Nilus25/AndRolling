@@ -46,7 +46,7 @@ export function DataSourcesModal({ onClose }: DataSourcesModalProps) {
         </button>
       </div>
 
-      <div className="mt-4 space-y-3.5 overflow-y-auto pr-1 text-xs leading-relaxed text-purple-100/90">
+      <div className="scrollbar-none mt-4 space-y-3.5 overflow-y-auto pr-1 text-xs leading-relaxed text-purple-100/90">
         <section className="rounded border border-[#00E5FF]/30 bg-[#090118]/80 p-3 space-y-1.5">
           <div className="flex items-center justify-between gap-2">
             <h3 className="font-bold text-[#00E5FF]">{t('dataSources.tmdbHeading')}</h3>

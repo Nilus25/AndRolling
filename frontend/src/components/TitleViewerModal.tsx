@@ -1478,7 +1478,7 @@ export function TitleViewerModal({
                 <Tag className="h-3 w-3" aria-hidden="true" />
                 <span>{t('titleViewer.tagsHeading')}</span>
               </h3>
-              <div className="flex max-h-28 flex-wrap gap-1.5 overflow-y-auto pr-1">
+              <div className="scrollbar-none flex max-h-28 flex-wrap gap-1.5 overflow-y-auto pr-1">
                 {details.tags.map((tag) => (
                   <button
                     key={tag.slug}
