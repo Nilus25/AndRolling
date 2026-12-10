@@ -1202,11 +1202,7 @@ export const CatalogSearchModal = memo(function CatalogSearchModal({
                                     onOpenWatchlistPicker(item);
                                   }
                                 }}
-                                className={`flex h-7 w-7 items-center justify-center rounded border transition disabled:opacity-50 ${
-                                  inAnyList
-                                    ? 'border-[#00E5FF]/70 bg-[#14062B] text-[#00E5FF] hover:border-[#00E5FF] hover:bg-[#00E5FF]/15'
-                                    : 'border-purple-400/45 bg-[#14062B] text-purple-200 hover:border-[#00E5FF] hover:text-[#00E5FF]'
-                                }`}
+                                className="flex h-7 w-7 items-center justify-center rounded border border-purple-400/45 bg-[#14062B] text-purple-200 transition hover:border-[#00E5FF] hover:text-[#00E5FF] disabled:opacity-50"
                               >
                                 <BookmarkPlus className="h-3.5 w-3.5" aria-hidden="true" />
                               </button>

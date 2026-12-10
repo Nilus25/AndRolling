@@ -716,11 +716,7 @@ export function TitleViewerModal({
                   setDraftWatchlistIds(containingWatchlistIds);
                   setWatchlistPickerOpen((prev) => !prev);
                 }}
-                className={`absolute top-3 right-3 z-20 flex h-10 w-10 sm:h-8 sm:w-8 items-center justify-center rounded border transition ${
-                  inAnyList
-                    ? 'border-[#00E5FF]/75 bg-[#090118]/90 text-[#00E5FF] shadow-[0_0_10px_rgba(0,229,255,0.28)] hover:border-[#00E5FF] hover:bg-[#00E5FF]/15'
-                    : 'border-purple-400/50 bg-[#090118]/90 text-purple-200 hover:border-[#00E5FF] hover:text-[#00E5FF]'
-                }`}
+                className="absolute top-3 right-3 z-20 flex h-10 w-10 sm:h-8 sm:w-8 items-center justify-center rounded border border-purple-400/50 bg-[#090118]/90 text-purple-200 transition hover:border-[#00E5FF] hover:text-[#00E5FF]"
               >
                 <BookmarkPlus className="h-4 w-4" aria-hidden="true" />
               </button>
