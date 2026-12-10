@@ -75,29 +75,33 @@ export function WatchlistMembershipPicker({
       ) : (
         <div className="scrollbar-none max-h-48 space-y-1 overflow-y-auto pr-1">
           {orderedWatchlists.map((wl) => {
-            const checked = draftWatchlistIds.includes(wl.id);
             const alreadySaved = containingWatchlistIds.includes(wl.id);
+            const checked = alreadySaved || draftWatchlistIds.includes(wl.id);
             return (
               <label
                 key={wl.id}
-                className={`flex cursor-pointer items-center justify-between gap-2 rounded border px-2.5 py-1.5 text-xs text-white transition ${
-                  checked
-                    ? 'border-[#00E5FF]/60 bg-[#00E5FF]/10'
-                    : 'border-purple-500/25 bg-[#090118] hover:border-[#00E5FF]/60'
+                className={`flex items-center justify-between gap-2 rounded border px-2.5 py-1.5 text-xs text-white transition ${
+                  alreadySaved
+                    ? 'cursor-not-allowed border-[#00E5FF]/40 bg-[#00E5FF]/10 opacity-80'
+                    : checked
+                      ? 'cursor-pointer border-[#00E5FF]/60 bg-[#00E5FF]/10'
+                      : 'cursor-pointer border-purple-500/25 bg-[#090118] hover:border-[#00E5FF]/60'
                 }`}
               >
                 <span className="flex min-w-0 items-center gap-2">
                   <input
                     type="checkbox"
                     checked={checked}
-                    onChange={() =>
+                    disabled={alreadySaved}
+                    onChange={() => {
+                      if (alreadySaved) return;
                       onDraftChange(
                         checked
                           ? draftWatchlistIds.filter((id) => id !== wl.id)
                           : [...draftWatchlistIds, wl.id],
-                      )
-                    }
-                    className="h-3.5 w-3.5 accent-[#00E5FF]"
+                      );
+                    }}
+                    className="h-3.5 w-3.5 accent-[#00E5FF] disabled:cursor-not-allowed disabled:opacity-70"
                   />
                   <span className="truncate font-semibold">{wl.name}</span>
                   {wl.pinned && (
@@ -169,11 +173,12 @@ export function WatchlistMembershipPicker({
           onClick={async () => {
             setSaving(true);
             try {
+              const nextIds = Array.from(new Set([...containingWatchlistIds, ...draftWatchlistIds]));
               const updated = await onSave(
                 mediaId,
                 title,
                 containingWatchlistIds,
-                draftWatchlistIds,
+                nextIds,
               );
               if (updated) {
                 onSaved?.(updated);

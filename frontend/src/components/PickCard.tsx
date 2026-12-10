@@ -439,11 +439,7 @@ function GoldenTicketStub({
                         ? `${t('titleViewer.manageWatchlists')} · ${t('catalogSearch.inLists', { count: containingIds.length })}`
                         : t('titleViewer.manageWatchlists')
                     }
-                    className={`inline-flex h-[40px] w-[40px] shrink-0 items-center justify-center rounded border-2 transition ${
-                      inAnyWatchlist
-                        ? 'border-[#00E5FF]/75 bg-[#14062B] text-[#00E5FF] shadow-[0_0_10px_rgba(0,229,255,0.25)] hover:border-[#00E5FF] hover:bg-[#00E5FF]/15'
-                        : 'border-purple-400/60 bg-[#14062B] text-purple-100 hover:border-[#00E5FF] hover:text-[#00E5FF]'
-                    }`}
+                    className="inline-flex h-[40px] w-[40px] shrink-0 items-center justify-center rounded border-2 border-purple-400/60 bg-[#14062B] text-purple-100 transition hover:border-[#00E5FF] hover:text-[#00E5FF]"
                   >
                     <BookmarkPlus className="h-4 w-4" aria-hidden="true" />
                   </button>

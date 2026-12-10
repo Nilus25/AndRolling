@@ -135,11 +135,7 @@ export const WatchlistRow = memo(function WatchlistRow({
                   e.stopPropagation();
                   onBookmarkItem(item);
                 }}
-                className={`relative z-10 inline-flex h-5 w-5 shrink-0 items-center justify-center rounded border transition focus:outline-none focus-visible:ring-1 focus-visible:ring-[#00E5FF] ${
-                  inAnyOwnedWatchlist
-                    ? 'border-[#00E5FF]/65 bg-[#090118] text-[#00E5FF] hover:border-[#00E5FF] hover:bg-[#00E5FF]/15'
-                    : 'border-[#FF7A00]/40 bg-[#090118] text-orange-200/80 hover:border-[#00E5FF] hover:text-[#00E5FF]'
-                }`}
+                className="relative z-10 inline-flex h-5 w-5 shrink-0 items-center justify-center rounded border border-[#FF7A00]/40 bg-[#090118] text-orange-200/80 transition hover:border-[#00E5FF] hover:text-[#00E5FF] focus:outline-none focus-visible:ring-1 focus-visible:ring-[#00E5FF]"
               >
                 <BookmarkPlus className="h-3.5 w-3.5" aria-hidden="true" />
               </button>

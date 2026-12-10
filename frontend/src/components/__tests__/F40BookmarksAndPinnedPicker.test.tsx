@@ -152,6 +152,9 @@ describe('F-40: Always-Visible Bookmark ("Save to watchlists") & Pinned-First Pi
     const savedRowLabel = checkboxes[1].closest('label');
     expect(savedRowLabel).toHaveClass('bg-[#00E5FF]/10');
     expect(savedRowLabel?.textContent).toContain('In list');
+    expect(checkboxes[1]).toBeChecked();
+    expect(checkboxes[1]).toBeDisabled();
+    expect(checkboxes[0]).not.toBeDisabled();
   });
 
   it('keeps TitleViewerModal top-right hero bookmark visible when selectedOwnedWatchlist is null and hides it for guests', async () => {
@@ -229,8 +232,8 @@ describe('F-40: Always-Visible Bookmark ("Save to watchlists") & Pinned-First Pi
 
     await waitFor(() => {
       const updatedTopRight = screen.getAllByRole('button', { name: 'Save to watchlists' })[0];
-      expect(updatedTopRight).toHaveClass('text-[#00E5FF]');
-      expect(updatedTopRight).not.toHaveClass('bg-[#00E5FF]');
+      expect(updatedTopRight).toHaveClass('border-purple-400/50', 'text-purple-200');
+      expect(updatedTopRight).not.toHaveClass('bg-[#00E5FF]', 'border-[#00E5FF]/75');
       expect(updatedTopRight.querySelector('svg.lucide-bookmark-plus')).not.toBeNull();
     });
 
@@ -468,8 +471,8 @@ describe('F-40: Always-Visible Bookmark ("Save to watchlists") & Pinned-First Pi
     const savedRowBtn = screen.getByRole('button', {
       name: 'Save to watchlists: Blade Runner 2049',
     });
-    expect(savedRowBtn).toHaveClass('text-[#00E5FF]', 'bg-[#090118]');
-    expect(savedRowBtn).not.toHaveClass('bg-[#00E5FF]');
+    expect(savedRowBtn).toHaveClass('border-[#FF7A00]/40', 'bg-[#090118]');
+    expect(savedRowBtn).not.toHaveClass('bg-[#00E5FF]', 'border-[#00E5FF]/65');
     expect(savedRowBtn.querySelector('svg.lucide-bookmark-plus')).not.toBeNull();
 
     rerender(
@@ -547,8 +550,8 @@ describe('F-40: Always-Visible Bookmark ("Save to watchlists") & Pinned-First Pi
 
     const saveBtn = await screen.findByRole('button', { name: 'Save to watchlists' });
     await waitFor(() => {
-      expect(saveBtn).toHaveClass('text-[#00E5FF]', 'bg-[#14062B]');
-      expect(saveBtn).not.toHaveClass('bg-[#00E5FF]');
+      expect(saveBtn).toHaveClass('border-purple-400/60', 'bg-[#14062B]', 'text-purple-100');
+      expect(saveBtn).not.toHaveClass('bg-[#00E5FF]', 'border-[#00E5FF]/75');
       expect(saveBtn.querySelector('svg.lucide-bookmark-plus')).not.toBeNull();
     });
   });
@@ -656,9 +659,8 @@ describe('F-40: Always-Visible Bookmark ("Save to watchlists") & Pinned-First Pi
 
     fireEvent.click(screen.getByRole('tab', { name: /Browse watchlist/i }));
     const saveBtn = await screen.findByRole('button', { name: 'Save to watchlists' });
-    expect(saveBtn).toHaveClass('text-[#00E5FF]', 'bg-[#14062B]');
-    expect(saveBtn).not.toHaveClass('bg-[#FF7A00]');
-    expect(saveBtn).not.toHaveClass('bg-[#00E5FF]');
+    expect(saveBtn).toHaveClass('border-purple-400/45', 'bg-[#14062B]', 'text-purple-200');
+    expect(saveBtn).not.toHaveClass('bg-[#FF7A00]', 'bg-[#00E5FF]', 'border-[#00E5FF]/70');
     expect(saveBtn.querySelector('svg.lucide-bookmark-plus')).not.toBeNull();
 
     fireEvent.click(saveBtn);
