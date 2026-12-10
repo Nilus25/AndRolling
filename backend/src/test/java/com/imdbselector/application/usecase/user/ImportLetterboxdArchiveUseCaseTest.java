@@ -5,6 +5,7 @@ import com.imdbselector.application.port.out.LetterboxdArchiveParserPort.Letterb
 import com.imdbselector.application.port.out.LetterboxdLinkResolverPort;
 import com.imdbselector.application.port.out.MediaCatalogLookupPort;
 import com.imdbselector.domain.exception.DuplicateResourceException;
+import com.imdbselector.domain.exception.InvalidCsvException;
 import com.imdbselector.domain.model.CatalogEnrichment;
 import com.imdbselector.domain.model.Franchise;
 import com.imdbselector.domain.model.MediaItem;
@@ -44,6 +45,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
 
@@ -422,6 +424,60 @@ class ImportLetterboxdArchiveUseCaseTest {
             assertThat(watchlists).hasSize(1);
             assertThat(watchlists.getFirst().mediaItemIds()).containsExactly(canonicalExisting.id());
         }
+    }
+
+    @Test
+    void sanitizesUnexpectedTechnicalErrorsWhilePreservingDomainErrorsInAsyncJobs() throws Exception {
+        User alice = User.register("alice", "hash", T0);
+        AtomicReference<java.util.UUID> observedJobId = new AtomicReference<>();
+        AtomicReference<Throwable> observedError = new AtomicReference<>();
+        try (LetterboxdImportJobRegistry registry = new LetterboxdImportJobRegistry(
+                FIXED_CLOCK,
+                (jobId, error) -> {
+                    observedJobId.set(jobId);
+                    observedError.set(error);
+                }
+        )) {
+            LetterboxdImportJobStatus techStarted = registry.enqueue(alice.id(), 1, handle -> {
+                throw new IllegalStateException("SQL [insert into \"media_credits\" ...]");
+            });
+            LetterboxdImportJobStatus techFailed = awaitRegistryTerminal(registry, alice.id(), techStarted.jobId());
+            assertThat(techFailed.phase()).isEqualTo(LetterboxdImportJobStatus.Phase.FAILED);
+            assertThat(techFailed.error())
+                    .contains("unexpected server error")
+                    .contains(techStarted.jobId().toString())
+                    .doesNotContain("SQL")
+                    .doesNotContain("media_credits");
+            assertThat(observedJobId.get()).isEqualTo(techStarted.jobId());
+            assertThat(observedError.get()).isInstanceOf(IllegalStateException.class);
+
+            observedJobId.set(null);
+            observedError.set(null);
+
+            LetterboxdImportJobStatus domainStarted = registry.enqueue(alice.id(), 1, handle -> {
+                throw new InvalidCsvException("Archive does not look like a Letterboxd export");
+            });
+            LetterboxdImportJobStatus domainFailed = awaitRegistryTerminal(registry, alice.id(), domainStarted.jobId());
+            assertThat(domainFailed.phase()).isEqualTo(LetterboxdImportJobStatus.Phase.FAILED);
+            assertThat(domainFailed.error()).isEqualTo("Archive does not look like a Letterboxd export");
+            assertThat(observedJobId.get()).isNull();
+            assertThat(observedError.get()).isNull();
+        }
+    }
+
+    private static LetterboxdImportJobStatus awaitRegistryTerminal(
+            LetterboxdImportJobRegistry registry,
+            UserId userId,
+            java.util.UUID jobId
+    ) throws InterruptedException {
+        for (int i = 0; i < 100; i++) {
+            Optional<LetterboxdImportJobStatus> status = registry.findJob(userId, jobId);
+            if (status.isPresent() && status.get().phase().isTerminal()) {
+                return status.get();
+            }
+            Thread.sleep(20);
+        }
+        throw new AssertionError("Timed out waiting for job terminal state");
     }
 
     private static LetterboxdImportJobStatus awaitCompletion(

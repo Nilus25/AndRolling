@@ -141,6 +141,8 @@ import io.javalin.Javalin;
 import io.javalin.config.SizeUnit;
 import io.javalin.json.JavalinJackson;
 import org.jooq.DSLContext;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import java.net.http.HttpClient;
 import java.time.Clock;
@@ -150,6 +152,7 @@ import java.util.Objects;
 import java.util.Set;
 
 public final class AppAssembler implements AutoCloseable {
+    private static final Logger log = LoggerFactory.getLogger(AppAssembler.class);
     private final HikariDataSource dataSource;
     private final CatalogSyncScheduler catalogSyncScheduler;
     private final TelemetryRetentionScheduler telemetryRetentionScheduler;
@@ -346,7 +349,10 @@ public final class AppAssembler implements AutoCloseable {
                 watchlistRepo, txManager, clock);
         SyncMediaWatchlistMembershipUseCase syncMediaWatchlistsUseCase = new SyncMediaWatchlistMembershipUseCase(
                 watchlistRepo, mediaRepo, txManager, clock);
-        LetterboxdImportJobRegistry letterboxdImportJobRegistry = new LetterboxdImportJobRegistry(clock);
+        LetterboxdImportJobRegistry letterboxdImportJobRegistry = new LetterboxdImportJobRegistry(
+                clock,
+                (jobId, failure) -> log.error("Letterboxd import job {} failed unexpectedly", jobId, failure)
+        );
         ZipLetterboxdArchiveParser letterboxdArchiveParser = new ZipLetterboxdArchiveParser();
         HttpLetterboxdLinkResolver letterboxdLinkResolver = new HttpLetterboxdLinkResolver();
         int maxLetterboxdTmdbLookups = resolvePositiveEnvInt(
