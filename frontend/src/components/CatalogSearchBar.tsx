@@ -197,7 +197,7 @@ export const CatalogSearchBar = memo(function CatalogSearchBar({
         <div
           role="listbox"
           aria-label={t('catalogSearch.modalTitle')}
-          className="absolute left-0 right-0 mt-1.5 max-h-[65vh] overflow-y-auto rounded-lg border-2 border-[#00E5FF]/70 bg-[#0B041C]/98 p-2 shadow-[0_12px_36px_rgba(0,0,0,0.85)] backdrop-blur-md"
+          className="scrollbar-none absolute left-0 right-0 mt-1.5 max-h-[65vh] overflow-y-auto rounded-lg border-2 border-[#00E5FF]/70 bg-[#0B041C]/98 p-2 shadow-[0_12px_36px_rgba(0,0,0,0.85)] backdrop-blur-md"
         >
           {loading && items.length === 0 && (
             <div className="flex items-center justify-center gap-2 py-6 text-xs font-semibold text-[#00E5FF]">

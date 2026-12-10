@@ -134,7 +134,7 @@ export function UpdateDiffModal({
         </div>
       </div>
 
-      <div className="mt-4 flex-1 overflow-y-auto rounded border-2 border-purple-500/40 bg-[#090118] p-3">
+      <div className="scrollbar-none mt-4 flex-1 overflow-y-auto rounded border-2 border-purple-500/40 bg-[#090118] p-3">
         {activeTab === 'summary' && (
           <div className="py-6 text-center text-sm text-purple-200/85">
             <p>

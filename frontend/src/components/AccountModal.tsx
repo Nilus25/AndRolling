@@ -223,13 +223,22 @@ export function AccountModal({
 
   const [showScrollCue, setShowScrollCue] = useState(false);
   const scrollRef = useRef<HTMLDivElement | null>(null);
+  const [showProvidersScrollCue, setShowProvidersScrollCue] = useState(false);
+  const providersScrollRef = useRef<HTMLDivElement | null>(null);
 
-  const updateScrollCue = useCallback(() => {
-    const el = scrollRef.current;
-    if (!el) return;
+  const hasOverflowBelow = (el: HTMLDivElement | null): boolean => {
+    if (!el) return false;
     const canScroll = el.scrollHeight > el.clientHeight + 2;
     const atBottom = el.scrollTop + el.clientHeight >= el.scrollHeight - 8;
-    setShowScrollCue(canScroll && !atBottom);
+    return canScroll && !atBottom;
+  };
+
+  const updateScrollCue = useCallback(() => {
+    setShowScrollCue(hasOverflowBelow(scrollRef.current));
+  }, []);
+
+  const updateProvidersScrollCue = useCallback(() => {
+    setShowProvidersScrollCue(hasOverflowBelow(providersScrollRef.current));
   }, []);
 
   useEffect(() => {
@@ -242,6 +251,17 @@ export function AccountModal({
     observer.observe(el);
     return () => observer.disconnect();
   }, [updateScrollCue]);
+
+  useEffect(() => {
+    updateProvidersScrollCue();
+    const el = providersScrollRef.current;
+    if (!el || typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(() => {
+      updateProvidersScrollCue();
+    });
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [updateProvidersScrollCue, filteredProviders.length, browseRegion]);
 
   const handleSelectFlavor = async (next: QueryFlavor) => {
     const previous = selectedFlavor;
@@ -582,7 +602,12 @@ export function AccountModal({
                 {t('account.subscriptionsEmpty')}
               </p>
             ) : (
-              <div className="max-h-48 space-y-2.5 overflow-y-auto pr-1">
+              <div className="relative">
+                <div
+                  ref={providersScrollRef}
+                  onScroll={updateProvidersScrollCue}
+                  className="scrollbar-none max-h-48 space-y-2.5 overflow-y-auto"
+                >
                 {featuredProviders.length > 0 && (
                   <div className="space-y-1.5">
                     <p className="font-mono text-[10px] font-bold uppercase tracking-wider text-[#00E5FF]/85">
@@ -644,6 +669,15 @@ export function AccountModal({
                         );
                       })}
                     </div>
+                  </div>
+                )}
+                </div>
+                {showProvidersScrollCue && (
+                  <div
+                    aria-hidden="true"
+                    className="pointer-events-none absolute inset-x-0 bottom-0 flex h-8 items-end justify-center bg-gradient-to-t from-[#090118] via-[#090118]/80 to-transparent pb-0.5"
+                  >
+                    <ChevronDown className="h-3.5 w-3.5 animate-bounce text-[#00E5FF]" />
                   </div>
                 )}
               </div>

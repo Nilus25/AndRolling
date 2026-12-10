@@ -510,7 +510,7 @@ export function WatchlistTreeSelector({
             </div>
           </div>
 
-          <div className="max-h-72 space-y-1.5 overflow-y-auto overscroll-contain p-2">
+          <div className="scrollbar-none max-h-72 space-y-1.5 overflow-y-auto overscroll-contain p-2">
             {!hasAnyResults ? (
               <p className={`py-4 text-center text-xs ${theme.emptyText}`}>
                 {t('watchlist.selectorNoMatches')}

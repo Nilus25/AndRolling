@@ -239,7 +239,7 @@ export function WatchlistTagEditor({
           <p className="text-[11px] font-bold uppercase tracking-wider text-pink-300/75 sm:text-[10px]">
             {t('library.tagTreePreviewHint')}
           </p>
-          <div className="max-h-60 space-y-1.5 overflow-y-auto overscroll-contain pr-1 sm:max-h-48">
+          <div className="scrollbar-none max-h-60 space-y-1.5 overflow-y-auto overscroll-contain pr-1 sm:max-h-48">
             {rootTags.map((root) => renderTreeNode(root, null, new Set()))}
           </div>
         </div>
@@ -265,7 +265,7 @@ export function WatchlistTagEditor({
           )}
           <div
             ref={pickerScrollRef}
-            className="max-h-44 overflow-y-auto overscroll-contain pr-1 sm:max-h-32"
+            className="scrollbar-none max-h-44 overflow-y-auto overscroll-contain pr-1 sm:max-h-32"
             onScroll={(e) => {
               const el = e.currentTarget;
               if (
