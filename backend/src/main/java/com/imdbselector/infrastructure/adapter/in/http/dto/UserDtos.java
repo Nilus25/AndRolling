@@ -1,6 +1,7 @@
 package com.imdbselector.infrastructure.adapter.in.http.dto;
 
 import com.imdbselector.application.usecase.user.AccountImportReport;
+import com.imdbselector.application.usecase.user.ImdbRatingsImportReport;
 import com.imdbselector.application.usecase.user.UserBackupDocument;
 import com.imdbselector.application.usecase.user.UserDetails;
 import com.imdbselector.application.usecase.user.UserExportData;
@@ -468,6 +469,40 @@ public final class UserDtos {
                     report.pinsSkippedDueToLimit(),
                     report.tagVotesToApply(),
                     report.unresolvedTitles().stream().map(TitleRefDto::from).toList()
+            );
+        }
+    }
+
+    public record ImdbRatingsImportReportResponse(
+            boolean dryRun,
+            boolean overwriteConflicts,
+            int totalRows,
+            int matchedInCatalog,
+            int newlyCatalogedCount,
+            int needsExternalLookup,
+            int watchStatusToAdd,
+            int ratingsToAdd,
+            int ratingsToUpdate,
+            int reviewsToAdd,
+            int reviewsSkippedAsDuplicate,
+            List<WatchlistDtos.SkippedImportItemResponse> skippedItems
+    ) {
+        public static ImdbRatingsImportReportResponse from(ImdbRatingsImportReport report) {
+            return new ImdbRatingsImportReportResponse(
+                    report.dryRun(),
+                    report.overwriteConflicts(),
+                    report.totalRows(),
+                    report.matchedInCatalog(),
+                    report.newlyCatalogedCount(),
+                    report.needsExternalLookup(),
+                    report.watchStatusToAdd(),
+                    report.ratingsToAdd(),
+                    report.ratingsToUpdate(),
+                    report.reviewsToAdd(),
+                    report.reviewsSkippedAsDuplicate(),
+                    report.skippedItems().stream()
+                            .map(WatchlistDtos.SkippedImportItemResponse::from)
+                            .toList()
             );
         }
     }

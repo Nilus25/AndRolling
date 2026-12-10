@@ -1660,27 +1660,35 @@ export function App() {
     <div className="min-h-dvh touch-pan-y lg:touch-auto" {...swipeHandlers}>
       <div className="mx-auto max-w-[1680px] px-4 sm:px-6 lg:px-8 pt-[calc(env(safe-area-inset-top)+1rem)] sm:pt-6 pb-[calc(env(safe-area-inset-bottom)+5.5rem)] lg:pb-6 space-y-4">
         {error && <ErrorBanner message={error} onDismiss={handleDismissError} />}
-        {watchlistsState.lastImportReport && watchlistsState.lastImportReport.skippedItems.length > 0 && (
+        {watchlistsState.lastImportReport && (
           <div className="flex items-start justify-between gap-3 rounded-md border-2 border-[#FF7A00] bg-[#240D02] px-4 py-3 text-xs text-orange-100 shadow-[4px_4px_0px_#FF7A00]">
             <div className="space-y-1">
               <p className="font-bold text-[#FFE600]">
                 Import summary: {watchlistsState.lastImportReport.linkedCount} linked,{' '}
-                {watchlistsState.lastImportReport.newlyCatalogedCount} newly cataloged,{' '}
-                {watchlistsState.lastImportReport.skippedItems.length} skipped
+                {watchlistsState.lastImportReport.newlyCatalogedCount} newly cataloged
+                {(watchlistsState.lastImportReport.seenApplied ?? 0) > 0 &&
+                  `, ${watchlistsState.lastImportReport.seenApplied} marked seen`}
+                {(watchlistsState.lastImportReport.ratingsApplied ?? 0) > 0 &&
+                  `, ${watchlistsState.lastImportReport.ratingsApplied} ratings`}
+                {(watchlistsState.lastImportReport.reviewsAdded ?? 0) > 0 &&
+                  `, ${watchlistsState.lastImportReport.reviewsAdded} diary entries`}
+                {`, ${watchlistsState.lastImportReport.skippedItems.length} skipped`}
               </p>
-              <ul className="list-disc pl-4 space-y-0.5 text-orange-200/90">
-                {watchlistsState.lastImportReport.skippedItems.slice(0, 8).map((s, idx) => (
-                  <li key={`${s.imdbId}-${idx}`}>
-                    <span className="font-mono">{s.imdbId || '—'}</span>{' '}
-                    {s.title ? `(${s.title})` : ''} — {s.reason}
-                  </li>
-                ))}
-                {watchlistsState.lastImportReport.skippedItems.length > 8 && (
-                  <li>
-                    +{watchlistsState.lastImportReport.skippedItems.length - 8} more skipped
-                  </li>
-                )}
-              </ul>
+              {watchlistsState.lastImportReport.skippedItems.length > 0 && (
+                <ul className="list-disc pl-4 space-y-0.5 text-orange-200/90">
+                  {watchlistsState.lastImportReport.skippedItems.slice(0, 8).map((s, idx) => (
+                    <li key={`${s.imdbId}-${idx}`}>
+                      <span className="font-mono">{s.imdbId || 'N/A'}</span>{' '}
+                      {s.title ? `(${s.title})` : ''} ({s.reason})
+                    </li>
+                  ))}
+                  {watchlistsState.lastImportReport.skippedItems.length > 8 && (
+                    <li>
+                      +{watchlistsState.lastImportReport.skippedItems.length - 8} more skipped
+                    </li>
+                  )}
+                </ul>
+              )}
             </div>
             <button
               type="button"

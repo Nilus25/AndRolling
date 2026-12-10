@@ -5,8 +5,30 @@ import java.util.List;
 public record WatchlistImportReport(
         int linkedCount,
         int newlyCatalogedCount,
-        List<SkippedImportItem> skippedItems
+        List<SkippedImportItem> skippedItems,
+        int seenApplied,
+        int ratingsApplied,
+        int reviewsAdded
 ) {
+    public WatchlistImportReport(
+            int linkedCount,
+            int newlyCatalogedCount,
+            List<SkippedImportItem> skippedItems
+    ) {
+        this(linkedCount, newlyCatalogedCount, skippedItems, 0, 0, 0);
+    }
+
+    public WatchlistImportReport withPersonalData(int seenApplied, int ratingsApplied, int reviewsAdded) {
+        return new WatchlistImportReport(
+                linkedCount,
+                newlyCatalogedCount,
+                skippedItems,
+                seenApplied,
+                ratingsApplied,
+                reviewsAdded
+        );
+    }
+
     public enum SkipReason {
         INVALID_IMDB_ID,
         UNSUPPORTED_MEDIA_TYPE,
@@ -24,6 +46,6 @@ public record WatchlistImportReport(
     }
 
     public static WatchlistImportReport empty() {
-        return new WatchlistImportReport(0, 0, List.of());
+        return new WatchlistImportReport(0, 0, List.of(), 0, 0, 0);
     }
 }

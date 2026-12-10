@@ -75,7 +75,9 @@ public final class OpenCsvWatchlistParser implements CsvWatchlistParserPort {
                 }
 
                 Long tmdbId = parsePositiveLong(rawTmdbId);
-                if (imdbId == null && tmdbId == null) {
+                ReleaseYear year = parseYear(firstPresent(row, "Year"));
+                Integer releaseYear = year == null ? null : year.value();
+                if (imdbId == null && tmdbId == null && (rawTitle == null || releaseYear == null)) {
                     skippedEntries.add(new SkippedCsvEntry(
                             rawTmdbId == null ? "" : rawTmdbId,
                             rawTitle == null ? "" : rawTitle,
@@ -87,7 +89,9 @@ public final class OpenCsvWatchlistParser implements CsvWatchlistParserPort {
 
                 Optional<MediaType> mediaTypeOpt = MediaType.tryFromLabel(rawType);
                 if (mediaTypeOpt.isEmpty()) {
-                    String skippedIdentifier = imdbId != null ? imdbId.value() : "tmdb:" + tmdbId;
+                    String skippedIdentifier = imdbId != null
+                            ? imdbId.value()
+                            : (tmdbId != null ? "tmdb:" + tmdbId : "");
                     skippedEntries.add(new SkippedCsvEntry(
                             skippedIdentifier,
                             rawTitle == null ? "" : rawTitle,
@@ -100,15 +104,18 @@ public final class OpenCsvWatchlistParser implements CsvWatchlistParserPort {
                 ProgressStatus watchStatus = parseWatchStatus(firstPresent(row, "Watch Status"));
                 Rating userRating = parseOneDecimalRating(firstPresent(row, "Your Rating"));
                 LocalDate lastWatchedAt = parseLocalDate(firstPresent(row, "Last Watched", "Date Rated"));
+                String note = blankToNull(firstPresent(row, "Description"));
 
                 validEntries.add(new CsvWatchlistEntry(
                         imdbId,
                         tmdbId,
                         mediaTypeOpt.get(),
                         rawTitle,
+                        releaseYear,
                         watchStatus,
                         userRating,
-                        lastWatchedAt
+                        lastWatchedAt,
+                        note
                 ));
             }
         } catch (IOException | CsvValidationException | IllegalArgumentException e) {

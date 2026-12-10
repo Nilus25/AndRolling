@@ -29,6 +29,7 @@ import type {
   PublicWatchlistHitResponse,
   VirtualWatchlistKind,
   VirtualWatchlistResponse,
+  WatchlistImportPreviewResponse,
   WatchlistLibraryResponse,
   WatchlistResponse,
   WatchlistTagLinkResponse,
@@ -53,7 +54,11 @@ interface LibraryModalProps {
   onSelectWatchlist: (id: string) => void;
   onSelectPublicHit: (hit: PublicWatchlistHitResponse) => void;
   onPinWatchlist: (id: string, currentlyPinned: boolean) => Promise<boolean>;
-  onImportWatchlist?: (name: string, file: File) => Promise<boolean>;
+  onImportWatchlist?: (
+    name: string,
+    file: File,
+    options?: { applyPersonalData?: boolean; overwriteConflicts?: boolean },
+  ) => Promise<boolean>;
   onCreateEmptyWatchlist?: (name: string) => Promise<WatchlistResponse | null>;
   onUpdateWatchlistCsv?: (id: string, file: File) => Promise<boolean>;
   onChangeVisibility?: (id: string, visibility: WatchlistVisibility) => Promise<boolean>;
@@ -127,6 +132,9 @@ export function LibraryModal({
   const [creatingEmpty, setCreatingEmpty] = useState(false);
   const [newName, setNewName] = useState('');
   const [newFile, setNewFile] = useState<File | null>(null);
+  const [importPreview, setImportPreview] = useState<WatchlistImportPreviewResponse | null>(null);
+  const [applyPersonalData, setApplyPersonalData] = useState(true);
+  const [overwritePersonalData, setOverwritePersonalData] = useState(false);
   const [importing, setImporting] = useState(false);
   const [updatingId, setUpdatingId] = useState<string | null>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
@@ -149,15 +157,52 @@ export function LibraryModal({
     };
   }, []);
 
+  const runNewImportPreview = async (
+    file: File,
+    nextApplyPersonal: boolean,
+    nextOverwrite: boolean,
+  ) => {
+    if (typeof apiClient.previewWatchlistImport !== 'function') {
+      setImportPreview(null);
+      return;
+    }
+    try {
+      const preview = await apiClient.previewWatchlistImport(file, {
+        applyPersonalData: nextApplyPersonal,
+        overwriteConflicts: nextOverwrite,
+      });
+      setImportPreview(preview);
+    } catch {
+      setImportPreview(null);
+    }
+  };
+
+  const handleImportFileChange = (file: File | null) => {
+    setNewFile(file);
+    if (file) {
+      void runNewImportPreview(file, applyPersonalData, overwritePersonalData);
+    } else {
+      setImportPreview(null);
+    }
+  };
+
   const handleImport = async (e: FormEvent) => {
     e.preventDefault();
     if (!onImportWatchlist || !newName.trim() || !newFile || importing) return;
     setImporting(true);
     try {
-      const ok = await onImportWatchlist(newName.trim(), newFile);
+      const ok = !applyPersonalData || overwritePersonalData
+        ? await onImportWatchlist(newName.trim(), newFile, {
+            applyPersonalData,
+            overwriteConflicts: overwritePersonalData,
+          })
+        : await onImportWatchlist(newName.trim(), newFile);
       if (ok) {
         setNewName('');
         setNewFile(null);
+        setImportPreview(null);
+        setApplyPersonalData(true);
+        setOverwritePersonalData(false);
         setImportOpen(false);
       }
     } finally {
@@ -949,33 +994,88 @@ export function LibraryModal({
       {!isGuest && !mobileSettingsList && activeTab === 'tree' && importOpen && onImportWatchlist && (
         <form
           onSubmit={handleImport}
-          className="mt-3 grid gap-2 rounded border-2 border-[#FF1E8A]/60 bg-[#090118] p-3 sm:grid-cols-[1fr_1fr_auto]"
+          className="mt-3 space-y-2.5 rounded border-2 border-[#FF1E8A]/60 bg-[#090118] p-3"
         >
-          <input
-            type="text"
-            aria-label="New watchlist name"
-            value={newName}
-            onChange={(e) => setNewName(e.target.value)}
-            placeholder="Watchlist name..."
-            className="rounded border-2 border-pink-500/50 bg-[#1F0722] px-3 py-1.5 text-xs text-white placeholder-pink-300/40 focus:border-[#FF7A00] focus:outline-none"
-          />
-          <label className="flex cursor-pointer items-center justify-center gap-2 rounded border-2 border-dashed border-[#FF7A00]/80 bg-[#1F0722] px-3 py-1.5 text-xs font-bold text-[#FF9E44] hover:border-[#FF1E8A]">
-            <Upload className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-            <span className="truncate">{newFile ? newFile.name : 'Choose IMDb CSV...'}</span>
+          <div className="grid gap-2 sm:grid-cols-[1fr_1fr_auto]">
             <input
-              type="file"
-              accept=".csv,text/csv"
-              onChange={(e) => setNewFile(e.target.files?.[0] ?? null)}
-              className="hidden"
+              type="text"
+              aria-label="New watchlist name"
+              value={newName}
+              onChange={(e) => setNewName(e.target.value)}
+              placeholder="Watchlist name..."
+              className="rounded border-2 border-pink-500/50 bg-[#1F0722] px-3 py-1.5 text-xs text-white placeholder-pink-300/40 focus:border-[#FF7A00] focus:outline-none"
             />
-          </label>
-          <button
-            type="submit"
-            disabled={importing || !newName.trim() || !newFile}
-            className="rounded border-2 border-[#FF1E8A] bg-[#FF1E8A] px-4 py-1.5 text-xs font-extrabold text-white hover:brightness-110 disabled:opacity-40"
-          >
-            Upload Watchlist
-          </button>
+            <label className="flex cursor-pointer items-center justify-center gap-2 rounded border-2 border-dashed border-[#FF7A00]/80 bg-[#1F0722] px-3 py-1.5 text-xs font-bold text-[#FF9E44] hover:border-[#FF1E8A]">
+              <Upload className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              <span className="truncate">{newFile ? newFile.name : 'Choose IMDb CSV...'}</span>
+              <input
+                type="file"
+                accept=".csv,text/csv"
+                onChange={(e) => handleImportFileChange(e.target.files?.[0] ?? null)}
+                className="hidden"
+              />
+            </label>
+            <button
+              type="submit"
+              disabled={importing || !newName.trim() || !newFile}
+              className="rounded border-2 border-[#FF1E8A] bg-[#FF1E8A] px-4 py-1.5 text-xs font-extrabold text-white hover:brightness-110 disabled:opacity-40"
+            >
+              Upload Watchlist
+            </button>
+          </div>
+          {importPreview && (
+            <div className="space-y-1.5 rounded border border-pink-500/35 bg-[#14062B] px-3 py-2 text-[11px] text-pink-100">
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 font-semibold">
+                <span className="text-[#FF5CA8]">
+                  {importPreview.matchedInCatalog} in catalog
+                </span>
+                {importPreview.needsExternalLookup > 0 && (
+                  <span className="text-[#FFE600]">
+                    {importPreview.needsExternalLookup} to look up
+                  </span>
+                )}
+                {importPreview.skippedItems.length > 0 && (
+                  <span className="text-amber-300">
+                    {importPreview.skippedItems.length} skipped
+                  </span>
+                )}
+              </div>
+              {importPreview.hasPersonalData && (
+                <div className="flex flex-wrap items-center gap-4 pt-0.5 text-[11px] text-purple-200">
+                  <label className="inline-flex items-center gap-1.5 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={applyPersonalData}
+                      onChange={(e) => {
+                        const next = e.target.checked;
+                        setApplyPersonalData(next);
+                        if (newFile) void runNewImportPreview(newFile, next, overwritePersonalData);
+                      }}
+                      className="h-3.5 w-3.5 accent-[#39FF14]"
+                    />
+                    <span>
+                      Apply ratings and Seen status (+{importPreview.watchStatusToAdd} seen, +{importPreview.ratingsToAdd} ratings)
+                    </span>
+                  </label>
+                  {applyPersonalData && (
+                    <label className="inline-flex items-center gap-1.5 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={overwritePersonalData}
+                        onChange={(e) => {
+                          const next = e.target.checked;
+                          setOverwritePersonalData(next);
+                          if (newFile) void runNewImportPreview(newFile, applyPersonalData, next);
+                        }}
+                        className="h-3.5 w-3.5 accent-[#FFE600]"
+                      />
+                      <span>Overwrite existing ratings ({importPreview.ratingsToUpdate})</span>
+                    </label>
+                  )}
+                </div>
+              )}
+            </div>
+          )}
         </form>
       )}
 

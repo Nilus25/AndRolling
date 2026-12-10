@@ -29,7 +29,8 @@ public final class CompositeMediaCatalogAdapter implements MediaCatalogLookupPor
         LookupOutcome tmdbOutcome = tmdbClient.lookupByImdbId(imdbId, preferredType);
         if (tmdbOutcome instanceof LookupOutcome.Found found) {
             if (omdbClient.isConfigured() && omdbClient.hasRemainingBudget()) {
-                return new LookupOutcome.Found(omdbClient.enrichFromOmdb(found.item()).orElse(found.item()));
+                MediaItem enriched = omdbClient.enrichFromOmdb(found.item()).orElse(found.item());
+                return new LookupOutcome.Found(enriched, found.enrichment());
             }
             return tmdbOutcome;
         }

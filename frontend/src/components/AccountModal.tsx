@@ -1,7 +1,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
 import { AlertTriangle, ArrowLeft, Check, ChevronDown, Download, Globe, KeyRound, Projector, Search, Sparkles, Tv, Upload, X } from 'lucide-react';
 import { api, type ApiClient } from '../api/client';
-import type { AccountImportReportResponse, QueryFlavor, UserSubscription, WatchProviderOption } from '../types/api';
+import type {
+  AccountImportReportResponse,
+  ImdbRatingsImportReportResponse,
+  QueryFlavor,
+  UserSubscription,
+  WatchProviderOption,
+} from '../types/api';
 import { MIN_PASSWORD_LENGTH } from '../utils/constants';
 import { triggerBlobDownload } from '../utils/download';
 import {
@@ -224,6 +230,15 @@ export function AccountModal({
   const [importError, setImportError] = useState<string | null>(null);
   const [importResult, setImportResult] = useState<AccountImportReportResponse | null>(null);
 
+  const imdbInputRef = useRef<HTMLInputElement | null>(null);
+  const [imdbFile, setImdbFile] = useState<File | null>(null);
+  const [imdbOverwrite, setImdbOverwrite] = useState(false);
+  const [imdbPreview, setImdbPreview] = useState<ImdbRatingsImportReportResponse | null>(null);
+  const [previewingImdb, setPreviewingImdb] = useState(false);
+  const [applyingImdb, setApplyingImdb] = useState(false);
+  const [imdbError, setImdbError] = useState<string | null>(null);
+  const [imdbResult, setImdbResult] = useState<ImdbRatingsImportReportResponse | null>(null);
+
   const [showScrollCue, setShowScrollCue] = useState(false);
   const scrollRef = useRef<HTMLDivElement | null>(null);
 
@@ -363,6 +378,60 @@ export function AccountModal({
     setBackupFile(null);
     setImportPreview(null);
     setImportError(null);
+  };
+
+  const runImdbPreview = async (file: File, overwrite: boolean) => {
+    setImdbError(null);
+    setImdbResult(null);
+    setPreviewingImdb(true);
+    try {
+      const preview = await apiClient.previewImdbRatingsImport(file, overwrite);
+      setImdbPreview(preview);
+    } catch (err: unknown) {
+      setImdbPreview(null);
+      setImdbFile(null);
+      setImdbError(getErrorMessage(err));
+    } finally {
+      setPreviewingImdb(false);
+    }
+  };
+
+  const handleImdbFileSelected = async (e: ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    setImdbFile(file);
+    await runImdbPreview(file, imdbOverwrite);
+  };
+
+  const handleToggleImdbOverwrite = async (nextOverwrite: boolean) => {
+    setImdbOverwrite(nextOverwrite);
+    if (imdbFile) {
+      await runImdbPreview(imdbFile, nextOverwrite);
+    }
+  };
+
+  const handleConfirmImdbImport = async () => {
+    if (!imdbFile) return;
+    setImdbError(null);
+    setApplyingImdb(true);
+    try {
+      const result = await apiClient.importImdbRatings(imdbFile, imdbOverwrite);
+      setImdbResult(result);
+      setImdbPreview(null);
+      setImdbFile(null);
+      await onAccountRestored?.();
+    } catch (err: unknown) {
+      setImdbError(getErrorMessage(err));
+    } finally {
+      setApplyingImdb(false);
+    }
+  };
+
+  const handleCancelImdbImport = () => {
+    setImdbFile(null);
+    setImdbPreview(null);
+    setImdbError(null);
   };
 
   const hasAnyBackupChanges = (report: AccountImportReportResponse): boolean =>
@@ -966,6 +1035,124 @@ export function AccountModal({
                   type="button"
                   onClick={handleCancelRestore}
                   disabled={applyingImport}
+                  className="rounded border border-purple-400/50 bg-[#14062B] px-3 py-1.5 text-xs font-bold text-purple-200 transition hover:border-purple-300 hover:text-white disabled:opacity-50"
+                >
+                  {t('account.importCancelButton')}
+                </button>
+              </div>
+            </div>
+          )}
+
+          <input
+            ref={imdbInputRef}
+            type="file"
+            accept=".csv,text/csv"
+            onChange={(e) => void handleImdbFileSelected(e)}
+            className="sr-only"
+            aria-label={t('account.imdbImportButton')}
+          />
+
+          <button
+            type="button"
+            onClick={() => imdbInputRef.current?.click()}
+            disabled={previewingImdb || applyingImdb}
+            className="inline-flex w-full items-center justify-center gap-2 rounded border-2 border-[#FFE600]/55 bg-[#14062B] px-3 py-2 text-xs font-extrabold text-[#FFE600] transition hover:border-[#FFE600] hover:bg-[#FFE600]/15 disabled:opacity-50"
+          >
+            <Upload className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>{t('account.imdbImportButton')}</span>
+          </button>
+
+          {imdbError && (
+            <ErrorBanner message={imdbError} onDismiss={() => setImdbError(null)} compact />
+          )}
+
+          {imdbResult && (
+            <div
+              role="status"
+              className="space-y-1.5 rounded border border-[#39FF14]/70 bg-[#07240D] px-3 py-2.5 text-xs text-[#39FF14]"
+            >
+              <div className="flex items-center gap-1.5 font-bold">
+                <Check className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                <span>{t('account.imdbImportSuccess')}</span>
+              </div>
+              <p className="text-[11px] text-green-200/90">
+                {t('account.imdbRatingsSummary', {
+                  seen: imdbResult.watchStatusToAdd,
+                  added: imdbResult.ratingsToAdd,
+                  updated: imdbResult.ratingsToUpdate,
+                  reviews: imdbResult.reviewsToAdd,
+                  dupes: imdbResult.reviewsSkippedAsDuplicate,
+                })}
+              </p>
+              {imdbResult.skippedItems.length > 0 && (
+                <p className="text-[11px] text-amber-300">
+                  {t('account.imdbSkippedSummary', { count: imdbResult.skippedItems.length })}
+                </p>
+              )}
+            </div>
+          )}
+
+          {imdbPreview && (
+            <div className="space-y-2.5 rounded-lg border border-[#FFE600]/55 bg-[#090118] p-3 text-xs">
+              <div className="flex items-center justify-between gap-2">
+                <span className="font-extrabold text-[#FFE600]">{t('account.imdbPreviewTitle')}</span>
+                {imdbFile && (
+                  <span className="truncate text-[11px] text-purple-200/70" title={imdbFile.name}>
+                    {imdbFile.name}
+                  </span>
+                )}
+              </div>
+
+              <label className="flex items-start gap-2 rounded border border-purple-500/35 bg-[#14062B]/70 p-2 text-[11px] text-purple-100 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={imdbOverwrite}
+                  disabled={previewingImdb || applyingImdb}
+                  onChange={(e) => void handleToggleImdbOverwrite(e.target.checked)}
+                  className="mt-0.5 h-3.5 w-3.5 rounded border-purple-400 bg-[#090118] accent-[#FFE600]"
+                />
+                <span className="font-bold">{t('account.imdbOverwriteLabel')}</span>
+              </label>
+
+              <ul className="space-y-1 text-[11px] text-purple-100/90">
+                <li>
+                  {t('account.imdbRowsSummary', {
+                    total: imdbPreview.totalRows,
+                    matched: imdbPreview.matchedInCatalog,
+                    lookup: imdbPreview.needsExternalLookup,
+                  })}
+                </li>
+                <li>
+                  {t('account.imdbRatingsSummary', {
+                    seen: imdbPreview.watchStatusToAdd,
+                    added: imdbPreview.ratingsToAdd,
+                    updated: imdbPreview.ratingsToUpdate,
+                    reviews: imdbPreview.reviewsToAdd,
+                    dupes: imdbPreview.reviewsSkippedAsDuplicate,
+                  })}
+                </li>
+              </ul>
+
+              {imdbPreview.skippedItems.length > 0 && (
+                <div className="flex items-start gap-1.5 rounded border border-amber-400/50 bg-amber-950/30 px-2.5 py-2 text-[11px] text-amber-200">
+                  <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-300" aria-hidden="true" />
+                  <span>{t('account.imdbSkippedSummary', { count: imdbPreview.skippedItems.length })}</span>
+                </div>
+              )}
+
+              <div className="flex items-center gap-2 pt-1">
+                <button
+                  type="button"
+                  onClick={() => void handleConfirmImdbImport()}
+                  disabled={previewingImdb || applyingImdb}
+                  className="flex-1 rounded border-2 border-[#39FF14] bg-[#39FF14]/15 px-3 py-1.5 text-xs font-extrabold text-[#39FF14] transition hover:bg-[#39FF14] hover:text-[#090118] disabled:opacity-50"
+                >
+                  {t('account.imdbImportConfirmButton')}
+                </button>
+                <button
+                  type="button"
+                  onClick={handleCancelImdbImport}
+                  disabled={applyingImdb}
                   className="rounded border border-purple-400/50 bg-[#14062B] px-3 py-1.5 text-xs font-bold text-purple-200 transition hover:border-purple-300 hover:text-white disabled:opacity-50"
                 >
                   {t('account.importCancelButton')}
