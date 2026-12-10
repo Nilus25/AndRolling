@@ -284,13 +284,17 @@ public final class CatalogMediaResolution {
         }
 
         if (!newlyCataloged.isEmpty()) {
-            mediaItemRepository.insertMissing(newlyCataloged);
-            if (enrichmentRepository != null && !pendingEnrichments.isEmpty()) {
-                for (MediaItem inserted : newlyCataloged) {
-                    CatalogEnrichment enrichment = pendingEnrichments.get(inserted.id());
-                    if (enrichment != null) {
-                        enrichmentRepository.saveEnrichment(inserted.id(), enrichment);
-                    }
+            Map<MediaId, MediaItem> canonicalByRequestedId = persistMissingAndResolveCanonical(
+                    mediaItemRepository,
+                    enrichmentRepository,
+                    newlyCataloged,
+                    pendingEnrichments
+            );
+            for (int i = 0; i < resolved.size(); i++) {
+                MediaItem item = resolved.get(i);
+                MediaItem canonical = canonicalByRequestedId.get(item.id());
+                if (canonical != null && !canonical.id().equals(item.id())) {
+                    resolved.set(i, canonical);
                 }
             }
         }
@@ -300,6 +304,70 @@ public final class CatalogMediaResolution {
                 List.copyOf(skipped)
         );
         return new ResolutionResult(resolved, report);
+    }
+
+    public static Map<MediaId, MediaItem> persistMissingAndResolveCanonical(
+            MediaItemRepository mediaItemRepository,
+            CatalogEnrichmentRepositoryPort enrichmentRepository,
+            List<MediaItem> candidateItems,
+            Map<MediaId, CatalogEnrichment> pendingEnrichments
+    ) {
+        if (candidateItems == null || candidateItems.isEmpty()) {
+            return Map.of();
+        }
+        mediaItemRepository.insertMissing(candidateItems);
+
+        Set<ImdbId> imdbIds = new LinkedHashSet<>();
+        Set<Long> tmdbIds = new LinkedHashSet<>();
+        for (MediaItem candidate : candidateItems) {
+            if (candidate.imdbId() != null) {
+                imdbIds.add(candidate.imdbId());
+            }
+            if (candidate.tmdbId() != null) {
+                tmdbIds.add(candidate.tmdbId());
+            }
+        }
+
+        CatalogBatchLookup persistedLookup = new CatalogBatchLookup();
+        Map<MediaId, MediaItem> persistedById = new LinkedHashMap<>();
+        if (!imdbIds.isEmpty()) {
+            for (MediaItem row : mediaItemRepository.findByImdbIds(imdbIds)) {
+                persistedLookup.register(row);
+                persistedById.putIfAbsent(row.id(), row);
+            }
+        }
+        if (!tmdbIds.isEmpty()) {
+            for (MediaItem row : mediaItemRepository.findByTmdbIds(tmdbIds)) {
+                persistedLookup.register(row);
+                persistedById.putIfAbsent(row.id(), row);
+            }
+        }
+
+        Map<MediaId, MediaItem> canonicalByRequestedId = new LinkedHashMap<>();
+        Set<MediaId> enrichedThisBatch = new LinkedHashSet<>();
+        for (MediaItem candidate : candidateItems) {
+            MediaItem persisted = persistedById.get(candidate.id());
+            if (persisted == null) {
+                persisted = findLocalMatch(
+                        persistedLookup,
+                        candidate.imdbId(),
+                        candidate.tmdbId(),
+                        candidate.mediaType(),
+                        candidate.title(),
+                        candidate.releaseYear() == null ? null : candidate.releaseYear().value()
+                );
+            }
+            if (persisted != null) {
+                canonicalByRequestedId.put(candidate.id(), persisted);
+                if (enrichmentRepository != null && pendingEnrichments != null) {
+                    CatalogEnrichment enrichment = pendingEnrichments.get(candidate.id());
+                    if (enrichment != null && enrichedThisBatch.add(persisted.id())) {
+                        enrichmentRepository.saveEnrichment(persisted.id(), enrichment);
+                    }
+                }
+            }
+        }
+        return Map.copyOf(canonicalByRequestedId);
     }
 
     public static TitleRefResolutionResult resolveByTitleRefsReadOnly(
