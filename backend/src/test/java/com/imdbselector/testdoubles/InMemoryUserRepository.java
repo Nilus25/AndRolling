@@ -98,7 +98,9 @@ public final class InMemoryUserRepository implements UserRepository, LegacyMigra
                     user.createdAt(),
                     user.queryFlavor(),
                     user.tokenVersion(),
-                    user.role()
+                    user.role(),
+                    user.watchRegion(),
+                    user.subscriptions()
             ));
         }
     }
@@ -198,7 +200,9 @@ public final class InMemoryUserRepository implements UserRepository, LegacyMigra
                 user.createdAt(),
                 user.queryFlavor(),
                 user.tokenVersion(),
-                user.role()
+                user.role(),
+                user.watchRegion(),
+                user.subscriptions()
         );
     }
 }

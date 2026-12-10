@@ -1,32 +1,47 @@
 package com.imdbselector.infrastructure.adapter.in.http;
 
+import com.imdbselector.application.usecase.user.AccountImportReport;
 import com.imdbselector.application.usecase.user.ClearMediaProgressUseCase;
 import com.imdbselector.application.usecase.user.DeleteUserUseCase;
 import com.imdbselector.application.usecase.user.ExportUserDataUseCase;
 import com.imdbselector.application.usecase.user.GetUserDetailsUseCase;
+import com.imdbselector.application.usecase.user.ImportUserDataUseCase;
 import com.imdbselector.application.usecase.user.MarkMediaSeenUseCase;
 import com.imdbselector.application.usecase.user.StartMediaProgressUseCase;
 import com.imdbselector.application.usecase.user.UnmarkMediaSeenUseCase;
 import com.imdbselector.application.usecase.user.UpdateQueryFlavorUseCase;
 import com.imdbselector.application.usecase.user.UpdateUserPreferencesUseCase;
 import com.imdbselector.application.usecase.user.UpdateUserSubscriptionsUseCase;
+import com.imdbselector.application.usecase.user.UserBackupDocument;
 import com.imdbselector.application.usecase.user.UserExportData;
 import com.imdbselector.domain.model.User;
 import com.imdbselector.domain.valueobject.MediaId;
 import com.imdbselector.domain.valueobject.QueryFlavor;
 import com.imdbselector.domain.valueobject.RegionCode;
 import com.imdbselector.domain.valueobject.UserId;
+import com.imdbselector.domain.valueobject.UserSubscription;
 import com.imdbselector.infrastructure.adapter.in.http.dto.UserDtos;
 import io.javalin.Javalin;
+import io.javalin.http.Context;
+import io.javalin.http.UploadedFile;
 
+import java.io.IOException;
+import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
+import java.util.LinkedHashSet;
+import java.util.List;
 import java.util.Objects;
+import java.util.Set;
 
 public final class UserController {
+    private static final long DEFAULT_MAX_BACKUP_UPLOAD_BYTES = 10L * 1024 * 1024;
+
     private final GetUserDetailsUseCase getUserDetails;
     private final ExportUserDataUseCase exportUserData;
+    private final ImportUserDataUseCase importUserData;
     private final UpdateQueryFlavorUseCase updateQueryFlavor;
     private final DeleteUserUseCase deleteUser;
     private final MarkMediaSeenUseCase markMediaSeen;
@@ -37,6 +52,7 @@ public final class UserController {
     private final UpdateUserSubscriptionsUseCase updateUserSubscriptions;
     private final AuthRequestContext authContext;
     private final Clock clock;
+    private final long maxBackupUploadBytes;
 
     public UserController(
             GetUserDetailsUseCase getUserDetails,
@@ -51,14 +67,18 @@ public final class UserController {
         this(
                 getUserDetails,
                 exportUserData,
+                null,
                 updateQueryFlavor,
                 deleteUser,
                 markMediaSeen,
                 unmarkMediaSeen,
                 null,
                 null,
+                null,
+                null,
                 authContext,
-                clock
+                clock,
+                DEFAULT_MAX_BACKUP_UPLOAD_BYTES
         );
     }
 
@@ -77,6 +97,7 @@ public final class UserController {
         this(
                 getUserDetails,
                 exportUserData,
+                null,
                 updateQueryFlavor,
                 deleteUser,
                 markMediaSeen,
@@ -86,7 +107,8 @@ public final class UserController {
                 null,
                 null,
                 authContext,
-                clock
+                clock,
+                DEFAULT_MAX_BACKUP_UPLOAD_BYTES
         );
     }
 
@@ -104,8 +126,43 @@ public final class UserController {
             AuthRequestContext authContext,
             Clock clock
     ) {
+        this(
+                getUserDetails,
+                exportUserData,
+                null,
+                updateQueryFlavor,
+                deleteUser,
+                markMediaSeen,
+                unmarkMediaSeen,
+                startMediaProgress,
+                clearMediaProgress,
+                updateUserPreferences,
+                updateUserSubscriptions,
+                authContext,
+                clock,
+                DEFAULT_MAX_BACKUP_UPLOAD_BYTES
+        );
+    }
+
+    public UserController(
+            GetUserDetailsUseCase getUserDetails,
+            ExportUserDataUseCase exportUserData,
+            ImportUserDataUseCase importUserData,
+            UpdateQueryFlavorUseCase updateQueryFlavor,
+            DeleteUserUseCase deleteUser,
+            MarkMediaSeenUseCase markMediaSeen,
+            UnmarkMediaSeenUseCase unmarkMediaSeen,
+            StartMediaProgressUseCase startMediaProgress,
+            ClearMediaProgressUseCase clearMediaProgress,
+            UpdateUserPreferencesUseCase updateUserPreferences,
+            UpdateUserSubscriptionsUseCase updateUserSubscriptions,
+            AuthRequestContext authContext,
+            Clock clock,
+            long maxBackupUploadBytes
+    ) {
         this.getUserDetails = Objects.requireNonNull(getUserDetails);
         this.exportUserData = Objects.requireNonNull(exportUserData);
+        this.importUserData = importUserData;
         this.updateQueryFlavor = Objects.requireNonNull(updateQueryFlavor);
         this.deleteUser = Objects.requireNonNull(deleteUser);
         this.markMediaSeen = Objects.requireNonNull(markMediaSeen);
@@ -116,6 +173,7 @@ public final class UserController {
         this.updateUserSubscriptions = updateUserSubscriptions;
         this.authContext = Objects.requireNonNull(authContext);
         this.clock = Objects.requireNonNull(clock);
+        this.maxBackupUploadBytes = maxBackupUploadBytes > 0 ? maxBackupUploadBytes : DEFAULT_MAX_BACKUP_UPLOAD_BYTES;
     }
 
     public void registerRoutes(Javalin app) {
@@ -158,18 +216,18 @@ public final class UserController {
                 throw new IllegalStateException("UpdateUserSubscriptionsUseCase is not configured");
             }
             UserDtos.UpdateSubscriptionsRequest req = ctx.bodyAsClass(UserDtos.UpdateSubscriptionsRequest.class);
-            java.util.List<UserDtos.SubscriptionDto> rawSubs = req == null || req.subscriptions() == null
-                    ? java.util.List.of()
+            List<UserDtos.SubscriptionDto> rawSubs = req == null || req.subscriptions() == null
+                    ? List.of()
                     : req.subscriptions();
             if (rawSubs.size() > 100) {
                 throw new IllegalArgumentException("At most 100 streaming subscriptions are allowed");
             }
-            java.util.Set<com.imdbselector.domain.valueobject.UserSubscription> validSubs = new java.util.LinkedHashSet<>();
+            Set<UserSubscription> validSubs = new LinkedHashSet<>();
             for (UserDtos.SubscriptionDto dto : rawSubs) {
                 if (dto == null || dto.providerId() <= 0 || dto.regionCode() == null || dto.regionCode().isBlank()) {
                     throw new IllegalArgumentException("Each subscription must specify a positive providerId and a valid regionCode");
                 }
-                validSubs.add(com.imdbselector.domain.valueobject.UserSubscription.of(dto.providerId(), dto.regionCode()));
+                validSubs.add(UserSubscription.of(dto.providerId(), dto.regionCode()));
             }
             User updated = updateUserSubscriptions.execute(userId, validSubs);
             ctx.json(UserDtos.UserResponse.from(updated));
@@ -179,10 +237,30 @@ public final class UserController {
             UserId userId = authContext.requireAuthenticatedUser(ctx);
             UserExportData exportData = exportUserData.execute(userId);
             String date = LocalDate.now(clock.withZone(ZoneOffset.UTC)).toString();
-            ctx.header("Content-Disposition", "attachment; filename=\"cinema-roulette-backup-" + date + ".json\"");
+            ctx.header("Content-Disposition", "attachment; filename=\"androlling-backup-" + date + ".json\"");
             ctx.header("Cache-Control", "no-store");
             ctx.json(UserDtos.UserExportResponse.from(exportData));
         });
+
+        if (importUserData != null) {
+            app.post("/api/users/me/import/preview", ctx -> {
+                UserId userId = authContext.requireAuthenticatedUser(ctx);
+                ctx.header("Cache-Control", "no-store");
+                UserBackupDocument doc = parseBackupDocument(ctx);
+                boolean overwriteConflicts = parseOverwriteConflicts(ctx);
+                AccountImportReport report = importUserData.preview(userId, doc, overwriteConflicts);
+                ctx.json(UserDtos.AccountImportReportResponse.from(report));
+            });
+
+            app.post("/api/users/me/import", ctx -> {
+                UserId userId = authContext.requireAuthenticatedUser(ctx);
+                ctx.header("Cache-Control", "no-store");
+                UserBackupDocument doc = parseBackupDocument(ctx);
+                boolean overwriteConflicts = parseOverwriteConflicts(ctx);
+                AccountImportReport report = importUserData.execute(userId, doc, overwriteConflicts);
+                ctx.json(UserDtos.AccountImportReportResponse.from(report));
+            });
+        }
 
         app.delete("/api/users/me", ctx -> {
             UserId userId = authContext.requireAuthenticatedUser(ctx);
@@ -224,5 +302,48 @@ public final class UserController {
             ctx.header("Cache-Control", "no-store");
             ctx.status(204);
         });
+    }
+
+    private UserBackupDocument parseBackupDocument(Context ctx) {
+        UploadedFile file = ctx.uploadedFile("file");
+        if (file != null) {
+            if (file.size() > maxBackupUploadBytes) {
+                throw new IllegalArgumentException("Backup file exceeds maximum allowed size");
+            }
+            try (InputStream is = file.content()) {
+                byte[] bytes = is.readNBytes((int) Math.min(maxBackupUploadBytes + 1, Integer.MAX_VALUE));
+                if (bytes.length > maxBackupUploadBytes) {
+                    throw new IllegalArgumentException("Backup file exceeds maximum allowed size");
+                }
+                String json = new String(bytes, StandardCharsets.UTF_8);
+                UserDtos.UserBackupImportPayload payload = ctx.jsonMapper().fromJsonString(
+                        json, UserDtos.UserBackupImportPayload.class);
+                if (payload == null) {
+                    throw new IllegalArgumentException("Backup file must not be empty");
+                }
+                return payload.toDocument();
+            } catch (IOException ex) {
+                throw new IllegalArgumentException("Failed to read uploaded backup file", ex);
+            }
+        }
+
+        byte[] rawBody = ctx.bodyAsBytes();
+        if (rawBody.length > maxBackupUploadBytes) {
+            throw new IllegalArgumentException("Backup payload exceeds maximum allowed size");
+        }
+        UserDtos.UserBackupImportPayload payload = ctx.bodyAsClass(UserDtos.UserBackupImportPayload.class);
+        if (payload == null) {
+            throw new IllegalArgumentException("Request body must not be empty");
+        }
+        return payload.toDocument();
+    }
+
+    private static boolean parseOverwriteConflicts(Context ctx) {
+        String formValue = ctx.formParam("overwriteConflicts");
+        if (formValue != null && !formValue.isBlank()) {
+            return Boolean.parseBoolean(formValue.trim());
+        }
+        String queryValue = ctx.queryParam("overwriteConflicts");
+        return queryValue != null && Boolean.parseBoolean(queryValue.trim());
     }
 }

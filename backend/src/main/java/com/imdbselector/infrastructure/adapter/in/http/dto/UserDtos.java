@@ -1,15 +1,32 @@
 package com.imdbselector.infrastructure.adapter.in.http.dto;
 
+import com.imdbselector.application.usecase.user.AccountImportReport;
+import com.imdbselector.application.usecase.user.UserBackupDocument;
 import com.imdbselector.application.usecase.user.UserDetails;
 import com.imdbselector.application.usecase.user.UserExportData;
-import com.imdbselector.domain.model.UserMediaRating;
+import com.imdbselector.domain.model.MediaItem;
+import com.imdbselector.domain.model.Review;
 import com.imdbselector.domain.model.User;
+import com.imdbselector.domain.model.UserMediaRating;
 import com.imdbselector.domain.model.Watchlist;
+import com.imdbselector.domain.valueobject.ImdbId;
+import com.imdbselector.domain.valueobject.MediaId;
+import com.imdbselector.domain.valueobject.MediaType;
+import com.imdbselector.domain.valueobject.ProgressStatus;
+import com.imdbselector.domain.valueobject.TagLink;
+import com.imdbselector.domain.valueobject.TagSlug;
+import com.imdbselector.domain.valueobject.TitleRef;
 import com.imdbselector.domain.valueobject.UserSubscription;
+import com.imdbselector.domain.valueobject.UserTagVote;
 
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 public final class UserDtos {
@@ -56,7 +73,7 @@ public final class UserDtos {
                     user.watchRegion() == null ? null : user.watchRegion().value(),
                     user.subscriptions().stream()
                             .map(SubscriptionDto::from)
-                            .sorted(java.util.Comparator.comparing((SubscriptionDto s) -> s.regionCode())
+                            .sorted(Comparator.comparing(SubscriptionDto::regionCode)
                                     .thenComparingInt(SubscriptionDto::providerId))
                             .toList()
             );
@@ -83,7 +100,7 @@ public final class UserDtos {
                     details.user().watchRegion() == null ? null : details.user().watchRegion().value(),
                     details.user().subscriptions().stream()
                             .map(SubscriptionDto::from)
-                            .sorted(java.util.Comparator.comparing((SubscriptionDto s) -> s.regionCode())
+                            .sorted(Comparator.comparing(SubscriptionDto::regionCode)
                                     .thenComparingInt(SubscriptionDto::providerId))
                             .toList(),
                     details.unseenLastGeneratedPrompt().map(MediaItemResponse::from).orElse(null),
@@ -93,91 +110,364 @@ public final class UserDtos {
         }
     }
 
-    public record UserExportResponse(
-            Instant exportedAt,
-            String username,
-            Instant createdAt,
-            UUID lastGeneratedMediaId,
-            Instant lastGeneratedAt,
-            List<MediaItemResponse> seenMovies,
-            List<MediaItemResponse> inProgressItems,
-            List<OwnedWatchlistExportResponse> ownedWatchlists,
-            List<SubscribedWatchlistSummaryResponse> subscriptions,
-            List<ReviewDtos.ReviewResponse> reviews,
-            List<UserRatingExportResponse> ratings
+    public record TitleRefDto(
+            String imdbId,
+            Long tmdbId,
+            String mediaType,
+            String title,
+            Integer year
     ) {
-        public static UserExportResponse from(UserExportData data) {
-            User user = data.user();
-            return new UserExportResponse(
-                    data.exportedAt(),
-                    user.name(),
-                    user.createdAt(),
-                    user.lastGeneratedMediaId() == null ? null : user.lastGeneratedMediaId().value(),
-                    user.lastGeneratedAt(),
-                    data.seenMovies().stream().map(MediaItemResponse::from).toList(),
-                    data.inProgressItems().stream().map(MediaItemResponse::from).toList(),
-                    data.ownedWatchlists().stream().map(OwnedWatchlistExportResponse::from).toList(),
-                    data.subscriptions().stream().map(SubscribedWatchlistSummaryResponse::from).toList(),
-                    data.reviews().stream().map(ReviewDtos.ReviewResponse::from).toList(),
-                    data.ratings().stream().map(UserRatingExportResponse::from).toList()
+        public static TitleRefDto from(TitleRef ref) {
+            return new TitleRefDto(
+                    ref.imdbId() == null ? null : ref.imdbId().value(),
+                    ref.tmdbId(),
+                    ref.mediaType() == null ? null : ref.mediaType().label(),
+                    ref.title(),
+                    ref.year()
             );
+        }
+
+        public static TitleRefDto from(MediaItem item) {
+            return from(TitleRef.from(item));
+        }
+
+        public TitleRef toDomain() {
+            ImdbId parsedImdb = (imdbId == null || imdbId.isBlank()) ? null : new ImdbId(imdbId.trim());
+            MediaType parsedType = (mediaType == null || mediaType.isBlank()) ? null : MediaType.fromLabel(mediaType);
+            return new TitleRef(parsedImdb, tmdbId, parsedType, title, year);
         }
     }
 
-    public record UserRatingExportResponse(
-            UUID mediaId,
+    public record BackupPreferencesDto(
+            String queryFlavor,
+            String watchRegion,
+            List<SubscriptionDto> subscriptions
+    ) {
+    }
+
+    public record BackupProgressDto(
+            TitleRefDto media,
+            String status
+    ) {
+    }
+
+    public record BackupRatingDto(
+            TitleRefDto media,
             BigDecimal rating,
             Instant updatedAt
     ) {
-        public static UserRatingExportResponse from(UserMediaRating userRating) {
-            return new UserRatingExportResponse(
-                    userRating.mediaId().value(),
-                    userRating.rating().value(),
-                    userRating.updatedAt()
-            );
-        }
     }
 
-    public record OwnedWatchlistExportResponse(
-            UUID id,
-            String name,
-            String visibility,
-            String shareCode,
+    public record BackupReviewDto(
+            TitleRefDto media,
+            LocalDate watchedAt,
+            BigDecimal rating,
+            String reviewText,
             Instant createdAt,
-            Instant updatedAt,
-            List<MediaItemResponse> items
-    ) {
-        public static OwnedWatchlistExportResponse from(UserExportData.OwnedWatchlistExport export) {
-            Watchlist wl = export.watchlist();
-            return new OwnedWatchlistExportResponse(
-                    wl.id().value(),
-                    wl.name(),
-                    wl.visibility().name(),
-                    wl.shareCode(),
-                    wl.createdAt(),
-                    wl.updatedAt(),
-                    export.items().stream().map(MediaItemResponse::from).toList()
-            );
-        }
-    }
-
-    public record SubscribedWatchlistSummaryResponse(
-            UUID id,
-            String name,
-            String ownerName,
-            String visibility,
-            int itemCount,
             Instant updatedAt
     ) {
-        public static SubscribedWatchlistSummaryResponse from(UserExportData.SubscribedWatchlistSummary summary) {
-            Watchlist wl = summary.watchlist();
-            return new SubscribedWatchlistSummaryResponse(
-                    wl.id().value(),
-                    wl.name(),
-                    summary.ownerName(),
-                    wl.visibility().name(),
-                    wl.mediaItemIds().size(),
-                    wl.updatedAt()
+    }
+
+    public record BackupTagLinkDto(
+            String parentSlug,
+            String childSlug
+    ) {
+    }
+
+    public record BackupWatchlistDto(
+            String name,
+            String visibility,
+            boolean pinned,
+            List<String> tags,
+            List<BackupTagLinkDto> tagLinks,
+            List<TitleRefDto> items
+    ) {
+    }
+
+    public record BackupSubscribedWatchlistDto(
+            UUID watchlistId,
+            String name,
+            String ownerName,
+            boolean pinned
+    ) {
+    }
+
+    public record BackupTagVoteDto(
+            TitleRefDto media,
+            String tagSlug,
+            short vote
+    ) {
+    }
+
+    public record UserExportResponse(
+            int schemaVersion,
+            Instant exportedAt,
+            String username,
+            BackupPreferencesDto preferences,
+            List<BackupProgressDto> watchProgress,
+            List<BackupRatingDto> ratings,
+            List<BackupReviewDto> reviews,
+            List<BackupWatchlistDto> watchlists,
+            List<BackupSubscribedWatchlistDto> subscribedWatchlists,
+            List<BackupTagVoteDto> tagVotes
+    ) {
+        public static UserExportResponse from(UserExportData data) {
+            User user = data.user();
+            Map<MediaId, MediaItem> mediaLookup = new LinkedHashMap<>(data.mediaById());
+            for (MediaItem item : data.seenMovies()) {
+                mediaLookup.putIfAbsent(item.id(), item);
+            }
+            for (MediaItem item : data.inProgressItems()) {
+                mediaLookup.putIfAbsent(item.id(), item);
+            }
+            for (UserExportData.OwnedWatchlistExport owned : data.ownedWatchlists()) {
+                for (MediaItem item : owned.items()) {
+                    mediaLookup.putIfAbsent(item.id(), item);
+                }
+            }
+
+            List<SubscriptionDto> subs = user.subscriptions().stream()
+                    .map(SubscriptionDto::from)
+                    .sorted(Comparator.comparing(SubscriptionDto::regionCode)
+                            .thenComparingInt(SubscriptionDto::providerId))
+                    .toList();
+            BackupPreferencesDto preferences = new BackupPreferencesDto(
+                    user.queryFlavor().name(),
+                    user.watchRegion() == null ? null : user.watchRegion().value(),
+                    subs
+            );
+
+            List<BackupProgressDto> watchProgress = new ArrayList<>();
+            for (MediaItem item : data.seenMovies()) {
+                watchProgress.add(new BackupProgressDto(TitleRefDto.from(item), ProgressStatus.SEEN.name()));
+            }
+            for (MediaItem item : data.inProgressItems()) {
+                watchProgress.add(new BackupProgressDto(TitleRefDto.from(item), ProgressStatus.IN_PROGRESS.name()));
+            }
+
+            List<BackupRatingDto> ratings = new ArrayList<>();
+            for (UserMediaRating rating : data.ratings()) {
+                MediaItem item = mediaLookup.get(rating.mediaId());
+                if (item != null) {
+                    ratings.add(new BackupRatingDto(TitleRefDto.from(item), rating.rating().value(), rating.updatedAt()));
+                }
+            }
+
+            List<BackupReviewDto> reviews = new ArrayList<>();
+            for (Review review : data.reviews()) {
+                MediaItem item = mediaLookup.get(review.mediaId());
+                if (item != null) {
+                    reviews.add(new BackupReviewDto(
+                            TitleRefDto.from(item),
+                            review.watchedAt(),
+                            review.rating() == null ? null : review.rating().value(),
+                            review.reviewText() == null ? null : review.reviewText().value(),
+                            review.createdAt(),
+                            review.updatedAt()
+                    ));
+                }
+            }
+
+            List<BackupWatchlistDto> watchlists = data.ownedWatchlists().stream()
+                    .map(owned -> {
+                        Watchlist wl = owned.watchlist();
+                        return new BackupWatchlistDto(
+                                wl.name(),
+                                wl.visibility().name(),
+                                owned.pinned(),
+                                owned.tags().stream().map(TagSlug::value).toList(),
+                                owned.tagLinks().stream()
+                                        .map(link -> new BackupTagLinkDto(link.parentSlug().value(), link.childSlug().value()))
+                                        .toList(),
+                                owned.items().stream().map(TitleRefDto::from).toList()
+                        );
+                    })
+                    .toList();
+
+            List<BackupSubscribedWatchlistDto> subscribedWatchlists = data.subscriptions().stream()
+                    .map(summary -> new BackupSubscribedWatchlistDto(
+                            summary.watchlist().id().value(),
+                            summary.watchlist().name(),
+                            summary.ownerName(),
+                            summary.pinned()
+                    ))
+                    .toList();
+
+            List<BackupTagVoteDto> tagVotes = new ArrayList<>();
+            for (UserTagVote tagVote : data.tagVotes()) {
+                MediaItem item = mediaLookup.get(tagVote.mediaId());
+                if (item != null) {
+                    tagVotes.add(new BackupTagVoteDto(TitleRefDto.from(item), tagVote.tagSlug().value(), tagVote.vote()));
+                }
+            }
+
+            return new UserExportResponse(
+                    UserBackupDocument.SUPPORTED_SCHEMA_VERSION,
+                    data.exportedAt(),
+                    user.name(),
+                    preferences,
+                    List.copyOf(watchProgress),
+                    List.copyOf(ratings),
+                    List.copyOf(reviews),
+                    watchlists,
+                    subscribedWatchlists,
+                    List.copyOf(tagVotes)
+            );
+        }
+    }
+
+    public record UserBackupImportPayload(
+            int schemaVersion,
+            Instant exportedAt,
+            String username,
+            BackupPreferencesDto preferences,
+            List<BackupProgressDto> watchProgress,
+            List<BackupRatingDto> ratings,
+            List<BackupReviewDto> reviews,
+            List<BackupWatchlistDto> watchlists,
+            List<BackupSubscribedWatchlistDto> subscribedWatchlists,
+            List<BackupTagVoteDto> tagVotes
+    ) {
+        public UserBackupDocument toDocument() {
+            UserBackupDocument.Preferences mappedPrefs = preferences == null
+                    ? null
+                    : new UserBackupDocument.Preferences(
+                            preferences.queryFlavor(),
+                            preferences.watchRegion(),
+                            preferences.subscriptions() == null
+                                    ? List.of()
+                                    : preferences.subscriptions().stream()
+                                            .filter(s -> s != null)
+                                            .map(s -> new UserBackupDocument.SubscriptionItem(s.providerId(), s.regionCode()))
+                                            .toList()
+                    );
+
+            List<UserBackupDocument.ProgressEntry> mappedProgress = watchProgress == null
+                    ? List.of()
+                    : watchProgress.stream()
+                            .filter(p -> p != null && p.media() != null && p.status() != null)
+                            .map(p -> new UserBackupDocument.ProgressEntry(
+                                    p.media().toDomain(),
+                                    ProgressStatus.valueOf(p.status().trim().toUpperCase(java.util.Locale.ROOT))
+                            ))
+                            .toList();
+
+            List<UserBackupDocument.RatingEntry> mappedRatings = ratings == null
+                    ? List.of()
+                    : ratings.stream()
+                            .filter(r -> r != null && r.media() != null)
+                            .map(r -> new UserBackupDocument.RatingEntry(r.media().toDomain(), r.rating(), r.updatedAt()))
+                            .toList();
+
+            List<UserBackupDocument.ReviewEntry> mappedReviews = reviews == null
+                    ? List.of()
+                    : reviews.stream()
+                            .filter(r -> r != null && r.media() != null)
+                            .map(r -> new UserBackupDocument.ReviewEntry(
+                                    r.media().toDomain(),
+                                    r.watchedAt(),
+                                    r.rating(),
+                                    r.reviewText(),
+                                    r.createdAt(),
+                                    r.updatedAt()
+                            ))
+                            .toList();
+
+            List<UserBackupDocument.WatchlistEntry> mappedWatchlists = watchlists == null
+                    ? List.of()
+                    : watchlists.stream()
+                            .filter(w -> w != null)
+                            .map(w -> new UserBackupDocument.WatchlistEntry(
+                                    w.name(),
+                                    w.visibility(),
+                                    w.pinned(),
+                                    w.tags(),
+                                    w.tagLinks() == null
+                                            ? List.of()
+                                            : w.tagLinks().stream()
+                                                    .filter(l -> l != null)
+                                                    .map(l -> new UserBackupDocument.TagLinkEntry(l.parentSlug(), l.childSlug()))
+                                                    .toList(),
+                                    w.items() == null
+                                            ? List.of()
+                                            : w.items().stream()
+                                                    .filter(i -> i != null)
+                                                    .map(TitleRefDto::toDomain)
+                                                    .toList()
+                            ))
+                            .toList();
+
+            List<UserBackupDocument.SubscribedWatchlistEntry> mappedSubs = subscribedWatchlists == null
+                    ? List.of()
+                    : subscribedWatchlists.stream()
+                            .filter(s -> s != null)
+                            .map(s -> new UserBackupDocument.SubscribedWatchlistEntry(
+                                    s.watchlistId(), s.name(), s.ownerName(), s.pinned()))
+                            .toList();
+
+            List<UserBackupDocument.TagVoteEntry> mappedVotes = tagVotes == null
+                    ? List.of()
+                    : tagVotes.stream()
+                            .filter(v -> v != null && v.media() != null)
+                            .map(v -> new UserBackupDocument.TagVoteEntry(
+                                    v.media().toDomain(), v.tagSlug(), v.vote()))
+                            .toList();
+
+            return new UserBackupDocument(
+                    schemaVersion,
+                    exportedAt,
+                    username,
+                    mappedPrefs,
+                    mappedProgress,
+                    mappedRatings,
+                    mappedReviews,
+                    mappedWatchlists,
+                    mappedSubs,
+                    mappedVotes
+            );
+        }
+    }
+
+    public record AccountImportReportResponse(
+            boolean dryRun,
+            boolean overwriteConflicts,
+            boolean preferencesWillUpdate,
+            int streamingSubscriptionsToAdd,
+            int watchlistsToCreate,
+            int watchlistsToMerge,
+            int watchlistsToOverwrite,
+            int watchStatusToAdd,
+            int watchStatusToUpdate,
+            int ratingsToAdd,
+            int ratingsToUpdate,
+            int reviewsToAdd,
+            int reviewsSkippedAsDuplicate,
+            int subscriptionsToAdd,
+            int pinsToAdd,
+            int pinsSkippedDueToLimit,
+            int tagVotesToApply,
+            List<TitleRefDto> unresolvedTitles
+    ) {
+        public static AccountImportReportResponse from(AccountImportReport report) {
+            return new AccountImportReportResponse(
+                    report.dryRun(),
+                    report.overwriteConflicts(),
+                    report.preferencesWillUpdate(),
+                    report.streamingSubscriptionsToAdd(),
+                    report.watchlistsToCreate(),
+                    report.watchlistsToMerge(),
+                    report.watchlistsToOverwrite(),
+                    report.watchStatusToAdd(),
+                    report.watchStatusToUpdate(),
+                    report.ratingsToAdd(),
+                    report.ratingsToUpdate(),
+                    report.reviewsToAdd(),
+                    report.reviewsSkippedAsDuplicate(),
+                    report.subscriptionsToAdd(),
+                    report.pinsToAdd(),
+                    report.pinsSkippedDueToLimit(),
+                    report.tagVotesToApply(),
+                    report.unresolvedTitles().stream().map(TitleRefDto::from).toList()
             );
         }
     }

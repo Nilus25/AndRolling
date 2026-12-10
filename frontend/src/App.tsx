@@ -2053,7 +2053,7 @@ export function App() {
       <Suspense fallback={null}>
         {accountModalOpen && (isGuest || auth.userDetails) && (
           <AccountModal
-            key={`${auth.userDetails?.queryFlavor ?? 'guest'}-${effectiveWatchRegion}`}
+            key={auth.userId ?? 'guest'}
             username={auth.userDetails?.name ?? t('profile.guestLabel')}
             queryFlavor={auth.userDetails?.queryFlavor ?? 'NETFLIX_AND_CHILL'}
             isAdmin={auth.userDetails?.role === 'ADMIN'}
@@ -2068,6 +2068,15 @@ export function App() {
               } else {
                 auth.updateWatchPreferencesLocal(nextRegion, nextSubs);
               }
+            }}
+            onAccountRestored={async () => {
+              clearMediaDetailsCache();
+              clearCatalogBrowseCache();
+              await Promise.all([
+                auth.refreshMe(),
+                watchlistsState.refreshWatchlists(),
+                itemsState.loadItems(),
+              ]);
             }}
             onOpenAdmin={navigateToAdmin}
             onClose={() => setAccountModalOpen(false)}

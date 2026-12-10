@@ -36,5 +36,9 @@ public interface WatchlistTagRepository {
 
     Tag upsertTag(TagSlug slug, String label, boolean curated);
 
+    default void ensureTagExists(TagSlug slug, String label) {
+        upsertTag(slug, label, false);
+    }
+
     Tag setTagCurated(TagSlug slug, boolean curated);
 }

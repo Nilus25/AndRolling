@@ -266,7 +266,7 @@ class WatchlistHttpApiTest {
             HttpResponse<String> subExportWhilePrivate = subscriberClient.send(
                     HttpRequest.newBuilder(URI.create(base + "/api/users/me/export")).GET().build(),
                     HttpResponse.BodyHandlers.ofString());
-            assertThat(MAPPER.readTree(subExportWhilePrivate.body()).get("subscriptions")).isEmpty();
+            assertThat(MAPPER.readTree(subExportWhilePrivate.body()).get("subscribedWatchlists")).isEmpty();
 
             HttpResponse<String> subItemsWhilePrivate = subscriberClient.send(
                     HttpRequest.newBuilder(URI.create(base + "/api/watchlists/" + watchlistId + "/items")).GET().build(),
@@ -637,13 +637,13 @@ class WatchlistHttpApiTest {
                     new ByteArrayInputStream(ownerExport.body()), StandardCharsets.UTF_8))) {
                 List<String[]> rows = csvReader.readAll();
                 assertThat(rows).hasSize(3);
-                assertThat(rows.get(0)).hasSize(18);
-                assertThat(rows.get(1)[0]).isEqualTo("1");
-                assertThat(rows.get(1)[1]).isEqualTo(expectedItems.get(0).get("item").get("imdbId").asText());
-                assertThat(rows.get(1)[5]).isEqualTo("The Dark Knight");
-                assertThat(rows.get(2)[0]).isEqualTo("2");
-                assertThat(rows.get(2)[1]).isEqualTo(expectedItems.get(1).get("item").get("imdbId").asText());
-                assertThat(rows.get(2)[5]).isEqualTo("The Godfather");
+                assertThat(rows.get(0)).containsExactly(
+                        "IMDb ID", "TMDB ID", "Title Type", "Title", "Year",
+                        "Watch Status", "Your Rating", "Last Watched");
+                assertThat(rows.get(1)[0]).isEqualTo(expectedItems.get(0).get("item").get("imdbId").asText());
+                assertThat(rows.get(1)[3]).isEqualTo("The Dark Knight");
+                assertThat(rows.get(2)[0]).isEqualTo(expectedItems.get(1).get("item").get("imdbId").asText());
+                assertThat(rows.get(2)[3]).isEqualTo("The Godfather");
             }
         } finally {
             app.stop();

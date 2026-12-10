@@ -37,6 +37,8 @@ function createMockApiClient(overrides: Partial<ApiClient> = {}): ApiClient {
     updateSubscriptions: vi.fn(),
     changePassword: vi.fn(),
     fetchUserExport: vi.fn(),
+    previewAccountImport: vi.fn(),
+    importAccountBackup: vi.fn(),
     listWatchlists: vi.fn().mockResolvedValue([]),
     listPublicWatchlists: vi.fn().mockResolvedValue([]),
     importWatchlist: vi.fn(),

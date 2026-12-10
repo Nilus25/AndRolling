@@ -10,12 +10,17 @@ import com.imdbselector.application.port.out.MediaItemRepository;
 import com.imdbselector.application.usecase.catalog.WatchlistImportReport.SkippedImportItem;
 import com.imdbselector.domain.model.MediaItem;
 import com.imdbselector.domain.valueobject.ImdbId;
+import com.imdbselector.domain.valueobject.MediaType;
+import com.imdbselector.domain.valueobject.TitleRef;
 
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 
 public final class CatalogMediaResolution {
     public static final int DEFAULT_EXTERNAL_LOOKUP_CAP = 50;
@@ -24,6 +29,32 @@ public final class CatalogMediaResolution {
     }
 
     public record ResolutionResult(List<MediaItem> resolvedItems, WatchlistImportReport report) {
+    }
+
+    public record TmdbKey(long tmdbId, MediaType mediaType) {
+    }
+
+    public record TitleRefResolutionResult(
+            Map<String, MediaItem> resolvedByKey,
+            List<TitleRef> unresolvedTitles
+    ) {
+    }
+
+    public static String keyFor(TitleRef ref) {
+        if (ref == null) {
+            return "";
+        }
+        return keyFor(ref.imdbId(), ref.tmdbId(), ref.mediaType());
+    }
+
+    public static String keyFor(ImdbId imdbId, Long tmdbId, MediaType mediaType) {
+        if (imdbId != null) {
+            return "imdb:" + imdbId.value();
+        }
+        if (tmdbId != null) {
+            return "tmdb:" + tmdbId + ":" + (mediaType == null ? "*" : mediaType.name());
+        }
+        return "";
     }
 
     public static ResolutionResult resolveEntries(
@@ -48,102 +79,105 @@ public final class CatalogMediaResolution {
             return new ResolutionResult(List.of(), new WatchlistImportReport(0, 0, List.copyOf(skipped)));
         }
 
-        List<ImdbId> imdbIds = validEntries.stream()
-                .map(CsvWatchlistEntry::imdbId)
-                .distinct()
+        List<TitleRef> refs = validEntries.stream()
+                .map(entry -> new TitleRef(entry.imdbId(), entry.tmdbId(), entry.mediaType(), entry.title(), null))
                 .toList();
 
-        Map<ImdbId, MediaItem> existingByImdbId = new LinkedHashMap<>();
-        for (MediaItem existing : mediaItemRepository.findByImdbIds(imdbIds)) {
-            if (existing.imdbId() != null) {
-                existingByImdbId.putIfAbsent(existing.imdbId(), existing);
-            }
-        }
+        CatalogBatchLookup cache = loadLocalMatches(mediaItemRepository, refs);
 
-        Map<ImdbId, MediaItem> newlyCatalogedByImdbId = new LinkedHashMap<>();
-        Map<ImdbId, WatchlistImportReport.SkipReason> failedLookups = new LinkedHashMap<>();
+        Map<String, MediaItem> newlyCatalogedByKey = new LinkedHashMap<>();
+        Map<String, WatchlistImportReport.SkipReason> failedLookups = new LinkedHashMap<>();
         List<MediaItem> newlyCataloged = new ArrayList<>();
         List<MediaItem> resolved = new ArrayList<>();
         int linkedCount = 0;
         int externalLookupsAttempted = 0;
 
         for (CsvWatchlistEntry entry : validEntries) {
-            ImdbId imdbId = entry.imdbId();
-            if (existingByImdbId.containsKey(imdbId)) {
-                resolved.add(existingByImdbId.get(imdbId));
+            String key = keyFor(entry.imdbId(), entry.tmdbId(), entry.mediaType());
+            String identifierLabel = entry.imdbId() != null
+                    ? entry.imdbId().value()
+                    : (entry.tmdbId() != null ? "tmdb:" + entry.tmdbId() : "");
+            String typeLabel = entry.mediaType() == null ? "" : entry.mediaType().label();
+
+            MediaItem localMatch = findLocalMatch(cache, entry.imdbId(), entry.tmdbId(), entry.mediaType());
+            if (localMatch != null) {
+                resolved.add(localMatch);
                 linkedCount++;
                 continue;
             }
-            if (newlyCatalogedByImdbId.containsKey(imdbId)) {
-                resolved.add(newlyCatalogedByImdbId.get(imdbId));
+            if (!key.isEmpty() && newlyCatalogedByKey.containsKey(key)) {
+                resolved.add(newlyCatalogedByKey.get(key));
                 continue;
             }
-            if (failedLookups.containsKey(imdbId)) {
+            if (!key.isEmpty() && failedLookups.containsKey(key)) {
                 continue;
             }
             if (catalogLookup == null) {
-                failedLookups.put(imdbId, WatchlistImportReport.SkipReason.PROVIDER_UNAVAILABLE);
+                failedLookups.put(key, WatchlistImportReport.SkipReason.PROVIDER_UNAVAILABLE);
                 skipped.add(new SkippedImportItem(
-                        imdbId.value(),
+                        identifierLabel,
                         safeTitle(entry.title()),
-                        entry.mediaType().label(),
+                        typeLabel,
                         WatchlistImportReport.SkipReason.PROVIDER_UNAVAILABLE
                 ));
                 continue;
             }
             if (externalLookupsAttempted >= lookupCap) {
-                failedLookups.put(imdbId, WatchlistImportReport.SkipReason.LOOKUP_CAP_REACHED);
+                failedLookups.put(key, WatchlistImportReport.SkipReason.LOOKUP_CAP_REACHED);
                 skipped.add(new SkippedImportItem(
-                        imdbId.value(),
+                        identifierLabel,
                         safeTitle(entry.title()),
-                        entry.mediaType().label(),
+                        typeLabel,
                         WatchlistImportReport.SkipReason.LOOKUP_CAP_REACHED
                 ));
                 continue;
             }
 
             externalLookupsAttempted++;
-            LookupOutcome outcome = catalogLookup.lookupByImdbId(imdbId, entry.mediaType());
+            LookupOutcome outcome = performLookup(catalogLookup, entry.imdbId(), entry.tmdbId(), entry.mediaType());
             switch (outcome) {
                 case LookupOutcome.Found found -> {
                     MediaItem item = found.item();
-                    newlyCatalogedByImdbId.put(imdbId, item);
+                    if (!key.isEmpty()) {
+                        newlyCatalogedByKey.put(key, item);
+                    }
+                    cache.register(item);
                     newlyCataloged.add(item);
                     resolved.add(item);
                 }
                 case LookupOutcome.UnsupportedMediaType unsupported -> {
-                    failedLookups.put(imdbId, WatchlistImportReport.SkipReason.UNSUPPORTED_MEDIA_TYPE);
+                    failedLookups.put(key, WatchlistImportReport.SkipReason.UNSUPPORTED_MEDIA_TYPE);
                     skipped.add(new SkippedImportItem(
-                            imdbId.value(),
+                            identifierLabel,
                             safeTitle(entry.title()),
                             unsupported.rawType(),
                             WatchlistImportReport.SkipReason.UNSUPPORTED_MEDIA_TYPE
                     ));
                 }
                 case LookupOutcome.NotFound ignored -> {
-                    failedLookups.put(imdbId, WatchlistImportReport.SkipReason.NOT_FOUND);
+                    failedLookups.put(key, WatchlistImportReport.SkipReason.NOT_FOUND);
                     skipped.add(new SkippedImportItem(
-                            imdbId.value(),
+                            identifierLabel,
                             safeTitle(entry.title()),
-                            entry.mediaType().label(),
+                            typeLabel,
                             WatchlistImportReport.SkipReason.NOT_FOUND
                     ));
                 }
                 case LookupOutcome.RateLimited ignored -> {
-                    failedLookups.put(imdbId, WatchlistImportReport.SkipReason.PROVIDER_UNAVAILABLE);
+                    failedLookups.put(key, WatchlistImportReport.SkipReason.PROVIDER_UNAVAILABLE);
                     skipped.add(new SkippedImportItem(
-                            imdbId.value(),
+                            identifierLabel,
                             safeTitle(entry.title()),
-                            entry.mediaType().label(),
+                            typeLabel,
                             WatchlistImportReport.SkipReason.PROVIDER_UNAVAILABLE
                     ));
                 }
                 case LookupOutcome.Unavailable ignored -> {
-                    failedLookups.put(imdbId, WatchlistImportReport.SkipReason.PROVIDER_UNAVAILABLE);
+                    failedLookups.put(key, WatchlistImportReport.SkipReason.PROVIDER_UNAVAILABLE);
                     skipped.add(new SkippedImportItem(
-                            imdbId.value(),
+                            identifierLabel,
                             safeTitle(entry.title()),
-                            entry.mediaType().label(),
+                            typeLabel,
                             WatchlistImportReport.SkipReason.PROVIDER_UNAVAILABLE
                     ));
                 }
@@ -159,6 +193,66 @@ public final class CatalogMediaResolution {
                 List.copyOf(skipped)
         );
         return new ResolutionResult(resolved, report);
+    }
+
+    public static TitleRefResolutionResult resolveByTitleRefsReadOnly(
+            MediaItemRepository mediaItemRepository,
+            Collection<TitleRef> refs
+    ) {
+        return resolveByTitleRefs(mediaItemRepository, null, refs, 0);
+    }
+
+    public static TitleRefResolutionResult resolveByTitleRefs(
+            MediaItemRepository mediaItemRepository,
+            MediaCatalogLookupPort catalogLookup,
+            Collection<TitleRef> refs,
+            int lookupCap
+    ) {
+        Objects.requireNonNull(mediaItemRepository, "mediaItemRepository must not be null");
+        if (refs == null || refs.isEmpty()) {
+            return new TitleRefResolutionResult(Map.of(), List.of());
+        }
+
+        CatalogBatchLookup cache = loadLocalMatches(mediaItemRepository, refs);
+        Map<String, MediaItem> resolvedByKey = new LinkedHashMap<>();
+        Map<String, TitleRef> unresolvedByKey = new LinkedHashMap<>();
+        List<MediaItem> newlyCataloged = new ArrayList<>();
+        int externalLookupsAttempted = 0;
+
+        for (TitleRef ref : refs) {
+            if (ref == null || !ref.hasIdentifier()) {
+                if (ref != null) {
+                    unresolvedByKey.putIfAbsent("missing:" + safeTitle(ref.title()) + ":" + ref.year(), ref);
+                }
+                continue;
+            }
+            String key = keyFor(ref);
+            if (resolvedByKey.containsKey(key) || unresolvedByKey.containsKey(key)) {
+                continue;
+            }
+            MediaItem local = findLocalMatch(cache, ref.imdbId(), ref.tmdbId(), ref.mediaType());
+            if (local != null) {
+                resolvedByKey.put(key, local);
+                continue;
+            }
+            if (catalogLookup != null && externalLookupsAttempted < lookupCap) {
+                externalLookupsAttempted++;
+                LookupOutcome outcome = performLookup(catalogLookup, ref.imdbId(), ref.tmdbId(), ref.mediaType());
+                if (outcome instanceof LookupOutcome.Found found) {
+                    MediaItem item = found.item();
+                    cache.register(item);
+                    newlyCataloged.add(item);
+                    resolvedByKey.put(key, item);
+                    continue;
+                }
+            }
+            unresolvedByKey.put(key, ref);
+        }
+
+        if (!newlyCataloged.isEmpty()) {
+            mediaItemRepository.insertMissing(newlyCataloged);
+        }
+        return new TitleRefResolutionResult(Map.copyOf(resolvedByKey), List.copyOf(unresolvedByKey.values()));
     }
 
     public static List<MediaItem> resolveAndInsertMissing(
@@ -206,6 +300,95 @@ public final class CatalogMediaResolution {
             mediaItemRepository.insertMissing(missing);
         }
         return resolved;
+    }
+
+    private static CatalogBatchLookup loadLocalMatches(
+            MediaItemRepository mediaItemRepository,
+            Collection<TitleRef> refs
+    ) {
+        Set<ImdbId> imdbIds = new LinkedHashSet<>();
+        Set<Long> tmdbIds = new LinkedHashSet<>();
+        for (TitleRef ref : refs) {
+            if (ref == null) {
+                continue;
+            }
+            if (ref.imdbId() != null) {
+                imdbIds.add(ref.imdbId());
+            }
+            if (ref.tmdbId() != null) {
+                tmdbIds.add(ref.tmdbId());
+            }
+        }
+        CatalogBatchLookup cache = new CatalogBatchLookup();
+        if (!imdbIds.isEmpty()) {
+            for (MediaItem item : mediaItemRepository.findByImdbIds(imdbIds)) {
+                cache.register(item);
+            }
+        }
+        if (!tmdbIds.isEmpty()) {
+            for (MediaItem item : mediaItemRepository.findByTmdbIds(tmdbIds)) {
+                cache.register(item);
+            }
+        }
+        return cache;
+    }
+
+    private static MediaItem findLocalMatch(
+            CatalogBatchLookup cache,
+            ImdbId imdbId,
+            Long tmdbId,
+            MediaType mediaType
+    ) {
+        if (imdbId != null && cache.byImdbId.containsKey(imdbId)) {
+            return cache.byImdbId.get(imdbId);
+        }
+        if (tmdbId != null) {
+            if (mediaType != null) {
+                MediaItem exact = cache.byTmdbKey.get(new TmdbKey(tmdbId, mediaType));
+                if (exact != null) {
+                    return exact;
+                }
+            }
+            return cache.byTmdbOnly.get(tmdbId);
+        }
+        return null;
+    }
+
+    private static LookupOutcome performLookup(
+            MediaCatalogLookupPort catalogLookup,
+            ImdbId imdbId,
+            Long tmdbId,
+            MediaType mediaType
+    ) {
+        if (imdbId != null) {
+            return catalogLookup.lookupByImdbId(imdbId, mediaType);
+        }
+        if (tmdbId != null) {
+            MediaType effectiveType = mediaType == null ? MediaType.MOVIE : mediaType;
+            return catalogLookup.lookupByTmdbId(tmdbId, effectiveType);
+        }
+        return new LookupOutcome.NotFound();
+    }
+
+    private static final class CatalogBatchLookup {
+        private final Map<ImdbId, MediaItem> byImdbId = new LinkedHashMap<>();
+        private final Map<TmdbKey, MediaItem> byTmdbKey = new LinkedHashMap<>();
+        private final Map<Long, MediaItem> byTmdbOnly = new LinkedHashMap<>();
+
+        private void register(MediaItem item) {
+            if (item == null) {
+                return;
+            }
+            if (item.imdbId() != null) {
+                byImdbId.putIfAbsent(item.imdbId(), item);
+            }
+            if (item.tmdbId() != null) {
+                if (item.mediaType() != null) {
+                    byTmdbKey.putIfAbsent(new TmdbKey(item.tmdbId(), item.mediaType()), item);
+                }
+                byTmdbOnly.putIfAbsent(item.tmdbId(), item);
+            }
+        }
     }
 
     private static String safeTitle(String title) {

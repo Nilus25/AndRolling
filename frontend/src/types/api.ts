@@ -7,6 +7,35 @@ export interface UserSubscription {
   providerName?: string;
 }
 
+export interface TitleRefDto {
+  imdbId: string | null;
+  tmdbId: number | null;
+  mediaType: string | null;
+  title: string | null;
+  year: number | null;
+}
+
+export interface AccountImportReportResponse {
+  dryRun: boolean;
+  overwriteConflicts: boolean;
+  preferencesWillUpdate: boolean;
+  streamingSubscriptionsToAdd: number;
+  watchlistsToCreate: number;
+  watchlistsToMerge: number;
+  watchlistsToOverwrite: number;
+  watchStatusToAdd: number;
+  watchStatusToUpdate: number;
+  ratingsToAdd: number;
+  ratingsToUpdate: number;
+  reviewsToAdd: number;
+  reviewsSkippedAsDuplicate: number;
+  subscriptionsToAdd: number;
+  pinsToAdd: number;
+  pinsSkippedDueToLimit: number;
+  tagVotesToApply: number;
+  unresolvedTitles: TitleRefDto[];
+}
+
 export interface UserResponse {
   id: string;
   name: string;

@@ -2,8 +2,7 @@ package com.imdbselector.infrastructure.adapter.out.csv;
 
 import com.imdbselector.application.port.out.CsvWatchlistWriterPort;
 import com.imdbselector.domain.model.MediaItem;
-import com.imdbselector.domain.valueobject.Genre;
-import com.imdbselector.domain.valueobject.Rating;
+import com.imdbselector.domain.valueobject.ProgressStatus;
 import com.imdbselector.domain.valueobject.ScoreSourcePreference;
 import com.opencsv.CSVWriter;
 
@@ -11,33 +10,22 @@ import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.OutputStreamWriter;
 import java.io.UncheckedIOException;
+import java.math.RoundingMode;
 import java.nio.charset.StandardCharsets;
 import java.time.Clock;
-import java.time.LocalDate;
 import java.util.List;
 import java.util.Objects;
-import java.util.stream.Collectors;
 
 public final class OpenCsvWatchlistWriter implements CsvWatchlistWriterPort {
     private static final String[] HEADERS = {
-            "Position",
-            "Const",
-            "Created",
-            "Modified",
-            "Description",
-            "Title",
-            "Original Title",
-            "URL",
+            "IMDb ID",
+            "TMDB ID",
             "Title Type",
-            "IMDb Rating",
-            "Runtime (mins)",
+            "Title",
             "Year",
-            "Genres",
-            "Num Votes",
-            "Release Date",
-            "Directors",
+            "Watch Status",
             "Your Rating",
-            "Date Rated"
+            "Last Watched"
     };
 
     private final Clock clock;
@@ -60,60 +48,60 @@ public final class OpenCsvWatchlistWriter implements CsvWatchlistWriterPort {
     @Override
     public byte[] write(List<MediaItem> items) {
         Objects.requireNonNull(items, "items must not be null");
-        String exportDate = LocalDate.now(clock).toString();
+        List<CsvExportRow> rows = items.stream()
+                .map(CsvExportRow::new)
+                .toList();
+        return writeRows(rows);
+    }
+
+    @Override
+    public byte[] writeRows(List<CsvExportRow> rows) {
+        Objects.requireNonNull(rows, "rows must not be null");
         ByteArrayOutputStream output = new ByteArrayOutputStream();
         try (CSVWriter writer = new CSVWriter(new OutputStreamWriter(output, StandardCharsets.UTF_8))) {
             writer.writeNext(HEADERS, false);
-            for (int i = 0; i < items.size(); i++) {
-                MediaItem item = Objects.requireNonNull(items.get(i), "media item must not be null");
-                writer.writeNext(toRow(i, item, exportDate, scoreSourcePreference), false);
+            for (CsvExportRow row : rows) {
+                Objects.requireNonNull(row, "row must not be null");
+                Objects.requireNonNull(row.item(), "media item must not be null");
+                writer.writeNext(toRow(row), false);
             }
             writer.flush();
         } catch (IOException e) {
-            throw new UncheckedIOException("Failed to write IMDb watchlist CSV", e);
+            throw new UncheckedIOException("Failed to write AndRolling watchlist CSV", e);
         }
         return output.toByteArray();
     }
 
-    private static String[] toRow(
-            int index,
-            MediaItem item,
-            String exportDate,
-            ScoreSourcePreference scoreSourcePreference
-    ) {
+    public Clock clock() {
+        return clock;
+    }
+
+    public ScoreSourcePreference scoreSourcePreference() {
+        return scoreSourcePreference;
+    }
+
+    private static String[] toRow(CsvExportRow row) {
+        MediaItem item = row.item();
         String imdbId = item.imdbId() != null ? item.imdbId().value() : "";
-        String imdbUrl = item.imdbUrl() != null ? item.imdbUrl() : "";
-        String originalTitle = item.originalTitle() != null ? item.originalTitle() : item.title();
-        Rating effectiveRating = item.rating(scoreSourcePreference);
-        String rating = effectiveRating != null ? effectiveRating.value().toPlainString() : "";
-        String runtime = item.runtimeMinutes() != null ? String.valueOf(item.runtimeMinutes()) : "";
+        String tmdbId = item.tmdbId() != null ? String.valueOf(item.tmdbId()) : "";
+        String mediaType = item.mediaType() != null ? item.mediaType().label() : "";
         String year = item.releaseYear() != null ? String.valueOf(item.releaseYear().value()) : "";
-        String genres = item.genres().stream()
-                .map(Genre::label)
-                .sorted()
-                .collect(Collectors.joining(", "));
-        Integer effectiveVotes = item.numVotes(scoreSourcePreference);
-        String numVotes = effectiveVotes != null ? String.valueOf(effectiveVotes) : "";
+        ProgressStatus status = row.watchStatus();
+        String watchStatus = status == null ? "" : status.name();
+        String userRating = row.userRating() == null
+                ? ""
+                : row.userRating().setScale(1, RoundingMode.HALF_UP).toPlainString();
+        String lastWatched = row.lastWatchedAt() == null ? "" : row.lastWatchedAt().toString();
 
         return new String[] {
-                String.valueOf(index + 1),
                 imdbId,
-                exportDate,
-                exportDate,
-                "",
+                tmdbId,
+                mediaType,
                 sanitizeCsvCell(item.title()),
-                sanitizeCsvCell(originalTitle),
-                imdbUrl,
-                item.mediaType().label(),
-                rating,
-                runtime,
                 year,
-                genres,
-                numVotes,
-                "",
-                sanitizeCsvCell(item.director()),
-                "",
-                ""
+                watchStatus,
+                userRating,
+                lastWatched
         };
     }
 
