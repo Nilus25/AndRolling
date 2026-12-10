@@ -1,6 +1,5 @@
 import { memo, useEffect, useState } from 'react';
-import { Check, Clock, Eye, Film, History, Info, Play, Star, Ticket, Tv, Users } from 'lucide-react';
-import { BookmarkActionIcon } from './ui/BookmarkActionIcon';
+import { BookmarkPlus, Check, Clock, Eye, Film, History, Info, Play, Star, Ticket, Tv, Users } from 'lucide-react';
 import { prefetchMediaDetails, useMediaDetails } from '../hooks/useMediaDetails';
 import { useI18n } from '../i18n';
 import { telemetry } from '../telemetry';
@@ -435,14 +434,18 @@ function GoldenTicketStub({
                     type="button"
                     onClick={() => onSaveToWatchlists(picked)}
                     aria-label={t('titleViewer.manageWatchlists')}
-                    title={t('titleViewer.manageWatchlists')}
+                    title={
+                      inAnyWatchlist && containingIds
+                        ? `${t('titleViewer.manageWatchlists')} · ${t('catalogSearch.inLists', { count: containingIds.length })}`
+                        : t('titleViewer.manageWatchlists')
+                    }
                     className={`inline-flex h-[40px] w-[40px] shrink-0 items-center justify-center rounded border-2 transition ${
                       inAnyWatchlist
-                        ? 'border-[#00E5FF] bg-[#00E5FF] text-[#061326] shadow-[0_0_12px_rgba(0,229,255,0.35)] hover:bg-[#5CEEFF]'
+                        ? 'border-[#00E5FF]/75 bg-[#14062B] text-[#00E5FF] shadow-[0_0_10px_rgba(0,229,255,0.25)] hover:border-[#00E5FF] hover:bg-[#00E5FF]/15'
                         : 'border-purple-400/60 bg-[#14062B] text-purple-100 hover:border-[#00E5FF] hover:text-[#00E5FF]'
                     }`}
                   >
-                    <BookmarkActionIcon inList={inAnyWatchlist} className="h-4 w-4" />
+                    <BookmarkPlus className="h-4 w-4" aria-hidden="true" />
                   </button>
                 )}
                 {!isGuest && pickedIsSeen && onOpenReview && (

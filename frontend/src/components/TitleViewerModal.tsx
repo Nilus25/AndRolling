@@ -2,6 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import {
   ArrowLeft,
   Award,
+  BookmarkPlus,
   Check,
   ChevronDown,
   ChevronLeft,
@@ -706,18 +707,22 @@ export function TitleViewerModal({
                 type="button"
                 aria-expanded={watchlistPickerOpen}
                 aria-label={saveLabel}
-                title={saveLabel}
+                title={
+                  inAnyList
+                    ? `${saveLabel} · ${t('catalogSearch.inLists', { count: containingWatchlistIds.length })}`
+                    : saveLabel
+                }
                 onClick={() => {
                   setDraftWatchlistIds(containingWatchlistIds);
                   setWatchlistPickerOpen((prev) => !prev);
                 }}
                 className={`absolute top-3 right-3 z-20 flex h-10 w-10 sm:h-8 sm:w-8 items-center justify-center rounded border transition ${
                   inAnyList
-                    ? 'border-[#00E5FF] bg-[#00E5FF] text-[#061326] shadow-[0_0_12px_rgba(0,229,255,0.45)] hover:bg-[#5CEEFF]'
-                    : 'border-[#00E5FF]/65 bg-[#090118]/90 text-[#00E5FF] hover:border-[#00E5FF] hover:bg-[#00E5FF]/20'
+                    ? 'border-[#00E5FF]/75 bg-[#090118]/90 text-[#00E5FF] shadow-[0_0_10px_rgba(0,229,255,0.28)] hover:border-[#00E5FF] hover:bg-[#00E5FF]/15'
+                    : 'border-purple-400/50 bg-[#090118]/90 text-purple-200 hover:border-[#00E5FF] hover:text-[#00E5FF]'
                 }`}
               >
-                <BookmarkActionIcon inList={inAnyList} className="h-4 w-4" />
+                <BookmarkPlus className="h-4 w-4" aria-hidden="true" />
               </button>
             );
           })()}

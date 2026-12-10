@@ -76,10 +76,15 @@ export function WatchlistMembershipPicker({
         <div className="scrollbar-none max-h-48 space-y-1 overflow-y-auto pr-1">
           {orderedWatchlists.map((wl) => {
             const checked = draftWatchlistIds.includes(wl.id);
+            const alreadySaved = containingWatchlistIds.includes(wl.id);
             return (
               <label
                 key={wl.id}
-                className="flex cursor-pointer items-center justify-between gap-2 rounded border border-purple-500/25 bg-[#090118] px-2.5 py-1.5 text-xs text-white hover:border-[#00E5FF]/60"
+                className={`flex cursor-pointer items-center justify-between gap-2 rounded border px-2.5 py-1.5 text-xs text-white transition ${
+                  checked
+                    ? 'border-[#00E5FF]/60 bg-[#00E5FF]/10'
+                    : 'border-purple-500/25 bg-[#090118] hover:border-[#00E5FF]/60'
+                }`}
               >
                 <span className="flex min-w-0 items-center gap-2">
                   <input
@@ -104,8 +109,15 @@ export function WatchlistMembershipPicker({
                     </span>
                   )}
                 </span>
-                <span className="shrink-0 text-[10px] text-purple-200/65">
-                  {wl.itemCount}
+                <span className="flex shrink-0 items-center gap-1.5">
+                  {alreadySaved && (
+                    <span className="rounded border border-[#00E5FF]/50 bg-[#00E5FF]/15 px-1.5 py-0.5 text-[10px] font-bold text-[#00E5FF]">
+                      {t('catalogSearch.inList')}
+                    </span>
+                  )}
+                  <span className="text-[10px] text-purple-200/65">
+                    {wl.itemCount}
+                  </span>
                 </span>
               </label>
             );
