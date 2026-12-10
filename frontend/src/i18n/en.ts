@@ -635,6 +635,23 @@ export const EN_TRANSLATIONS: Record<TranslationKey, string> = {
   'mixer.noNewTitles': 'No new titles to add.',
   'mixer.noDuplicateTitles': 'No duplicate titles found in the destination.',
   'mixer.noOwnedTargets': 'Create a new watchlist or select New watchlist above.',
+  'query.logicLabel': 'Logic:',
+  'query.wrapGroup': 'Wrap selection in ( )',
+  'query.rawInputLabel': 'Raw boolean filter query',
+  'query.placeholderFlavored': 'e.g. (Movie {andLabel} Horror) {andLabel} {notLabel} Romance {andLabel} imdb >= 8',
+  'query.autocompleteLabel': 'Query suggestions',
+  'query.autocompleteHint': 'Tab or Enter to insert · Esc to close',
+  'query.chipEditComparator': 'Comparator',
+  'query.chipEditValue': 'Value',
+  'query.chipEditApply': 'Apply',
+  'query.chipEditCancel': 'Cancel',
+  'query.chipClickToToggleOp': 'Click to switch between {andLabel} and {orLabel}',
+  'query.chipClickToToggleFlag': 'Click to flip this condition',
+  'query.chipClickToEdit': 'Click to edit value',
+  'query.removeToken': 'Remove {token}',
+  'query.errorAtToken': 'Issue near:',
+  'query.collapse': 'Collapse',
+  'query.expand': 'Expand',
 };
 
 export const EN_GENRES: Record<string, string> = {};

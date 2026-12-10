@@ -635,6 +635,23 @@ export const CA_TRANSLATIONS: Record<TranslationKey, string> = {
   'mixer.noNewTitles': 'No hi ha cap títol nou per afegir.',
   'mixer.noDuplicateTitles': 'No s’ha trobat cap títol duplicat a la destinació.',
   'mixer.noOwnedTargets': 'Crea una llista nova o tria Llista nova a dalt.',
+  'query.logicLabel': 'Lògica:',
+  'query.wrapGroup': 'Agrupa la selecció amb ( )',
+  'query.rawInputLabel': 'Consulta booleana en text',
+  'query.placeholderFlavored': 'p. ex. (Movie {andLabel} Horror) {andLabel} {notLabel} Romance {andLabel} imdb >= 8',
+  'query.autocompleteLabel': 'Suggeriments de consulta',
+  'query.autocompleteHint': 'Tab o Enter per inserir · Esc per tancar',
+  'query.chipEditComparator': 'Comparador',
+  'query.chipEditValue': 'Valor',
+  'query.chipEditApply': 'Aplica',
+  'query.chipEditCancel': 'Cancel·la',
+  'query.chipClickToToggleOp': 'Fes clic per canviar entre {andLabel} i {orLabel}',
+  'query.chipClickToToggleFlag': 'Fes clic per invertir aquesta condició',
+  'query.chipClickToEdit': 'Fes clic per editar el valor',
+  'query.removeToken': 'Elimina {token}',
+  'query.errorAtToken': 'Error prop de:',
+  'query.collapse': 'Replega',
+  'query.expand': 'Desplega',
 };
 
 export const CA_GENRES: Record<string, string> = {

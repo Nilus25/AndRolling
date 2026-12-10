@@ -15,15 +15,46 @@ export type ChipKind =
   | 'subscriptions'
   | 'unknown';
 
+export interface TokenSpan {
+  start: number;
+  end: number;
+}
+
 export interface QueryChip {
   id: string;
   kind: ChipKind;
   raw: string;
+  span?: TokenSpan;
 }
+
+export type QueryErrorCode =
+  | 'MAX_LENGTH'
+  | 'MAX_TOKENS'
+  | 'UNTERMINATED_QUOTE'
+  | 'UNEXPECTED_CHAR'
+  | 'MAX_DEPTH'
+  | 'MISSING_RPAREN'
+  | 'MAX_PREDICATES'
+  | 'EMPTY_TERM'
+  | 'EXPECTED_NUMBER'
+  | 'EXPECTED_TEXT'
+  | 'EMPTY_VALUE'
+  | 'EXPECTED_VALUE'
+  | 'UNKNOWN_GENRE'
+  | 'UNKNOWN_MEDIA_TYPE'
+  | 'EXPECTED_BOOLEAN'
+  | 'UNEXPECTED_TOKEN'
+  | 'UNEXPECTED_END';
 
 export interface QueryValidationResult {
   valid: boolean;
   error: string | null;
+}
+
+export interface QueryValidationDetail extends QueryValidationResult {
+  errorCode?: QueryErrorCode;
+  errorStart?: number;
+  errorEnd?: number;
 }
 
 export type RawTokenType =
@@ -44,6 +75,7 @@ export interface RawToken {
   text: string;
   raw: string;
   position: number;
+  end: number;
 }
 
 export interface FlavorDescriptor {
@@ -53,6 +85,29 @@ export interface FlavorDescriptor {
   andLabel: string;
   orLabel: string;
   notLabel: string;
+}
+
+export type QueryAutocompleteCategory =
+  | 'operator'
+  | 'numericField'
+  | 'textField'
+  | 'flag'
+  | 'genre'
+  | 'mediaType'
+  | 'country'
+  | 'language'
+  | 'certification'
+  | 'status';
+
+export interface QueryAutocompleteSuggestion {
+  id: string;
+  category: QueryAutocompleteCategory;
+  label: string;
+  description: string;
+  insertText: string;
+  replaceStart: number;
+  replaceEnd: number;
+  cursorOffset?: number;
 }
 
 export const MAX_QUERY_LENGTH = 1000;
@@ -165,3 +220,7 @@ export const TEXT_FIELDS = new Set([
 export const MEDIA_TYPE_FIELD_NAMES = new Set(['type', 'mediatype', 'media_type']);
 
 export const PREFIX_FIELD_REGEX = /^(genre|type|mediatype|media_type)\s*[:=]\s*/i;
+
+export function normalizeFieldKey(raw: string): string {
+  return raw.trim().toLowerCase().replace(/-/g, '_');
+}

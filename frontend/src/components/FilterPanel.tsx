@@ -159,7 +159,7 @@ export const FilterControls = memo(function FilterControls({
   };
 
   const handleToggleChip = (label: string, kind: 'genre' | 'mediaType') => {
-    const nextQuery = toggleTermInQuery(filter.query, label, kind, metadata);
+    const nextQuery = toggleTermInQuery(filter.query, label, kind, metadata, flavor);
     const nextGenres = kind === 'genre' ? filter.genres.filter((g) => g !== label) : filter.genres;
     const nextTypes = kind === 'mediaType' ? filter.mediaTypes.filter((t) => t !== label) : filter.mediaTypes;
     onChange({
