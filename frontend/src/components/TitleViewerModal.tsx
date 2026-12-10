@@ -181,7 +181,10 @@ export function TitleViewerModal({
   const triggerFieldSearch = (field: string, value: string) => {
     const query = formatFieldQuery(field, value);
     if (!query) return;
-    onSearchCatalogField?.(query);
+    if (onSearchCatalogField) {
+      onSearchCatalogField(query);
+      return;
+    }
     onClose();
   };
   const [activeRegion, setActiveRegion] = useState<string | undefined>(watchRegion);

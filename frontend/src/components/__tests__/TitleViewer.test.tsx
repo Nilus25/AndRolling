@@ -666,6 +666,7 @@ describe('F-19: In-App Title Viewer & Golden Ticket streaming badges', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Time Loop' }));
     expect(onSearchCatalogField).toHaveBeenLastCalledWith('tag:time-loop');
+    expect(onClose).not.toHaveBeenCalled();
   });
 
   it('toggles the Seen button immediately when updateCachedUserState updates cached userState', async () => {
