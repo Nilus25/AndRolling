@@ -1,5 +1,5 @@
 import { memo, useEffect, useRef, useState, type KeyboardEvent } from 'react';
-import { Check, Clock, Eye, Film, LayoutGrid, Loader2, Search, Sparkles, Star, Tv, X } from 'lucide-react';
+import { BookmarkPlus, Check, Clock, Eye, Film, LayoutGrid, Loader2, Search, Sparkles, Star, Tv, X } from 'lucide-react';
 import { BookmarkActionIcon } from './ui/BookmarkActionIcon';
 import {
   clearCatalogBrowseCache,
@@ -367,7 +367,7 @@ export const CatalogSearchBar = memo(function CatalogSearchBar({
                               }}
                               className={`group/bm flex h-7 w-7 items-center justify-center rounded border transition disabled:opacity-50 ${
                                 inActiveList
-                                  ? 'border-[#00E5FF] bg-[#00E5FF] text-[#061326] hover:border-[#FF2E54] hover:bg-[#FF2E54] hover:text-white'
+                                  ? 'border-[#00E5FF]/75 bg-[#14062B] text-[#00E5FF] hover:border-[#FF2E54] hover:bg-[#FF2E54]/20 hover:text-[#FF2E54]'
                                   : 'border-purple-400/45 bg-[#14062B] text-purple-200 hover:border-[#00E5FF] hover:text-[#00E5FF]'
                               }`}
                             >
@@ -385,7 +385,11 @@ export const CatalogSearchBar = memo(function CatalogSearchBar({
                             type="button"
                             disabled={Boolean(resolvingKey)}
                             aria-label={t('titleViewer.manageWatchlists')}
-                            title={t('titleViewer.manageWatchlists')}
+                            title={
+                              inAnyList
+                                ? `${t('titleViewer.manageWatchlists')} · ${t('catalogSearch.inLists', { count: effectiveWatchlistIds.length })}`
+                                : t('titleViewer.manageWatchlists')
+                            }
                             onClick={(e) => {
                               e.stopPropagation();
                               setOpen(false);
@@ -393,15 +397,11 @@ export const CatalogSearchBar = memo(function CatalogSearchBar({
                             }}
                             className={`flex h-7 w-7 items-center justify-center rounded border transition disabled:opacity-50 ${
                               inAnyList
-                                ? 'border-[#00E5FF] bg-[#00E5FF] text-[#061326] hover:bg-[#5CEEFF]'
+                                ? 'border-[#00E5FF]/70 bg-[#14062B] text-[#00E5FF] hover:border-[#00E5FF] hover:bg-[#00E5FF]/15'
                                 : 'border-purple-400/45 bg-[#14062B] text-purple-200 hover:border-[#00E5FF] hover:text-[#00E5FF]'
                             }`}
                           >
-                            {inAnyList ? (
-                              <BookmarkActionIcon inList className="h-3.5 w-3.5" />
-                            ) : (
-                              <BookmarkActionIcon inList={false} className="h-3.5 w-3.5" />
-                            )}
+                            <BookmarkPlus className="h-3.5 w-3.5" aria-hidden="true" />
                           </button>
                         );
                       })()}

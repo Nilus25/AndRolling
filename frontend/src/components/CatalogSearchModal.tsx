@@ -1,6 +1,6 @@
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useVirtualizer } from '@tanstack/react-virtual';
-import { ArrowLeft, Check, ChevronDown, Clock, Eye, Film, ListVideo, Loader2, Search, SlidersHorizontal, Sparkles, Star, Tv, X } from 'lucide-react';
+import { ArrowLeft, BookmarkPlus, Check, ChevronDown, Clock, Eye, Film, ListVideo, Loader2, Search, SlidersHorizontal, Sparkles, Star, Tv, X } from 'lucide-react';
 import { BookmarkActionIcon } from './ui/BookmarkActionIcon';
 import { api, type ApiClient } from '../api/client';
 import { useCatalogSearch } from '../hooks/useCatalogSearch';
@@ -1168,7 +1168,7 @@ export const CatalogSearchModal = memo(function CatalogSearchModal({
                                     inActiveList
                                       ? isWatchlistMode
                                         ? 'border-[#FF7A00] bg-[#FF7A00] text-[#090118] hover:border-[#FF2E54] hover:bg-[#FF2E54] hover:text-white'
-                                        : 'border-[#00E5FF] bg-[#00E5FF] text-[#061326] hover:border-[#FF2E54] hover:bg-[#FF2E54] hover:text-white'
+                                        : 'border-[#00E5FF]/75 bg-[#14062B] text-[#00E5FF] hover:border-[#FF2E54] hover:bg-[#FF2E54]/20 hover:text-[#FF2E54]'
                                       : isWatchlistMode
                                         ? 'border-purple-400/45 bg-[#14062B] text-purple-200 hover:border-[#FF7A00] hover:text-[#FF9E44]'
                                         : 'border-purple-400/45 bg-[#14062B] text-purple-200 hover:border-[#00E5FF] hover:text-[#00E5FF]'
@@ -1188,7 +1188,11 @@ export const CatalogSearchModal = memo(function CatalogSearchModal({
                                 type="button"
                                 disabled={Boolean(resolvingKey)}
                                 aria-label={t('titleViewer.manageWatchlists')}
-                                title={t('titleViewer.manageWatchlists')}
+                                title={
+                                  inAnyList
+                                    ? `${t('titleViewer.manageWatchlists')} · ${t('catalogSearch.inLists', { count: effectiveWatchlistIds.length })}`
+                                    : t('titleViewer.manageWatchlists')
+                                }
                                 onClick={(e) => {
                                   e.stopPropagation();
                                   if (!onOpenWatchlistPicker) return;
@@ -1200,15 +1204,11 @@ export const CatalogSearchModal = memo(function CatalogSearchModal({
                                 }}
                                 className={`flex h-7 w-7 items-center justify-center rounded border transition disabled:opacity-50 ${
                                   inAnyList
-                                    ? isWatchlistMode
-                                      ? 'border-[#FF7A00] bg-[#FF7A00] text-[#090118] hover:bg-[#FF9E44]'
-                                      : 'border-[#00E5FF] bg-[#00E5FF] text-[#061326] hover:bg-[#5CEEFF]'
-                                    : isWatchlistMode
-                                      ? 'border-purple-400/45 bg-[#14062B] text-purple-200 hover:border-[#FF7A00] hover:text-[#FF9E44]'
-                                      : 'border-purple-400/45 bg-[#14062B] text-purple-200 hover:border-[#00E5FF] hover:text-[#00E5FF]'
+                                    ? 'border-[#00E5FF]/70 bg-[#14062B] text-[#00E5FF] hover:border-[#00E5FF] hover:bg-[#00E5FF]/15'
+                                    : 'border-purple-400/45 bg-[#14062B] text-purple-200 hover:border-[#00E5FF] hover:text-[#00E5FF]'
                                 }`}
                               >
-                                <BookmarkActionIcon inList={inAnyList} className="h-3.5 w-3.5" />
+                                <BookmarkPlus className="h-3.5 w-3.5" aria-hidden="true" />
                               </button>
                             );
                           })()}

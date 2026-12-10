@@ -148,6 +148,10 @@ describe('F-40: Always-Visible Bookmark ("Save to watchlists") & Pinned-First Pi
     expect(labels[3]).toContain('Unpinned Beta');
 
     expect(screen.getAllByTitle('Pinned')).toHaveLength(2);
+    expect(screen.getAllByText('In list')).toHaveLength(1);
+    const savedRowLabel = checkboxes[1].closest('label');
+    expect(savedRowLabel).toHaveClass('bg-[#00E5FF]/10');
+    expect(savedRowLabel?.textContent).toContain('In list');
   });
 
   it('keeps TitleViewerModal top-right hero bookmark visible when selectedOwnedWatchlist is null and hides it for guests', async () => {
@@ -225,7 +229,9 @@ describe('F-40: Always-Visible Bookmark ("Save to watchlists") & Pinned-First Pi
 
     await waitFor(() => {
       const updatedTopRight = screen.getAllByRole('button', { name: 'Save to watchlists' })[0];
-      expect(updatedTopRight).toHaveClass('bg-[#00E5FF]');
+      expect(updatedTopRight).toHaveClass('text-[#00E5FF]');
+      expect(updatedTopRight).not.toHaveClass('bg-[#00E5FF]');
+      expect(updatedTopRight.querySelector('svg.lucide-bookmark-plus')).not.toBeNull();
     });
 
     rerender(
@@ -462,8 +468,9 @@ describe('F-40: Always-Visible Bookmark ("Save to watchlists") & Pinned-First Pi
     const savedRowBtn = screen.getByRole('button', {
       name: 'Save to watchlists: Blade Runner 2049',
     });
-    expect(savedRowBtn).toHaveClass('bg-[#00E5FF]');
-    expect(savedRowBtn.querySelector('svg.lucide-bookmark-check')).not.toBeNull();
+    expect(savedRowBtn).toHaveClass('text-[#00E5FF]', 'bg-[#090118]');
+    expect(savedRowBtn).not.toHaveClass('bg-[#00E5FF]');
+    expect(savedRowBtn.querySelector('svg.lucide-bookmark-plus')).not.toBeNull();
 
     rerender(
       <I18nProvider>
@@ -500,7 +507,7 @@ describe('F-40: Always-Visible Bookmark ("Save to watchlists") & Pinned-First Pi
     ).not.toBeInTheDocument();
   });
 
-  it('shows BookmarkCheck on PickCard when winner is already in an owned watchlist and BookmarkPlus otherwise', async () => {
+  it('highlights PickCard BookmarkPlus mark in cyan when winner is already in an owned watchlist', async () => {
     vi.spyOn(api, 'getMediaDetails').mockResolvedValue({
       ...SAMPLE_DETAILS,
       userState: {
@@ -540,8 +547,9 @@ describe('F-40: Always-Visible Bookmark ("Save to watchlists") & Pinned-First Pi
 
     const saveBtn = await screen.findByRole('button', { name: 'Save to watchlists' });
     await waitFor(() => {
-      expect(saveBtn).toHaveClass('bg-[#00E5FF]');
-      expect(saveBtn.querySelector('svg.lucide-bookmark-check')).not.toBeNull();
+      expect(saveBtn).toHaveClass('text-[#00E5FF]', 'bg-[#14062B]');
+      expect(saveBtn).not.toHaveClass('bg-[#00E5FF]');
+      expect(saveBtn.querySelector('svg.lucide-bookmark-plus')).not.toBeNull();
     });
   });
 
@@ -648,8 +656,10 @@ describe('F-40: Always-Visible Bookmark ("Save to watchlists") & Pinned-First Pi
 
     fireEvent.click(screen.getByRole('tab', { name: /Browse watchlist/i }));
     const saveBtn = await screen.findByRole('button', { name: 'Save to watchlists' });
-    expect(saveBtn).toHaveClass('bg-[#FF7A00]');
-    expect(saveBtn.querySelector('svg.lucide-bookmark-check')).not.toBeNull();
+    expect(saveBtn).toHaveClass('text-[#00E5FF]', 'bg-[#14062B]');
+    expect(saveBtn).not.toHaveClass('bg-[#FF7A00]');
+    expect(saveBtn).not.toHaveClass('bg-[#00E5FF]');
+    expect(saveBtn.querySelector('svg.lucide-bookmark-plus')).not.toBeNull();
 
     fireEvent.click(saveBtn);
     expect(onOpenWatchlistPicker).toHaveBeenCalledWith(

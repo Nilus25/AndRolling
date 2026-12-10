@@ -2010,6 +2010,7 @@ export function App() {
 
       {!isGuest && watchlistPickerTarget && (
         <WatchlistMembershipModal
+          key={watchlistPickerTarget.mediaId}
           title={watchlistPickerTarget.title}
           mediaId={watchlistPickerTarget.mediaId}
           ownedWatchlists={ownedWatchlists}

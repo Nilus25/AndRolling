@@ -1,6 +1,5 @@
 import { memo, type MouseEvent } from 'react';
-import { BookmarkMinus, Check, ExternalLink, Eye, Play, Star } from 'lucide-react';
-import { BookmarkActionIcon } from './ui/BookmarkActionIcon';
+import { BookmarkMinus, BookmarkPlus, Check, ExternalLink, Eye, Play, Star } from 'lucide-react';
 import { useI18n } from '../i18n';
 import { telemetry } from '../telemetry';
 import type { MatchedStreamingOfferResponse, MediaItemResponse } from '../types/api';
@@ -127,18 +126,22 @@ export const WatchlistRow = memo(function WatchlistRow({
               <button
                 type="button"
                 aria-label={`${t('titleViewer.manageWatchlists')}: ${item.title}`}
-                title={t('titleViewer.manageWatchlists')}
+                title={
+                  inAnyOwnedWatchlist
+                    ? `${t('titleViewer.manageWatchlists')} · ${t('catalogSearch.inList')}`
+                    : t('titleViewer.manageWatchlists')
+                }
                 onClick={(e) => {
                   e.stopPropagation();
                   onBookmarkItem(item);
                 }}
                 className={`relative z-10 inline-flex h-5 w-5 shrink-0 items-center justify-center rounded border transition focus:outline-none focus-visible:ring-1 focus-visible:ring-[#00E5FF] ${
                   inAnyOwnedWatchlist
-                    ? 'border-[#00E5FF] bg-[#00E5FF] text-[#061326] hover:bg-[#5CEEFF]'
+                    ? 'border-[#00E5FF]/65 bg-[#090118] text-[#00E5FF] hover:border-[#00E5FF] hover:bg-[#00E5FF]/15'
                     : 'border-[#FF7A00]/40 bg-[#090118] text-orange-200/80 hover:border-[#00E5FF] hover:text-[#00E5FF]'
                 }`}
               >
-                <BookmarkActionIcon inList={inAnyOwnedWatchlist} className="h-3.5 w-3.5" />
+                <BookmarkPlus className="h-3.5 w-3.5" aria-hidden="true" />
               </button>
             )
           )}
