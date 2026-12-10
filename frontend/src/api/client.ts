@@ -9,6 +9,9 @@ import type {
   FilterMetadata,
   FilterState,
   ImdbRatingsImportReportResponse,
+  LetterboxdImportJobStatusResponse,
+  LetterboxdImportOptionsPayload,
+  LetterboxdImportPreviewResponse,
   MediaDetailsResponse,
   MediaReviewsResponse,
   PagedWatchlistItemsResponse,
@@ -151,6 +154,16 @@ export interface ApiClient {
   importAccountBackup(file: File, overwriteConflicts?: boolean): Promise<AccountImportReportResponse>;
   previewImdbRatingsImport(file: File, overwriteConflicts?: boolean): Promise<ImdbRatingsImportReportResponse>;
   importImdbRatings(file: File, overwriteConflicts?: boolean): Promise<ImdbRatingsImportReportResponse>;
+  previewLetterboxdImport?(
+    file: File,
+    options?: Partial<LetterboxdImportOptionsPayload>,
+  ): Promise<LetterboxdImportPreviewResponse>;
+  startLetterboxdImport?(
+    file: File,
+    options: LetterboxdImportOptionsPayload,
+  ): Promise<LetterboxdImportJobStatusResponse>;
+  getActiveLetterboxdImportJob?(signal?: AbortSignal): Promise<LetterboxdImportJobStatusResponse | null>;
+  getLetterboxdImportJob?(jobId: string, signal?: AbortSignal): Promise<LetterboxdImportJobStatusResponse>;
   markSeen(mediaId: string): Promise<UserResponse>;
   unmarkSeen(mediaId: string): Promise<UserResponse>;
   startProgress(mediaId: string): Promise<void>;
@@ -384,6 +397,48 @@ export const api: ApiClient = {
       body: form,
     });
   },
+
+  previewLetterboxdImport: (file, options) => {
+    const form = new FormData();
+    form.append('file', file);
+    if (options) {
+      form.append('options', JSON.stringify(options));
+    }
+    return request<LetterboxdImportPreviewResponse>('/api/users/me/import/letterboxd/preview', {
+      method: 'POST',
+      body: form,
+    });
+  },
+
+  startLetterboxdImport: (file, options) => {
+    const form = new FormData();
+    form.append('file', file);
+    form.append('options', JSON.stringify(options));
+    return request<LetterboxdImportJobStatusResponse>('/api/users/me/import/letterboxd', {
+      method: 'POST',
+      body: form,
+    });
+  },
+
+  getActiveLetterboxdImportJob: async (signal) => {
+    const res = await fetch(`${BASE}/api/users/me/import/letterboxd/jobs/active`, {
+      credentials: 'include',
+      signal,
+    });
+    if (!res.ok) {
+      throw await parseError(res);
+    }
+    if (res.status === 204) {
+      return null;
+    }
+    return res.json() as Promise<LetterboxdImportJobStatusResponse>;
+  },
+
+  getLetterboxdImportJob: (jobId, signal) =>
+    request<LetterboxdImportJobStatusResponse>(
+      `/api/users/me/import/letterboxd/jobs/${encodeURIComponent(jobId)}`,
+      { signal },
+    ),
 
   markSeen: (mediaId) =>
     request<UserResponse>(`/api/users/me/seen/${encodeURIComponent(mediaId)}`, { method: 'POST' }),

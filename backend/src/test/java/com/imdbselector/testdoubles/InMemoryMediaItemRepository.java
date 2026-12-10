@@ -83,6 +83,29 @@ public final class InMemoryMediaItemRepository implements MediaItemRepository {
     }
 
     @Override
+    public List<MediaItem> findByLowerTitles(Collection<String> lowerTitles) {
+        if (lowerTitles == null || lowerTitles.isEmpty()) {
+            return List.of();
+        }
+        Set<String> targets = lowerTitles.stream()
+                .filter(Objects::nonNull)
+                .map(s -> s.trim().toLowerCase(java.util.Locale.ROOT))
+                .filter(s -> !s.isEmpty())
+                .collect(java.util.stream.Collectors.toSet());
+        return store.values().stream()
+                .filter(item -> matchesAnyLower(item, targets))
+                .toList();
+    }
+
+    private static boolean matchesAnyLower(MediaItem item, Set<String> targets) {
+        if (item.title() != null && targets.contains(item.title().trim().toLowerCase(java.util.Locale.ROOT))) {
+            return true;
+        }
+        return item.originalTitle() != null
+                && targets.contains(item.originalTitle().trim().toLowerCase(java.util.Locale.ROOT));
+    }
+
+    @Override
     public void insertMissing(List<MediaItem> items) {
         if (items == null) {
             return;

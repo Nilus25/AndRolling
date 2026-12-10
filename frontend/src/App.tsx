@@ -98,6 +98,7 @@ export function App() {
 
   const [error, setError] = useState<string | null>(null);
   const [accountModalOpen, setAccountModalOpen] = useState(false);
+  const [accountInitialSection, setAccountInitialSection] = useState<'letterboxd' | null>(null);
   const [libraryModalOpen, setLibraryModalOpen] = useState(false);
   const [reviewModalItem, setReviewModalItem] = useState<MediaItemResponse | null>(null);
   const [detailsModalItem, setDetailsModalItem] = useState<MediaItemResponse | null>(null);
@@ -1352,7 +1353,15 @@ export function App() {
     [handleOpenDetails],
   );
   const handleDismissError = useCallback(() => setError(null), []);
-  const handleOpenAccountModal = useCallback(() => setAccountModalOpen(true), []);
+  const handleOpenAccountModal = useCallback(() => {
+    setAccountInitialSection(null);
+    setAccountModalOpen(true);
+  }, []);
+  const handleOpenLetterboxdOnboarding = useCallback(() => {
+    setLibraryModalOpen(false);
+    setAccountInitialSection('letterboxd');
+    setAccountModalOpen(true);
+  }, []);
   const handleOpenLibraryModal = useCallback(() => setLibraryModalOpen(true), []);
   const handleDismissPrompt = useCallback(() => setLastGeneratedPrompt(null), [setLastGeneratedPrompt]);
   const handleOpenCatalogModal = useCallback(
@@ -1873,6 +1882,7 @@ export function App() {
             onSubscribeByCode={watchlistsState.subscribeByCode}
             onSubscribePublic={watchlistsState.subscribePublic}
             onUnsubscribe={(id) => watchlistsState.unsubscribe(id, () => roulette.setPicked(null))}
+            onOpenLetterboxdImport={!isGuest ? handleOpenLetterboxdOnboarding : undefined}
           />
         </Suspense>
       )}
@@ -2068,6 +2078,7 @@ export function App() {
             isGuest={isGuest}
             watchRegion={isGuest ? guestWatchRegion : (auth.userDetails?.watchRegion ?? null)}
             subscriptions={effectiveSubscriptions}
+            initialSection={accountInitialSection}
             onFlavorUpdated={auth.updateQueryFlavorLocal}
             onWatchPreferencesUpdated={(nextRegion, nextSubs) => {
               if (isGuest) {
@@ -2087,7 +2098,10 @@ export function App() {
               ]);
             }}
             onOpenAdmin={navigateToAdmin}
-            onClose={() => setAccountModalOpen(false)}
+            onClose={() => {
+              setAccountModalOpen(false);
+              setAccountInitialSection(null);
+            }}
             pwa={pwa}
           />
         )}

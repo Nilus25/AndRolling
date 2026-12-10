@@ -27,6 +27,7 @@ import { useI18n } from '../i18n';
 import type { PwaState } from '../hooks/usePwa';
 import { ErrorBanner } from './ui/ErrorBanner';
 import { InstallAppAction } from './ui/InstallAppAction';
+import { LetterboxdImportSection } from './LetterboxdImportSection';
 import { LocaleSwitcher } from './ui/LocaleSwitcher';
 import { Modal } from './ui/Modal';
 
@@ -37,6 +38,7 @@ interface AccountModalProps {
   isGuest?: boolean;
   watchRegion?: string | null;
   subscriptions?: UserSubscription[];
+  initialSection?: 'letterboxd' | null;
   onFlavorUpdated: (next: QueryFlavor) => void;
   onWatchPreferencesUpdated?: (watchRegion: string | null, subscriptions: UserSubscription[]) => void;
   onAccountRestored?: () => Promise<void> | void;
@@ -53,6 +55,7 @@ export function AccountModal({
   isGuest = false,
   watchRegion = null,
   subscriptions = [],
+  initialSection = null,
   onFlavorUpdated,
   onWatchPreferencesUpdated,
   onAccountRestored,
@@ -241,6 +244,13 @@ export function AccountModal({
 
   const [showScrollCue, setShowScrollCue] = useState(false);
   const scrollRef = useRef<HTMLDivElement | null>(null);
+  const letterboxdRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (initialSection === 'letterboxd' && letterboxdRef.current) {
+      letterboxdRef.current.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+  }, [initialSection]);
 
   const updateScrollCue = useCallback(() => {
     const el = scrollRef.current;
@@ -1160,6 +1170,13 @@ export function AccountModal({
               </div>
             </div>
           )}
+
+          <LetterboxdImportSection
+            apiClient={apiClient}
+            onImportCompleted={onAccountRestored}
+            sectionRef={letterboxdRef}
+            highlight={initialSection === 'letterboxd'}
+          />
         </div>
         </>
         )}

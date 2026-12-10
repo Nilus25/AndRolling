@@ -8,9 +8,38 @@ import { TitleMetaPreview, TitleOriginalSubtitle } from './TitleMetaPreview';
 import { acquireModalBackdropLock } from './ui/Modal';
 import { ConfirmDialog } from './ui/ConfirmDialog';
 
-const MAX_REVIEW_CHARS = 1000;
+const MAX_REVIEW_CHARS = 10000;
+const REVIEW_COLLAPSE_THRESHOLD = 280;
 const STAR_PATH =
   'M12 2.25l2.95 5.98 6.6.96-4.77 4.65 1.13 6.57L12 17.31l-5.91 3.1 1.13-6.57L2.45 9.19l6.6-.96L12 2.25z';
+
+function ReviewNoteText({ text }: { text: string }) {
+  const { t } = useI18n();
+  const [expanded, setExpanded] = useState(false);
+  const lineCount = text.split('\n').length;
+  const shouldClamp = text.length > REVIEW_COLLAPSE_THRESHOLD || lineCount > 5;
+
+  return (
+    <div className="mt-1.5">
+      <p
+        className={`whitespace-pre-wrap break-words text-purple-100/90 ${
+          shouldClamp && !expanded ? 'line-clamp-5' : ''
+        }`}
+      >
+        {text}
+      </p>
+      {shouldClamp && (
+        <button
+          type="button"
+          onClick={() => setExpanded((prev) => !prev)}
+          className="mt-1 text-[11px] font-bold text-[#00E5FF] transition hover:underline"
+        >
+          {expanded ? t('review.showLess') : t('review.showMore')}
+        </button>
+      )}
+    </div>
+  );
+}
 
 interface FiveStarDisplayProps {
   ratingOutOfTen: number | null;
@@ -445,11 +474,7 @@ export function ReviewModal({ item, apiClient, onClose, onUpdated }: ReviewModal
                         </button>
                       </div>
                     </div>
-                    {rev.reviewText && (
-                      <p className="mt-1.5 whitespace-pre-wrap break-words text-purple-100/90">
-                        {rev.reviewText}
-                      </p>
-                    )}
+                    {rev.reviewText && <ReviewNoteText text={rev.reviewText} />}
                   </li>
                 ))}
               </ul>

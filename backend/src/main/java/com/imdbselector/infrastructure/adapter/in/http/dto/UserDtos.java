@@ -2,6 +2,10 @@ package com.imdbselector.infrastructure.adapter.in.http.dto;
 
 import com.imdbselector.application.usecase.user.AccountImportReport;
 import com.imdbselector.application.usecase.user.ImdbRatingsImportReport;
+import com.imdbselector.application.usecase.user.LetterboxdImportJobStatus;
+import com.imdbselector.application.usecase.user.LetterboxdImportOptions;
+import com.imdbselector.application.usecase.user.LetterboxdImportPreview;
+import com.imdbselector.application.usecase.user.LetterboxdImportReport;
 import com.imdbselector.application.usecase.user.UserBackupDocument;
 import com.imdbselector.application.usecase.user.UserDetails;
 import com.imdbselector.application.usecase.user.UserExportData;
@@ -503,6 +507,146 @@ public final class UserDtos {
                     report.skippedItems().stream()
                             .map(WatchlistDtos.SkippedImportItemResponse::from)
                             .toList()
+            );
+        }
+    }
+
+    public record LetterboxdImportOptionsRequest(
+            Boolean importWatched,
+            Boolean importRatings,
+            Boolean importDiaryAndReviews,
+            Boolean importWatchlist,
+            String watchlistName,
+            List<String> selectedListSlugs,
+            Boolean importListTags,
+            Boolean includeOrphaned,
+            Boolean overwriteConflicts
+    ) {
+        public LetterboxdImportOptions toDomainOptions() {
+            return new LetterboxdImportOptions(
+                    importWatched == null || importWatched,
+                    importRatings == null || importRatings,
+                    importDiaryAndReviews == null || importDiaryAndReviews,
+                    importWatchlist == null || importWatchlist,
+                    watchlistName,
+                    selectedListSlugs,
+                    Boolean.TRUE.equals(importListTags),
+                    Boolean.TRUE.equals(includeOrphaned),
+                    Boolean.TRUE.equals(overwriteConflicts)
+            );
+        }
+    }
+
+    public record LetterboxdDetectedListResponse(
+            String slug,
+            String name,
+            int itemCount,
+            List<String> tags
+    ) {
+        public static LetterboxdDetectedListResponse from(LetterboxdImportPreview.DetectedList list) {
+            return new LetterboxdDetectedListResponse(list.slug(), list.name(), list.itemCount(), list.tags());
+        }
+    }
+
+    public record LetterboxdImportPreviewResponse(
+            int watchedCount,
+            int ratingsCount,
+            int diaryCount,
+            int reviewsCount,
+            int watchlistCount,
+            int orphanedCount,
+            List<LetterboxdDetectedListResponse> detectedLists,
+            int uniqueTitles,
+            int matchedInCatalog,
+            int needsExternalLookup,
+            int externalLookupCap,
+            List<String> warnings
+    ) {
+        public static LetterboxdImportPreviewResponse from(LetterboxdImportPreview preview) {
+            return new LetterboxdImportPreviewResponse(
+                    preview.watchedCount(),
+                    preview.ratingsCount(),
+                    preview.diaryCount(),
+                    preview.reviewsCount(),
+                    preview.watchlistCount(),
+                    preview.orphanedCount(),
+                    preview.detectedLists().stream().map(LetterboxdDetectedListResponse::from).toList(),
+                    preview.uniqueTitles(),
+                    preview.matchedInCatalog(),
+                    preview.needsExternalLookup(),
+                    preview.externalLookupCap(),
+                    preview.warnings()
+            );
+        }
+    }
+
+    public record LetterboxdUnresolvedTitleResponse(String title, Integer year, String reason) {
+        public static LetterboxdUnresolvedTitleResponse from(LetterboxdImportReport.UnresolvedTitle item) {
+            return new LetterboxdUnresolvedTitleResponse(item.title(), item.year(), item.reason());
+        }
+    }
+
+    public record LetterboxdImportReportResponse(
+            int matchedInCatalog,
+            int newlyCataloged,
+            int resolvedViaBoxdIt,
+            int seenAdded,
+            int ratingsAdded,
+            int ratingsUpdated,
+            int reviewsAdded,
+            int reviewsSkippedAsDuplicate,
+            int reviewsTruncated,
+            int watchlistsCreated,
+            int watchlistsUpdated,
+            int watchlistItemsLinked,
+            List<LetterboxdUnresolvedTitleResponse> unresolvedTitles,
+            List<String> warnings
+    ) {
+        public static LetterboxdImportReportResponse from(LetterboxdImportReport report) {
+            if (report == null) {
+                return null;
+            }
+            return new LetterboxdImportReportResponse(
+                    report.matchedInCatalog(),
+                    report.newlyCataloged(),
+                    report.resolvedViaBoxdIt(),
+                    report.seenAdded(),
+                    report.ratingsAdded(),
+                    report.ratingsUpdated(),
+                    report.reviewsAdded(),
+                    report.reviewsSkippedAsDuplicate(),
+                    report.reviewsTruncated(),
+                    report.watchlistsCreated(),
+                    report.watchlistsUpdated(),
+                    report.watchlistItemsLinked(),
+                    report.unresolvedTitles().stream().map(LetterboxdUnresolvedTitleResponse::from).toList(),
+                    report.warnings()
+            );
+        }
+    }
+
+    public record LetterboxdImportJobStatusResponse(
+            UUID jobId,
+            String phase,
+            int processedTitles,
+            int totalTitlesToResolve,
+            String currentStepLabel,
+            Instant startedAt,
+            Instant updatedAt,
+            LetterboxdImportReportResponse report,
+            String error
+    ) {
+        public static LetterboxdImportJobStatusResponse from(LetterboxdImportJobStatus status) {
+            return new LetterboxdImportJobStatusResponse(
+                    status.jobId(),
+                    status.phase().name(),
+                    status.processedTitles(),
+                    status.totalTitlesToResolve(),
+                    status.currentStepLabel(),
+                    status.startedAt(),
+                    status.updatedAt(),
+                    LetterboxdImportReportResponse.from(status.report()),
+                    status.error()
             );
         }
     }

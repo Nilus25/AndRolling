@@ -29,6 +29,10 @@ public interface MediaItemRepository {
 
     List<MediaItem> findByTmdbIds(Collection<Long> tmdbIds);
 
+    default List<MediaItem> findByLowerTitles(Collection<String> lowerTitles) {
+        return List.of();
+    }
+
     void insertMissing(List<MediaItem> items);
 
     void upsertAuthoritative(List<MediaItem> items);

@@ -51,7 +51,14 @@ public interface CsvWatchlistParserPort {
     record SkippedCsvEntry(String imdbId, String title, String rawType, SkipReason reason) {
     }
 
-    record CsvParseResult(List<CsvWatchlistEntry> validEntries, List<SkippedCsvEntry> skippedEntries) {
+    record CsvParseResult(
+            List<CsvWatchlistEntry> validEntries,
+            List<SkippedCsvEntry> skippedEntries,
+            String suggestedWatchlistName
+    ) {
+        public CsvParseResult(List<CsvWatchlistEntry> validEntries, List<SkippedCsvEntry> skippedEntries) {
+            this(validEntries, skippedEntries, null);
+        }
     }
 
     List<MediaItem> parse(InputStream csvStream);

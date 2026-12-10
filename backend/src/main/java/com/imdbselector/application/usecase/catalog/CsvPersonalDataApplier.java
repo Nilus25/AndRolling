@@ -265,7 +265,8 @@ public final class CsvPersonalDataApplier {
         Map<ImdbId, MediaItem> byImdb = new HashMap<>();
         Map<CatalogMediaResolution.TmdbKey, MediaItem> byTmdb = new HashMap<>();
         Map<Long, MediaItem> byTmdbOnly = new HashMap<>();
-        Map<String, MediaItem> byTitleYear = new HashMap<>();
+        Map<String, MediaItem> byTitleAndYear = new HashMap<>();
+        Map<String, MediaItem> byTitleOnly = new HashMap<>();
 
         for (MediaItem item : resolvedItems) {
             if (item.imdbId() != null) {
@@ -277,15 +278,13 @@ public final class CsvPersonalDataApplier {
                 }
                 byTmdbOnly.putIfAbsent(item.tmdbId(), item);
             }
-            String normalizedTitle = CatalogMediaResolution.normalizeTitleForMatch(item.title());
-            if (!normalizedTitle.isEmpty()) {
-                byTitleYear.putIfAbsent(normalizedTitle, item);
-            }
+            registerTitleKey(byTitleAndYear, byTitleOnly, item.title(), item);
+            registerTitleKey(byTitleAndYear, byTitleOnly, item.originalTitle(), item);
         }
 
         Map<CsvWatchlistEntry, MediaItem> matched = new LinkedHashMap<>();
         for (CsvWatchlistEntry entry : entries) {
-            MediaItem item = resolveMatchedItem(entry, byImdb, byTmdb, byTmdbOnly, byTitleYear);
+            MediaItem item = resolveMatchedItem(entry, byImdb, byTmdb, byTmdbOnly, byTitleAndYear, byTitleOnly);
             if (item != null) {
                 matched.put(entry, item);
             }
@@ -293,12 +292,29 @@ public final class CsvPersonalDataApplier {
         return matched;
     }
 
+    private static void registerTitleKey(
+            Map<String, MediaItem> byTitleAndYear,
+            Map<String, MediaItem> byTitleOnly,
+            String rawTitle,
+            MediaItem item
+    ) {
+        String normalizedTitle = CatalogMediaResolution.normalizeTitleForMatch(rawTitle);
+        if (normalizedTitle.isEmpty()) {
+            return;
+        }
+        byTitleOnly.putIfAbsent(normalizedTitle, item);
+        if (item.releaseYear() != null) {
+            byTitleAndYear.putIfAbsent(normalizedTitle + "|" + item.releaseYear().value(), item);
+        }
+    }
+
     private static MediaItem resolveMatchedItem(
             CsvWatchlistEntry entry,
             Map<ImdbId, MediaItem> byImdb,
             Map<CatalogMediaResolution.TmdbKey, MediaItem> byTmdb,
             Map<Long, MediaItem> byTmdbOnly,
-            Map<String, MediaItem> byTitleYear
+            Map<String, MediaItem> byTitleAndYear,
+            Map<String, MediaItem> byTitleOnly
     ) {
         if (entry.imdbId() != null && byImdb.containsKey(entry.imdbId())) {
             return byImdb.get(entry.imdbId());
@@ -317,7 +333,24 @@ public final class CsvPersonalDataApplier {
             }
         }
         String normalizedTitle = CatalogMediaResolution.normalizeTitleForMatch(entry.title());
-        return normalizedTitle.isEmpty() ? null : byTitleYear.get(normalizedTitle);
+        if (normalizedTitle.isEmpty()) {
+            return null;
+        }
+        if (entry.releaseYear() != null) {
+            MediaItem exactYear = byTitleAndYear.get(normalizedTitle + "|" + entry.releaseYear());
+            if (exactYear != null) {
+                return exactYear;
+            }
+            MediaItem prevYear = byTitleAndYear.get(normalizedTitle + "|" + (entry.releaseYear() - 1));
+            if (prevYear != null) {
+                return prevYear;
+            }
+            MediaItem nextYear = byTitleAndYear.get(normalizedTitle + "|" + (entry.releaseYear() + 1));
+            if (nextYear != null) {
+                return nextYear;
+            }
+        }
+        return byTitleOnly.get(normalizedTitle);
     }
 
     private static List<Review> fetchAllReviews(ReviewRepository reviewRepository, UserId userId) {

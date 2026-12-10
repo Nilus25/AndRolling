@@ -231,4 +231,43 @@ describe('F-11 Personal Reviews & App Ratings UI', () => {
       expect(deleteReview).toHaveBeenCalledWith('rev-1');
     });
   });
+
+  it('supports up to 10000 characters and clamps long reviews with Show more toggle', async () => {
+    const longEssay = 'Cinema essay line. '.repeat(30);
+    const apiClient = {
+      getMediaReviews: vi.fn().mockResolvedValue({
+        mediaId: 'tt0111161',
+        summary: { userRating: 9.0, reviewCount: 1, lastWatchedAt: '2026-04-02' },
+        reviews: [
+          {
+            id: 'rev-long',
+            mediaId: 'tt0111161',
+            rating: 9.0,
+            reviewText: longEssay,
+            watchedAt: '2026-04-02',
+            createdAt: '2026-04-02T10:00:00Z',
+            updatedAt: '2026-04-02T10:00:00Z',
+          },
+        ],
+      }),
+    } as unknown as ApiClient;
+
+    render(
+      <ReviewModal
+        item={makeItem({ userRating: 9.0 })}
+        apiClient={apiClient}
+        onClose={vi.fn()}
+        onUpdated={vi.fn()}
+      />,
+    );
+
+    const textarea = screen.getByLabelText('Quick review');
+    expect(textarea).toHaveAttribute('maxLength', '10000');
+
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: 'Show more' })).toBeInTheDocument();
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Show more' }));
+    expect(screen.getByRole('button', { name: 'Show less' })).toBeInTheDocument();
+  });
 });

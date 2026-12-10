@@ -3,7 +3,7 @@ package com.imdbselector.domain.valueobject;
 import java.util.Objects;
 
 public record ReviewText(String value) {
-    public static final int MAX_LENGTH = 1000;
+    public static final int MAX_LENGTH = 10_000;
 
     public ReviewText {
         Objects.requireNonNull(value, "ReviewText must not be null");
