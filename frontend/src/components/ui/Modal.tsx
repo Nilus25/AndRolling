@@ -141,6 +141,10 @@ export function Modal({
       role="dialog"
       aria-modal="true"
       aria-labelledby={titleId}
+      onTouchStart={(event) => event.stopPropagation()}
+      onTouchMove={(event) => event.stopPropagation()}
+      onTouchEnd={(event) => event.stopPropagation()}
+      onTouchCancel={(event) => event.stopPropagation()}
       onMouseDown={(event) => {
         if (!closeDisabled && event.target === event.currentTarget) {
           onClose();

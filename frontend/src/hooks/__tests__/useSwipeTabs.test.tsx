@@ -1,6 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { useSwipeTabs } from '../useSwipeTabs';
+import { Modal } from '../../components/ui/Modal';
 
 function SwipeHarness({
   onSwipeLeft,
@@ -86,5 +87,37 @@ describe('useSwipeTabs', () => {
 
     expect(onSwipeLeft).not.toHaveBeenCalled();
     expect(onSwipeRight).not.toHaveBeenCalled();
+  });
+
+  it('does not leak swipes from inside a Modal to an outer swipe container', () => {
+    const outerLeft = vi.fn();
+    const outerRight = vi.fn();
+    const modalLeft = vi.fn();
+    const modalRight = vi.fn();
+
+    function OuterWithModal() {
+      const outer = useSwipeTabs({ onSwipeLeft: outerLeft, onSwipeRight: outerRight });
+      const inner = useSwipeTabs({ onSwipeLeft: modalLeft, onSwipeRight: modalRight });
+
+      return (
+        <div data-testid="outer-area" {...outer.swipeHandlers}>
+          <Modal titleId="swipe-modal-title" onClose={vi.fn()}>
+            <h2 id="swipe-modal-title">Nested Modal</h2>
+            <div data-testid="modal-swipe-area" {...inner.swipeHandlers}>
+              Swipe inside modal
+            </div>
+          </Modal>
+        </div>
+      );
+    }
+
+    render(<OuterWithModal />);
+
+    swipe(screen.getByTestId('modal-swipe-area'), { x: 240, y: 120 }, { x: 120, y: 120 });
+    expect(modalLeft).toHaveBeenCalledTimes(1);
+    expect(outerLeft).not.toHaveBeenCalled();
+
+    swipe(screen.getByRole('dialog'), { x: 120, y: 120 }, { x: 240, y: 120 });
+    expect(outerRight).not.toHaveBeenCalled();
   });
 });

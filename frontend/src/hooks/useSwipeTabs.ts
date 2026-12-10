@@ -24,6 +24,11 @@ function isSwipeIgnoredTarget(target: EventTarget | null, boundary: HTMLElement 
     return true;
   }
 
+  const dialog = target.closest('[role="dialog"][aria-modal="true"]');
+  if (dialog && (!boundary || !dialog.contains(boundary))) {
+    return true;
+  }
+
   let current: Element | null = target;
   while (current && current !== boundary) {
     if (current instanceof HTMLElement && current.scrollWidth > current.clientWidth + 1) {

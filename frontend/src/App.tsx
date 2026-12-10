@@ -1016,10 +1016,20 @@ export function App() {
     });
   }, []);
 
+  const anyModalOpen = Boolean(
+    accountModalOpen ||
+      libraryModalOpen ||
+      reviewModalItem ||
+      detailsModalItem ||
+      catalogModalOpen ||
+      watchlistPickerTarget ||
+      watchlistsState.pendingUpdate,
+  );
+
   const { swipeHandlers } = useSwipeTabs({
     onSwipeLeft: handleSwipeLeft,
     onSwipeRight: handleSwipeRight,
-    disabled: roulette.reelSpinning,
+    disabled: roulette.reelSpinning || anyModalOpen,
   });
 
   const seenItemsList = auth.userDetails?.seenItems;
