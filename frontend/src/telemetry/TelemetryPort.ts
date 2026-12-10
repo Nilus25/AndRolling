@@ -20,6 +20,12 @@ export type TelemetryRoute =
   | '/ca/how-to-export-imdb-watchlist'
   | '/help'
   | '/ca/help'
+  | '/title'
+  | '/ca/title'
+  | '/watchlist'
+  | '/ca/watchlist'
+  | '/browse'
+  | '/ca/browse'
   | '/admin';
 
 export type DeviceClass = 'mobile' | 'desktop';

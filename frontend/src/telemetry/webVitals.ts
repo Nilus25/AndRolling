@@ -17,6 +17,24 @@ export function normalizeTelemetryRoute(pathname: string): TelemetryRoute {
   if (pathname.startsWith('/help')) {
     return '/help';
   }
+  if (pathname.startsWith('/ca/title/') || pathname === '/ca/title') {
+    return '/ca/title';
+  }
+  if (pathname.startsWith('/title/') || pathname === '/title') {
+    return '/title';
+  }
+  if (pathname.startsWith('/ca/watchlist/') || pathname === '/ca/watchlist') {
+    return '/ca/watchlist';
+  }
+  if (pathname.startsWith('/watchlist/') || pathname === '/watchlist') {
+    return '/watchlist';
+  }
+  if (pathname.startsWith('/ca/browse')) {
+    return '/ca/browse';
+  }
+  if (pathname.startsWith('/browse')) {
+    return '/browse';
+  }
   if (pathname === '/ca' || pathname.startsWith('/ca/')) {
     return '/ca/';
   }

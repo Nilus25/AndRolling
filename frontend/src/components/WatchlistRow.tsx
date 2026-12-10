@@ -59,7 +59,7 @@ export const WatchlistRow = memo(function WatchlistRow({
     if (event.button !== 1) return;
     if ((event.target as HTMLElement | null)?.closest('a, button')) return;
     if (!onOpenDetails) return;
-    handleMiddleClickNewTab(event, { mediaId: item.id }, isGuest);
+    handleMiddleClickNewTab(event, { mediaId: item.id, title: item.title, releaseYear: item.releaseYear }, isGuest);
   };
 
   return (
@@ -81,7 +81,7 @@ export const WatchlistRow = memo(function WatchlistRow({
                 type="button"
                 onClick={() => onOpenDetails(item)}
                 onMouseDown={preventMiddleClickScroll}
-                onAuxClick={(e) => handleMiddleClickNewTab(e, { mediaId: item.id }, isGuest)}
+                onAuxClick={(e) => handleMiddleClickNewTab(e, { mediaId: item.id, title: item.title, releaseYear: item.releaseYear }, isGuest)}
                 className="inline-flex max-w-full items-center gap-1.5 text-left text-sm font-bold text-white transition group-hover:text-[#FFE600] hover:text-[#FFE600] focus:outline-none focus-visible:text-[#FFE600]"
               >
                 <span className="truncate">{item.title}</span>

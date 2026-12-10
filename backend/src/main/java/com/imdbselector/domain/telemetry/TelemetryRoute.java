@@ -7,6 +7,12 @@ public enum TelemetryRoute {
     GUIDE_CA("/ca/how-to-export-imdb-watchlist"),
     HELP_EN("/help"),
     HELP_CA("/ca/help"),
+    TITLE_EN("/title"),
+    TITLE_CA("/ca/title"),
+    WATCHLIST_EN("/watchlist"),
+    WATCHLIST_CA("/ca/watchlist"),
+    BROWSE_EN("/browse"),
+    BROWSE_CA("/ca/browse"),
     ADMIN("/admin");
 
     private final String path;
@@ -41,6 +47,24 @@ public enum TelemetryRoute {
         }
         if ("/ca/help/".equals(trimmed) || "/ca/help/index.html".equals(trimmed)) {
             return HELP_CA;
+        }
+        if ("/ca/title".equals(trimmed) || trimmed.startsWith("/ca/title/")) {
+            return TITLE_CA;
+        }
+        if ("/title".equals(trimmed) || trimmed.startsWith("/title/")) {
+            return TITLE_EN;
+        }
+        if ("/ca/watchlist".equals(trimmed) || trimmed.startsWith("/ca/watchlist/")) {
+            return WATCHLIST_CA;
+        }
+        if ("/watchlist".equals(trimmed) || trimmed.startsWith("/watchlist/")) {
+            return WATCHLIST_EN;
+        }
+        if ("/ca/browse".equals(trimmed) || "/ca/browse/".equals(trimmed) || "/ca/browse/index.html".equals(trimmed)) {
+            return BROWSE_CA;
+        }
+        if ("/browse".equals(trimmed) || "/browse/".equals(trimmed) || "/browse/index.html".equals(trimmed)) {
+            return BROWSE_EN;
         }
         if (trimmed.startsWith("/admin")) {
             return ADMIN;

@@ -5,6 +5,7 @@ interface ModalProps {
   titleId: string;
   onClose: () => void;
   closeDisabled?: boolean;
+  disableHistory?: boolean;
   panelClassName?: string;
   wrapperClassName?: string;
   backdropOverlay?: ReactNode;
@@ -54,6 +55,7 @@ export function Modal({
   titleId,
   onClose,
   closeDisabled = false,
+  disableHistory = false,
   panelClassName = 'neo-panel-purple max-w-md',
   wrapperClassName = 'w-fit max-w-full',
   backdropOverlay,
@@ -78,14 +80,15 @@ export function Modal({
     onPanelElementRef.current = onPanelElement;
   }, [onPanelElement]);
 
-  useEffect(
-    () =>
-      registerModalHistory({
-        onClose: () => onCloseRef.current(),
-        isCloseDisabled: () => closeDisabledRef.current,
-      }),
-    [],
-  );
+  useEffect(() => {
+    if (disableHistory) {
+      return;
+    }
+    return registerModalHistory({
+      onClose: () => onCloseRef.current(),
+      isCloseDisabled: () => closeDisabledRef.current,
+    });
+  }, [disableHistory]);
 
   const setPanelRef = useCallback((node: HTMLDivElement | null) => {
     panelRef.current = node;

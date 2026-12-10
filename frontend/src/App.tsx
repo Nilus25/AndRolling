@@ -27,6 +27,12 @@ import { useRoulette } from './hooks/useRoulette';
 import { useUndoShortcuts } from './hooks/useUndoShortcuts';
 import { useUndoStack } from './hooks/useUndoStack';
 import { useSwipeTabs } from './hooks/useSwipeTabs';
+import {
+  syncDocumentSeoHead,
+  useAppRouter,
+  type AppNavSnapshot,
+  type MobileTab,
+} from './hooks/useAppRouter';
 import { useWatchlistItems } from './hooks/useWatchlistItems';
 import { useWatchlists } from './hooks/useWatchlists';
 import { useI18n } from './i18n';
@@ -42,6 +48,7 @@ import type {
 } from './types/api';
 import { triggerBlobDownload } from './utils/download';
 import { ApiError, getErrorMessage, isAbortError } from './utils/errors';
+import { parseAppRoute, stripLocalePrefix } from './utils/slug';
 import {
   detectBrowserWatchRegion,
   loadGuestSubscriptions,
@@ -71,19 +78,36 @@ const AdminPage = lazy(() =>
 );
 
 const MOBILE_TAB_ORDER = ['profile', 'roulette', 'watchlist'] as const;
-type MobileTab = (typeof MOBILE_TAB_ORDER)[number];
 const EMPTY_SUBSCRIPTIONS: UserSubscription[] = [];
 
 export function App() {
   const { t } = useI18n();
+  const [adminPath, setAdminPath] = useState(() => window.location.pathname);
+  const isAdminRoute = adminPath.startsWith('/admin');
+  const parsedInitialRoute = useMemo(
+    () => (isAdminRoute ? null : parseAppRoute(window.location.pathname, window.location.search)),
+    // Run once for initial URL bootstrap; router manages subsequent transitions.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [],
+  );
+  const popNavHandlerRef = useRef<(next: AppNavSnapshot) => void>(() => {});
+  const router = useAppRouter({
+    disabled: isAdminRoute,
+    onPopNav: (next) => popNavHandlerRef.current(next),
+  });
+
   const [error, setError] = useState<string | null>(null);
   const [accountModalOpen, setAccountModalOpen] = useState(false);
   const [libraryModalOpen, setLibraryModalOpen] = useState(false);
   const [reviewModalItem, setReviewModalItem] = useState<MediaItemResponse | null>(null);
   const [detailsModalItem, setDetailsModalItem] = useState<MediaItemResponse | null>(null);
   const [detailsModalSource, setDetailsModalSource] = useState<'pick_card' | 'cinematheque' | 'search' | 'profile' | null>(null);
-  const [catalogModalOpen, setCatalogModalOpen] = useState(false);
-  const [catalogModalInitialQuery, setCatalogModalInitialQuery] = useState('');
+  const [catalogModalOpen, setCatalogModalOpen] = useState(
+    () => parsedInitialRoute?.kind === 'browse',
+  );
+  const [catalogModalInitialQuery, setCatalogModalInitialQuery] = useState(() =>
+    parsedInitialRoute?.kind === 'browse' ? parsedInitialRoute.query : '',
+  );
   const [catalogClearQueryNonce, setCatalogClearQueryNonce] = useState(0);
   const [catalogSearchRequest, setCatalogSearchRequest] = useState<{
     query: string;
@@ -98,13 +122,19 @@ export function App() {
     containingWatchlistIds: string[];
   } | null>(null);
   const [resolvingSearchKey, setResolvingSearchKey] = useState<string | null>(null);
-  const [mobileTab, setMobileTab] = useState<MobileTab>('roulette');
+  const [mobileTab, setMobileTab] = useState<MobileTab>(
+    () => router.initialSnapshot.mobileTab,
+  );
   const [guestWatchRegion, setGuestWatchRegion] = useState<string | null>(() => loadGuestWatchRegion());
   const [guestSubscriptions, setGuestSubscriptions] = useState(() =>
     loadGuestSubscriptions(loadGuestWatchRegion() ?? detectBrowserWatchRegion()),
   );
   const [guestMode, setGuestMode] = useState(
-    () => !window.location.pathname.startsWith('/admin') && new URLSearchParams(window.location.search).get('guest') === '1',
+    () =>
+      !window.location.pathname.startsWith('/admin') &&
+      (new URLSearchParams(window.location.search).get('guest') === '1' ||
+        parsedInitialRoute?.kind === 'title' ||
+        parsedInitialRoute?.kind === 'browse'),
   );
   const [authInitialMode, setAuthInitialMode] = useState<'login' | 'register'>(() =>
     !window.location.pathname.startsWith('/admin') && new URLSearchParams(window.location.search).get('mode') === 'register'
@@ -112,15 +142,22 @@ export function App() {
       : 'login',
   );
   const [exportingCsv, setExportingCsv] = useState(false);
-  const [adminPath, setAdminPath] = useState(() => window.location.pathname);
-  const isAdminRoute = adminPath.startsWith('/admin');
   const pwa = usePwa();
+  const pendingDeepWatchlistIdRef = useRef<string | null>(null);
+  const initialWatchlistSyncedRef = useRef(false);
 
-  const handleOpenDetails = useCallback((item: MediaItemResponse, surface: 'pick_card' | 'cinematheque' | 'profile') => {
-    telemetry.trackEvent('title_action', { action: 'open_details', surface });
-    setDetailsModalSource(surface);
-    setDetailsModalItem(item);
-  }, []);
+  const handleOpenDetails = useCallback(
+    (item: MediaItemResponse, surface: 'pick_card' | 'cinematheque' | 'profile') => {
+      telemetry.trackEvent('title_action', { action: 'open_details', surface });
+      setDetailsModalSource(surface);
+      setDetailsModalItem(item);
+      router.pushNav(
+        { titleId: item.id },
+        { titleName: item.title, releaseYear: item.releaseYear },
+      );
+    },
+    [router],
+  );
 
   const clearSessionCaches = useCallback(() => {
     clearMediaDetailsCache();
@@ -287,8 +324,18 @@ export function App() {
       setGuestMode(false);
       hydrateFilterForUser(loadedUserId);
       await refreshWatchlists();
+      if (pendingDeepWatchlistIdRef.current) {
+        const deepListId = pendingDeepWatchlistIdRef.current;
+        pendingDeepWatchlistIdRef.current = null;
+        watchlistsState.setSelectedWatchlistId(deepListId);
+        setMobileTab('watchlist');
+        router.replaceNav(
+          { watchlistId: deepListId, mobileTab: 'watchlist' },
+          { preserveCurrentPath: true },
+        );
+      }
     };
-  }, [clearSessionCaches, hydrateFilterForUser, refreshWatchlists]);
+  }, [clearSessionCaches, hydrateFilterForUser, refreshWatchlists, router, watchlistsState]);
 
   useEffect(() => {
     unauthorizedRef.current = () => {
@@ -498,6 +545,51 @@ export function App() {
 
   const entryIntentHandledRef = useRef(false);
 
+  const resolveWatchlistName = useCallback(
+    (id: string | null) => {
+      if (!id) return null;
+      return (
+        watchlistsState.watchlists.find((w) => w.id === id)?.name ??
+        watchlistsState.publicWatchlists.find((w) => w.id === id)?.name ??
+        watchlistsState.virtualLists.find((v) => v.id === id)?.kind ??
+        null
+      );
+    },
+    [
+      watchlistsState.publicWatchlists,
+      watchlistsState.virtualLists,
+      watchlistsState.watchlists,
+    ],
+  );
+
+  useEffect(() => {
+    if (
+      initialWatchlistSyncedRef.current ||
+      !watchlistsState.selectedWatchlistId ||
+      isAdminRoute
+    ) {
+      return;
+    }
+    initialWatchlistSyncedRef.current = true;
+    const activeId = watchlistsState.selectedWatchlistId;
+    router.replaceNav(
+      { watchlistId: activeId },
+      { watchlistName: resolveWatchlistName(activeId), preserveCurrentPath: true },
+    );
+  }, [isAdminRoute, resolveWatchlistName, router, watchlistsState.selectedWatchlistId]);
+
+  useEffect(() => {
+    const activeId = watchlistsState.selectedWatchlistId;
+    const activeName = resolveWatchlistName(activeId);
+    const { lang } = stripLocalePrefix(window.location.pathname || '/');
+    syncDocumentSeoHead({
+      titleItem: detailsModalItem,
+      browseOpen: catalogModalOpen,
+      watchlist: activeId && activeName ? { id: activeId, name: activeName } : null,
+      lang,
+    });
+  }, [catalogModalOpen, detailsModalItem, resolveWatchlistName, watchlistsState.selectedWatchlistId]);
+
   useEffect(() => {
     if (entryIntentHandledRef.current || !auth.authChecked || isAdminRoute) return;
     entryIntentHandledRef.current = true;
@@ -507,12 +599,98 @@ export function App() {
     const deepTitleId = params.get('title');
     const deepTmdbIdRaw = params.get('tmdbId');
     const deepTmdbType = params.get('tmdbType');
-    const locale = window.location.pathname.startsWith('/ca/') ? 'ca' : 'en';
-    const entry = wantsGuest ? 'guest_param' : wantsRegister ? 'register_param' : 'direct';
+    const route = parseAppRoute(window.location.pathname, window.location.search);
+    const locale = route.lang;
+    const entry = wantsGuest
+      ? 'guest_param'
+      : wantsRegister
+        ? 'register_param'
+        : route.kind === 'title'
+          ? 'clean_title_route'
+          : route.kind === 'watchlist'
+            ? 'clean_watchlist_route'
+            : route.kind === 'browse'
+              ? 'clean_browse_route'
+              : 'direct';
     telemetry.trackEvent('landing_entry', { entry, locale });
     if (wantsGuest) {
       telemetry.trackEvent('guest_pass_activated');
     }
+
+    if (route.kind === 'title') {
+      if (!auth.userDetails) {
+        setGuestMode(true);
+        void refreshPublicOnly();
+      }
+      void api
+        .getMediaDetails(route.mediaId, effectiveWatchRegion)
+        .then((resolved) => {
+          seedMediaDetailsCache(resolved, effectiveWatchRegion);
+          setDetailsModalSource('profile');
+          setDetailsModalItem(resolved.item);
+          router.replaceNav(
+            { titleId: resolved.item.id },
+            { titleName: resolved.item.title, releaseYear: resolved.item.releaseYear },
+          );
+        })
+        .catch((err) => {
+          setError(getErrorMessage(err));
+        });
+      return;
+    }
+
+    if (route.kind === 'browse') {
+      if (!auth.userDetails) {
+        setGuestMode(true);
+        void refreshPublicOnly();
+      }
+      setCatalogModalInitialQuery(route.query);
+      setCatalogModalOpen(true);
+      router.replaceNav({
+        browseOpen: true,
+        browseQuery: route.query,
+        browseType: route.type,
+      });
+      return;
+    }
+
+    if (route.kind === 'watchlist') {
+      if (auth.userDetails) {
+        watchlistsState.setSelectedWatchlistId(route.watchlistId);
+        setMobileTab('watchlist');
+        router.replaceNav(
+          { watchlistId: route.watchlistId, mobileTab: 'watchlist' },
+          { watchlistName: resolveWatchlistName(route.watchlistId), preserveCurrentPath: true },
+        );
+      } else if (
+        !route.watchlistId.startsWith('virtual:') &&
+        !route.watchlistId.startsWith('virtual-')
+      ) {
+        void api
+          .listPublicWatchlists(undefined, true)
+          .then((pub) => {
+            if (pub.some((w) => w.id === route.watchlistId)) {
+              setGuestMode(true);
+              void refreshPublicOnly();
+              watchlistsState.setSelectedWatchlistId(route.watchlistId);
+              setMobileTab('watchlist');
+              router.replaceNav(
+                { watchlistId: route.watchlistId, mobileTab: 'watchlist' },
+                { preserveCurrentPath: true },
+              );
+            } else {
+              pendingDeepWatchlistIdRef.current = route.watchlistId;
+            }
+          })
+          .catch(() => {
+            pendingDeepWatchlistIdRef.current = route.watchlistId;
+          });
+      } else {
+        pendingDeepWatchlistIdRef.current = route.watchlistId;
+      }
+      return;
+    }
+
     const cleanPath = window.location.pathname || '/';
     const validUuid =
       deepTitleId &&
@@ -527,8 +705,9 @@ export function App() {
     const canOpenDeepTitle = (validUuid && (Boolean(auth.userDetails) || wantsGuest)) || validTmdb;
 
     if (!wantsGuest && !wantsRegister && !canOpenDeepTitle) return;
-    window.history.replaceState(null, '', cleanPath);
+    window.history.replaceState(window.history.state, '', cleanPath);
     if (wantsGuest && !auth.userDetails) {
+      setGuestMode(true);
       void refreshPublicOnly();
     }
     if (validUuid && (auth.userDetails || wantsGuest) && deepTitleId) {
@@ -538,6 +717,10 @@ export function App() {
           seedMediaDetailsCache(resolved, effectiveWatchRegion);
           setDetailsModalSource('profile');
           setDetailsModalItem(resolved.item);
+          router.replaceNav(
+            { titleId: resolved.item.id },
+            { titleName: resolved.item.title, releaseYear: resolved.item.releaseYear },
+          );
         })
         .catch((err) => {
           setError(getErrorMessage(err));
@@ -549,12 +732,25 @@ export function App() {
           seedMediaDetailsCache(resolved, effectiveWatchRegion);
           setDetailsModalSource('profile');
           setDetailsModalItem(resolved.item);
+          router.replaceNav(
+            { titleId: resolved.item.id },
+            { titleName: resolved.item.title, releaseYear: resolved.item.releaseYear },
+          );
         })
         .catch((err) => {
           setError(getErrorMessage(err));
         });
     }
-  }, [auth.authChecked, auth.userDetails, effectiveWatchRegion, isAdminRoute, refreshPublicOnly]);
+  }, [
+    auth.authChecked,
+    auth.userDetails,
+    effectiveWatchRegion,
+    isAdminRoute,
+    refreshPublicOnly,
+    resolveWatchlistName,
+    router,
+    watchlistsState,
+  ]);
 
   const lastTrackedWatchlistRef = useRef<string | null>(null);
   useEffect(() => {
@@ -942,8 +1138,7 @@ export function App() {
       resolveSearchAbortRef.current?.abort();
       resolveSearchAbortRef.current = null;
       if (result.mediaId) {
-        setDetailsModalSource('search');
-        setDetailsModalItem({
+        const nextItem: MediaItemResponse = {
           id: result.mediaId,
           imdbId: null,
           tmdbId: result.tmdbId,
@@ -964,7 +1159,13 @@ export function App() {
           mediaType: result.mediaType,
           imdbUrl: null,
           genres: result.genres ?? [],
-        });
+        };
+        setDetailsModalSource('search');
+        setDetailsModalItem(nextItem);
+        router.pushNav(
+          { titleId: nextItem.id, browseOpen: true },
+          { titleName: nextItem.title, releaseYear: nextItem.releaseYear },
+        );
         return;
       }
       if (isGuest || !result.tmdbId) {
@@ -988,6 +1189,10 @@ export function App() {
         seedMediaDetailsCache(resolved, effectiveWatchRegion);
         setDetailsModalSource('search');
         setDetailsModalItem(resolved.item);
+        router.pushNav(
+          { titleId: resolved.item.id, browseOpen: true },
+          { titleName: resolved.item.title, releaseYear: resolved.item.releaseYear },
+        );
       } catch (err: unknown) {
         if (!isAbortError(err) && !controller.signal.aborted) {
           setError(getErrorMessage(err));
@@ -999,22 +1204,32 @@ export function App() {
         }
       }
     },
-    [effectiveWatchRegion, isGuest],
+    [effectiveWatchRegion, isGuest, router],
+  );
+
+  const handleSelectMobileTab = useCallback(
+    (nextTab: MobileTab) => {
+      setMobileTab(nextTab);
+      router.pushNav({ mobileTab: nextTab }, { preserveCurrentPath: true });
+    },
+    [router],
   );
 
   const handleSwipeLeft = useCallback(() => {
-    setMobileTab((current) => {
-      const idx = MOBILE_TAB_ORDER.indexOf(current);
-      return MOBILE_TAB_ORDER[Math.min(MOBILE_TAB_ORDER.length - 1, idx + 1)];
-    });
-  }, []);
+    const idx = MOBILE_TAB_ORDER.indexOf(mobileTab);
+    const nextTab = MOBILE_TAB_ORDER[Math.min(MOBILE_TAB_ORDER.length - 1, idx + 1)];
+    if (nextTab !== mobileTab) {
+      handleSelectMobileTab(nextTab);
+    }
+  }, [handleSelectMobileTab, mobileTab]);
 
   const handleSwipeRight = useCallback(() => {
-    setMobileTab((current) => {
-      const idx = MOBILE_TAB_ORDER.indexOf(current);
-      return MOBILE_TAB_ORDER[Math.max(0, idx - 1)];
-    });
-  }, []);
+    const idx = MOBILE_TAB_ORDER.indexOf(mobileTab);
+    const nextTab = MOBILE_TAB_ORDER[Math.max(0, idx - 1)];
+    if (nextTab !== mobileTab) {
+      handleSelectMobileTab(nextTab);
+    }
+  }, [handleSelectMobileTab, mobileTab]);
 
   const anyModalOpen = Boolean(
     accountModalOpen ||
@@ -1140,24 +1355,35 @@ export function App() {
   const handleOpenAccountModal = useCallback(() => setAccountModalOpen(true), []);
   const handleOpenLibraryModal = useCallback(() => setLibraryModalOpen(true), []);
   const handleDismissPrompt = useCallback(() => setLastGeneratedPrompt(null), [setLastGeneratedPrompt]);
-  const handleOpenCatalogModal = useCallback((initialQ: string) => {
-    setCatalogModalInitialQuery(initialQ);
-    setCatalogModalOpen(true);
-  }, []);
+  const handleOpenCatalogModal = useCallback(
+    (initialQ: string) => {
+      setCatalogModalInitialQuery(initialQ);
+      setCatalogModalOpen(true);
+      router.pushNav({ browseOpen: true, browseQuery: initialQ, titleId: null });
+    },
+    [router],
+  );
   const handleClearCatalogQuery = useCallback(() => {
     setCatalogModalInitialQuery('');
     setCatalogClearQueryNonce((n) => n + 1);
-  }, []);
+    router.replaceNav({ browseQuery: '' });
+  }, [router]);
   const handleCloseCatalogModal = useCallback(() => {
     setCatalogModalOpen(false);
     setCatalogSearchRequest(null);
-  }, []);
+    const activeId = watchlistsState.selectedWatchlistId;
+    router.navigateBackOrFallback(
+      { browseOpen: false, browseQuery: '', titleId: null },
+      { watchlistName: resolveWatchlistName(activeId) },
+    );
+  }, [resolveWatchlistName, router, watchlistsState.selectedWatchlistId]);
   const handleSelectWatchlistFromBar = useCallback(
     (id: string | null) => {
       watchlistsState.setSelectedWatchlistId(id);
       roulette.setPicked(null);
+      router.pushNav({ watchlistId: id }, { watchlistName: resolveWatchlistName(id) });
     },
-    [roulette, watchlistsState],
+    [resolveWatchlistName, roulette, router, watchlistsState],
   );
   const handleUnsubscribeFromBar = useCallback(
     (id: string) => watchlistsState.unsubscribe(id, () => roulette.setPicked(null)),
@@ -1193,27 +1419,90 @@ export function App() {
   const handleCloseDetails = useCallback(() => {
     setDetailsModalItem(null);
     setDetailsModalSource(null);
-  }, []);
+    const activeId = watchlistsState.selectedWatchlistId;
+    router.navigateBackOrFallback(
+      { titleId: null },
+      { watchlistName: resolveWatchlistName(activeId) },
+    );
+  }, [resolveWatchlistName, router, watchlistsState.selectedWatchlistId]);
   const handlePrevWatchlistDetails = useCallback(() => {
     if (detailsWatchlistIndex > 0) {
-      setDetailsModalItem(itemsState.items[detailsWatchlistIndex - 1].item);
+      const nextItem = itemsState.items[detailsWatchlistIndex - 1].item;
+      setDetailsModalItem(nextItem);
+      router.replaceNav(
+        { titleId: nextItem.id },
+        { titleName: nextItem.title, releaseYear: nextItem.releaseYear },
+      );
     }
-  }, [detailsWatchlistIndex, itemsState.items]);
+  }, [detailsWatchlistIndex, itemsState.items, router]);
   const handleNextWatchlistDetails = useCallback(() => {
     if (detailsWatchlistIndex >= 0 && detailsWatchlistIndex < itemsState.items.length - 1) {
-      setDetailsModalItem(itemsState.items[detailsWatchlistIndex + 1].item);
+      const nextItem = itemsState.items[detailsWatchlistIndex + 1].item;
+      setDetailsModalItem(nextItem);
+      router.replaceNav(
+        { titleId: nextItem.id },
+        { titleName: nextItem.title, releaseYear: nextItem.releaseYear },
+      );
     }
-  }, [detailsWatchlistIndex, itemsState.items]);
+  }, [detailsWatchlistIndex, itemsState.items, router]);
+  const replaceDetailsFromCatalog = useCallback(
+    async (result: CatalogSearchItemResponse) => {
+      if (result.mediaId) {
+        const nextItem: MediaItemResponse = {
+          id: result.mediaId,
+          imdbId: null,
+          tmdbId: result.tmdbId,
+          title: result.title,
+          originalTitle: result.originalTitle,
+          director: '',
+          releaseYear: result.releaseYear,
+          rating: result.rating,
+          runtimeMinutes: result.runtimeMinutes ?? null,
+          numVotes: null,
+          imdbRating: result.imdbRating,
+          tmdbRating: result.tmdbRating,
+          appRating: result.appRating,
+          appRatingCount: result.appRatingCount ?? undefined,
+          userRating: result.userRating ?? null,
+          posterPath: result.posterPath,
+          overview: result.overview,
+          mediaType: result.mediaType,
+          imdbUrl: null,
+          genres: result.genres ?? [],
+        };
+        setDetailsModalItem(nextItem);
+        router.replaceNav(
+          { titleId: nextItem.id, browseOpen: true },
+          { titleName: nextItem.title, releaseYear: nextItem.releaseYear },
+        );
+        return;
+      }
+      if (!isGuest && result.tmdbId) {
+        const resolved = await api.resolveTmdbMedia(
+          result.tmdbId,
+          result.mediaType,
+          effectiveWatchRegion,
+        );
+        seedMediaDetailsCache(resolved, effectiveWatchRegion);
+        setDetailsModalItem(resolved.item);
+        router.replaceNav(
+          { titleId: resolved.item.id, browseOpen: true },
+          { titleName: resolved.item.title, releaseYear: resolved.item.releaseYear },
+        );
+      }
+    },
+    [effectiveWatchRegion, isGuest, router],
+  );
   const handlePrevCatalogDetails = useCallback(() => {
     if (detailsCatalogIndex > 0) {
-      void handleSelectSearchResult(catalogModalItems[detailsCatalogIndex - 1]);
+      void replaceDetailsFromCatalog(catalogModalItems[detailsCatalogIndex - 1]);
     }
-  }, [catalogModalItems, detailsCatalogIndex, handleSelectSearchResult]);
+  }, [catalogModalItems, detailsCatalogIndex, replaceDetailsFromCatalog]);
   const handleNextCatalogDetails = useCallback(() => {
     if (detailsCatalogIndex >= 0 && detailsCatalogIndex < catalogModalItems.length - 1) {
-      void handleSelectSearchResult(catalogModalItems[detailsCatalogIndex + 1]);
+      void replaceDetailsFromCatalog(catalogModalItems[detailsCatalogIndex + 1]);
     }
-  }, [catalogModalItems, detailsCatalogIndex, handleSelectSearchResult]);
+  }, [catalogModalItems, detailsCatalogIndex, replaceDetailsFromCatalog]);
 
   const handleDetailsToggleSeen = useCallback(
     (mediaId: string, currentlySeen: boolean) =>
@@ -1235,19 +1524,95 @@ export function App() {
     (slug: string) => {
       itemsState.setFilter((prev) => ({ ...prev, query: `tag:${slug}` }));
       setCatalogModalOpen(false);
+      router.replaceNav(
+        { browseOpen: false, browseQuery: '', titleId: null },
+        { watchlistName: resolveWatchlistName(watchlistsState.selectedWatchlistId) },
+      );
     },
-    [itemsState],
+    [itemsState, resolveWatchlistName, router, watchlistsState.selectedWatchlistId],
   );
-  const handleSearchCatalogFieldFromViewer = useCallback((fieldQuery: string) => {
-    setDetailsModalItem(null);
-    setDetailsModalSource(null);
-    setCatalogSearchRequest({
-      query: fieldQuery,
-      disableFilters: true,
-      nonce: Date.now(),
-    });
-    setCatalogModalOpen(true);
-  }, []);
+  const handleSearchCatalogFieldFromViewer = useCallback(
+    (fieldQuery: string) => {
+      setDetailsModalItem(null);
+      setDetailsModalSource(null);
+      setCatalogSearchRequest({
+        query: fieldQuery,
+        disableFilters: true,
+        nonce: Date.now(),
+      });
+      setCatalogModalOpen(true);
+      router.pushNav({ titleId: null, browseOpen: true, browseQuery: fieldQuery });
+    },
+    [router],
+  );
+
+  const activePopTitleReqRef = useRef(0);
+  useEffect(() => {
+    popNavHandlerRef.current = (next: AppNavSnapshot) => {
+      setMobileTab(next.mobileTab);
+      if (next.watchlistId !== watchlistsState.selectedWatchlistId) {
+        watchlistsState.setSelectedWatchlistId(next.watchlistId);
+        roulette.setPicked(null);
+      }
+      if (next.browseOpen) {
+        setCatalogModalInitialQuery(next.browseQuery);
+        if (catalogModalOpen && next.browseQuery) {
+          setCatalogSearchRequest({
+            query: next.browseQuery,
+            disableFilters: true,
+            nonce: Date.now(),
+          });
+        }
+        setCatalogModalOpen(true);
+      } else {
+        setCatalogModalOpen(false);
+        setCatalogSearchRequest(null);
+      }
+      if (next.titleId === null) {
+        activePopTitleReqRef.current += 1;
+        setDetailsModalItem(null);
+        setDetailsModalSource(null);
+        return;
+      }
+      if (detailsModalItem?.id === next.titleId) {
+        return;
+      }
+      const reqId = activePopTitleReqRef.current + 1;
+      activePopTitleReqRef.current = reqId;
+      const localMatch =
+        itemsState.items.find((row) => row.item.id === next.titleId)?.item ??
+        (roulette.picked?.id === next.titleId ? roulette.picked : null) ??
+        auth.userDetails?.seenItems?.find((entry) => entry.id === next.titleId) ??
+        auth.userDetails?.inProgressItems?.find((entry) => entry.id === next.titleId) ??
+        null;
+      if (localMatch) {
+        setDetailsModalSource(next.browseOpen ? 'search' : 'cinematheque');
+        setDetailsModalItem(localMatch);
+        return;
+      }
+      void api
+        .getMediaDetails(next.titleId, effectiveWatchRegion)
+        .then((resolved) => {
+          if (activePopTitleReqRef.current !== reqId) return;
+          seedMediaDetailsCache(resolved, effectiveWatchRegion);
+          setDetailsModalSource(next.browseOpen ? 'search' : 'profile');
+          setDetailsModalItem(resolved.item);
+        })
+        .catch((err) => {
+          if (activePopTitleReqRef.current !== reqId) return;
+          setError(getErrorMessage(err));
+        });
+    };
+  }, [
+    auth.userDetails?.inProgressItems,
+    auth.userDetails?.seenItems,
+    catalogModalOpen,
+    detailsModalItem?.id,
+    effectiveWatchRegion,
+    itemsState.items,
+    roulette,
+    watchlistsState,
+  ]);
 
   if (!auth.authChecked) {
     return (
@@ -1481,10 +1846,12 @@ export function App() {
             onSelectWatchlist={(id) => {
               watchlistsState.setSelectedWatchlistId(id);
               roulette.setPicked(null);
+              router.pushNav({ watchlistId: id }, { watchlistName: resolveWatchlistName(id) });
             }}
             onSelectPublicHit={(hit) => {
               watchlistsState.selectPublicHit(hit);
               roulette.setPicked(null);
+              router.pushNav({ watchlistId: hit.id }, { watchlistName: hit.name });
             }}
             onPinWatchlist={handlePinWatchlistWithUndo}
             onImportWatchlist={watchlistsState.importWatchlist}
@@ -1662,7 +2029,7 @@ export function App() {
             <button
               key={id}
               type="button"
-              onClick={() => setMobileTab(id)}
+              onClick={() => handleSelectMobileTab(id)}
               aria-current={active ? 'page' : undefined}
               className={`relative flex flex-col items-center justify-center gap-1 py-2.5 text-[11px] font-bold transition ${
                 active ? 'text-[#39FF14]' : 'text-purple-200/70 hover:text-white'

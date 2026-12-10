@@ -12,7 +12,14 @@ public final class SecurityHeaders {
             ctx.header("X-Frame-Options", "DENY");
             ctx.header("Referrer-Policy", "strict-origin-when-cross-origin");
             ctx.header("Permissions-Policy", "camera=(), microphone=(), geolocation=()");
-            ctx.header("Content-Security-Policy", "default-src 'none'; img-src https://image.tmdb.org; frame-ancestors 'none'");
+            if (ctx.path().startsWith("/api/seo/") && !ctx.path().endsWith(".xml")) {
+                ctx.header(
+                        "Content-Security-Policy",
+                        "default-src 'none'; style-src 'unsafe-inline'; img-src 'self' https://image.tmdb.org; base-uri 'self'; frame-ancestors 'none'"
+                );
+            } else {
+                ctx.header("Content-Security-Policy", "default-src 'none'; img-src https://image.tmdb.org; frame-ancestors 'none'");
+            }
             if (ctx.path().startsWith("/api/auth")) {
                 ctx.header("Cache-Control", "no-store");
             }

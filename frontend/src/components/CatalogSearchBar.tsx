@@ -251,7 +251,7 @@ export const CatalogSearchBar = memo(function CatalogSearchBar({
                     onAuxClick={(e) =>
                       handleMiddleClickNewTab(
                         e,
-                        { mediaId: item.mediaId, tmdbId: item.tmdbId, mediaType: item.mediaType },
+                        { mediaId: item.mediaId, title: item.title, releaseYear: item.releaseYear, tmdbId: item.tmdbId, mediaType: item.mediaType },
                         isGuest,
                       )
                     }

@@ -17,8 +17,18 @@ public record AppConfig(
         DatabaseConfigProps database,
         SecurityConfigProps security,
         RateLimitConfig rateLimit,
-        CatalogConfigProps catalog
+        CatalogConfigProps catalog,
+        SeoConfigProps seo
 ) {
+    public AppConfig(
+            ServerConfig server,
+            DatabaseConfigProps database,
+            SecurityConfigProps security,
+            RateLimitConfig rateLimit,
+            CatalogConfigProps catalog
+    ) {
+        this(server, database, security, rateLimit, catalog, new SeoConfigProps("", false));
+    }
     private static final String CONFIG_RESOURCE = "/application.yml";
     private static final Pattern ENV_PLACEHOLDER = Pattern.compile("\\$\\{([^:}]+)(?::([^}]*))?}");
 
@@ -81,6 +91,12 @@ public record AppConfig(
             String watchRegions,
             String defaultWatchRegion,
             String featuredWatchProviders
+    ) {
+    }
+
+    public record SeoConfigProps(
+            String publicSiteUrl,
+            boolean noIndex
     ) {
     }
 

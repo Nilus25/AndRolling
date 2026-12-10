@@ -1,6 +1,12 @@
 package com.imdbselector.infrastructure.adapter.in.http;
 
+import com.imdbselector.application.port.out.CatalogSeoReadPort;
 import com.imdbselector.application.usecase.auth.AuthenticateTokenUseCase;
+import com.imdbselector.application.usecase.seo.GetSitemapUseCase;
+import com.imdbselector.application.usecase.seo.RenderPublicSeoPageUseCase;
+import com.imdbselector.domain.model.MediaDetails;
+import com.imdbselector.domain.valueobject.ReleaseYear;
+import com.imdbselector.domain.valueobject.WatchlistId;
 import com.imdbselector.application.usecase.auth.ChangePasswordUseCase;
 import com.imdbselector.application.usecase.auth.LoginUserUseCase;
 import com.imdbselector.application.usecase.auth.LogoutUserUseCase;
@@ -36,6 +42,11 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.time.Clock;
 import java.time.Duration;
+import java.time.Instant;
+import java.util.List;
+import java.util.Optional;
+import java.util.Set;
+import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -266,6 +277,137 @@ class HttpApiTest {
             assertThat(boom.statusCode()).isEqualTo(500);
             assertThat(boom.body()).contains("\"code\":\"INTERNAL_ERROR\"");
             assertThat(boom.body()).doesNotContain("secret SQL connection string");
+        } finally {
+            app.stop();
+        }
+    }
+
+    @Test
+    void servesSeoPagesAndSitemapsWithoutLeakingPrivateWatchlists() throws Exception {
+        MediaId matrixId = new MediaId(UUID.fromString("55555555-5555-4555-8555-555555555555"));
+        WatchlistId publicId = new WatchlistId(UUID.fromString("66666666-6666-4666-8666-666666666666"));
+        WatchlistId privateId = new WatchlistId(UUID.fromString("77777777-7777-4777-8777-777777777777"));
+
+        MediaItem matrix = new MediaItem(
+                matrixId,
+                new ImdbId("tt0133093"),
+                603L,
+                "The Matrix",
+                "The Matrix",
+                "Lana Wachowski",
+                new ReleaseYear(1999),
+                com.imdbselector.domain.valueobject.Rating.of(8.7),
+                2000000,
+                null,
+                null,
+                null,
+                null,
+                136,
+                MediaType.MOVIE,
+                "/matrix.jpg",
+                "en",
+                "US",
+                "R",
+                "Reality check.",
+                "https://www.imdb.com/title/tt0133093/",
+                Set.of(Genre.SCI_FI),
+                MetadataSource.CSV,
+                null,
+                java.math.BigDecimal.ZERO,
+                0,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null
+        );
+        MediaDetails details = new MediaDetails(matrix, null, List.of(), List.of(), List.of(), null, List.of());
+
+        CatalogSeoReadPort seoReadPort = new CatalogSeoReadPort() {
+            @Override
+            public long countIndexableMedia() {
+                return 1L;
+            }
+
+            @Override
+            public List<SitemapMediaEntry> findSitemapMediaPage(int offset, int limit) {
+                return offset == 0
+                        ? List.of(new SitemapMediaEntry(matrixId, "The Matrix", new ReleaseYear(1999), Instant.parse("2026-06-01T00:00:00Z")))
+                        : List.of();
+            }
+
+            @Override
+            public List<SitemapWatchlistEntry> findSitemapPublicWatchlists() {
+                return List.of(new SitemapWatchlistEntry(publicId, "Official Picks", Instant.parse("2026-06-02T00:00:00Z")));
+            }
+
+            @Override
+            public Optional<PublicWatchlistSeoDetails> findPublicWatchlistDetails(WatchlistId id, int previewLimit) {
+                if (!id.equals(publicId)) {
+                    return Optional.empty();
+                }
+                return Optional.of(new PublicWatchlistSeoDetails(
+                        publicId,
+                        "Official Picks",
+                        true,
+                        Instant.parse("2026-06-02T00:00:00Z"),
+                        1,
+                        List.of(new PublicWatchlistPreviewItem(matrixId, "The Matrix", new ReleaseYear(1999), "/matrix.jpg", MediaType.MOVIE))
+                ));
+            }
+        };
+
+        Javalin app = Javalin.create(cfg -> cfg.http.defaultContentType = "application/json");
+        SecurityHeaders.register(app);
+        new SeoController(
+                new GetSitemapUseCase(seoReadPort, "https://androlling.duckdns.org", false),
+                new RenderPublicSeoPageUseCase(
+                        (id, region) -> id.equals(matrixId) ? Optional.of(details) : Optional.empty(),
+                        seoReadPort,
+                        "https://androlling.duckdns.org",
+                        false
+                )
+        ).registerRoutes(app);
+
+        app.start(0);
+        String base = "http://localhost:" + app.port();
+        HttpClient client = HttpClient.newHttpClient();
+        try {
+            HttpResponse<String> indexRes = client.send(
+                    HttpRequest.newBuilder(URI.create(base + "/api/seo/sitemap.xml")).GET().build(),
+                    HttpResponse.BodyHandlers.ofString());
+            assertThat(indexRes.statusCode()).isEqualTo(200);
+            assertThat(indexRes.body()).contains("https://androlling.duckdns.org/sitemap-titles-0.xml");
+
+            HttpResponse<String> shardRes = client.send(
+                    HttpRequest.newBuilder(URI.create(base + "/api/seo/sitemap-titles/0.xml")).GET().build(),
+                    HttpResponse.BodyHandlers.ofString());
+            assertThat(shardRes.statusCode()).isEqualTo(200);
+            assertThat(shardRes.body()).contains("/title/the-matrix-1999-" + matrixId.value());
+
+            HttpResponse<String> titleRes = client.send(
+                    HttpRequest.newBuilder(URI.create(base + "/api/seo/title/the-matrix-1999-" + matrixId.value())).GET().build(),
+                    HttpResponse.BodyHandlers.ofString());
+            assertThat(titleRes.statusCode()).isEqualTo(200);
+            assertThat(titleRes.headers().firstValue("Content-Security-Policy").orElse(""))
+                    .contains("style-src 'unsafe-inline'");
+            assertThat(titleRes.body()).contains("<meta property=\"og:title\" content=\"The Matrix (1999)");
+
+            HttpResponse<String> publicListRes = client.send(
+                    HttpRequest.newBuilder(URI.create(base + "/api/seo/ca/watchlist/" + publicId.value())).GET().build(),
+                    HttpResponse.BodyHandlers.ofString());
+            assertThat(publicListRes.statusCode()).isEqualTo(200);
+            assertThat(publicListRes.body()).contains("Official Picks");
+
+            HttpResponse<String> privateListRes = client.send(
+                    HttpRequest.newBuilder(URI.create(base + "/api/seo/watchlist/secret-" + privateId.value())).GET().build(),
+                    HttpResponse.BodyHandlers.ofString());
+            assertThat(privateListRes.statusCode()).isEqualTo(404);
+            assertThat(privateListRes.body()).contains("noindex, nofollow");
         } finally {
             app.stop();
         }

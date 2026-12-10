@@ -190,7 +190,7 @@ function GoldenTicketStub({
                   type="button"
                   onClick={() => onOpenDetails(picked)}
                   onMouseDown={preventMiddleClickScroll}
-                  onAuxClick={(e) => handleMiddleClickNewTab(e, { mediaId: picked.id }, isGuest)}
+                  onAuxClick={(e) => handleMiddleClickNewTab(e, { mediaId: picked.id, title: picked.title, releaseYear: picked.releaseYear }, isGuest)}
                   aria-label={`${t('pick.details')}: ${picked.title}`}
                   className="block h-full w-full cursor-pointer text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-[#FFE600]"
                 >
@@ -288,7 +288,7 @@ function GoldenTicketStub({
                       type="button"
                       onClick={() => onOpenDetails(picked)}
                       onMouseDown={preventMiddleClickScroll}
-                      onAuxClick={(e) => handleMiddleClickNewTab(e, { mediaId: picked.id }, isGuest)}
+                      onAuxClick={(e) => handleMiddleClickNewTab(e, { mediaId: picked.id, title: picked.title, releaseYear: picked.releaseYear }, isGuest)}
                       className="text-left transition hover:text-[#FFE600] focus:outline-none focus-visible:text-[#FFE600]"
                     >
                       {picked.title}
@@ -412,7 +412,7 @@ function GoldenTicketStub({
                     type="button"
                     onClick={() => onOpenDetails(picked)}
                     onMouseDown={preventMiddleClickScroll}
-                    onAuxClick={(e) => handleMiddleClickNewTab(e, { mediaId: picked.id }, isGuest)}
+                    onAuxClick={(e) => handleMiddleClickNewTab(e, { mediaId: picked.id, title: picked.title, releaseYear: picked.releaseYear }, isGuest)}
                     className="inline-flex min-w-[120px] flex-1 items-center justify-center gap-2 rounded border-2 border-[#00E5FF]/60 bg-[#14062B] px-4 py-2.5 text-xs font-extrabold text-[#00E5FF] transition hover:border-[#00E5FF] hover:bg-[#00E5FF]/15"
                   >
                     <Info className="h-3.5 w-3.5" aria-hidden="true" />
