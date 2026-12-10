@@ -82,7 +82,8 @@ public final class PreviewWatchlistImportUseCase {
                 summary.ratingsAdded(),
                 summary.ratingsUpdated(),
                 summary.reviewsAdded(),
-                skipped
+                skipped,
+                csvResult.suggestedWatchlistName()
         );
     }
 }

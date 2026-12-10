@@ -158,6 +158,33 @@ public final class JooqMediaItemRepository implements MediaItemRepository {
     }
 
     @Override
+    public List<MediaItem> findByLowerTitles(Collection<String> lowerTitles) {
+        if (lowerTitles == null || lowerTitles.isEmpty()) {
+            return List.of();
+        }
+        List<String> distinctNormalized = lowerTitles.stream()
+                .filter(Objects::nonNull)
+                .map(value -> value.trim().toLowerCase(java.util.Locale.ROOT))
+                .filter(value -> !value.isEmpty())
+                .distinct()
+                .toList();
+        if (distinctNormalized.isEmpty()) {
+            return List.of();
+        }
+        Map<MediaId, MediaItem> deduplicated = new LinkedHashMap<>();
+        for (int start = 0; start < distinctNormalized.size(); start += ITEM_BATCH_SIZE) {
+            int end = Math.min(start + ITEM_BATCH_SIZE, distinctNormalized.size());
+            List<String> chunk = distinctNormalized.subList(start, end);
+            Condition condition = DSL.lower(MEDIA_ITEMS.TITLE).in(chunk)
+                    .or(DSL.lower(MEDIA_ITEMS.ORIGINAL_TITLE).in(chunk));
+            for (MediaItem item : fetchWhere(condition)) {
+                deduplicated.putIfAbsent(item.id(), item);
+            }
+        }
+        return List.copyOf(deduplicated.values());
+    }
+
+    @Override
     public void insertMissing(List<MediaItem> items) {
         if (items == null || items.isEmpty()) {
             return;

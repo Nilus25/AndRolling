@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.imdbselector.application.port.out.MediaCatalogLookupPort.CollectionDetails;
 import com.imdbselector.application.port.out.MediaCatalogLookupPort.LookupOutcome;
+import com.imdbselector.application.port.out.MediaCatalogLookupPort.SearchOutcome;
 import com.imdbselector.application.port.out.MediaCatalogLookupPort.TmdbSearchHit;
 import com.imdbselector.domain.model.CatalogEnrichment;
 import com.imdbselector.domain.model.MediaItem;
@@ -296,6 +297,77 @@ public final class TmdbCatalogClient {
             return List.copyOf(fetchSearchPage(moviePath, false, limit));
         }
         return List.copyOf(fetchSearchPage(tvPath, true, limit));
+    }
+
+    public SearchOutcome searchByTitleAndYear(
+            String query,
+            Integer releaseYear,
+            boolean includeMovies,
+            boolean includeTv,
+            int limit
+    ) {
+        if (query == null || query.isBlank() || limit <= 0 || (!includeMovies && !includeTv)) {
+            return new SearchOutcome.Hits(List.of());
+        }
+        if (!isConfigured()) {
+            return new SearchOutcome.Unavailable("TMDB access token not configured");
+        }
+        String encoded = URLEncoder.encode(query.trim(), StandardCharsets.UTF_8);
+        String movieYear = releaseYear != null ? "&year=" + releaseYear : "";
+        String tvYear = releaseYear != null ? "&first_air_date_year=" + releaseYear : "";
+        String moviePath = "/search/movie?query=" + encoded + "&include_adult=false&page=1" + movieYear;
+        String tvPath = "/search/tv?query=" + encoded + "&include_adult=false&page=1" + tvYear;
+
+        List<TmdbSearchHit> combined = new ArrayList<>();
+        if (includeMovies) {
+            SearchOutcome movieOutcome = fetchSearchOutcome(moviePath, false, limit);
+            if (!(movieOutcome instanceof SearchOutcome.Hits hits)) {
+                return movieOutcome;
+            }
+            combined.addAll(hits.hits());
+        }
+        if (includeTv) {
+            SearchOutcome tvOutcome = fetchSearchOutcome(tvPath, true, limit);
+            if (tvOutcome instanceof SearchOutcome.Hits hits) {
+                combined.addAll(hits.hits());
+            } else if (combined.isEmpty()) {
+                return tvOutcome;
+            }
+        }
+        return new SearchOutcome.Hits(List.copyOf(combined));
+    }
+
+    private SearchOutcome fetchSearchOutcome(String path, boolean isTv, int maxPerType) {
+        try {
+            HttpResponse<String> response = getJson(path);
+            if (response.statusCode() == 429) {
+                return new SearchOutcome.RateLimited(parseRetryAfterSeconds(response));
+            }
+            if (response.statusCode() < 200 || response.statusCode() >= 300) {
+                log.warn("TMDB search {} returned HTTP {}", path, response.statusCode());
+                return new SearchOutcome.Unavailable("TMDB HTTP " + response.statusCode());
+            }
+            return new SearchOutcome.Hits(parseSearchPage(response, path, isTv, maxPerType));
+        } catch (InterruptedException ex) {
+            Thread.currentThread().interrupt();
+            return new SearchOutcome.Unavailable("TMDB request interrupted");
+        } catch (IOException ex) {
+            log.warn("TMDB search failed for {}: {}", path, ex.getMessage());
+            return new SearchOutcome.Unavailable("TMDB request failed");
+        }
+    }
+
+    private static int parseRetryAfterSeconds(HttpResponse<?> response) {
+        Optional<String> header = response.headers().firstValue("Retry-After");
+        if (header.isEmpty()) {
+            return 2;
+        }
+        try {
+            int parsed = Integer.parseInt(header.get().trim());
+            return Math.max(1, Math.min(30, parsed));
+        } catch (NumberFormatException ignored) {
+            return 2;
+        }
     }
 
     private CompletableFuture<List<TmdbSearchHit>> fetchSearchPageAsync(String path, boolean isTv, int maxPerType) {

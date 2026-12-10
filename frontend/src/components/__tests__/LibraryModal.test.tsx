@@ -629,4 +629,69 @@ describe('LibraryModal', () => {
     });
     expect(screen.queryByText('All-Timer Movies')).not.toBeInTheDocument();
   });
+
+  it('shows Letterboxd onboarding shortcut when personal library is empty and autofills suggested list name', async () => {
+    const onOpenLetterboxdImport = vi.fn();
+    const previewWatchlistImport = vi.fn().mockResolvedValue({
+      totalRows: 5,
+      matchedInCatalog: 4,
+      needsExternalLookup: 1,
+      hasPersonalData: false,
+      watchStatusToAdd: 0,
+      ratingsToAdd: 0,
+      ratingsToUpdate: 0,
+      reviewsToAdd: 0,
+      skippedItems: [],
+      suggestedName: 'Horror Gems',
+    });
+    const apiMock = {
+      ...makeApiMock(),
+      previewWatchlistImport,
+    } as unknown as ApiClient;
+
+    render(
+      <I18nProvider>
+        <LibraryModal
+          isGuest={false}
+          library={{ mine: [], subscribed: [], official: [], virtualLists: [] }}
+          watchlists={[]}
+          publicWatchlists={[]}
+          virtualLists={[]}
+          selectedWatchlistId={null}
+          onClose={vi.fn()}
+          onSelectWatchlist={vi.fn()}
+          onSelectPublicHit={vi.fn()}
+          onPinWatchlist={vi.fn().mockResolvedValue(true)}
+          onImportWatchlist={vi.fn().mockResolvedValue(true)}
+          onRenameWatchlist={vi.fn().mockResolvedValue(true)}
+          onCloneWatchlist={vi.fn().mockResolvedValue(true)}
+          onDeleteWatchlist={vi.fn().mockResolvedValue(true)}
+          onSetWatchlistTags={vi.fn().mockResolvedValue(true)}
+          onSubscribeByCode={vi.fn().mockResolvedValue(true)}
+          onSubscribePublic={vi.fn().mockResolvedValue(true)}
+          onUnsubscribe={vi.fn().mockResolvedValue(true)}
+          onOpenLetterboxdImport={onOpenLetterboxdImport}
+          apiClient={apiMock}
+        />
+      </I18nProvider>,
+    );
+
+    const shortcutButtons = screen.getAllByRole('button', { name: 'Import from Letterboxd' });
+    expect(shortcutButtons.length).toBeGreaterThanOrEqual(1);
+    fireEvent.click(shortcutButtons[0]);
+    expect(onOpenLetterboxdImport).toHaveBeenCalledTimes(1);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Import CSV' }));
+    const nameInput = screen.getByLabelText('New watchlist name') as HTMLInputElement;
+    const csvFile = new File(['Letterboxd list export v7\nDate,Name,Tags,URL,Description\n'], 'horror.csv', {
+      type: 'text/csv',
+    });
+    const fileLabel = screen.getByText('Choose IMDb, And... Rolling!, or Letterboxd CSV...');
+    const fileInput = fileLabel.closest('label')!.querySelector('input[type="file"]')!;
+    fireEvent.change(fileInput, { target: { files: [csvFile] } });
+
+    await waitFor(() => {
+      expect(nameInput.value).toBe('Horror Gems');
+    });
+  });
 });

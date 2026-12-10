@@ -42,6 +42,12 @@ public final class CompositeMediaCatalogAdapter implements MediaCatalogLookupPor
     }
 
     @Override
+    public LookupOutcome lookupByImdbIdWithoutOmdb(ImdbId imdbId, MediaType preferredType) {
+        Objects.requireNonNull(imdbId, "imdbId must not be null");
+        return tmdbClient.lookupByImdbId(imdbId, preferredType);
+    }
+
+    @Override
     public LookupOutcome lookupByTmdbId(long tmdbId, MediaType mediaType) {
         return tmdbClient.lookupByTmdbId(tmdbId, mediaType);
     }
@@ -59,6 +65,17 @@ public final class CompositeMediaCatalogAdapter implements MediaCatalogLookupPor
     @Override
     public List<TmdbSearchHit> searchByText(String query, boolean includeMovies, boolean includeTv, int limit) {
         return tmdbClient.searchByText(query, includeMovies, includeTv, limit);
+    }
+
+    @Override
+    public SearchOutcome searchByTitleAndYear(
+            String query,
+            Integer releaseYear,
+            boolean includeMovies,
+            boolean includeTv,
+            int limit
+    ) {
+        return tmdbClient.searchByTitleAndYear(query, releaseYear, includeMovies, includeTv, limit);
     }
 
     @Override

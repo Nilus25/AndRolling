@@ -72,4 +72,37 @@ class OpenCsvWatchlistParserTest {
         assertThat(result.skippedEntries())
                 .allMatch(entry -> entry.reason() == SkipReason.UNSUPPORTED_MEDIA_TYPE);
     }
+
+    @Test
+    void parsesStandaloneLetterboxdListV7AndWatchlistCsv() {
+        String listCsv = """
+                Letterboxd list export v7
+                Date,Name,Tags,URL,Description
+                2026-03-14,Horror Gems,horror,https://boxd.it/5ehFE,"Multi-line
+                description"
+
+                Position,Name,Year,URL,Description
+                1,It Chapter Two,2019,https://boxd.it/h10u,IT Saga
+                2,The Queen's Gambit,2020,https://boxd.it/s1Ym,
+                """;
+
+        OpenCsvWatchlistParser parser = new OpenCsvWatchlistParser();
+        CsvParseResult listResult = parser.parseEntries(new ByteArrayInputStream(listCsv.getBytes(StandardCharsets.UTF_8)));
+
+        assertThat(listResult.suggestedWatchlistName()).isEqualTo("Horror Gems");
+        assertThat(listResult.validEntries()).hasSize(2);
+        assertThat(listResult.validEntries().get(0).title()).isEqualTo("It Chapter Two");
+        assertThat(listResult.validEntries().get(0).releaseYear()).isEqualTo(2019);
+        assertThat(listResult.validEntries().get(0).mediaType()).isNull();
+        assertThat(listResult.validEntries().get(0).note()).isNull();
+
+        String ratingsCsv = """
+                Date,Name,Year,Letterboxd URI,Rating
+                2026-01-10,Whiplash,2014,https://boxd.it/64fM,4.5
+                """;
+        CsvParseResult ratingsResult = parser.parseEntries(new ByteArrayInputStream(ratingsCsv.getBytes(StandardCharsets.UTF_8)));
+        assertThat(ratingsResult.suggestedWatchlistName()).isNull();
+        assertThat(ratingsResult.validEntries()).hasSize(1);
+        assertThat(ratingsResult.validEntries().get(0).userRating()).isEqualTo(Rating.of("9.0"));
+    }
 }

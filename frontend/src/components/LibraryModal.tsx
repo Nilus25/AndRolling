@@ -76,6 +76,7 @@ interface LibraryModalProps {
   onSubscribeByCode: (shareCode: string) => Promise<boolean>;
   onSubscribePublic: (id: string) => Promise<boolean>;
   onUnsubscribe: (id: string) => Promise<boolean>;
+  onOpenLetterboxdImport?: () => void;
   apiClient?: ApiClient;
 }
 
@@ -103,6 +104,7 @@ export function LibraryModal({
   onSubscribeByCode,
   onSubscribePublic,
   onUnsubscribe,
+  onOpenLetterboxdImport,
   apiClient = api,
 }: LibraryModalProps) {
   const { t, translateWatchlistName, formatNumber } = useI18n();
@@ -172,6 +174,9 @@ export function LibraryModal({
         overwriteConflicts: nextOverwrite,
       });
       setImportPreview(preview);
+      if (preview.suggestedName) {
+        setNewName((prev) => (prev.trim() ? prev : preview.suggestedName ?? ''));
+      }
     } catch {
       setImportPreview(null);
     }
@@ -793,7 +798,22 @@ export function LibraryModal({
         {isOpen && (
           <div role="group" className="ml-4 space-y-2 border-l border-[#FF1E8A]/35 pl-3">
             {lists.length === 0 ? (
-              <p className="text-[11px] text-pink-200/60">{t('library.emptySection')}</p>
+              <div className="space-y-2">
+                <p className="text-[11px] text-pink-200/60">{t('library.emptySection')}</p>
+                {key === 'mine' && !isGuest && onOpenLetterboxdImport && (
+                  <div className="rounded border border-[#00E5FF]/40 bg-[#061326]/70 px-3 py-2 text-[11px] text-cyan-100/90">
+                    <p>{t('library.emptyMineHint')}</p>
+                    <button
+                      type="button"
+                      onClick={onOpenLetterboxdImport}
+                      className="mt-1.5 inline-flex items-center gap-1.5 rounded border border-[#00E5FF]/70 bg-[#00E5FF]/15 px-2.5 py-1 text-[11px] font-bold text-[#00E5FF] transition hover:bg-[#00E5FF] hover:text-[#090118]"
+                    >
+                      <Upload className="h-3 w-3" aria-hidden="true" />
+                      <span>{t('library.importLetterboxdShortcut')}</span>
+                    </button>
+                  </div>
+                )}
+              </div>
             ) : (
               nodes.map((node) => renderTagNode(key, node, canEdit, canPin))
             )}
@@ -970,6 +990,16 @@ export function LibraryModal({
 
           {activeTab === 'tree' && onImportWatchlist && (
             <div className="flex flex-wrap items-center gap-2">
+              {onOpenLetterboxdImport && (
+                <button
+                  type="button"
+                  onClick={onOpenLetterboxdImport}
+                  className="inline-flex items-center gap-1 rounded border border-[#00E5FF]/65 bg-[#061326] px-2.5 py-1 text-xs font-bold text-[#00E5FF] transition hover:border-[#00E5FF] hover:bg-[#00E5FF]/15"
+                >
+                  <Upload className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>{t('library.importLetterboxdShortcut')}</span>
+                </button>
+              )}
               <button
                 type="button"
                 aria-expanded={importOpen}
@@ -1007,7 +1037,7 @@ export function LibraryModal({
             />
             <label className="flex cursor-pointer items-center justify-center gap-2 rounded border-2 border-dashed border-[#FF7A00]/80 bg-[#1F0722] px-3 py-1.5 text-xs font-bold text-[#FF9E44] hover:border-[#FF1E8A]">
               <Upload className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-              <span className="truncate">{newFile ? newFile.name : 'Choose IMDb CSV...'}</span>
+              <span className="truncate">{newFile ? newFile.name : t('library.chooseCsvHint')}</span>
               <input
                 type="file"
                 accept=".csv,text/csv"

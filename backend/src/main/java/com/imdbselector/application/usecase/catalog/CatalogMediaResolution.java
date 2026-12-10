@@ -107,7 +107,7 @@ public final class CatalogMediaResolution {
         Set<String> seenMissingKeys = new LinkedHashSet<>();
 
         for (CsvWatchlistEntry entry : validEntries) {
-            MediaItem local = findLocalMatch(cache, entry.imdbId(), entry.tmdbId(), entry.mediaType());
+            MediaItem local = findLocalMatch(cache, entry.imdbId(), entry.tmdbId(), entry.mediaType(), entry.title(), entry.releaseYear());
             if (local != null) {
                 matchedItems.add(local);
                 matchedByEntry.put(entry, local);
@@ -172,7 +172,8 @@ public final class CatalogMediaResolution {
                     : (entry.tmdbId() != null ? "tmdb:" + entry.tmdbId() : "");
             String typeLabel = entry.mediaType() == null ? "" : entry.mediaType().label();
 
-            MediaItem localMatch = findLocalMatch(cache, entry.imdbId(), entry.tmdbId(), entry.mediaType());
+            MediaItem localMatch = findLocalMatch(
+                    cache, entry.imdbId(), entry.tmdbId(), entry.mediaType(), entry.title(), entry.releaseYear());
             if (localMatch != null) {
                 resolved.add(localMatch);
                 linkedCount++;
@@ -206,18 +207,28 @@ public final class CatalogMediaResolution {
                 continue;
             }
 
-            externalLookupsAttempted++;
-            LookupOutcome outcome = performLookup(catalogLookup, entry.imdbId(), entry.tmdbId(), entry.mediaType());
-            if (outcome instanceof LookupOutcome.NotFound
-                    && entry.title() != null
-                    && !entry.title().isBlank()
-                    && externalLookupsAttempted < lookupCap) {
+            LookupOutcome outcome;
+            if (entry.imdbId() != null || entry.tmdbId() != null) {
+                externalLookupsAttempted++;
+                outcome = performLookup(catalogLookup, entry.imdbId(), entry.tmdbId(), entry.mediaType());
+                if (outcome instanceof LookupOutcome.NotFound
+                        && entry.title() != null
+                        && !entry.title().isBlank()
+                        && externalLookupsAttempted < lookupCap) {
+                    LookupOutcome fallbackOutcome = tryTitleYearFallback(
+                            catalogLookup, entry.title(), entry.releaseYear(), entry.mediaType());
+                    if (fallbackOutcome != null) {
+                        externalLookupsAttempted++;
+                        outcome = fallbackOutcome;
+                    }
+                }
+            } else if (entry.title() != null && !entry.title().isBlank()) {
+                externalLookupsAttempted++;
                 LookupOutcome fallbackOutcome = tryTitleYearFallback(
                         catalogLookup, entry.title(), entry.releaseYear(), entry.mediaType());
-                if (fallbackOutcome != null) {
-                    externalLookupsAttempted++;
-                    outcome = fallbackOutcome;
-                }
+                outcome = fallbackOutcome == null ? new LookupOutcome.NotFound() : fallbackOutcome;
+            } else {
+                outcome = new LookupOutcome.NotFound();
             }
 
             switch (outcome) {
@@ -434,11 +445,12 @@ public final class CatalogMediaResolution {
         return null;
     }
 
-    static String normalizeTitleForMatch(String raw) {
+    public static String normalizeTitleForMatch(String raw) {
         if (raw == null || raw.isBlank()) {
             return "";
         }
-        String decomposed = Normalizer.normalize(raw.trim(), Normalizer.Form.NFD);
+        String sanitized = raw.trim().replace('\u00A0', ' ');
+        String decomposed = Normalizer.normalize(sanitized, Normalizer.Form.NFKD);
         return decomposed
                 .replaceAll("\\p{M}+", "")
                 .toLowerCase(Locale.ROOT)
@@ -451,6 +463,7 @@ public final class CatalogMediaResolution {
     ) {
         Set<ImdbId> imdbIds = new LinkedHashSet<>();
         Set<Long> tmdbIds = new LinkedHashSet<>();
+        Set<String> lowerTitles = new LinkedHashSet<>();
         for (TitleRef ref : refs) {
             if (ref == null) {
                 continue;
@@ -460,6 +473,9 @@ public final class CatalogMediaResolution {
             }
             if (ref.tmdbId() != null) {
                 tmdbIds.add(ref.tmdbId());
+            }
+            if (ref.imdbId() == null && ref.tmdbId() == null && ref.title() != null && !ref.title().isBlank()) {
+                lowerTitles.add(ref.title().trim().toLowerCase(Locale.ROOT));
             }
         }
         CatalogBatchLookup cache = new CatalogBatchLookup();
@@ -473,6 +489,11 @@ public final class CatalogMediaResolution {
                 cache.register(item);
             }
         }
+        if (!lowerTitles.isEmpty()) {
+            for (MediaItem item : mediaItemRepository.findByLowerTitles(lowerTitles)) {
+                cache.register(item);
+            }
+        }
         return cache;
     }
 
@@ -481,6 +502,17 @@ public final class CatalogMediaResolution {
             ImdbId imdbId,
             Long tmdbId,
             MediaType mediaType
+    ) {
+        return findLocalMatch(cache, imdbId, tmdbId, mediaType, null, null);
+    }
+
+    private static MediaItem findLocalMatch(
+            CatalogBatchLookup cache,
+            ImdbId imdbId,
+            Long tmdbId,
+            MediaType mediaType,
+            String title,
+            Integer releaseYear
     ) {
         if (imdbId != null && cache.byImdbId.containsKey(imdbId)) {
             return cache.byImdbId.get(imdbId);
@@ -492,7 +524,26 @@ public final class CatalogMediaResolution {
                     return exact;
                 }
             }
-            return cache.byTmdbOnly.get(tmdbId);
+            MediaItem tmdbHit = cache.byTmdbOnly.get(tmdbId);
+            if (tmdbHit != null) {
+                return tmdbHit;
+            }
+        }
+        if (imdbId == null && tmdbId == null && title != null && !title.isBlank()) {
+            String normalizedTitle = normalizeTitleForMatch(title);
+            List<MediaItem> candidates = cache.byNormalizedTitle.get(normalizedTitle);
+            if (candidates != null && !candidates.isEmpty()) {
+                for (MediaItem candidate : candidates) {
+                    if (mediaType != null && candidate.mediaType() != null
+                            && candidate.mediaType().isEpisodic() != mediaType.isEpisodic()) {
+                        continue;
+                    }
+                    if (releaseYear == null || candidate.releaseYear() == null
+                            || Math.abs(candidate.releaseYear().value() - releaseYear) <= 1) {
+                        return candidate;
+                    }
+                }
+            }
         }
         return null;
     }
@@ -517,6 +568,7 @@ public final class CatalogMediaResolution {
         private final Map<ImdbId, MediaItem> byImdbId = new LinkedHashMap<>();
         private final Map<TmdbKey, MediaItem> byTmdbKey = new LinkedHashMap<>();
         private final Map<Long, MediaItem> byTmdbOnly = new LinkedHashMap<>();
+        private final Map<String, List<MediaItem>> byNormalizedTitle = new LinkedHashMap<>();
 
         private void register(MediaItem item) {
             if (item == null) {
@@ -530,6 +582,15 @@ public final class CatalogMediaResolution {
                     byTmdbKey.putIfAbsent(new TmdbKey(item.tmdbId(), item.mediaType()), item);
                 }
                 byTmdbOnly.putIfAbsent(item.tmdbId(), item);
+            }
+            registerNormalizedTitle(item.title(), item);
+            registerNormalizedTitle(item.originalTitle(), item);
+        }
+
+        private void registerNormalizedTitle(String rawTitle, MediaItem item) {
+            String normalized = normalizeTitleForMatch(rawTitle);
+            if (!normalized.isEmpty()) {
+                byNormalizedTitle.computeIfAbsent(normalized, ignored -> new ArrayList<>()).add(item);
             }
         }
     }

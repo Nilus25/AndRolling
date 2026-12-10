@@ -50,7 +50,9 @@ import com.imdbselector.application.usecase.user.ExportUserDataUseCase;
 import com.imdbselector.application.usecase.user.GetMediaReviewsUseCase;
 import com.imdbselector.application.usecase.user.GetUserDetailsUseCase;
 import com.imdbselector.application.usecase.user.ImportImdbRatingsUseCase;
+import com.imdbselector.application.usecase.user.ImportLetterboxdArchiveUseCase;
 import com.imdbselector.application.usecase.user.ImportUserDataUseCase;
+import com.imdbselector.application.usecase.user.LetterboxdImportJobRegistry;
 import com.imdbselector.application.usecase.user.ListUserReviewsUseCase;
 import com.imdbselector.application.usecase.user.MarkMediaSeenUseCase;
 import com.imdbselector.application.usecase.user.StartMediaProgressUseCase;
@@ -105,11 +107,13 @@ import com.imdbselector.infrastructure.adapter.in.scheduler.CatalogSyncScheduler
 import com.imdbselector.infrastructure.adapter.in.scheduler.TelemetryRetentionScheduler;
 import com.imdbselector.infrastructure.adapter.in.scheduler.WatchlistPurgeScheduler;
 import com.imdbselector.infrastructure.adapter.out.catalog.CompositeMediaCatalogAdapter;
+import com.imdbselector.infrastructure.adapter.out.catalog.HttpLetterboxdLinkResolver;
 import com.imdbselector.infrastructure.adapter.out.catalog.OmdbCatalogClient;
 import com.imdbselector.infrastructure.adapter.out.catalog.TmdbCatalogClient;
 import com.imdbselector.infrastructure.adapter.out.csv.ClasspathOfficialCatalogSource;
 import com.imdbselector.infrastructure.adapter.out.csv.OpenCsvWatchlistParser;
 import com.imdbselector.infrastructure.adapter.out.csv.OpenCsvWatchlistWriter;
+import com.imdbselector.infrastructure.adapter.out.csv.ZipLetterboxdArchiveParser;
 import com.imdbselector.infrastructure.adapter.out.persistence.DatabaseConfig;
 import com.imdbselector.infrastructure.adapter.out.persistence.JooqCatalogEnrichmentReadAdapter;
 import com.imdbselector.infrastructure.adapter.out.persistence.JooqCatalogEnrichmentRepository;
@@ -150,6 +154,7 @@ public final class AppAssembler implements AutoCloseable {
     private final CatalogSyncScheduler catalogSyncScheduler;
     private final TelemetryRetentionScheduler telemetryRetentionScheduler;
     private final WatchlistPurgeScheduler watchlistPurgeScheduler;
+    private final LetterboxdImportJobRegistry letterboxdImportJobRegistry;
     private final Javalin javalin;
 
     public AppAssembler(AppConfig config) {
@@ -180,6 +185,7 @@ public final class AppAssembler implements AutoCloseable {
         if (settings.seedOfficialWatchlists()) {
             useCases.seedOfficialWatchlists().execute();
         }
+        this.letterboxdImportJobRegistry = useCases.letterboxdImportJobRegistry();
         this.catalogSyncScheduler = new CatalogSyncScheduler(
                 useCases.syncMediaCatalog(),
                 catalogSettings.syncEnabled(),
@@ -212,6 +218,7 @@ public final class AppAssembler implements AutoCloseable {
         if (settings.seedOfficialWatchlists()) {
             useCases.seedOfficialWatchlists().execute();
         }
+        this.letterboxdImportJobRegistry = useCases.letterboxdImportJobRegistry();
         this.catalogSyncScheduler = new CatalogSyncScheduler(
                 useCases.syncMediaCatalog(),
                 catalogSettings.syncEnabled(),
@@ -339,6 +346,31 @@ public final class AppAssembler implements AutoCloseable {
                 watchlistRepo, txManager, clock);
         SyncMediaWatchlistMembershipUseCase syncMediaWatchlistsUseCase = new SyncMediaWatchlistMembershipUseCase(
                 watchlistRepo, mediaRepo, txManager, clock);
+        LetterboxdImportJobRegistry letterboxdImportJobRegistry = new LetterboxdImportJobRegistry(clock);
+        ZipLetterboxdArchiveParser letterboxdArchiveParser = new ZipLetterboxdArchiveParser();
+        HttpLetterboxdLinkResolver letterboxdLinkResolver = new HttpLetterboxdLinkResolver();
+        int maxLetterboxdTmdbLookups = resolvePositiveEnvInt(
+                "LETTERBOXD_MAX_TMDB_LOOKUPS", ImportLetterboxdArchiveUseCase.DEFAULT_MAX_TMDB_LOOKUPS);
+        int maxLetterboxdBoxdItLookups = resolveNonNegativeEnvInt(
+                "LETTERBOXD_MAX_BOXDIT_LOOKUPS", ImportLetterboxdArchiveUseCase.DEFAULT_MAX_BOXDIT_LOOKUPS);
+        ImportLetterboxdArchiveUseCase importLetterboxdArchiveUseCase = new ImportLetterboxdArchiveUseCase(
+                userRepo,
+                mediaRepo,
+                enrichmentRepo,
+                reviewRepo,
+                watchlistRepo,
+                tagRepo,
+                letterboxdArchiveParser,
+                catalogLookup,
+                letterboxdLinkResolver,
+                txManager,
+                letterboxdImportJobRegistry,
+                clock,
+                maxLetterboxdTmdbLookups,
+                maxLetterboxdBoxdItLookups,
+                ImportLetterboxdArchiveUseCase.DEFAULT_TMDB_PER_SECOND,
+                ImportLetterboxdArchiveUseCase.DEFAULT_BOXDIT_PER_SECOND
+        );
 
         return new UseCases(
                 new RegisterUserUseCase(userRepo, passwordHasher, tokenPort, txManager, clock),
@@ -372,6 +404,8 @@ public final class AppAssembler implements AutoCloseable {
                         txManager,
                         clock
                 ),
+                importLetterboxdArchiveUseCase,
+                letterboxdImportJobRegistry,
                 new UpdateQueryFlavorUseCase(userRepo, txManager),
                 deleteUserUseCase,
                 new MarkMediaSeenUseCase(userRepo, mediaRepo, txManager, clock),
@@ -479,11 +513,12 @@ public final class AppAssembler implements AutoCloseable {
                 .registerModule(new JavaTimeModule())
                 .disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS);
 
+        long multipartLimit = Math.max(settings.maxUploadBytes(), UserController.DEFAULT_MAX_LETTERBOXD_ZIP_BYTES);
         Javalin app = Javalin.create(config -> {
             config.http.defaultContentType = "application/json";
-            config.http.maxRequestSize = settings.maxUploadBytes();
-            config.jetty.multipartConfig.maxFileSize(settings.maxUploadBytes(), SizeUnit.BYTES);
-            config.jetty.multipartConfig.maxTotalRequestSize(settings.maxUploadBytes(), SizeUnit.BYTES);
+            config.http.maxRequestSize = multipartLimit;
+            config.jetty.multipartConfig.maxFileSize(multipartLimit, SizeUnit.BYTES);
+            config.jetty.multipartConfig.maxTotalRequestSize(multipartLimit, SizeUnit.BYTES);
             config.jsonMapper(new JavalinJackson(mapper, false));
             config.bundledPlugins.enableCors(cors -> cors.addRule(rule -> {
                 rule.allowCredentials = true;
@@ -559,6 +594,8 @@ public final class AppAssembler implements AutoCloseable {
                 "/api/users/me/import/preview",
                 "/api/users/me/import/imdb-ratings",
                 "/api/users/me/import/imdb-ratings/preview",
+                "/api/users/me/import/letterboxd",
+                "/api/users/me/import/letterboxd/preview",
                 "/api/watchlists/import/preview");
 
         RateLimitFilter adminRateLimiter = new RateLimitFilter(
@@ -599,6 +636,7 @@ public final class AppAssembler implements AutoCloseable {
                 useCases.exportUserData(),
                 useCases.importUserData(),
                 useCases.importImdbRatings(),
+                useCases.importLetterboxdArchive(),
                 useCases.updateQueryFlavor(),
                 useCases.deleteUser(),
                 useCases.markMediaSeen(),
@@ -609,7 +647,8 @@ public final class AppAssembler implements AutoCloseable {
                 useCases.updateUserSubscriptions(),
                 authContext,
                 clock,
-                settings.maxUploadBytes()
+                settings.maxUploadBytes(),
+                UserController.DEFAULT_MAX_LETTERBOXD_ZIP_BYTES
         ).registerRoutes(app);
         new ReviewController(
                 useCases.createReview(),
@@ -706,11 +745,38 @@ public final class AppAssembler implements AutoCloseable {
 
     @Override
     public void close() {
+        letterboxdImportJobRegistry.close();
         catalogSyncScheduler.close();
         telemetryRetentionScheduler.close();
         watchlistPurgeScheduler.close();
         javalin.stop();
         dataSource.close();
+    }
+
+    private static int resolvePositiveEnvInt(String key, int fallback) {
+        String raw = System.getenv(key);
+        if (raw == null || raw.isBlank()) {
+            return fallback;
+        }
+        try {
+            int parsed = Integer.parseInt(raw.trim());
+            return Math.max(1, parsed);
+        } catch (NumberFormatException ex) {
+            return fallback;
+        }
+    }
+
+    private static int resolveNonNegativeEnvInt(String key, int fallback) {
+        String raw = System.getenv(key);
+        if (raw == null || raw.isBlank()) {
+            return fallback;
+        }
+        try {
+            int parsed = Integer.parseInt(raw.trim());
+            return Math.max(0, parsed);
+        } catch (NumberFormatException ex) {
+            return fallback;
+        }
     }
 
     private static long resolveRetentionDays() {
@@ -736,6 +802,8 @@ public final class AppAssembler implements AutoCloseable {
             ExportUserDataUseCase exportUserData,
             ImportUserDataUseCase importUserData,
             ImportImdbRatingsUseCase importImdbRatings,
+            ImportLetterboxdArchiveUseCase importLetterboxdArchive,
+            LetterboxdImportJobRegistry letterboxdImportJobRegistry,
             UpdateQueryFlavorUseCase updateQueryFlavor,
             DeleteUserUseCase deleteUser,
             MarkMediaSeenUseCase markMediaSeen,

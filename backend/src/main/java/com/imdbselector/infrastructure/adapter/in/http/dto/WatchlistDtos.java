@@ -108,7 +108,8 @@ public final class WatchlistDtos {
             int ratingsToAdd,
             int ratingsToUpdate,
             int reviewsToAdd,
-            List<SkippedImportItemResponse> skippedItems
+            List<SkippedImportItemResponse> skippedItems,
+            String suggestedName
     ) {
         public static WatchlistImportPreviewResponse from(WatchlistImportPreview preview) {
             return new WatchlistImportPreviewResponse(
@@ -120,7 +121,8 @@ public final class WatchlistDtos {
                     preview.ratingsToAdd(),
                     preview.ratingsToUpdate(),
                     preview.reviewsToAdd(),
-                    preview.skippedItems().stream().map(SkippedImportItemResponse::from).toList()
+                    preview.skippedItems().stream().map(SkippedImportItemResponse::from).toList(),
+                    preview.suggestedName()
             );
         }
     }

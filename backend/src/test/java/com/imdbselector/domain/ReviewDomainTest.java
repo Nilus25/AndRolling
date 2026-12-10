@@ -38,10 +38,10 @@ class ReviewDomainTest {
         assertNull(ReviewText.ofNullable("   "));
         assertEquals("Great film", ReviewText.ofNullable("  Great film  ").value());
 
-        String maxLen = "a".repeat(1000);
-        assertEquals(1000, new ReviewText(maxLen).value().length());
+        String maxLen = "a".repeat(10_000);
+        assertEquals(10_000, new ReviewText(maxLen).value().length());
 
-        String tooLong = "a".repeat(1001);
+        String tooLong = "a".repeat(10_001);
         assertThrows(IllegalArgumentException.class, () -> new ReviewText(tooLong));
     }
 

@@ -7,7 +7,11 @@ import com.imdbselector.application.usecase.user.ExportUserDataUseCase;
 import com.imdbselector.application.usecase.user.GetUserDetailsUseCase;
 import com.imdbselector.application.usecase.user.ImdbRatingsImportReport;
 import com.imdbselector.application.usecase.user.ImportImdbRatingsUseCase;
+import com.imdbselector.application.usecase.user.ImportLetterboxdArchiveUseCase;
 import com.imdbselector.application.usecase.user.ImportUserDataUseCase;
+import com.imdbselector.application.usecase.user.LetterboxdImportJobStatus;
+import com.imdbselector.application.usecase.user.LetterboxdImportOptions;
+import com.imdbselector.application.usecase.user.LetterboxdImportPreview;
 import com.imdbselector.application.usecase.user.MarkMediaSeenUseCase;
 import com.imdbselector.application.usecase.user.StartMediaProgressUseCase;
 import com.imdbselector.application.usecase.user.UnmarkMediaSeenUseCase;
@@ -16,6 +20,7 @@ import com.imdbselector.application.usecase.user.UpdateUserPreferencesUseCase;
 import com.imdbselector.application.usecase.user.UpdateUserSubscriptionsUseCase;
 import com.imdbselector.application.usecase.user.UserBackupDocument;
 import com.imdbselector.application.usecase.user.UserExportData;
+import com.imdbselector.domain.exception.ResourceNotFoundException;
 import com.imdbselector.domain.model.User;
 import com.imdbselector.domain.valueobject.MediaId;
 import com.imdbselector.domain.valueobject.QueryFlavor;
@@ -37,14 +42,17 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Objects;
 import java.util.Set;
+import java.util.UUID;
 
 public final class UserController {
     private static final long DEFAULT_MAX_BACKUP_UPLOAD_BYTES = 10L * 1024 * 1024;
+    public static final long DEFAULT_MAX_LETTERBOXD_ZIP_BYTES = 15L * 1024 * 1024;
 
     private final GetUserDetailsUseCase getUserDetails;
     private final ExportUserDataUseCase exportUserData;
     private final ImportUserDataUseCase importUserData;
     private final ImportImdbRatingsUseCase importImdbRatings;
+    private final ImportLetterboxdArchiveUseCase importLetterboxdArchive;
     private final UpdateQueryFlavorUseCase updateQueryFlavor;
     private final DeleteUserUseCase deleteUser;
     private final MarkMediaSeenUseCase markMediaSeen;
@@ -56,6 +64,7 @@ public final class UserController {
     private final AuthRequestContext authContext;
     private final Clock clock;
     private final long maxBackupUploadBytes;
+    private final long maxLetterboxdZipBytes;
 
     public UserController(
             GetUserDetailsUseCase getUserDetails,
@@ -199,10 +208,51 @@ public final class UserController {
             Clock clock,
             long maxBackupUploadBytes
     ) {
+        this(
+                getUserDetails,
+                exportUserData,
+                importUserData,
+                importImdbRatings,
+                null,
+                updateQueryFlavor,
+                deleteUser,
+                markMediaSeen,
+                unmarkMediaSeen,
+                startMediaProgress,
+                clearMediaProgress,
+                updateUserPreferences,
+                updateUserSubscriptions,
+                authContext,
+                clock,
+                maxBackupUploadBytes,
+                DEFAULT_MAX_LETTERBOXD_ZIP_BYTES
+        );
+    }
+
+    public UserController(
+            GetUserDetailsUseCase getUserDetails,
+            ExportUserDataUseCase exportUserData,
+            ImportUserDataUseCase importUserData,
+            ImportImdbRatingsUseCase importImdbRatings,
+            ImportLetterboxdArchiveUseCase importLetterboxdArchive,
+            UpdateQueryFlavorUseCase updateQueryFlavor,
+            DeleteUserUseCase deleteUser,
+            MarkMediaSeenUseCase markMediaSeen,
+            UnmarkMediaSeenUseCase unmarkMediaSeen,
+            StartMediaProgressUseCase startMediaProgress,
+            ClearMediaProgressUseCase clearMediaProgress,
+            UpdateUserPreferencesUseCase updateUserPreferences,
+            UpdateUserSubscriptionsUseCase updateUserSubscriptions,
+            AuthRequestContext authContext,
+            Clock clock,
+            long maxBackupUploadBytes,
+            long maxLetterboxdZipBytes
+    ) {
         this.getUserDetails = Objects.requireNonNull(getUserDetails);
         this.exportUserData = Objects.requireNonNull(exportUserData);
         this.importUserData = importUserData;
         this.importImdbRatings = importImdbRatings;
+        this.importLetterboxdArchive = importLetterboxdArchive;
         this.updateQueryFlavor = Objects.requireNonNull(updateQueryFlavor);
         this.deleteUser = Objects.requireNonNull(deleteUser);
         this.markMediaSeen = Objects.requireNonNull(markMediaSeen);
@@ -214,6 +264,7 @@ public final class UserController {
         this.authContext = Objects.requireNonNull(authContext);
         this.clock = Objects.requireNonNull(clock);
         this.maxBackupUploadBytes = maxBackupUploadBytes > 0 ? maxBackupUploadBytes : DEFAULT_MAX_BACKUP_UPLOAD_BYTES;
+        this.maxLetterboxdZipBytes = maxLetterboxdZipBytes > 0 ? maxLetterboxdZipBytes : DEFAULT_MAX_LETTERBOXD_ZIP_BYTES;
     }
 
     public void registerRoutes(Javalin app) {
@@ -326,6 +377,49 @@ public final class UserController {
             });
         }
 
+        if (importLetterboxdArchive != null) {
+            app.post("/api/users/me/import/letterboxd/preview", ctx -> {
+                UserId userId = authContext.requireAuthenticatedUser(ctx);
+                ctx.header("Cache-Control", "no-store");
+                UploadedFile file = requireBoundedZip(ctx);
+                LetterboxdImportOptions options = parseLetterboxdOptions(ctx);
+                try (InputStream is = file.content()) {
+                    LetterboxdImportPreview preview = importLetterboxdArchive.preview(userId, is, options);
+                    ctx.json(UserDtos.LetterboxdImportPreviewResponse.from(preview));
+                }
+            });
+
+            app.post("/api/users/me/import/letterboxd", ctx -> {
+                UserId userId = authContext.requireAuthenticatedUser(ctx);
+                ctx.header("Cache-Control", "no-store");
+                UploadedFile file = requireBoundedZip(ctx);
+                LetterboxdImportOptions options = parseLetterboxdOptions(ctx);
+                byte[] zipBytes = readBoundedBytes(file, maxLetterboxdZipBytes, "Letterboxd ZIP file exceeds maximum allowed size");
+                LetterboxdImportJobStatus status = importLetterboxdArchive.startImport(userId, zipBytes, options);
+                ctx.status(202).json(UserDtos.LetterboxdImportJobStatusResponse.from(status));
+            });
+
+            app.get("/api/users/me/import/letterboxd/jobs/active", ctx -> {
+                UserId userId = authContext.requireAuthenticatedUser(ctx);
+                ctx.header("Cache-Control", "no-store");
+                java.util.Optional<LetterboxdImportJobStatus> active = importLetterboxdArchive.getActiveJob(userId);
+                if (active.isEmpty()) {
+                    ctx.status(204);
+                    return;
+                }
+                ctx.json(UserDtos.LetterboxdImportJobStatusResponse.from(active.get()));
+            });
+
+            app.get("/api/users/me/import/letterboxd/jobs/{jobId}", ctx -> {
+                UserId userId = authContext.requireAuthenticatedUser(ctx);
+                ctx.header("Cache-Control", "no-store");
+                UUID jobId = parseJobUuid(ctx.pathParam("jobId"));
+                LetterboxdImportJobStatus status = importLetterboxdArchive.getJobStatus(userId, jobId)
+                        .orElseThrow(() -> new ResourceNotFoundException("Letterboxd import job not found"));
+                ctx.json(UserDtos.LetterboxdImportJobStatusResponse.from(status));
+            });
+        }
+
         app.delete("/api/users/me", ctx -> {
             UserId userId = authContext.requireAuthenticatedUser(ctx);
             deleteUser.execute(userId);
@@ -411,6 +505,47 @@ public final class UserController {
             throw new IllegalArgumentException("CSV file exceeds maximum allowed size");
         }
         return file;
+    }
+
+    private UploadedFile requireBoundedZip(Context ctx) {
+        UploadedFile file = ctx.uploadedFile("file");
+        if (file == null) {
+            throw new IllegalArgumentException("Missing Letterboxd ZIP file part 'file'");
+        }
+        if (file.size() > maxLetterboxdZipBytes) {
+            throw new IllegalArgumentException("Letterboxd ZIP file exceeds maximum allowed size");
+        }
+        return file;
+    }
+
+    private static byte[] readBoundedBytes(UploadedFile file, long maxBytes, String overflowMessage) {
+        try (InputStream is = file.content()) {
+            byte[] bytes = is.readNBytes((int) Math.min(maxBytes + 1L, Integer.MAX_VALUE));
+            if (bytes.length > maxBytes) {
+                throw new IllegalArgumentException(overflowMessage);
+            }
+            return bytes;
+        } catch (IOException ex) {
+            throw new IllegalArgumentException("Failed to read uploaded file", ex);
+        }
+    }
+
+    private static LetterboxdImportOptions parseLetterboxdOptions(Context ctx) {
+        String rawOptions = ctx.formParam("options");
+        if (rawOptions == null || rawOptions.isBlank()) {
+            return LetterboxdImportOptions.defaults();
+        }
+        UserDtos.LetterboxdImportOptionsRequest payload = ctx.jsonMapper().fromJsonString(
+                rawOptions, UserDtos.LetterboxdImportOptionsRequest.class);
+        return payload == null ? LetterboxdImportOptions.defaults() : payload.toDomainOptions();
+    }
+
+    private static UUID parseJobUuid(String raw) {
+        try {
+            return UUID.fromString(raw);
+        } catch (IllegalArgumentException ex) {
+            throw new IllegalArgumentException("Invalid job ID");
+        }
     }
 
     private static boolean parseOverwriteConflicts(Context ctx) {

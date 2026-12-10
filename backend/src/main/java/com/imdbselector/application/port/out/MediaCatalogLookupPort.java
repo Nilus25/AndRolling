@@ -62,10 +62,29 @@ public interface MediaCatalogLookupPort {
     ) {
     }
 
+    sealed interface SearchOutcome permits
+            SearchOutcome.Hits,
+            SearchOutcome.RateLimited,
+            SearchOutcome.Unavailable {
+
+        record Hits(List<TmdbSearchHit> hits) implements SearchOutcome {
+        }
+
+        record RateLimited(int retryAfterSeconds) implements SearchOutcome {
+        }
+
+        record Unavailable(String reason) implements SearchOutcome {
+        }
+    }
+
     LookupOutcome lookupByImdbId(ImdbId imdbId);
 
     default LookupOutcome lookupByImdbId(ImdbId imdbId, MediaType preferredType) {
         return lookupByImdbId(imdbId);
+    }
+
+    default LookupOutcome lookupByImdbIdWithoutOmdb(ImdbId imdbId, MediaType preferredType) {
+        return lookupByImdbId(imdbId, preferredType);
     }
 
     default LookupOutcome lookupByTmdbId(long tmdbId, MediaType mediaType) {
@@ -82,6 +101,16 @@ public interface MediaCatalogLookupPort {
 
     default List<TmdbSearchHit> searchByText(String query, boolean includeMovies, boolean includeTv, int limit) {
         return searchByText(query, limit);
+    }
+
+    default SearchOutcome searchByTitleAndYear(
+            String query,
+            Integer releaseYear,
+            boolean includeMovies,
+            boolean includeTv,
+            int limit
+    ) {
+        return new SearchOutcome.Hits(searchByText(query, includeMovies, includeTv, limit));
     }
 
     List<MediaItem> discoverPage(String feedName, int page, int minVotes);

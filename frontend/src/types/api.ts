@@ -180,6 +180,84 @@ export interface WatchlistImportPreviewResponse {
   ratingsToUpdate: number;
   reviewsToAdd: number;
   skippedItems: SkippedImportItemResponse[];
+  suggestedName?: string | null;
+}
+
+export interface LetterboxdImportOptionsPayload {
+  importWatched: boolean;
+  importRatings: boolean;
+  importDiaryAndReviews: boolean;
+  importWatchlist: boolean;
+  watchlistName: string;
+  selectedListSlugs: string[] | null;
+  importListTags: boolean;
+  includeOrphaned: boolean;
+  overwriteConflicts: boolean;
+}
+
+export interface LetterboxdDetectedListResponse {
+  slug: string;
+  name: string;
+  itemCount: number;
+  tags: string[];
+}
+
+export interface LetterboxdImportPreviewResponse {
+  watchedCount: number;
+  ratingsCount: number;
+  diaryCount: number;
+  reviewsCount: number;
+  watchlistCount: number;
+  orphanedCount: number;
+  detectedLists: LetterboxdDetectedListResponse[];
+  uniqueTitles: number;
+  matchedInCatalog: number;
+  needsExternalLookup: number;
+  externalLookupCap: number;
+  warnings: string[];
+}
+
+export interface LetterboxdUnresolvedTitleResponse {
+  title: string;
+  year: number | null;
+  reason: string;
+}
+
+export interface LetterboxdImportReportResponse {
+  matchedInCatalog: number;
+  newlyCataloged: number;
+  resolvedViaBoxdIt: number;
+  seenAdded: number;
+  ratingsAdded: number;
+  ratingsUpdated: number;
+  reviewsAdded: number;
+  reviewsSkippedAsDuplicate: number;
+  reviewsTruncated: number;
+  watchlistsCreated: number;
+  watchlistsUpdated: number;
+  watchlistItemsLinked: number;
+  unresolvedTitles: LetterboxdUnresolvedTitleResponse[];
+  warnings: string[];
+}
+
+export type LetterboxdImportPhase =
+  | 'QUEUED'
+  | 'RESOLVING_TITLES'
+  | 'APPLYING_ACTIVITY'
+  | 'CREATING_WATCHLISTS'
+  | 'COMPLETED'
+  | 'FAILED';
+
+export interface LetterboxdImportJobStatusResponse {
+  jobId: string;
+  phase: LetterboxdImportPhase;
+  processedTitles: number;
+  totalTitlesToResolve: number;
+  currentStepLabel: string;
+  startedAt: string;
+  updatedAt: string;
+  report: LetterboxdImportReportResponse | null;
+  error: string | null;
 }
 
 export interface ImdbRatingsImportReportResponse {

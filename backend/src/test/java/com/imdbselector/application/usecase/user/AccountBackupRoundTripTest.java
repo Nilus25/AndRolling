@@ -128,9 +128,10 @@ class AccountBackupRoundTripTest {
         watchlistRepo.save(trashed);
 
         reviewRepo.upsertUserRatingAndAdjustAggregate(alice.id(), dune.id(), Rating.ofOneDecimal(new BigDecimal("9.5")), T0);
+        String longReviewNote = "Rewatched in 4K. " + "Superb sci-fi filmmaking. ".repeat(100);
         reviewRepo.saveReview(Review.create(
                 alice.id(), matrix.id(), Rating.ofOneDecimal(new BigDecimal("9.0")),
-                new ReviewText("Rewatched in 4K"), LocalDate.of(2026, 11, 20), T0
+                new ReviewText(longReviewNote), LocalDate.of(2026, 11, 20), T0
         ));
         tagVoteRepo.upsertVote(alice.id(), matrix.id(), TagSlug.of("cyberpunk"), (short) 1);
 
