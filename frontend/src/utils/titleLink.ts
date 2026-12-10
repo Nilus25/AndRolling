@@ -1,9 +1,13 @@
 import type { MouseEvent } from 'react';
+import { buildTitlePath, stripLocalePrefix, type AppLanguage } from './slug';
 
 export interface TitleLinkTarget {
   mediaId?: string | null;
+  title?: string | null;
+  releaseYear?: number | null;
   tmdbId?: number | null;
   mediaType?: string | null;
+  lang?: AppLanguage;
 }
 
 export function buildTitleDetailsUrl(
@@ -13,20 +17,24 @@ export function buildTitleDetailsUrl(
   if (typeof window === 'undefined') {
     return null;
   }
-  const params = new URLSearchParams();
+  const detectedLang =
+    target.lang ?? stripLocalePrefix(window.location.pathname || '/').lang;
   if (target.mediaId) {
-    params.set('title', target.mediaId);
-  } else if (!isGuest && target.tmdbId && target.mediaType) {
+    return buildTitlePath({
+      mediaId: target.mediaId,
+      title: target.title,
+      releaseYear: target.releaseYear,
+      lang: detectedLang,
+    });
+  }
+  if (!isGuest && target.tmdbId && target.mediaType) {
+    const params = new URLSearchParams();
     params.set('tmdbId', String(target.tmdbId));
     params.set('tmdbType', target.mediaType);
-  } else {
-    return null;
+    const basePath = detectedLang === 'ca' ? '/ca/' : '/';
+    return `${basePath}?${params.toString()}`;
   }
-  if (isGuest) {
-    params.set('guest', '1');
-  }
-  const basePath = window.location.pathname || '/';
-  return `${basePath}?${params.toString()}`;
+  return null;
 }
 
 export function openTitleDetailsInNewTab(

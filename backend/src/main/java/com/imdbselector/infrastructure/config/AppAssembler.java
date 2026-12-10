@@ -33,6 +33,8 @@ import com.imdbselector.application.usecase.catalog.ResolveTmdbMediaUseCase;
 import com.imdbselector.application.usecase.catalog.SearchMediaCatalogUseCase;
 import com.imdbselector.application.usecase.catalog.SyncMediaCatalogUseCase;
 import com.imdbselector.application.usecase.selection.SelectRandomMediaUseCase;
+import com.imdbselector.application.usecase.seo.GetSitemapUseCase;
+import com.imdbselector.application.usecase.seo.RenderPublicSeoPageUseCase;
 import com.imdbselector.application.usecase.telemetry.GetTelemetrySummaryUseCase;
 import com.imdbselector.application.usecase.telemetry.PruneTelemetryUseCase;
 import com.imdbselector.application.usecase.telemetry.RecordTelemetryEventUseCase;
@@ -89,6 +91,7 @@ import com.imdbselector.infrastructure.adapter.in.http.RateLimitFilter;
 import com.imdbselector.infrastructure.adapter.in.http.ReviewController;
 import com.imdbselector.infrastructure.adapter.in.http.SecurityHeaders;
 import com.imdbselector.infrastructure.adapter.in.http.SelectionController;
+import com.imdbselector.infrastructure.adapter.in.http.SeoController;
 import com.imdbselector.infrastructure.adapter.in.http.TelemetryController;
 import com.imdbselector.infrastructure.adapter.in.http.UserController;
 import com.imdbselector.infrastructure.adapter.in.http.WatchlistBrowseController;
@@ -108,6 +111,7 @@ import com.imdbselector.infrastructure.adapter.out.persistence.DatabaseConfig;
 import com.imdbselector.infrastructure.adapter.out.persistence.JooqCatalogEnrichmentReadAdapter;
 import com.imdbselector.infrastructure.adapter.out.persistence.JooqCatalogEnrichmentRepository;
 import com.imdbselector.infrastructure.adapter.out.persistence.JooqCatalogSearchReadAdapter;
+import com.imdbselector.infrastructure.adapter.out.persistence.JooqCatalogSeoReadAdapter;
 import com.imdbselector.infrastructure.adapter.out.persistence.JooqCatalogSyncStateRepository;
 import com.imdbselector.infrastructure.adapter.out.persistence.JooqMediaFilterLookupAdapter;
 import com.imdbselector.infrastructure.adapter.out.persistence.JooqMediaItemRepository;
@@ -150,6 +154,7 @@ public final class AppAssembler implements AutoCloseable {
         AppConfig.PoolConfig pool = db.pool();
         SecuritySettings settings = SecuritySettings.fromConfig(config.security());
         CatalogSettings catalogSettings = CatalogSettings.fromConfig(config.catalog());
+        SeoSettings seoSettings = SeoSettings.fromConfig(config.seo(), settings);
         this.dataSource = DatabaseConfig.createDataSource(
                 db.url(),
                 db.user(),
@@ -167,7 +172,7 @@ public final class AppAssembler implements AutoCloseable {
         DSLContext dsl = DatabaseConfig.createDsl(txManager);
         Clock clock = Clock.systemUTC();
 
-        UseCases useCases = createUseCases(dsl, txManager, settings, catalogSettings, clock);
+        UseCases useCases = createUseCases(dsl, txManager, settings, catalogSettings, seoSettings, clock);
         if (settings.seedOfficialWatchlists()) {
             useCases.seedOfficialWatchlists().execute();
         }
@@ -191,6 +196,7 @@ public final class AppAssembler implements AutoCloseable {
     public AppAssembler(String jdbcUrl, String dbUser, String dbPassword, SecuritySettings settings) {
         Objects.requireNonNull(settings, "settings must not be null");
         CatalogSettings catalogSettings = CatalogSettings.disabled();
+        SeoSettings seoSettings = SeoSettings.fromEnv(System.getenv(), settings);
         this.dataSource = DatabaseConfig.createDataSource(jdbcUrl, dbUser, dbPassword);
         DatabaseConfig.migrate(this.dataSource);
 
@@ -198,7 +204,7 @@ public final class AppAssembler implements AutoCloseable {
         DSLContext dsl = DatabaseConfig.createDsl(txManager);
         Clock clock = Clock.systemUTC();
 
-        UseCases useCases = createUseCases(dsl, txManager, settings, catalogSettings, clock);
+        UseCases useCases = createUseCases(dsl, txManager, settings, catalogSettings, seoSettings, clock);
         if (settings.seedOfficialWatchlists()) {
             useCases.seedOfficialWatchlists().execute();
         }
@@ -220,12 +226,14 @@ public final class AppAssembler implements AutoCloseable {
             JooqTransactionManager txManager,
             SecuritySettings settings,
             CatalogSettings catalogSettings,
+            SeoSettings seoSettings,
             Clock clock
     ) {
         JooqMediaItemRepository mediaRepo = new JooqMediaItemRepository(dsl, clock);
         JooqCatalogEnrichmentRepository enrichmentRepo = new JooqCatalogEnrichmentRepository(dsl, clock);
         JooqCatalogEnrichmentReadAdapter enrichmentReadAdapter = new JooqCatalogEnrichmentReadAdapter(dsl, mediaRepo);
         JooqCatalogSearchReadAdapter catalogSearchReadAdapter = new JooqCatalogSearchReadAdapter(dsl);
+        JooqCatalogSeoReadAdapter catalogSeoReadAdapter = new JooqCatalogSeoReadAdapter(dsl);
         JooqCatalogSyncStateRepository syncStateRepo = new JooqCatalogSyncStateRepository(dsl);
         JooqUserRepository userRepo = new JooqUserRepository(dsl, clock);
         JooqWatchlistRepository watchlistRepo = new JooqWatchlistRepository(dsl);
@@ -417,6 +425,14 @@ public final class AppAssembler implements AutoCloseable {
                 addWatchlistItemUseCase,
                 removeWatchlistItemUseCase,
                 syncMediaWatchlistsUseCase,
+                new GetSitemapUseCase(catalogSeoReadAdapter, seoSettings.publicSiteUrl(), seoSettings.noIndex()),
+                new RenderPublicSeoPageUseCase(
+                        enrichmentReadAdapter,
+                        catalogSeoReadAdapter,
+                        seoSettings.publicSiteUrl(),
+                        seoSettings.noIndex(),
+                        catalogSettings.defaultWatchRegion()
+                ),
                 catalogSettings.scoreSource()
         );
     }
@@ -512,6 +528,11 @@ public final class AppAssembler implements AutoCloseable {
                 Set.of("POST"));
         telemetryRateLimiter.register(app, "/api/telemetry/events", "/api/telemetry/vitals");
 
+        RateLimitFilter seoRateLimiter = new RateLimitFilter(
+                120, Duration.ofMinutes(1), clock, settings.trustProxy(), RateLimitFilter.DEFAULT_MAX_TRACKED_KEYS,
+                Set.of("GET"));
+        seoRateLimiter.register(app, "/api/seo/*");
+
         app.get("/api/health", ctx -> {
             try {
                 dsl.selectOne().queryTimeout(2).execute();
@@ -605,6 +626,7 @@ public final class AppAssembler implements AutoCloseable {
                 useCases.scoreSource()
         ).registerRoutes(app);
         new TelemetryController(useCases.recordTelemetryEvent(), useCases.recordWebVital()).registerRoutes(app);
+        new SeoController(useCases.getSitemap(), useCases.renderPublicSeoPage()).registerRoutes(app);
         new AdminController(
                 useCases.getAdminOverview(),
                 useCases.listUsersAdmin(),
@@ -732,6 +754,8 @@ public final class AppAssembler implements AutoCloseable {
             AddWatchlistItemUseCase addWatchlistItem,
             RemoveWatchlistItemUseCase removeWatchlistItem,
             SyncMediaWatchlistMembershipUseCase syncMediaWatchlists,
+            GetSitemapUseCase getSitemap,
+            RenderPublicSeoPageUseCase renderPublicSeoPage,
             ScoreSourcePreference scoreSource
     ) {
     }

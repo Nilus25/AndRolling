@@ -596,6 +596,7 @@ export function TitleViewerModal({
     <Modal
       titleId={titleId}
       onClose={onClose}
+      disableHistory={true}
       onPanelElement={setPanelElement}
       wrapperClassName="w-full max-w-[988px]"
       panelClassName={

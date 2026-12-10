@@ -593,6 +593,7 @@ export const CatalogSearchModal = memo(function CatalogSearchModal({
     <Modal
       titleId="catalog-search-modal-title"
       onClose={onClose}
+      disableHistory={true}
       closeDisabled={closeDisabled || filterModalOpen}
       panelClassName={`neo-panel-purple w-full h-[90dvh] sm:h-[92dvh] max-w-[96vw] sm:max-w-[94vw] !p-3 sm:!p-5 ${
         isWatchlistMode ? 'border-[#FF7A00]/75' : 'border-[#00E5FF]/70'
@@ -1008,7 +1009,7 @@ export const CatalogSearchModal = memo(function CatalogSearchModal({
                         onAuxClick={(e) =>
                           handleMiddleClickNewTab(
                             e,
-                            { mediaId: item.mediaId, tmdbId: item.tmdbId, mediaType: item.mediaType },
+                            { mediaId: item.mediaId, title: item.title, releaseYear: item.releaseYear, tmdbId: item.tmdbId, mediaType: item.mediaType },
                             isGuest,
                           )
                         }

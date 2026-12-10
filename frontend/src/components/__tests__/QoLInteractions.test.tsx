@@ -134,7 +134,7 @@ describe('QoL improvements', () => {
 
       const cardButton = screen.getByText('The Matrix').closest('button')!;
       fireEvent(cardButton, new MouseEvent('auxclick', { bubbles: true, cancelable: true, button: 1 }));
-      expect(openSpy).toHaveBeenCalledWith('/?title=media-1', '_blank', 'noopener,noreferrer');
+      expect(openSpy).toHaveBeenCalledWith('/title/the-matrix-1999-media-1', '_blank', 'noopener,noreferrer');
 
       const addButton = screen.getByRole('button', { name: 'Add to Weekend Picks' });
       expect(addButton.querySelector('svg')).toHaveClass('lucide-bookmark-plus');
@@ -189,7 +189,7 @@ describe('QoL improvements', () => {
 
       const optionBtn = screen.getByRole('option');
       fireEvent(optionBtn, new MouseEvent('auxclick', { bubbles: true, cancelable: true, button: 1 }));
-      expect(openSpy).toHaveBeenCalledWith('/?title=media-1', '_blank', 'noopener,noreferrer');
+      expect(openSpy).toHaveBeenCalledWith('/title/the-matrix-1999-media-1', '_blank', 'noopener,noreferrer');
 
       fireEvent.contextMenu(screen.getByRole('button', { name: 'Add to Weekend Picks' }));
       expect(onOpenWatchlistPicker).toHaveBeenCalledWith(catalogItem);
@@ -244,15 +244,15 @@ describe('QoL improvements', () => {
 
       const matrixTitleBtns = screen.getAllByRole('button', { name: /The Matrix/i });
       fireEvent(matrixTitleBtns[0], new MouseEvent('auxclick', { bubbles: true, cancelable: true, button: 1 }));
-      expect(openSpy).toHaveBeenNthCalledWith(1, '/?title=media-1', '_blank', 'noopener,noreferrer');
+      expect(openSpy).toHaveBeenNthCalledWith(1, '/title/the-matrix-1999-media-1', '_blank', 'noopener,noreferrer');
 
       const fightClubBtn = screen.getByRole('button', { name: /Fight Club/i });
       fireEvent(fightClubBtn, new MouseEvent('auxclick', { bubbles: true, cancelable: true, button: 1 }));
-      expect(openSpy).toHaveBeenNthCalledWith(2, '/?title=media-2', '_blank', 'noopener,noreferrer');
+      expect(openSpy).toHaveBeenNthCalledWith(2, '/title/fight-club-1999-media-2', '_blank', 'noopener,noreferrer');
 
       const detailsBtn = screen.getByRole('button', { name: 'Details' });
       fireEvent(detailsBtn, new MouseEvent('auxclick', { bubbles: true, cancelable: true, button: 1 }));
-      expect(openSpy).toHaveBeenNthCalledWith(3, '/?title=media-1', '_blank', 'noopener,noreferrer');
+      expect(openSpy).toHaveBeenNthCalledWith(3, '/title/the-matrix-1999-media-1', '_blank', 'noopener,noreferrer');
     } finally {
       openSpy.mockRestore();
     }
