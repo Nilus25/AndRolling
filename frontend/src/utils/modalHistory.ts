@@ -14,6 +14,7 @@ const MODAL_HISTORY_KEY = '__andRollingModalId';
 
 let nextModalId = 1;
 const stack: ModalHistoryEntry[] = [];
+const unmountedHistoryIds = new Set<number>();
 let listenerAttached = false;
 
 function readModalIdFromState(state: unknown): number | null {
@@ -52,6 +53,10 @@ function handlePopState(event: PopStateEvent): void {
   }
   const restoredId = readModalIdFromState(event.state);
   if (top.id === restoredId) {
+    return;
+  }
+  if (restoredId !== null && unmountedHistoryIds.delete(restoredId)) {
+    pushModalState(top.id);
     return;
   }
   if (top.isCloseDisabled()) {
@@ -95,6 +100,7 @@ export function registerModalHistory(options: ModalHistoryOptions): () => void {
     detachListenerIfEmpty();
 
     if (!entry.closedByPopstate && readModalIdFromState(window.history.state) === entry.id) {
+      unmountedHistoryIds.add(entry.id);
       window.history.back();
     }
   };
@@ -102,6 +108,7 @@ export function registerModalHistory(options: ModalHistoryOptions): () => void {
 
 export function __resetModalHistoryForTests(): void {
   stack.length = 0;
+  unmountedHistoryIds.clear();
   nextModalId = 1;
   if (typeof window !== 'undefined' && listenerAttached) {
     window.removeEventListener('popstate', handlePopState);

@@ -94,4 +94,29 @@ describe('Modal', () => {
     expect(onCloseInner).toHaveBeenCalledTimes(1);
     expect(onCloseOuter).not.toHaveBeenCalled();
   });
+
+  it('does not immediately close a replacement modal mounted when a previous modal unmounts', async () => {
+    const onCloseFirst = vi.fn();
+    const onCloseSecond = vi.fn();
+
+    const { rerender } = render(
+      <Modal titleId="first-modal-title" onClose={onCloseFirst}>
+        <h2 id="first-modal-title">First</h2>
+      </Modal>,
+    );
+
+    const firstState = window.history.state;
+    rerender(
+      <Modal titleId="second-modal-title" onClose={onCloseSecond}>
+        <h2 id="second-modal-title">Second</h2>
+      </Modal>,
+    );
+
+    window.dispatchEvent(new PopStateEvent('popstate', { state: firstState }));
+    expect(onCloseFirst).not.toHaveBeenCalled();
+    expect(onCloseSecond).not.toHaveBeenCalled();
+
+    window.dispatchEvent(new PopStateEvent('popstate', { state: null }));
+    expect(onCloseSecond).toHaveBeenCalledTimes(1);
+  });
 });

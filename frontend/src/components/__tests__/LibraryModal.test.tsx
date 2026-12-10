@@ -340,22 +340,12 @@ describe('LibraryModal', () => {
 
     expect(screen.getByText('Manage watchlists')).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Import CSV' }));
-    fireEvent.change(screen.getByLabelText('New watchlist name'), { target: { value: 'New List' } });
-    const csvFile = new File(['Const\ntt0133093\n'], 'watchlist.csv', { type: 'text/csv' });
-    const importFileInput = document.querySelector('form input[type="file"]') as HTMLInputElement;
-    fireEvent.change(importFileInput, { target: { files: [csvFile] } });
-    fireEvent.click(screen.getByRole('button', { name: 'Upload Watchlist' }));
-
-    await waitFor(() => {
-      expect(onImportWatchlist).toHaveBeenCalledWith('New List', csvFile);
-    });
-
     fireEvent.click(screen.getByRole('button', { name: 'public' }));
     await waitFor(() => {
       expect(onChangeVisibility).toHaveBeenCalledWith('w-1', 'PUBLIC');
     });
 
+    const csvFile = new File(['Const\ntt0133093\n'], 'watchlist.csv', { type: 'text/csv' });
     fireEvent.click(screen.getByRole('button', { name: 'Update My Sci-Fi from CSV' }));
     const updateInput = screen.getByLabelText('Update watchlist CSV file') as HTMLInputElement;
     fireEvent.change(updateInput, { target: { files: [csvFile] } });
@@ -364,22 +354,9 @@ describe('LibraryModal', () => {
     });
   });
 
-  it('previews a new watchlist CSV upload with personal rating options when previewWatchlistImport is available', async () => {
-    const apiMock = {
-      ...makeApiMock(),
-      previewWatchlistImport: vi.fn().mockResolvedValue({
-        totalRows: 2,
-        matchedInCatalog: 2,
-        needsExternalLookup: 0,
-        hasPersonalData: true,
-        watchStatusToAdd: 2,
-        ratingsToAdd: 2,
-        ratingsToUpdate: 0,
-        reviewsToAdd: 2,
-        skippedItems: [],
-      }),
-    } as unknown as ApiClient;
-    const onImportWatchlist = vi.fn().mockResolvedValue(true);
+  it('opens unified import flow from both header and empty library onboarding card', async () => {
+    const apiMock = makeApiMock() as ApiClient;
+    const onOpenImport = vi.fn();
 
     render(
       <I18nProvider>
@@ -394,7 +371,7 @@ describe('LibraryModal', () => {
           onSelectWatchlist={vi.fn()}
           onSelectPublicHit={vi.fn()}
           onPinWatchlist={vi.fn().mockResolvedValue(true)}
-          onImportWatchlist={onImportWatchlist}
+          onImportWatchlist={vi.fn().mockResolvedValue(true)}
           onRenameWatchlist={vi.fn().mockResolvedValue(true)}
           onCloneWatchlist={vi.fn().mockResolvedValue(true)}
           onDeleteWatchlist={vi.fn().mockResolvedValue(true)}
@@ -402,29 +379,17 @@ describe('LibraryModal', () => {
           onSubscribeByCode={vi.fn().mockResolvedValue(true)}
           onSubscribePublic={vi.fn().mockResolvedValue(true)}
           onUnsubscribe={vi.fn().mockResolvedValue(true)}
+          onOpenImport={onOpenImport}
           apiClient={apiMock}
         />
       </I18nProvider>,
     );
 
-    fireEvent.click(screen.getByRole('button', { name: 'Import CSV' }));
-    fireEvent.change(screen.getByLabelText('New watchlist name'), { target: { value: 'Rated Picks' } });
-    const csvFile = new File(['Const,Your Rating\ntt0133093,9\n'], 'rated.csv', { type: 'text/csv' });
-    const importFileInput = document.querySelector('form input[type="file"]') as HTMLInputElement;
-    fireEvent.change(importFileInput, { target: { files: [csvFile] } });
-
-    expect(await screen.findByText(/2 in catalog/i)).toBeInTheDocument();
-    expect(screen.getByText(/Apply ratings and Seen status/i)).toBeInTheDocument();
-
-    fireEvent.click(screen.getByRole('checkbox', { name: /Overwrite existing ratings/i }));
-    fireEvent.click(screen.getByRole('button', { name: 'Upload Watchlist' }));
-
-    await waitFor(() => {
-      expect(onImportWatchlist).toHaveBeenCalledWith('Rated Picks', csvFile, {
-        applyPersonalData: true,
-        overwriteConflicts: true,
-      });
-    });
+    const importButtons = screen.getAllByRole('button', { name: 'Import' });
+    expect(importButtons.length).toBe(2);
+    fireEvent.click(importButtons[0]);
+    fireEvent.click(importButtons[1]);
+    expect(onOpenImport).toHaveBeenCalledTimes(2);
   });
 
   it('opens mobile watchlist settings sub-view and supports rename, visibility, tags, back, and delete', async () => {
@@ -628,70 +593,5 @@ describe('LibraryModal', () => {
       expect(screen.getByText('90s Sci-Fi Gems')).toBeInTheDocument();
     });
     expect(screen.queryByText('All-Timer Movies')).not.toBeInTheDocument();
-  });
-
-  it('shows Letterboxd onboarding shortcut when personal library is empty and autofills suggested list name', async () => {
-    const onOpenLetterboxdImport = vi.fn();
-    const previewWatchlistImport = vi.fn().mockResolvedValue({
-      totalRows: 5,
-      matchedInCatalog: 4,
-      needsExternalLookup: 1,
-      hasPersonalData: false,
-      watchStatusToAdd: 0,
-      ratingsToAdd: 0,
-      ratingsToUpdate: 0,
-      reviewsToAdd: 0,
-      skippedItems: [],
-      suggestedName: 'Horror Gems',
-    });
-    const apiMock = {
-      ...makeApiMock(),
-      previewWatchlistImport,
-    } as unknown as ApiClient;
-
-    render(
-      <I18nProvider>
-        <LibraryModal
-          isGuest={false}
-          library={{ mine: [], subscribed: [], official: [], virtualLists: [] }}
-          watchlists={[]}
-          publicWatchlists={[]}
-          virtualLists={[]}
-          selectedWatchlistId={null}
-          onClose={vi.fn()}
-          onSelectWatchlist={vi.fn()}
-          onSelectPublicHit={vi.fn()}
-          onPinWatchlist={vi.fn().mockResolvedValue(true)}
-          onImportWatchlist={vi.fn().mockResolvedValue(true)}
-          onRenameWatchlist={vi.fn().mockResolvedValue(true)}
-          onCloneWatchlist={vi.fn().mockResolvedValue(true)}
-          onDeleteWatchlist={vi.fn().mockResolvedValue(true)}
-          onSetWatchlistTags={vi.fn().mockResolvedValue(true)}
-          onSubscribeByCode={vi.fn().mockResolvedValue(true)}
-          onSubscribePublic={vi.fn().mockResolvedValue(true)}
-          onUnsubscribe={vi.fn().mockResolvedValue(true)}
-          onOpenLetterboxdImport={onOpenLetterboxdImport}
-          apiClient={apiMock}
-        />
-      </I18nProvider>,
-    );
-
-    const shortcutButtons = screen.getAllByRole('button', { name: 'Import from Letterboxd' });
-    expect(shortcutButtons.length).toBeGreaterThanOrEqual(1);
-    fireEvent.click(shortcutButtons[0]);
-    expect(onOpenLetterboxdImport).toHaveBeenCalledTimes(1);
-
-    fireEvent.click(screen.getByRole('button', { name: 'Import CSV' }));
-    const nameInput = screen.getByLabelText('New watchlist name') as HTMLInputElement;
-    const csvFile = new File(['Letterboxd list export v7\nDate,Name,Tags,URL,Description\n'], 'horror.csv', {
-      type: 'text/csv',
-    });
-    const fileLabel = screen.getByText('Choose IMDb, And... Rolling!, or Letterboxd CSV...');
-    const fileInput = fileLabel.closest('label')!.querySelector('input[type="file"]')!;
-    fireEvent.change(fileInput, { target: { files: [csvFile] } });
-
-    await waitFor(() => {
-      expect(nameInput.value).toBe('Horror Gems');
-    });
   });
 });

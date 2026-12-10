@@ -86,7 +86,7 @@ describe('LetterboxdImportSection', () => {
       </I18nProvider>,
     );
 
-    const fileInput = screen.getByLabelText('Import Letterboxd archive (.zip)');
+    const fileInput = screen.getByLabelText('Choose Letterboxd .zip archive or .csv list');
     const file = new File([new Uint8Array([80, 75, 3, 4])], 'letterboxd-export.zip', {
       type: 'application/zip',
     });

@@ -70,6 +70,9 @@ const TitleViewerModal = lazy(() =>
 const LibraryModal = lazy(() =>
   import('./components/LibraryModal').then((m) => ({ default: m.LibraryModal })),
 );
+const ImportModal = lazy(() =>
+  import('./components/ImportModal').then((m) => ({ default: m.ImportModal })),
+);
 const CatalogSearchModal = lazy(() =>
   import('./components/CatalogSearchModal').then((m) => ({ default: m.CatalogSearchModal })),
 );
@@ -98,7 +101,7 @@ export function App() {
 
   const [error, setError] = useState<string | null>(null);
   const [accountModalOpen, setAccountModalOpen] = useState(false);
-  const [accountInitialSection, setAccountInitialSection] = useState<'letterboxd' | null>(null);
+  const [importModalSource, setImportModalSource] = useState<'letterboxd' | 'imdb' | 'androlling' | null>(null);
   const [libraryModalOpen, setLibraryModalOpen] = useState(false);
   const [reviewModalItem, setReviewModalItem] = useState<MediaItemResponse | null>(null);
   const [detailsModalItem, setDetailsModalItem] = useState<MediaItemResponse | null>(null);
@@ -1354,13 +1357,13 @@ export function App() {
   );
   const handleDismissError = useCallback(() => setError(null), []);
   const handleOpenAccountModal = useCallback(() => {
-    setAccountInitialSection(null);
     setAccountModalOpen(true);
   }, []);
-  const handleOpenLetterboxdOnboarding = useCallback(() => {
-    setLibraryModalOpen(false);
-    setAccountInitialSection('letterboxd');
-    setAccountModalOpen(true);
+  const handleOpenLibraryImport = useCallback(() => {
+    setImportModalSource('letterboxd');
+  }, []);
+  const handleOpenSettingsImport = useCallback(() => {
+    setImportModalSource('androlling');
   }, []);
   const handleOpenLibraryModal = useCallback(() => setLibraryModalOpen(true), []);
   const handleDismissPrompt = useCallback(() => setLastGeneratedPrompt(null), [setLastGeneratedPrompt]);
@@ -1882,7 +1885,8 @@ export function App() {
             onSubscribeByCode={watchlistsState.subscribeByCode}
             onSubscribePublic={watchlistsState.subscribePublic}
             onUnsubscribe={(id) => watchlistsState.unsubscribe(id, () => roulette.setPicked(null))}
-            onOpenLetterboxdImport={!isGuest ? handleOpenLetterboxdOnboarding : undefined}
+            onOpenImport={!isGuest ? handleOpenLibraryImport : undefined}
+            closeDisabled={Boolean(importModalSource)}
           />
         </Suspense>
       )}
@@ -2078,7 +2082,6 @@ export function App() {
             isGuest={isGuest}
             watchRegion={isGuest ? guestWatchRegion : (auth.userDetails?.watchRegion ?? null)}
             subscriptions={effectiveSubscriptions}
-            initialSection={accountInitialSection}
             onFlavorUpdated={auth.updateQueryFlavorLocal}
             onWatchPreferencesUpdated={(nextRegion, nextSubs) => {
               if (isGuest) {
@@ -2088,6 +2091,20 @@ export function App() {
                 auth.updateWatchPreferencesLocal(nextRegion, nextSubs);
               }
             }}
+            onOpenImport={!isGuest ? handleOpenSettingsImport : undefined}
+            closeDisabled={Boolean(importModalSource)}
+            onOpenAdmin={navigateToAdmin}
+            onClose={() => {
+              setAccountModalOpen(false);
+            }}
+            pwa={pwa}
+          />
+        )}
+
+        {!isGuest && importModalSource && (
+          <ImportModal
+            initialTab={importModalSource}
+            onImportWatchlist={watchlistsState.importWatchlist}
             onAccountRestored={async () => {
               clearMediaDetailsCache();
               clearCatalogBrowseCache();
@@ -2097,12 +2114,7 @@ export function App() {
                 itemsState.loadItems(),
               ]);
             }}
-            onOpenAdmin={navigateToAdmin}
-            onClose={() => {
-              setAccountModalOpen(false);
-              setAccountInitialSection(null);
-            }}
-            pwa={pwa}
+            onClose={() => setImportModalSource(null)}
           />
         )}
 

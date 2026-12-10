@@ -13,6 +13,7 @@ import { ErrorBanner } from './ui/ErrorBanner';
 interface LetterboxdImportSectionProps {
   apiClient?: ApiClient;
   onImportCompleted?: () => Promise<void> | void;
+  onCsvFileSelected?: (file: File) => void;
   sectionRef?: { current: HTMLDivElement | null };
   highlight?: boolean;
 }
@@ -22,6 +23,7 @@ const POLL_INTERVAL_MS = 800;
 export function LetterboxdImportSection({
   apiClient = api,
   onImportCompleted,
+  onCsvFileSelected,
   sectionRef,
   highlight = false,
 }: LetterboxdImportSectionProps) {
@@ -120,6 +122,13 @@ export function LetterboxdImportSection({
     const file = e.target.files?.[0] ?? null;
     e.target.value = '';
     if (!file) return;
+    if (onCsvFileSelected && file.name.toLowerCase().endsWith('.csv')) {
+      setZipFile(null);
+      setPreview(null);
+      setError(null);
+      onCsvFileSelected(file);
+      return;
+    }
     setZipFile(file);
     void runPreview(file);
   };
@@ -190,7 +199,7 @@ export function LetterboxdImportSection({
       <input
         ref={inputRef}
         type="file"
-        accept=".zip,application/zip,application/x-zip-compressed"
+        accept={onCsvFileSelected ? '.zip,.csv,application/zip,application/x-zip-compressed,text/csv' : '.zip,application/zip,application/x-zip-compressed'}
         onChange={handleFileChange}
         className="sr-only"
         aria-label={t('account.letterboxdButton')}
