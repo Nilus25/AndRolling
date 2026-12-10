@@ -153,6 +153,6 @@ class CatalogImportResolutionTest {
 
         String csv = new String(writer.write(List.of(tmdbOnly)), StandardCharsets.UTF_8);
         assertTrue(csv.contains("Tmdb Only Movie"));
-        assertTrue(csv.contains("7.8"));
+        assertTrue(csv.contains("77777"));
     }
 }

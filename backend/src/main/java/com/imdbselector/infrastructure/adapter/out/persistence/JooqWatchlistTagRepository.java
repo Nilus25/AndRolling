@@ -232,6 +232,20 @@ public final class JooqWatchlistTagRepository implements WatchlistTagRepository 
     }
 
     @Override
+    public void ensureTagExists(TagSlug slug, String label) {
+        dsl.insertInto(TAGS)
+                .set(TAGS.ID, UUID.randomUUID())
+                .set(TAGS.SLUG, slug.value())
+                .set(TAGS.LABEL, label)
+                .set(TAGS.SOURCE, TagOrigin.USER.name())
+                .set(TAGS.TMDB_KEYWORD_ID, (Long) null)
+                .set(TAGS.CURATED, false)
+                .onConflict(TAGS.SLUG)
+                .doNothing()
+                .execute();
+    }
+
+    @Override
     public Tag setTagCurated(TagSlug slug, boolean curated) {
         int updated = dsl.update(TAGS)
                 .set(TAGS.CURATED, curated)

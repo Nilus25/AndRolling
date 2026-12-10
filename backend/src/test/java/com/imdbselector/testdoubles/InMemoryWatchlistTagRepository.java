@@ -119,6 +119,14 @@ public final class InMemoryWatchlistTagRepository implements WatchlistTagReposit
     }
 
     @Override
+    public void ensureTagExists(TagSlug slug, String label) {
+        availableTags.putIfAbsent(
+                slug.value(),
+                new Tag(new TagId(UUID.randomUUID()), slug, label, TagOrigin.USER, null, false)
+        );
+    }
+
+    @Override
     public Tag setTagCurated(TagSlug slug, boolean curated) {
         Tag existing = availableTags.get(slug.value());
         if (existing == null) {

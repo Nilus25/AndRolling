@@ -1,11 +1,14 @@
 package com.imdbselector.infrastructure.adapter.out.csv;
 
+import com.imdbselector.application.port.out.CsvWatchlistParserPort.CsvParseResult;
+import com.imdbselector.application.port.out.CsvWatchlistWriterPort.CsvExportRow;
 import com.imdbselector.domain.model.MediaItem;
 import com.imdbselector.domain.valueobject.Genre;
 import com.imdbselector.domain.valueobject.ImdbId;
 import com.imdbselector.domain.valueobject.MediaId;
 import com.imdbselector.domain.valueobject.MediaType;
 import com.imdbselector.domain.valueobject.MetadataSource;
+import com.imdbselector.domain.valueobject.ProgressStatus;
 import com.imdbselector.domain.valueobject.Rating;
 import com.imdbselector.domain.valueobject.ReleaseYear;
 import com.opencsv.CSVReader;
@@ -13,9 +16,11 @@ import org.junit.jupiter.api.Test;
 
 import java.io.ByteArrayInputStream;
 import java.io.InputStreamReader;
+import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Set;
@@ -25,24 +30,35 @@ import static org.assertj.core.api.Assertions.assertThat;
 class OpenCsvWatchlistWriterTest {
 
     @Test
-    void writesExactImdbHeadersAndRoundTripsThroughParser() throws Exception {
+    void writesLeanAndRollingHeadersWithPersonalStateAndRoundTripsThroughParser() throws Exception {
         Clock fixedClock = Clock.fixed(Instant.parse("2026-11-30T12:00:00Z"), ZoneOffset.UTC);
         OpenCsvWatchlistWriter writer = new OpenCsvWatchlistWriter(fixedClock);
 
         MediaItem fullItem = new MediaItem(
                 MediaId.random(),
                 new ImdbId("tt0111161"),
+                278L,
                 "The Shawshank Redemption",
                 null,
                 "Frank Darabont",
                 new ReleaseYear(1994),
                 Rating.of("9.3"),
-                142,
                 2800000,
+                Rating.of("8.7"),
+                26000,
+                null,
+                null,
+                142,
                 MediaType.MOVIE,
+                null,
+                "en",
+                null,
+                null,
+                null,
                 "https://www.imdb.com/title/tt0111161/",
                 Set.of(Genre.DRAMA, Genre.CRIME),
-                MetadataSource.CSV
+                MetadataSource.TMDB,
+                null
         );
         MediaItem minimalItem = new MediaItem(
                 MediaId.random(),
@@ -60,67 +76,40 @@ class OpenCsvWatchlistWriterTest {
                 MetadataSource.CSV
         );
 
-        byte[] csvBytes = writer.write(List.of(fullItem, minimalItem));
+        byte[] csvBytes = writer.writeRows(List.of(
+                new CsvExportRow(fullItem, ProgressStatus.SEEN, new BigDecimal("9.5"), LocalDate.of(2026, 11, 20)),
+                new CsvExportRow(minimalItem)
+        ));
 
         try (CSVReader reader = new CSVReader(
                 new InputStreamReader(new ByteArrayInputStream(csvBytes), StandardCharsets.UTF_8))) {
             List<String[]> rows = reader.readAll();
             assertThat(rows).hasSize(3);
             assertThat(rows.get(0)).containsExactly(
-                    "Position",
-                    "Const",
-                    "Created",
-                    "Modified",
-                    "Description",
-                    "Title",
-                    "Original Title",
-                    "URL",
+                    "IMDb ID",
+                    "TMDB ID",
                     "Title Type",
-                    "IMDb Rating",
-                    "Runtime (mins)",
+                    "Title",
                     "Year",
-                    "Genres",
-                    "Num Votes",
-                    "Release Date",
-                    "Directors",
+                    "Watch Status",
                     "Your Rating",
-                    "Date Rated"
+                    "Last Watched"
             );
             assertThat(rows.get(1)).containsExactly(
-                    "1",
                     "tt0111161",
-                    "2026-11-30",
-                    "2026-11-30",
-                    "",
-                    "The Shawshank Redemption",
-                    "The Shawshank Redemption",
-                    "https://www.imdb.com/title/tt0111161/",
+                    "278",
                     "Movie",
-                    "9.3",
-                    "142",
+                    "The Shawshank Redemption",
                     "1994",
-                    "Crime, Drama",
-                    "2800000",
-                    "",
-                    "Frank Darabont",
-                    "",
-                    ""
+                    "SEEN",
+                    "9.5",
+                    "2026-11-20"
             );
             assertThat(rows.get(2)).containsExactly(
-                    "2",
                     "tt9999999",
-                    "2026-11-30",
-                    "2026-11-30",
                     "",
-                    "Upcoming Short",
-                    "Original Upcoming Short",
-                    "https://www.imdb.com/title/tt9999999/",
                     "Short",
-                    "",
-                    "",
-                    "",
-                    "Drama",
-                    "",
+                    "Upcoming Short",
                     "",
                     "",
                     "",
@@ -129,29 +118,22 @@ class OpenCsvWatchlistWriterTest {
         }
 
         OpenCsvWatchlistParser parser = new OpenCsvWatchlistParser();
-        List<MediaItem> reparsed = parser.parse(new ByteArrayInputStream(csvBytes));
-        assertThat(reparsed).hasSize(2);
-        assertThat(reparsed.get(0).imdbId()).isEqualTo(fullItem.imdbId());
-        assertThat(reparsed.get(0).title()).isEqualTo(fullItem.title());
-        assertThat(reparsed.get(0).originalTitle()).isEqualTo(fullItem.title());
-        assertThat(reparsed.get(0).director()).isEqualTo(fullItem.director());
-        assertThat(reparsed.get(0).releaseYear()).isEqualTo(fullItem.releaseYear());
-        assertThat(reparsed.get(0).rating()).isEqualTo(fullItem.rating());
-        assertThat(reparsed.get(0).runtimeMinutes()).isEqualTo(fullItem.runtimeMinutes());
-        assertThat(reparsed.get(0).numVotes()).isEqualTo(fullItem.numVotes());
-        assertThat(reparsed.get(0).mediaType()).isEqualTo(fullItem.mediaType());
-        assertThat(reparsed.get(0).imdbUrl()).isEqualTo(fullItem.imdbUrl());
-        assertThat(reparsed.get(0).genres()).isEqualTo(fullItem.genres());
-
-        assertThat(reparsed.get(1).imdbId()).isEqualTo(minimalItem.imdbId());
-        assertThat(reparsed.get(1).title()).isEqualTo(minimalItem.title());
-        assertThat(reparsed.get(1).originalTitle()).isEqualTo(minimalItem.originalTitle());
-        assertThat(reparsed.get(1).mediaType()).isEqualTo(MediaType.SHORT);
-        assertThat(reparsed.get(1).genres()).containsExactly(Genre.DRAMA);
+        CsvParseResult parsed = parser.parseEntries(new ByteArrayInputStream(csvBytes));
+        assertThat(parsed.skippedEntries()).isEmpty();
+        assertThat(parsed.validEntries()).hasSize(2);
+        assertThat(parsed.validEntries().get(0).imdbId()).isEqualTo(new ImdbId("tt0111161"));
+        assertThat(parsed.validEntries().get(0).tmdbId()).isEqualTo(278L);
+        assertThat(parsed.validEntries().get(0).mediaType()).isEqualTo(MediaType.MOVIE);
+        assertThat(parsed.validEntries().get(0).title()).isEqualTo("The Shawshank Redemption");
+        assertThat(parsed.validEntries().get(0).watchStatus()).isEqualTo(ProgressStatus.SEEN);
+        assertThat(parsed.validEntries().get(0).userRating()).isEqualTo(Rating.ofOneDecimal(new BigDecimal("9.5")));
+        assertThat(parsed.validEntries().get(0).lastWatchedAt()).isEqualTo(LocalDate.of(2026, 11, 20));
+        assertThat(parsed.validEntries().get(1).mediaType()).isEqualTo(MediaType.SHORT);
+        assertThat(parsed.validEntries().get(1).watchStatus()).isNull();
     }
 
     @Test
-    void handlesNullImdbIdAndNullImdbUrlSafely() throws Exception {
+    void handlesNullImdbIdWithTmdbIdSafely() throws Exception {
         Clock fixedClock = Clock.fixed(Instant.parse("2026-11-30T12:00:00Z"), ZoneOffset.UTC);
         OpenCsvWatchlistWriter writer = new OpenCsvWatchlistWriter(fixedClock);
 
@@ -185,11 +167,19 @@ class OpenCsvWatchlistWriterTest {
                 new InputStreamReader(new ByteArrayInputStream(csvBytes), StandardCharsets.UTF_8))) {
             List<String[]> rows = reader.readAll();
             assertThat(rows).hasSize(2);
-            assertThat(rows.get(1)[1]).isEmpty();
-            assertThat(rows.get(1)[7]).isEmpty();
-            assertThat(rows.get(1)[9]).isEqualTo("8.4");
-            assertThat(rows.get(1)[13]).isEqualTo("28000");
+            assertThat(rows.get(1)[0]).isEmpty();
+            assertThat(rows.get(1)[1]).isEqualTo("550");
+            assertThat(rows.get(1)[2]).isEqualTo("Movie");
+            assertThat(rows.get(1)[3]).isEqualTo("Fight Club");
+            assertThat(rows.get(1)[4]).isEqualTo("1999");
         }
+
+        OpenCsvWatchlistParser parser = new OpenCsvWatchlistParser();
+        CsvParseResult reparsed = parser.parseEntries(new ByteArrayInputStream(csvBytes));
+        assertThat(reparsed.validEntries()).hasSize(1);
+        assertThat(reparsed.validEntries().get(0).imdbId()).isNull();
+        assertThat(reparsed.validEntries().get(0).tmdbId()).isEqualTo(550L);
+        assertThat(reparsed.validEntries().get(0).mediaType()).isEqualTo(MediaType.MOVIE);
     }
 
     @Test
@@ -198,9 +188,10 @@ class OpenCsvWatchlistWriterTest {
         OpenCsvWatchlistWriter writer = new OpenCsvWatchlistWriter(fixedClock);
 
         List<MediaItem> dangerousItems = List.of(
-                itemWithText("tt0000001", "=CMD|'/C calc'!A0", "+Original", "@Director"),
-                itemWithText("tt0000002", "-1+1", "-NegTitle", "@AtDirector"),
-                itemWithText("tt0000003", "+SUM(A1:A2)", "=HYPERLINK(\"http://evil\")", "-EvilDirector")
+                itemWithTitle("tt0000001", "=CMD|'/C calc'!A0"),
+                itemWithTitle("tt0000002", "-1+1"),
+                itemWithTitle("tt0000003", "+SUM(A1:A2)"),
+                itemWithTitle("tt0000004", "@HYPERLINK(\"http://evil\")")
         );
 
         byte[] csvBytes = writer.write(dangerousItems);
@@ -208,18 +199,11 @@ class OpenCsvWatchlistWriterTest {
         try (CSVReader reader = new CSVReader(
                 new InputStreamReader(new ByteArrayInputStream(csvBytes), StandardCharsets.UTF_8))) {
             List<String[]> rows = reader.readAll();
-            assertThat(rows).hasSize(4);
-            assertThat(rows.get(1)[5]).isEqualTo("'=CMD|'/C calc'!A0");
-            assertThat(rows.get(1)[6]).isEqualTo("'+Original");
-            assertThat(rows.get(1)[15]).isEqualTo("'@Director");
-
-            assertThat(rows.get(2)[5]).isEqualTo("'-1+1");
-            assertThat(rows.get(2)[6]).isEqualTo("'-NegTitle");
-            assertThat(rows.get(2)[15]).isEqualTo("'@AtDirector");
-
-            assertThat(rows.get(3)[5]).isEqualTo("'+SUM(A1:A2)");
-            assertThat(rows.get(3)[6]).isEqualTo("'=HYPERLINK(\"http://evil\")");
-            assertThat(rows.get(3)[15]).isEqualTo("'-EvilDirector");
+            assertThat(rows).hasSize(5);
+            assertThat(rows.get(1)[3]).isEqualTo("'=CMD|'/C calc'!A0");
+            assertThat(rows.get(2)[3]).isEqualTo("'-1+1");
+            assertThat(rows.get(3)[3]).isEqualTo("'+SUM(A1:A2)");
+            assertThat(rows.get(4)[3]).isEqualTo("'@HYPERLINK(\"http://evil\")");
         }
 
         assertThat(OpenCsvWatchlistWriter.sanitizeCsvCell("\tTabPayload")).isEqualTo("'\tTabPayload");
@@ -230,17 +214,17 @@ class OpenCsvWatchlistWriterTest {
 
         OpenCsvWatchlistParser parser = new OpenCsvWatchlistParser();
         List<MediaItem> reparsed = parser.parse(new ByteArrayInputStream(csvBytes));
-        assertThat(reparsed).hasSize(3);
+        assertThat(reparsed).hasSize(4);
         assertThat(reparsed.get(0).title()).isEqualTo("'=CMD|'/C calc'!A0");
     }
 
-    private static MediaItem itemWithText(String id, String title, String originalTitle, String director) {
+    private static MediaItem itemWithTitle(String id, String title) {
         return new MediaItem(
                 MediaId.random(),
                 new ImdbId(id),
                 title,
-                originalTitle,
-                director,
+                title,
+                "Director",
                 new ReleaseYear(2020),
                 Rating.of("7.5"),
                 100,

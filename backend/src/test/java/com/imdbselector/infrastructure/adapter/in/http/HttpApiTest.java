@@ -15,10 +15,13 @@ import com.imdbselector.application.usecase.user.ClearMediaProgressUseCase;
 import com.imdbselector.application.usecase.user.DeleteUserUseCase;
 import com.imdbselector.application.usecase.user.ExportUserDataUseCase;
 import com.imdbselector.application.usecase.user.GetUserDetailsUseCase;
+import com.imdbselector.application.usecase.user.ImportUserDataUseCase;
 import com.imdbselector.application.usecase.user.MarkMediaSeenUseCase;
 import com.imdbselector.application.usecase.user.StartMediaProgressUseCase;
 import com.imdbselector.application.usecase.user.UnmarkMediaSeenUseCase;
 import com.imdbselector.application.usecase.user.UpdateQueryFlavorUseCase;
+import com.imdbselector.application.usecase.user.UpdateUserPreferencesUseCase;
+import com.imdbselector.application.usecase.user.UpdateUserSubscriptionsUseCase;
 import com.imdbselector.domain.model.MediaItem;
 import com.imdbselector.domain.valueobject.Genre;
 import com.imdbselector.domain.valueobject.ImdbId;
@@ -28,9 +31,13 @@ import com.imdbselector.domain.valueobject.MetadataSource;
 import com.imdbselector.infrastructure.adapter.out.security.BcryptPasswordHasher;
 import com.imdbselector.infrastructure.adapter.out.security.JwtTokenAdapter;
 import com.imdbselector.testdoubles.InMemoryMediaItemRepository;
+import com.imdbselector.testdoubles.InMemoryReviewRepository;
 import com.imdbselector.testdoubles.InMemoryUserRepository;
+import com.imdbselector.testdoubles.InMemoryUserTagVoteRepository;
+import com.imdbselector.testdoubles.InMemoryWatchlistPinRepository;
 import com.imdbselector.testdoubles.InMemoryWatchlistRepository;
 import com.imdbselector.testdoubles.InMemoryWatchlistSubscriptionRepository;
+import com.imdbselector.testdoubles.InMemoryWatchlistTagRepository;
 import com.imdbselector.testdoubles.NoopTransactionPort;
 import io.javalin.Javalin;
 import org.junit.jupiter.api.Test;
@@ -58,6 +65,10 @@ class HttpApiTest {
         InMemoryMediaItemRepository mediaRepo = new InMemoryMediaItemRepository();
         InMemoryWatchlistRepository watchlistRepo = new InMemoryWatchlistRepository();
         InMemoryWatchlistSubscriptionRepository subRepo = new InMemoryWatchlistSubscriptionRepository();
+        InMemoryWatchlistPinRepository pinRepo = new InMemoryWatchlistPinRepository();
+        InMemoryWatchlistTagRepository tagRepo = new InMemoryWatchlistTagRepository();
+        InMemoryReviewRepository reviewRepo = new InMemoryReviewRepository();
+        InMemoryUserTagVoteRepository tagVoteRepo = new InMemoryUserTagVoteRepository();
         NoopTransactionPort noopTx = new NoopTransactionPort();
         BcryptPasswordHasher hasher = new BcryptPasswordHasher();
         JwtTokenAdapter tokenPort = new JwtTokenAdapter(
@@ -82,15 +93,21 @@ class HttpApiTest {
 
         new UserController(
                 getDetails,
-                new ExportUserDataUseCase(userRepo, watchlistRepo, subRepo, mediaRepo, Clock.systemUTC()),
+                new ExportUserDataUseCase(
+                        userRepo, watchlistRepo, subRepo, mediaRepo, reviewRepo, pinRepo, tagRepo, tagVoteRepo, Clock.systemUTC()),
+                new ImportUserDataUseCase(
+                        userRepo, watchlistRepo, subRepo, pinRepo, tagRepo, reviewRepo, tagVoteRepo, mediaRepo, null, noopTx, Clock.systemUTC()),
                 new UpdateQueryFlavorUseCase(userRepo, noopTx),
                 new DeleteUserUseCase(userRepo, watchlistRepo, subRepo, noopTx),
                 new MarkMediaSeenUseCase(userRepo, mediaRepo, noopTx, Clock.systemUTC()),
                 new UnmarkMediaSeenUseCase(userRepo, noopTx),
                 new StartMediaProgressUseCase(userRepo, mediaRepo, noopTx, Clock.systemUTC()),
                 new ClearMediaProgressUseCase(userRepo, noopTx),
+                new UpdateUserPreferencesUseCase(userRepo),
+                new UpdateUserSubscriptionsUseCase(userRepo),
                 authContext,
-                Clock.systemUTC()
+                Clock.systemUTC(),
+                5L * 1024 * 1024
         ).registerRoutes(app);
 
         app.get("/api/boom", ctx -> {
@@ -200,15 +217,78 @@ class HttpApiTest {
             assertThat(prefRes.statusCode()).isEqualTo(200);
             assertThat(prefRes.body()).contains("\"queryFlavor\":\"CINEPHILE\"");
 
+            HttpResponse<String> markSeenRes = client.send(
+                    HttpRequest.newBuilder(URI.create(base + "/api/users/me/seen/" + movieId.value()))
+                            .POST(HttpRequest.BodyPublishers.noBody())
+                            .build(),
+                    HttpResponse.BodyHandlers.ofString());
+            assertThat(markSeenRes.statusCode()).isEqualTo(200);
+
+            HttpResponse<String> restartSeriesRes = client.send(
+                    HttpRequest.newBuilder(URI.create(base + "/api/users/me/progress/" + seriesId.value()))
+                            .PUT(HttpRequest.BodyPublishers.noBody())
+                            .build(),
+                    HttpResponse.BodyHandlers.ofString());
+            assertThat(restartSeriesRes.statusCode()).isEqualTo(204);
+
             HttpResponse<String> exportRes = client.send(
                     HttpRequest.newBuilder(URI.create(base + "/api/users/me/export")).GET().build(),
                     HttpResponse.BodyHandlers.ofString());
             assertThat(exportRes.statusCode()).isEqualTo(200);
             assertThat(exportRes.headers().firstValue("Content-Disposition").orElse(""))
-                    .contains("attachment; filename=\"cinema-roulette-backup-");
+                    .contains("attachment; filename=\"androlling-backup-");
             assertThat(exportRes.headers().firstValue("Cache-Control")).contains("no-store");
+            assertThat(exportRes.body()).contains("\"schemaVersion\":2");
             assertThat(exportRes.body()).contains("\"username\":\"Nil\"");
             assertThat(exportRes.body()).doesNotContain("passwordHash");
+
+            HttpClient restoreClient = HttpClient.newBuilder().cookieHandler(new CookieManager()).build();
+            HttpResponse<String> registerClone = restoreClient.send(
+                    HttpRequest.newBuilder(URI.create(base + "/api/auth/register"))
+                            .header("Content-Type", "application/json")
+                            .POST(HttpRequest.BodyPublishers.ofString("{\"username\":\"RebuiltUser\",\"password\":\"secret123\"}"))
+                            .build(),
+                    HttpResponse.BodyHandlers.ofString());
+            assertThat(registerClone.statusCode()).isEqualTo(201);
+
+            HttpResponse<String> previewRes = restoreClient.send(
+                    HttpRequest.newBuilder(URI.create(base + "/api/users/me/import/preview?overwriteConflicts=false"))
+                            .header("Content-Type", "application/json")
+                            .POST(HttpRequest.BodyPublishers.ofString(exportRes.body()))
+                            .build(),
+                    HttpResponse.BodyHandlers.ofString());
+            assertThat(previewRes.statusCode()).isEqualTo(200);
+            assertThat(previewRes.headers().firstValue("Cache-Control")).contains("no-store");
+            assertThat(previewRes.body()).contains("\"dryRun\":true");
+            assertThat(previewRes.body()).contains("\"preferencesWillUpdate\":true");
+            assertThat(previewRes.body()).contains("\"watchStatusToAdd\":2");
+
+            HttpResponse<String> importRes = restoreClient.send(
+                    HttpRequest.newBuilder(URI.create(base + "/api/users/me/import?overwriteConflicts=false"))
+                            .header("Content-Type", "application/json")
+                            .POST(HttpRequest.BodyPublishers.ofString(exportRes.body()))
+                            .build(),
+                    HttpResponse.BodyHandlers.ofString());
+            assertThat(importRes.statusCode()).isEqualTo(200);
+            assertThat(importRes.headers().firstValue("Cache-Control")).contains("no-store");
+            assertThat(importRes.body()).contains("\"dryRun\":false");
+            assertThat(importRes.body()).contains("\"watchStatusToAdd\":2");
+
+            HttpResponse<String> rebuiltMe = restoreClient.send(
+                    HttpRequest.newBuilder(URI.create(base + "/api/users/me")).GET().build(),
+                    HttpResponse.BodyHandlers.ofString());
+            assertThat(rebuiltMe.statusCode()).isEqualTo(200);
+            assertThat(rebuiltMe.body()).contains("\"queryFlavor\":\"CINEPHILE\"");
+            assertThat(rebuiltMe.body()).contains("\"Breaking Bad\"");
+            assertThat(rebuiltMe.body()).contains("\"Shawshank\"");
+
+            HttpResponse<String> badVersionRes = restoreClient.send(
+                    HttpRequest.newBuilder(URI.create(base + "/api/users/me/import/preview"))
+                            .header("Content-Type", "application/json")
+                            .POST(HttpRequest.BodyPublishers.ofString("{\"schemaVersion\":99}"))
+                            .build(),
+                    HttpResponse.BodyHandlers.ofString());
+            assertThat(badVersionRes.statusCode()).isEqualTo(400);
 
             HttpResponse<String> badPwdChange = client.send(
                     HttpRequest.newBuilder(URI.create(base + "/api/auth/password"))

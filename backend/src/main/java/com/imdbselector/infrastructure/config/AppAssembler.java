@@ -49,6 +49,7 @@ import com.imdbselector.application.usecase.user.DeleteUserUseCase;
 import com.imdbselector.application.usecase.user.ExportUserDataUseCase;
 import com.imdbselector.application.usecase.user.GetMediaReviewsUseCase;
 import com.imdbselector.application.usecase.user.GetUserDetailsUseCase;
+import com.imdbselector.application.usecase.user.ImportUserDataUseCase;
 import com.imdbselector.application.usecase.user.ListUserReviewsUseCase;
 import com.imdbselector.application.usecase.user.MarkMediaSeenUseCase;
 import com.imdbselector.application.usecase.user.StartMediaProgressUseCase;
@@ -120,6 +121,7 @@ import com.imdbselector.infrastructure.adapter.out.persistence.JooqReviewReposit
 import com.imdbselector.infrastructure.adapter.out.persistence.JooqTelemetryRepository;
 import com.imdbselector.infrastructure.adapter.out.persistence.JooqTransactionManager;
 import com.imdbselector.infrastructure.adapter.out.persistence.JooqUserRepository;
+import com.imdbselector.infrastructure.adapter.out.persistence.JooqUserTagVoteRepository;
 import com.imdbselector.infrastructure.adapter.out.persistence.JooqVirtualWatchlistReadAdapter;
 import com.imdbselector.infrastructure.adapter.out.persistence.JooqWatchlistPinRepository;
 import com.imdbselector.infrastructure.adapter.out.persistence.JooqWatchlistQueryAdapter;
@@ -246,6 +248,7 @@ public final class AppAssembler implements AutoCloseable {
         JooqWatchlistQueryAdapter watchlistQueryAdapter = new JooqWatchlistQueryAdapter(dsl, mediaFilterLookupAdapter);
         JooqTelemetryRepository telemetryRepo = new JooqTelemetryRepository(dsl);
         JooqReviewRepository reviewRepo = new JooqReviewRepository(dsl);
+        JooqUserTagVoteRepository tagVoteRepo = new JooqUserTagVoteRepository(dsl);
         OpenCsvWatchlistParser csvParser = new OpenCsvWatchlistParser();
         OpenCsvWatchlistWriter csvWriter = new OpenCsvWatchlistWriter(clock, catalogSettings.scoreSource());
         ClasspathOfficialCatalogSource officialCatalogSource = new ClasspathOfficialCatalogSource();
@@ -342,7 +345,21 @@ public final class AppAssembler implements AutoCloseable {
                 new AuthenticateTokenUseCase(tokenPort, userRepo),
                 new ChangePasswordUseCase(userRepo, passwordHasher, tokenPort, txManager),
                 new GetUserDetailsUseCase(userRepo, mediaRepo),
-                new ExportUserDataUseCase(userRepo, watchlistRepo, subscriptionRepo, mediaRepo, reviewRepo, clock),
+                new ExportUserDataUseCase(
+                        userRepo, watchlistRepo, subscriptionRepo, mediaRepo, reviewRepo, pinRepo, tagRepo, tagVoteRepo, clock),
+                new ImportUserDataUseCase(
+                        userRepo,
+                        watchlistRepo,
+                        subscriptionRepo,
+                        pinRepo,
+                        tagRepo,
+                        reviewRepo,
+                        tagVoteRepo,
+                        mediaRepo,
+                        externalCatalogConfigured ? catalogLookup : null,
+                        txManager,
+                        clock
+                ),
                 new UpdateQueryFlavorUseCase(userRepo, txManager),
                 deleteUserUseCase,
                 new MarkMediaSeenUseCase(userRepo, mediaRepo, txManager, clock),
@@ -357,9 +374,9 @@ public final class AppAssembler implements AutoCloseable {
                 new DeleteUserRatingUseCase(reviewRepo, txManager),
                 new GetMediaReviewsUseCase(reviewRepo, mediaRepo),
                 new ListUserReviewsUseCase(reviewRepo),
-                new ImportWatchlistUseCase(watchlistRepo, mediaRepo, csvParser, catalogLookup, txManager, clock),
+                new ImportWatchlistUseCase(watchlistRepo, mediaRepo, csvParser, catalogLookup, userRepo, reviewRepo, txManager, clock),
                 new PreviewWatchlistUpdateUseCase(watchlistRepo, mediaRepo, csvParser, catalogLookup),
-                new UpdateWatchlistUseCase(watchlistRepo, mediaRepo, userRepo, csvParser, catalogLookup, txManager, clock),
+                new UpdateWatchlistUseCase(watchlistRepo, mediaRepo, userRepo, reviewRepo, csvParser, catalogLookup, txManager, clock),
                 new DeleteWatchlistUseCase(watchlistRepo, subscriptionRepo, txManager, clock),
                 new ChangeWatchlistVisibilityUseCase(watchlistRepo, txManager, clock),
                 new ListAccessibleWatchlistsUseCase(watchlistRepo, subscriptionRepo, userRepo, pinRepo, tagRepo),
@@ -516,7 +533,12 @@ public final class AppAssembler implements AutoCloseable {
         RateLimitFilter exportRateLimiter = new RateLimitFilter(
                 20, Duration.ofMinutes(1), clock, settings.trustProxy(), RateLimitFilter.DEFAULT_MAX_TRACKED_KEYS,
                 Set.of("GET"));
-        exportRateLimiter.register(app, "/api/watchlists/{watchlistId}/export");
+        exportRateLimiter.register(app, "/api/watchlists/{watchlistId}/export", "/api/users/me/export");
+
+        RateLimitFilter backupImportRateLimiter = new RateLimitFilter(
+                10, Duration.ofMinutes(1), clock, settings.trustProxy(), RateLimitFilter.DEFAULT_MAX_TRACKED_KEYS,
+                Set.of("POST"));
+        backupImportRateLimiter.register(app, "/api/users/me/import", "/api/users/me/import/preview");
 
         RateLimitFilter adminRateLimiter = new RateLimitFilter(
                 60, Duration.ofMinutes(1), clock, settings.trustProxy(), RateLimitFilter.DEFAULT_MAX_TRACKED_KEYS,
@@ -554,6 +576,7 @@ public final class AppAssembler implements AutoCloseable {
         new UserController(
                 useCases.getUserDetails(),
                 useCases.exportUserData(),
+                useCases.importUserData(),
                 useCases.updateQueryFlavor(),
                 useCases.deleteUser(),
                 useCases.markMediaSeen(),
@@ -563,7 +586,8 @@ public final class AppAssembler implements AutoCloseable {
                 useCases.updateUserPreferences(),
                 useCases.updateUserSubscriptions(),
                 authContext,
-                clock
+                clock,
+                settings.maxUploadBytes()
         ).registerRoutes(app);
         new ReviewController(
                 useCases.createReview(),
@@ -687,6 +711,7 @@ public final class AppAssembler implements AutoCloseable {
             ChangePasswordUseCase changePassword,
             GetUserDetailsUseCase getUserDetails,
             ExportUserDataUseCase exportUserData,
+            ImportUserDataUseCase importUserData,
             UpdateQueryFlavorUseCase updateQueryFlavor,
             DeleteUserUseCase deleteUser,
             MarkMediaSeenUseCase markMediaSeen,

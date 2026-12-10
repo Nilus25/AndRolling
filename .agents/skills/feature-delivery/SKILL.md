@@ -16,6 +16,7 @@ Every feature design must start with an explicit OWASP threat/safety check befor
 - **Learning guides**: Maintain `documentation/learning/` with clear explanations for every backend, Java 25, database administration, DevOps, and security concept implemented — covering **industry standard practices**, **why the chosen approach is preferred today vs. older/deprecated alternatives**, **what to look for when reviewing code**, and **further reading** links.
 - **Architecture diagrams**: Keep architecture, module, and database diagrams in `documentation/` updated whenever modules, boundaries, or schema change.
 - **Feature catalog & impact matrix**: Maintain `documentation/features.md` (atomic `F-XX` feature catalog) and `documentation/feature-dependencies.md` (cross-feature impact matrix) whenever a feature ships or changes scope, recording what it owns, what downstream features it affects, and what upstream features affect it.
+- **User-State Backup/Restore Parity**: Whenever a feature adds or modifies any user-owned state (preferences, lists, tags, pins, status, ratings, reviews, votes, social/library data), update `ExportUserDataUseCase`, `ImportUserDataUseCase` (`UserBackupDocument` / `UserDtos`), and `AccountBackupRoundTripTest` in the same PR so user accounts stay 100% rebuildable.
 
 ## 3. Persistent Implementation Plans
 - For any non-trivial or multi-step feature, **always write a concrete implementation plan artifact** on disk (with `RequestFeedback: true`) covering:

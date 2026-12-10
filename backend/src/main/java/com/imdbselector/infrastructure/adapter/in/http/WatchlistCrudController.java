@@ -74,9 +74,10 @@ public final class WatchlistCrudController {
         app.post("/api/watchlists", ctx -> {
             UserId userId = authContext.requireAuthenticatedUser(ctx);
             String name = ctx.formParam("name");
+            boolean applyPersonalData = parseBooleanOrDefault(ctx.formParam("applyPersonalData"), true);
             UploadedFile file = requireBoundedCsv(ctx);
             try (InputStream is = file.content()) {
-                ImportResult result = importWatchlist.executeWithReport(userId, name, is);
+                ImportResult result = importWatchlist.executeWithReport(userId, name, is, applyPersonalData);
                 ctx.status(201).json(WatchlistDtos.WatchlistResponse.from(
                         WatchlistSummary.from(result.watchlist(), true, "You"), result.report()));
             }
@@ -99,9 +100,10 @@ public final class WatchlistCrudController {
             Set<MediaId> excludeAddedIds = FilterCriteriaParser.parseMediaIdSet(ctx.formParam("excludeAddedIds"));
             Set<MediaId> keepRemovedIds = FilterCriteriaParser.parseMediaIdSet(ctx.formParam("keepRemovedIds"));
             Set<MediaId> markSeenIds = FilterCriteriaParser.parseMediaIdSet(ctx.formParam("markSeenIds"));
+            boolean applyPersonalData = parseBooleanOrDefault(ctx.formParam("applyPersonalData"), true);
             try (InputStream is = file.content()) {
                 ImportResult result = updateWatchlist.executeWithReport(
-                        userId, watchlistId, is, excludeAddedIds, keepRemovedIds, markSeenIds);
+                        userId, watchlistId, is, excludeAddedIds, keepRemovedIds, markSeenIds, applyPersonalData);
                 ctx.json(WatchlistDtos.WatchlistResponse.from(
                         WatchlistSummary.from(result.watchlist(), true, "You"), result.report()));
             }
@@ -159,5 +161,12 @@ public final class WatchlistCrudController {
             throw new IllegalArgumentException("CSV file exceeds maximum allowed size");
         }
         return file;
+    }
+
+    private static boolean parseBooleanOrDefault(String raw, boolean defaultValue) {
+        if (raw == null || raw.isBlank()) {
+            return defaultValue;
+        }
+        return Boolean.parseBoolean(raw.trim());
     }
 }

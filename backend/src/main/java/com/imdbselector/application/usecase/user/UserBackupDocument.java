@@ -1,0 +1,151 @@
+package com.imdbselector.application.usecase.user;
+
+import com.imdbselector.domain.valueobject.ProgressStatus;
+import com.imdbselector.domain.valueobject.TitleRef;
+
+import java.math.BigDecimal;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.util.List;
+import java.util.UUID;
+
+public record UserBackupDocument(
+        int schemaVersion,
+        Instant exportedAt,
+        String username,
+        Preferences preferences,
+        List<ProgressEntry> watchProgress,
+        List<RatingEntry> ratings,
+        List<ReviewEntry> reviews,
+        List<WatchlistEntry> watchlists,
+        List<SubscribedWatchlistEntry> subscribedWatchlists,
+        List<TagVoteEntry> tagVotes
+) {
+    public static final int SUPPORTED_SCHEMA_VERSION = 2;
+    public static final int MAX_WATCHLISTS = 200;
+    public static final int MAX_ENTRIES_PER_SECTION = 20_000;
+    public static final int MAX_STREAMING_SUBSCRIPTIONS = 100;
+
+    public UserBackupDocument {
+        watchProgress = watchProgress == null ? List.of() : List.copyOf(watchProgress);
+        ratings = ratings == null ? List.of() : List.copyOf(ratings);
+        reviews = reviews == null ? List.of() : List.copyOf(reviews);
+        watchlists = watchlists == null ? List.of() : List.copyOf(watchlists);
+        subscribedWatchlists = subscribedWatchlists == null ? List.of() : List.copyOf(subscribedWatchlists);
+        tagVotes = tagVotes == null ? List.of() : List.copyOf(tagVotes);
+    }
+
+    public void validateBounds() {
+        if (schemaVersion != SUPPORTED_SCHEMA_VERSION) {
+            throw new IllegalArgumentException("Unsupported backup schemaVersion: " + schemaVersion);
+        }
+        if (watchlists.size() > MAX_WATCHLISTS) {
+            throw new IllegalArgumentException("Backup exceeds maximum watchlist count of " + MAX_WATCHLISTS);
+        }
+        if (watchProgress.size() > MAX_ENTRIES_PER_SECTION) {
+            throw new IllegalArgumentException("Backup exceeds maximum watchProgress count of " + MAX_ENTRIES_PER_SECTION);
+        }
+        if (ratings.size() > MAX_ENTRIES_PER_SECTION) {
+            throw new IllegalArgumentException("Backup exceeds maximum ratings count of " + MAX_ENTRIES_PER_SECTION);
+        }
+        if (reviews.size() > MAX_ENTRIES_PER_SECTION) {
+            throw new IllegalArgumentException("Backup exceeds maximum reviews count of " + MAX_ENTRIES_PER_SECTION);
+        }
+        if (subscribedWatchlists.size() > MAX_WATCHLISTS) {
+            throw new IllegalArgumentException("Backup exceeds maximum subscribed watchlists count of " + MAX_WATCHLISTS);
+        }
+        if (tagVotes.size() > MAX_ENTRIES_PER_SECTION) {
+            throw new IllegalArgumentException("Backup exceeds maximum tagVotes count of " + MAX_ENTRIES_PER_SECTION);
+        }
+        if (preferences != null && preferences.subscriptions() != null
+                && preferences.subscriptions().size() > MAX_STREAMING_SUBSCRIPTIONS) {
+            throw new IllegalArgumentException(
+                    "Backup exceeds maximum streaming subscriptions count of " + MAX_STREAMING_SUBSCRIPTIONS);
+        }
+        int totalWatchlistItems = 0;
+        for (WatchlistEntry watchlist : watchlists) {
+            if (watchlist != null && watchlist.items() != null) {
+                totalWatchlistItems += watchlist.items().size();
+                if (totalWatchlistItems > MAX_ENTRIES_PER_SECTION) {
+                    throw new IllegalArgumentException(
+                            "Backup exceeds maximum total watchlist items count of " + MAX_ENTRIES_PER_SECTION);
+                }
+            }
+        }
+    }
+
+    public record Preferences(
+            String queryFlavor,
+            String watchRegion,
+            List<SubscriptionItem> subscriptions
+    ) {
+        public Preferences {
+            subscriptions = subscriptions == null ? List.of() : List.copyOf(subscriptions);
+        }
+    }
+
+    public record SubscriptionItem(
+            int providerId,
+            String regionCode
+    ) {
+    }
+
+    public record ProgressEntry(
+            TitleRef media,
+            ProgressStatus status
+    ) {
+    }
+
+    public record RatingEntry(
+            TitleRef media,
+            BigDecimal rating,
+            Instant updatedAt
+    ) {
+    }
+
+    public record ReviewEntry(
+            TitleRef media,
+            LocalDate watchedAt,
+            BigDecimal rating,
+            String reviewText,
+            Instant createdAt,
+            Instant updatedAt
+    ) {
+    }
+
+    public record WatchlistEntry(
+            String name,
+            String visibility,
+            boolean pinned,
+            List<String> tags,
+            List<TagLinkEntry> tagLinks,
+            List<TitleRef> items
+    ) {
+        public WatchlistEntry {
+            tags = tags == null ? List.of() : List.copyOf(tags);
+            tagLinks = tagLinks == null ? List.of() : List.copyOf(tagLinks);
+            items = items == null ? List.of() : List.copyOf(items);
+        }
+    }
+
+    public record TagLinkEntry(
+            String parentSlug,
+            String childSlug
+    ) {
+    }
+
+    public record SubscribedWatchlistEntry(
+            UUID watchlistId,
+            String name,
+            String ownerName,
+            boolean pinned
+    ) {
+    }
+
+    public record TagVoteEntry(
+            TitleRef media,
+            String tagSlug,
+            short vote
+    ) {
+    }
+}

@@ -1,0 +1,292 @@
+package com.imdbselector.application.usecase.user;
+
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.SerializationFeature;
+import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
+import com.imdbselector.application.usecase.watchlist.PinWatchlistUseCase;
+import com.imdbselector.domain.model.MediaItem;
+import com.imdbselector.domain.model.Review;
+import com.imdbselector.domain.model.Tag;
+import com.imdbselector.domain.model.User;
+import com.imdbselector.domain.model.UserMediaRating;
+import com.imdbselector.domain.model.Watchlist;
+import com.imdbselector.domain.valueobject.Genre;
+import com.imdbselector.domain.valueobject.ImdbId;
+import com.imdbselector.domain.valueobject.MediaId;
+import com.imdbselector.domain.valueobject.MediaType;
+import com.imdbselector.domain.valueobject.MetadataSource;
+import com.imdbselector.domain.valueobject.QueryFlavor;
+import com.imdbselector.domain.valueobject.Rating;
+import com.imdbselector.domain.valueobject.RegionCode;
+import com.imdbselector.domain.valueobject.ReleaseYear;
+import com.imdbselector.domain.valueobject.ReviewText;
+import com.imdbselector.domain.valueobject.TagLink;
+import com.imdbselector.domain.valueobject.TagSlug;
+import com.imdbselector.domain.valueobject.TitleRef;
+import com.imdbselector.domain.valueobject.UserSubscription;
+import com.imdbselector.domain.valueobject.UserTagVote;
+import com.imdbselector.domain.valueobject.WatchlistPin;
+import com.imdbselector.domain.valueobject.WatchlistVisibility;
+import com.imdbselector.infrastructure.adapter.in.http.dto.UserDtos;
+import com.imdbselector.testdoubles.InMemoryMediaItemRepository;
+import com.imdbselector.testdoubles.InMemoryReviewRepository;
+import com.imdbselector.testdoubles.InMemoryUserRepository;
+import com.imdbselector.testdoubles.InMemoryUserTagVoteRepository;
+import com.imdbselector.testdoubles.InMemoryWatchlistPinRepository;
+import com.imdbselector.testdoubles.InMemoryWatchlistRepository;
+import com.imdbselector.testdoubles.InMemoryWatchlistSubscriptionRepository;
+import com.imdbselector.testdoubles.InMemoryWatchlistTagRepository;
+import com.imdbselector.testdoubles.NoopTransactionPort;
+import org.junit.jupiter.api.Test;
+
+import java.math.BigDecimal;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneOffset;
+import java.util.List;
+import java.util.Set;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+class AccountBackupRoundTripTest {
+    private static final Instant T0 = Instant.parse("2026-12-10T10:00:00Z");
+    private static final Clock FIXED_CLOCK = Clock.fixed(T0, ZoneOffset.UTC);
+    private static final ObjectMapper MAPPER = new ObjectMapper()
+            .registerModule(new JavaTimeModule())
+            .disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS);
+
+    @Test
+    void fullAccountRoundTripRebuildsUserAndSupportsMergeOverwriteAndSecurityGuards() throws Exception {
+        InMemoryUserRepository userRepo = new InMemoryUserRepository();
+        InMemoryMediaItemRepository mediaRepo = new InMemoryMediaItemRepository();
+        InMemoryWatchlistRepository watchlistRepo = new InMemoryWatchlistRepository();
+        InMemoryWatchlistSubscriptionRepository subRepo = new InMemoryWatchlistSubscriptionRepository();
+        InMemoryWatchlistPinRepository pinRepo = new InMemoryWatchlistPinRepository();
+        InMemoryWatchlistTagRepository tagRepo = new InMemoryWatchlistTagRepository(
+                Tag.curatedSystem(TagSlug.of("sci-fi"), "Sci-Fi"),
+                Tag.curatedSystem(TagSlug.of("cyberpunk"), "Cyberpunk")
+        );
+        InMemoryReviewRepository reviewRepo = new InMemoryReviewRepository();
+        InMemoryUserTagVoteRepository tagVoteRepo = new InMemoryUserTagVoteRepository();
+        NoopTransactionPort noopTx = new NoopTransactionPort();
+
+        MediaItem matrix = new MediaItem(
+                MediaId.random(), new ImdbId("tt0133093"), 603L, "The Matrix", "The Matrix",
+                "Wachowski", new ReleaseYear(1999), Rating.of("8.7"), 2_000_000,
+                Rating.of("8.2"), 25_000, null, null, 136, MediaType.MOVIE,
+                null, "en", "US", "R", null, null, Set.of(Genre.SCI_FI), MetadataSource.TMDB, null
+        );
+        MediaItem sever = new MediaItem(
+                MediaId.random(), null, 95396L, "Severance", "Severance",
+                "Dan Erickson", new ReleaseYear(2022), null, null,
+                Rating.of("8.4"), 5_000, null, null, 50, MediaType.TV_SERIES,
+                null, "en", "US", "TV-MA", null, null, Set.of(Genre.DRAMA), MetadataSource.TMDB, null
+        );
+        MediaItem dune = new MediaItem(
+                MediaId.random(), new ImdbId("tt1160419"), 438631L, "Dune", "Dune",
+                "Denis Villeneuve", new ReleaseYear(2021), Rating.of("8.0"), 900_000,
+                Rating.of("7.8"), 14_000, null, null, 155, MediaType.MOVIE,
+                null, "en", "US", "PG-13", null, null, Set.of(Genre.SCI_FI), MetadataSource.TMDB, null
+        );
+        mediaRepo.upsertAuthoritative(List.of(matrix, sever, dune));
+
+        User alice = User.register("alice", "hash", T0);
+        alice.changeQueryFlavor(QueryFlavor.CINEPHILE);
+        alice.changeWatchRegion(RegionCode.of("ES"));
+        alice.replaceSubscriptions(Set.of(UserSubscription.of(8, "ES"), UserSubscription.of(337, "ES")));
+        alice.markAsSeen(matrix.id());
+        alice.startProgress(sever);
+        userRepo.save(alice);
+
+        User communityOwner = User.register("curator", "hash", T0);
+        userRepo.save(communityOwner);
+
+        Watchlist publicCommunity = Watchlist.create(communityOwner.id(), "Community Gems", List.of(dune.id()), T0);
+        publicCommunity.changeVisibility(WatchlistVisibility.PUBLIC, "PUB123", T0);
+        watchlistRepo.save(publicCommunity);
+
+        Watchlist privateCommunity = Watchlist.create(communityOwner.id(), "Curator Secret", List.of(matrix.id()), T0);
+        watchlistRepo.save(privateCommunity);
+
+        subRepo.subscribe(alice.id(), publicCommunity.id());
+        pinRepo.pin(new WatchlistPin(alice.id(), publicCommunity.id(), T0));
+
+        Watchlist aliceOwned = Watchlist.create(alice.id(), "Sci-Fi Classics", List.of(matrix.id(), sever.id()), T0);
+        aliceOwned.changeVisibility(WatchlistVisibility.PUBLIC, "ALICEPUB", T0);
+        watchlistRepo.save(aliceOwned);
+        tagRepo.replaceTags(
+                aliceOwned.id(),
+                List.of(TagSlug.of("sci-fi"), TagSlug.of("cyberpunk")),
+                List.of(new TagLink(TagSlug.of("sci-fi"), TagSlug.of("cyberpunk")))
+        );
+        pinRepo.pin(new WatchlistPin(alice.id(), aliceOwned.id(), T0));
+
+        Watchlist trashed = Watchlist.create(alice.id(), "Deleted Trash", List.of(dune.id()), T0);
+        trashed.softDelete(T0);
+        watchlistRepo.save(trashed);
+
+        reviewRepo.upsertUserRatingAndAdjustAggregate(alice.id(), dune.id(), Rating.ofOneDecimal(new BigDecimal("9.5")), T0);
+        reviewRepo.saveReview(Review.create(
+                alice.id(), matrix.id(), Rating.ofOneDecimal(new BigDecimal("9.0")),
+                new ReviewText("Rewatched in 4K"), LocalDate.of(2026, 11, 20), T0
+        ));
+        tagVoteRepo.upsertVote(alice.id(), matrix.id(), TagSlug.of("cyberpunk"), (short) 1);
+
+        ExportUserDataUseCase exportUseCase = new ExportUserDataUseCase(
+                userRepo, watchlistRepo, subRepo, mediaRepo, reviewRepo, pinRepo, tagRepo, tagVoteRepo, FIXED_CLOCK
+        );
+        UserExportData exported = exportUseCase.execute(alice.id());
+        UserDtos.UserExportResponse exportDto = UserDtos.UserExportResponse.from(exported);
+
+        String json = MAPPER.writeValueAsString(exportDto);
+        assertThat(json).doesNotContain("Deleted Trash");
+        assertThat(json).doesNotContain("overview");
+
+        UserDtos.UserBackupImportPayload payload = MAPPER.readValue(json, UserDtos.UserBackupImportPayload.class);
+        UserBackupDocument doc = payload.toDocument();
+
+        User bob = User.register("bob", "hash", T0);
+        bob.markAsSeen(dune.id());
+        reviewRepo.upsertUserRatingAndAdjustAggregate(bob.id(), dune.id(), Rating.ofOneDecimal(new BigDecimal("6.0")), T0);
+        Watchlist bobConflicting = Watchlist.create(bob.id(), "sci-fi classics", List.of(dune.id()), T0);
+        watchlistRepo.save(bobConflicting);
+        userRepo.save(bob);
+
+        ImportUserDataUseCase importUseCase = new ImportUserDataUseCase(
+                userRepo, watchlistRepo, subRepo, pinRepo, tagRepo, reviewRepo, tagVoteRepo,
+                mediaRepo, null, noopTx, FIXED_CLOCK
+        );
+
+        AccountImportReport mergePreview = importUseCase.preview(bob.id(), doc, false);
+        assertThat(mergePreview.dryRun()).isTrue();
+        assertThat(mergePreview.preferencesWillUpdate()).isTrue();
+        assertThat(mergePreview.streamingSubscriptionsToAdd()).isEqualTo(2);
+        assertThat(mergePreview.watchlistsToCreate()).isEqualTo(0);
+        assertThat(mergePreview.watchlistsToMerge()).isEqualTo(1);
+        assertThat(mergePreview.watchStatusToAdd()).isEqualTo(2);
+        assertThat(mergePreview.ratingsToAdd()).isEqualTo(0);
+        assertThat(mergePreview.reviewsToAdd()).isEqualTo(1);
+        assertThat(mergePreview.subscriptionsToAdd()).isEqualTo(1);
+        assertThat(mergePreview.pinsToAdd()).isEqualTo(2);
+        assertThat(mergePreview.tagVotesToApply()).isEqualTo(1);
+        assertThat(mergePreview.unresolvedTitles()).isEmpty();
+
+        AccountImportReport mergeApplied = importUseCase.execute(bob.id(), doc, false);
+        assertThat(mergeApplied.dryRun()).isFalse();
+
+        User bobAfterMerge = userRepo.findById(bob.id()).orElseThrow();
+        assertThat(bobAfterMerge.queryFlavor()).isEqualTo(QueryFlavor.CINEPHILE);
+        assertThat(bobAfterMerge.watchRegion()).isEqualTo(RegionCode.of("ES"));
+        assertThat(bobAfterMerge.subscriptions()).containsExactlyInAnyOrder(
+                UserSubscription.of(8, "ES"), UserSubscription.of(337, "ES"));
+        assertThat(bobAfterMerge.hasSeen(matrix.id())).isTrue();
+        assertThat(bobAfterMerge.hasSeen(dune.id())).isTrue();
+        assertThat(bobAfterMerge.isInProgress(sever.id())).isTrue();
+        assertThat(reviewRepo.findUserRating(bob.id(), dune.id()).orElseThrow().rating().value())
+                .isEqualByComparingTo(new BigDecimal("6.0"));
+        assertThat(reviewRepo.findReviewsByUser(bob.id(), 50, 0)).hasSize(1);
+        assertThat(tagVoteRepo.findByUser(bob.id()))
+                .containsExactly(new UserTagVote(matrix.id(), TagSlug.of("cyberpunk"), (short) 1));
+
+        Watchlist mergedWatchlist = watchlistRepo.findById(bobConflicting.id()).orElseThrow();
+        assertThat(mergedWatchlist.mediaItemIds()).containsExactlyInAnyOrder(dune.id(), matrix.id(), sever.id());
+        assertThat(mergedWatchlist.visibility()).isEqualTo(WatchlistVisibility.PRIVATE);
+        assertThat(tagRepo.findTagsByWatchlistId(mergedWatchlist.id())).hasSize(2);
+        assertThat(pinRepo.findPinnedWatchlistIds(bob.id())).containsExactlyInAnyOrder(
+                mergedWatchlist.id(), publicCommunity.id());
+
+        AccountImportReport idempotentPreview = importUseCase.preview(bob.id(), doc, false);
+        assertThat(idempotentPreview.reviewsSkippedAsDuplicate()).isEqualTo(1);
+        assertThat(idempotentPreview.reviewsToAdd()).isEqualTo(0);
+        assertThat(idempotentPreview.watchStatusToAdd()).isEqualTo(0);
+        assertThat(idempotentPreview.ratingsToAdd()).isEqualTo(0);
+        assertThat(idempotentPreview.pinsToAdd()).isEqualTo(0);
+        assertThat(idempotentPreview.tagVotesToApply()).isEqualTo(0);
+
+        AccountImportReport overwriteResult = importUseCase.execute(bob.id(), doc, true);
+        assertThat(overwriteResult.watchlistsToOverwrite()).isEqualTo(1);
+        assertThat(overwriteResult.ratingsToUpdate()).isEqualTo(1);
+        Watchlist overwrittenWatchlist = watchlistRepo.findById(bobConflicting.id()).orElseThrow();
+        assertThat(overwrittenWatchlist.mediaItemIds()).containsExactly(matrix.id(), sever.id());
+        assertThat(overwrittenWatchlist.visibility()).isEqualTo(WatchlistVisibility.PUBLIC);
+        assertThat(reviewRepo.findUserRating(bob.id(), dune.id()).orElseThrow().rating().value())
+                .isEqualByComparingTo(new BigDecimal("9.5"));
+
+        UserBackupDocument maliciousSubDoc = new UserBackupDocument(
+                2,
+                T0,
+                "attacker",
+                null,
+                List.of(),
+                List.of(),
+                List.of(),
+                List.of(),
+                List.of(new UserBackupDocument.SubscribedWatchlistEntry(
+                        privateCommunity.id().value(), "Secret", "curator", true)),
+                List.of()
+        );
+        AccountImportReport attackerReport = importUseCase.execute(bob.id(), maliciousSubDoc, false);
+        assertThat(attackerReport.subscriptionsToAdd()).isEqualTo(0);
+        assertThat(subRepo.isSubscribed(bob.id(), privateCommunity.id())).isFalse();
+        assertThat(pinRepo.isPinned(bob.id(), privateCommunity.id())).isFalse();
+
+        UserBackupDocument unsupportedVersion = new UserBackupDocument(
+                99, T0, "bob", null, List.of(), List.of(), List.of(), List.of(), List.of(), List.of());
+        assertThatThrownBy(() -> importUseCase.preview(bob.id(), unsupportedVersion, false))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("schemaVersion");
+    }
+
+    @Test
+    void respectsMaxPinsLimitDuringRestoreWithoutFailingTransaction() {
+        InMemoryUserRepository userRepo = new InMemoryUserRepository();
+        InMemoryMediaItemRepository mediaRepo = new InMemoryMediaItemRepository();
+        InMemoryWatchlistRepository watchlistRepo = new InMemoryWatchlistRepository();
+        InMemoryWatchlistSubscriptionRepository subRepo = new InMemoryWatchlistSubscriptionRepository();
+        InMemoryWatchlistPinRepository pinRepo = new InMemoryWatchlistPinRepository();
+        InMemoryWatchlistTagRepository tagRepo = new InMemoryWatchlistTagRepository();
+        InMemoryReviewRepository reviewRepo = new InMemoryReviewRepository();
+        InMemoryUserTagVoteRepository tagVoteRepo = new InMemoryUserTagVoteRepository();
+
+        User user = User.register("pinuser", "hash", T0);
+        userRepo.save(user);
+
+        for (int i = 1; i <= PinWatchlistUseCase.MAX_PINS_PER_USER; i++) {
+            Watchlist existing = Watchlist.create(user.id(), "Existing " + i, List.of(), T0);
+            watchlistRepo.save(existing);
+            pinRepo.pin(new WatchlistPin(user.id(), existing.id(), T0));
+        }
+
+        MediaItem m = new MediaItem(
+                MediaId.random(), new ImdbId("tt0133093"), "Matrix", "Wachowski",
+                new ReleaseYear(1999), Rating.of("8.7"), MediaType.MOVIE, null, Set.of(Genre.SCI_FI), MetadataSource.CSV);
+        mediaRepo.upsertAuthoritative(List.of(m));
+
+        UserBackupDocument doc = new UserBackupDocument(
+                2,
+                T0,
+                "pinuser",
+                null,
+                List.of(),
+                List.of(),
+                List.of(),
+                List.of(new UserBackupDocument.WatchlistEntry(
+                        "Extra Pinned", "PRIVATE", true, List.of(), List.of(), List.of(TitleRef.from(m)))),
+                List.of(),
+                List.of()
+        );
+
+        ImportUserDataUseCase useCase = new ImportUserDataUseCase(
+                userRepo, watchlistRepo, subRepo, pinRepo, tagRepo, reviewRepo, tagVoteRepo,
+                mediaRepo, null, new NoopTransactionPort(), FIXED_CLOCK
+        );
+
+        AccountImportReport result = useCase.execute(user.id(), doc, false);
+        assertThat(result.watchlistsToCreate()).isEqualTo(1);
+        assertThat(result.pinsToAdd()).isEqualTo(0);
+        assertThat(result.pinsSkippedDueToLimit()).isEqualTo(1);
+        assertThat(pinRepo.countPinnedByUser(user.id())).isEqualTo(PinWatchlistUseCase.MAX_PINS_PER_USER);
+    }
+}

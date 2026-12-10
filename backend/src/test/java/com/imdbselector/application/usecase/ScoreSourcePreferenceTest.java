@@ -131,7 +131,7 @@ class ScoreSourcePreferenceTest {
     }
 
     @Test
-    void responseDtoAndCsvWriterReflectScoreSourcePreference() {
+    void responseDtoReflectsScoreSourcePreference() {
         MediaItem both = item("Both", Rating.of("8.8"), 900_000, Rating.of("8.1"), 25_000);
 
         MediaItemResponse tmdbDto = MediaItemResponse.from(both, ScoreSourcePreference.TMDB);
@@ -139,11 +139,6 @@ class ScoreSourcePreferenceTest {
         assertThat(tmdbDto.numVotes()).isEqualTo(25_000);
         assertThat(tmdbDto.imdbRating()).isEqualByComparingTo(new BigDecimal("8.8"));
         assertThat(tmdbDto.tmdbRating()).isEqualByComparingTo(new BigDecimal("8.1"));
-
-        Clock fixedClock = Clock.fixed(Instant.parse("2026-12-01T12:00:00Z"), ZoneOffset.UTC);
-        OpenCsvWatchlistWriter tmdbWriter = new OpenCsvWatchlistWriter(fixedClock, ScoreSourcePreference.TMDB);
-        String csv = new String(tmdbWriter.write(List.of(both)), StandardCharsets.UTF_8);
-        assertThat(csv).contains(",8.1,").contains(",25000,");
     }
 
     private static MediaItem item(

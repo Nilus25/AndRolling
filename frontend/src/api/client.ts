@@ -1,4 +1,5 @@
 import type {
+  AccountImportReportResponse,
   AdminOverviewResponse,
   AdminUserResponse,
   CatalogBrowseResponse,
@@ -144,6 +145,8 @@ export interface ApiClient {
   updateSubscriptions(subscriptions: UserSubscription[]): Promise<UserResponse>;
   changePassword(currentPassword: string, newPassword: string): Promise<void>;
   fetchUserExport(signal?: AbortSignal): Promise<{ blob: Blob; filename: string }>;
+  previewAccountImport(file: File, overwriteConflicts?: boolean): Promise<AccountImportReportResponse>;
+  importAccountBackup(file: File, overwriteConflicts?: boolean): Promise<AccountImportReportResponse>;
   markSeen(mediaId: string): Promise<UserResponse>;
   unmarkSeen(mediaId: string): Promise<UserResponse>;
   startProgress(mediaId: string): Promise<void>;
@@ -325,9 +328,29 @@ export const api: ApiClient = {
     }
     const disposition = res.headers.get('Content-Disposition') ?? '';
     const match = disposition.match(/filename="([^"]+)"/);
-    const filename = match ? match[1] : 'cinema-roulette-backup.json';
+    const filename = match ? match[1] : 'androlling-backup.json';
     const blob = await res.blob();
     return { blob, filename };
+  },
+
+  previewAccountImport: (file, overwriteConflicts = false) => {
+    const form = new FormData();
+    form.append('file', file);
+    form.append('overwriteConflicts', String(overwriteConflicts));
+    return request<AccountImportReportResponse>('/api/users/me/import/preview', {
+      method: 'POST',
+      body: form,
+    });
+  },
+
+  importAccountBackup: (file, overwriteConflicts = false) => {
+    const form = new FormData();
+    form.append('file', file);
+    form.append('overwriteConflicts', String(overwriteConflicts));
+    return request<AccountImportReportResponse>('/api/users/me/import', {
+      method: 'POST',
+      body: form,
+    });
   },
 
   markSeen: (mediaId) =>

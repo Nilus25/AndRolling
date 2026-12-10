@@ -1,8 +1,9 @@
 package com.imdbselector.application.usecase.watchlist;
 
 import com.imdbselector.application.port.out.CsvWatchlistWriterPort;
-import com.imdbselector.domain.model.MediaItem;
+import com.imdbselector.application.port.out.CsvWatchlistWriterPort.CsvExportRow;
 import com.imdbselector.domain.valueobject.FilterCriteria;
+import com.imdbselector.domain.valueobject.ProgressStatus;
 import com.imdbselector.domain.valueobject.SortBy;
 import com.imdbselector.domain.valueobject.SortDirection;
 import com.imdbselector.domain.valueobject.UserId;
@@ -43,10 +44,25 @@ public final class ExportWatchlistCsvUseCase {
             SortDirection sortDirection
     ) {
         List<WatchlistItemView> views = getWatchlistItems.execute(actorId, target, criteria, sortBy, sortDirection);
-        List<MediaItem> items = views.stream()
-                .map(WatchlistItemView::item)
+        List<CsvExportRow> rows = views.stream()
+                .map(view -> new CsvExportRow(
+                        view.item(),
+                        resolveStatus(view),
+                        view.userRating(),
+                        view.lastWatchedAt()
+                ))
                 .toList();
-        byte[] bytes = csvWriter.write(items);
+        byte[] bytes = csvWriter.writeRows(rows);
         return new WatchlistCsvExport(UUID.randomUUID() + ".csv", bytes);
+    }
+
+    private static ProgressStatus resolveStatus(WatchlistItemView view) {
+        if (view.seen()) {
+            return ProgressStatus.SEEN;
+        }
+        if (view.inProgress()) {
+            return ProgressStatus.IN_PROGRESS;
+        }
+        return null;
     }
 }
