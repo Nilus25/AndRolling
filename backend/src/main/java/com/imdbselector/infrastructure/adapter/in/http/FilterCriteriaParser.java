@@ -155,6 +155,62 @@ final class FilterCriteriaParser {
             String watchRegion,
             List<UserDtos.SubscriptionDto> subscriptions
     ) {
+        return fromTypedValues(
+                minRating,
+                maxRating,
+                minYear,
+                maxYear,
+                minRuntime,
+                maxRuntime,
+                minVotes,
+                maxVotes,
+                genres,
+                mediaTypes,
+                keywords,
+                excludeSeen,
+                startedOnly,
+                query,
+                null,
+                originCountries,
+                certifications,
+                originalLanguages,
+                minSeasons,
+                maxSeasons,
+                seriesStatuses,
+                excludeSequels,
+                onlyOnMySubscriptions,
+                watchRegion,
+                subscriptions
+        );
+    }
+
+    static FilterCriteria fromTypedValues(
+            BigDecimal minRating,
+            BigDecimal maxRating,
+            Integer minYear,
+            Integer maxYear,
+            Integer minRuntime,
+            Integer maxRuntime,
+            Integer minVotes,
+            Integer maxVotes,
+            List<String> genres,
+            List<String> mediaTypes,
+            List<String> keywords,
+            boolean excludeSeen,
+            boolean startedOnly,
+            String query,
+            String quickSearch,
+            List<String> originCountries,
+            List<String> certifications,
+            List<String> originalLanguages,
+            Integer minSeasons,
+            Integer maxSeasons,
+            List<String> seriesStatuses,
+            boolean excludeSequels,
+            boolean onlyOnMySubscriptions,
+            String watchRegion,
+            List<UserDtos.SubscriptionDto> subscriptions
+    ) {
         Set<Genre> genreSet = genres == null
                 ? Set.of()
                 : genres.stream().map(Genre::fromLabel).collect(Collectors.toSet());
@@ -167,6 +223,7 @@ final class FilterCriteriaParser {
         Set<String> statusSet = seriesStatuses == null ? Set.of() : Set.copyOf(seriesStatuses);
         RegionCode region = isBlank(watchRegion) ? null : RegionCode.of(watchRegion);
         Set<UserSubscription> subSet = parseSubscriptionDtos(subscriptions);
+        String trimmedQuickSearch = isBlank(quickSearch) ? null : quickSearch.trim();
 
         return new FilterCriteria(
                 minRating == null ? null : new Rating(minRating),
@@ -183,7 +240,7 @@ final class FilterCriteriaParser {
                 excludeSeen,
                 startedOnly,
                 query,
-                null,
+                trimmedQuickSearch,
                 null,
                 countrySet,
                 certSet,

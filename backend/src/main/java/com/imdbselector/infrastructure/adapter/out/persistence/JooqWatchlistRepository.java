@@ -12,9 +12,12 @@ import com.imdbselector.infrastructure.jooq.tables.records.WatchlistsRecord;
 import org.jooq.Condition;
 import org.jooq.DSLContext;
 import org.jooq.Field;
+import org.jooq.InsertValuesStep3;
 import org.jooq.Query;
+import org.jooq.Record1;
 import org.jooq.Record10;
 import org.jooq.impl.DSL;
+import com.imdbselector.infrastructure.jooq.tables.records.WatchlistItemsRecord;
 
 import java.time.Instant;
 import java.time.OffsetDateTime;
@@ -336,6 +339,93 @@ public final class JooqWatchlistRepository implements WatchlistRepository, Watch
             return true;
         }
         return false;
+    }
+
+    @Override
+    public List<MediaId> addItems(WatchlistId watchlistId, Collection<MediaId> mediaIds, Instant updatedAt) {
+        if (mediaIds == null || mediaIds.isEmpty()) {
+            return List.of();
+        }
+        List<UUID> distinctIds = mediaIds.stream()
+                .filter(Objects::nonNull)
+                .map(MediaId::value)
+                .distinct()
+                .toList();
+        if (distinctIds.isEmpty()) {
+            return List.of();
+        }
+        OffsetDateTime ts = updatedAt.atOffset(ZoneOffset.UTC);
+        List<MediaId> insertedIds = new ArrayList<>();
+        dsl.transaction(cfg -> {
+            DSLContext tx = cfg.dsl();
+            for (int start = 0; start < distinctIds.size(); start += BATCH_SIZE) {
+                int end = Math.min(start + BATCH_SIZE, distinctIds.size());
+                List<UUID> chunk = distinctIds.subList(start, end);
+                InsertValuesStep3<WatchlistItemsRecord, UUID, UUID, OffsetDateTime> insertStep = tx.insertInto(
+                        WATCHLIST_ITEMS,
+                        WATCHLIST_ITEMS.WATCHLIST_ID,
+                        WATCHLIST_ITEMS.MEDIA_ID,
+                        WATCHLIST_ITEMS.ADDED_AT
+                );
+                for (UUID mediaUuid : chunk) {
+                    insertStep = insertStep.values(watchlistId.value(), mediaUuid, ts);
+                }
+                List<UUID> chunkInserted = insertStep
+                        .onConflict(WATCHLIST_ITEMS.WATCHLIST_ID, WATCHLIST_ITEMS.MEDIA_ID)
+                        .doNothing()
+                        .returningResult(WATCHLIST_ITEMS.MEDIA_ID)
+                        .fetch(Record1::value1);
+                for (UUID insertedUuid : chunkInserted) {
+                    insertedIds.add(new MediaId(insertedUuid));
+                }
+            }
+            if (!insertedIds.isEmpty()) {
+                tx.update(WATCHLISTS)
+                        .set(WATCHLISTS.UPDATED_AT, ts)
+                        .where(WATCHLISTS.ID.eq(watchlistId.value()))
+                        .execute();
+            }
+        });
+        return List.copyOf(insertedIds);
+    }
+
+    @Override
+    public List<MediaId> removeItems(WatchlistId watchlistId, Collection<MediaId> mediaIds, Instant updatedAt) {
+        if (mediaIds == null || mediaIds.isEmpty()) {
+            return List.of();
+        }
+        List<UUID> distinctIds = mediaIds.stream()
+                .filter(Objects::nonNull)
+                .map(MediaId::value)
+                .distinct()
+                .toList();
+        if (distinctIds.isEmpty()) {
+            return List.of();
+        }
+        OffsetDateTime ts = updatedAt.atOffset(ZoneOffset.UTC);
+        List<MediaId> removedIds = new ArrayList<>();
+        dsl.transaction(cfg -> {
+            DSLContext tx = cfg.dsl();
+            for (int start = 0; start < distinctIds.size(); start += BATCH_SIZE) {
+                int end = Math.min(start + BATCH_SIZE, distinctIds.size());
+                List<UUID> chunk = distinctIds.subList(start, end);
+                List<UUID> chunkDeleted = tx.deleteFrom(WATCHLIST_ITEMS)
+                        .where(WATCHLIST_ITEMS.WATCHLIST_ID.eq(watchlistId.value())
+                                .and(WATCHLIST_ITEMS.MEDIA_ID.in(chunk)))
+                        .returningResult(WATCHLIST_ITEMS.MEDIA_ID)
+                        .fetch(Record1::value1);
+                for (UUID deletedUuid : chunkDeleted) {
+                    removedIds.add(new MediaId(deletedUuid));
+                }
+            }
+            if (!removedIds.isEmpty()) {
+                tx.update(WATCHLISTS)
+                        .set(WATCHLISTS.UPDATED_AT, ts)
+                        .where(WATCHLISTS.ID.eq(watchlistId.value()))
+                        .execute();
+            }
+        });
+        return List.copyOf(removedIds);
     }
 
     @Override

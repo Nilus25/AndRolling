@@ -3,7 +3,10 @@ package com.imdbselector.application.usecase.user;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.SerializationFeature;
 import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
+import com.imdbselector.application.usecase.watchlist.ExecuteWatchlistOperationUseCase;
 import com.imdbselector.application.usecase.watchlist.PinWatchlistUseCase;
+import com.imdbselector.application.usecase.watchlist.WatchlistOperationCommand;
+import com.imdbselector.application.usecase.watchlist.WatchlistOperationResult;
 import com.imdbselector.domain.model.MediaItem;
 import com.imdbselector.domain.model.Review;
 import com.imdbselector.domain.model.Tag;
@@ -25,7 +28,10 @@ import com.imdbselector.domain.valueobject.TagSlug;
 import com.imdbselector.domain.valueobject.TitleRef;
 import com.imdbselector.domain.valueobject.UserSubscription;
 import com.imdbselector.domain.valueobject.UserTagVote;
+import com.imdbselector.domain.valueobject.WatchlistId;
+import com.imdbselector.domain.valueobject.WatchlistOperationMode;
 import com.imdbselector.domain.valueobject.WatchlistPin;
+import com.imdbselector.domain.valueobject.WatchlistTarget;
 import com.imdbselector.domain.valueobject.WatchlistVisibility;
 import com.imdbselector.infrastructure.adapter.in.http.dto.UserDtos;
 import com.imdbselector.testdoubles.InMemoryMediaItemRepository;
@@ -289,5 +295,76 @@ class AccountBackupRoundTripTest {
         assertThat(result.pinsToAdd()).isEqualTo(0);
         assertThat(result.pinsSkippedDueToLimit()).isEqualTo(1);
         assertThat(pinRepo.countPinnedByUser(user.id())).isEqualTo(PinWatchlistUseCase.MAX_PINS_PER_USER);
+    }
+
+    @Test
+    void f16CreatedAndAugmentedWatchlistsRoundTripCleanlyInAccountBackup() throws Exception {
+        InMemoryUserRepository userRepo = new InMemoryUserRepository();
+        InMemoryMediaItemRepository mediaRepo = new InMemoryMediaItemRepository();
+        InMemoryWatchlistRepository watchlistRepo = new InMemoryWatchlistRepository();
+        InMemoryWatchlistSubscriptionRepository subRepo = new InMemoryWatchlistSubscriptionRepository();
+        InMemoryWatchlistPinRepository pinRepo = new InMemoryWatchlistPinRepository();
+        InMemoryWatchlistTagRepository tagRepo = new InMemoryWatchlistTagRepository();
+        InMemoryReviewRepository reviewRepo = new InMemoryReviewRepository();
+        InMemoryUserTagVoteRepository tagVoteRepo = new InMemoryUserTagVoteRepository();
+        com.imdbselector.testdoubles.InMemoryVirtualWatchlistReadPort virtualPort =
+                new com.imdbselector.testdoubles.InMemoryVirtualWatchlistReadPort();
+        NoopTransactionPort tx = new NoopTransactionPort();
+
+        User user = User.register("mixer_user", "hash", T0);
+        userRepo.save(user);
+
+        MediaItem m1 = new MediaItem(
+                MediaId.random(), new ImdbId("tt0133093"), 603L, "The Matrix", "The Matrix",
+                "Wachowski", new ReleaseYear(1999), Rating.of("8.7"), 2_000_000,
+                Rating.of("8.2"), 25_000, null, null, 136, MediaType.MOVIE,
+                null, "en", "US", "R", null, null, Set.of(Genre.SCI_FI), MetadataSource.TMDB, null
+        );
+        MediaItem m2 = new MediaItem(
+                MediaId.random(), new ImdbId("tt1160419"), 438631L, "Dune", "Dune",
+                "Denis Villeneuve", new ReleaseYear(2021), Rating.of("8.0"), 900_000,
+                Rating.of("7.8"), 14_000, null, null, 155, MediaType.MOVIE,
+                null, "en", "US", "PG-13", null, null, Set.of(Genre.SCI_FI), MetadataSource.TMDB, null
+        );
+        mediaRepo.upsertAuthoritative(List.of(m1, m2));
+
+        Watchlist sourceA = Watchlist.create(user.id(), "Source A", List.of(m1.id()), T0);
+        Watchlist sourceB = Watchlist.create(user.id(), "Source B", List.of(m2.id()), T0);
+        watchlistRepo.save(sourceA);
+        watchlistRepo.save(sourceB);
+
+        ExecuteWatchlistOperationUseCase exec = new ExecuteWatchlistOperationUseCase(
+                watchlistRepo, subRepo, virtualPort, null, mediaRepo, userRepo, reviewRepo, null,
+                tx, FIXED_CLOCK, RegionCode.of("ES"), com.imdbselector.domain.valueobject.ScoreSourcePreference.OMDB
+        );
+        WatchlistOperationResult unionResult = exec.execute(
+                user.id(),
+                new WatchlistOperationCommand(
+                        WatchlistOperationMode.UNION,
+                        new WatchlistTarget.Persisted(sourceA.id()),
+                        new WatchlistTarget.Persisted(sourceB.id()),
+                        null,
+                        null,
+                        "Mixed Sci-Fi",
+                        Set.of()
+                )
+        );
+        assertThat(unionResult.watchlist().itemCount()).isEqualTo(2);
+
+        ExportUserDataUseCase exportUseCase = new ExportUserDataUseCase(
+                userRepo, watchlistRepo, subRepo, mediaRepo, reviewRepo, pinRepo, tagRepo, tagVoteRepo, FIXED_CLOCK);
+        UserExportData exported = exportUseCase.execute(user.id());
+        String json = MAPPER.writeValueAsString(UserDtos.UserExportResponse.from(exported));
+        UserBackupDocument backupDoc = MAPPER.readValue(json, UserDtos.UserBackupImportPayload.class).toDocument();
+
+        User restoredUser = User.register("restored_mixer", "hash", T0);
+        userRepo.save(restoredUser);
+        ImportUserDataUseCase importUseCase = new ImportUserDataUseCase(
+                userRepo, watchlistRepo, subRepo, pinRepo, tagRepo, reviewRepo, tagVoteRepo, mediaRepo, null, tx, FIXED_CLOCK);
+        AccountImportReport report = importUseCase.execute(restoredUser.id(), backupDoc, false);
+        assertThat(report.watchlistsToCreate()).isEqualTo(3);
+
+        Watchlist restoredMixed = watchlistRepo.findByOwnerAndName(restoredUser.id(), "Mixed Sci-Fi").orElseThrow();
+        assertThat(restoredMixed.mediaItemIds()).containsExactlyInAnyOrder(m1.id(), m2.id());
     }
 }

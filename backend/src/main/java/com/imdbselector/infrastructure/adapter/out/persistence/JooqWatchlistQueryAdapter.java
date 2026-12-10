@@ -311,6 +311,65 @@ public final class JooqWatchlistQueryAdapter implements WatchlistQueryReadPort {
         );
     }
 
+    @Override
+    public List<MediaId> queryMatchingMediaIds(
+            WatchlistTarget target,
+            UserId actorId,
+            FilterCriteria criteria,
+            RegionCode effectiveWatchRegion,
+            Set<UserSubscription> effectiveSubscriptions,
+            ScoreSourcePreference scoreSourcePreference,
+            int maxResults
+    ) {
+        if (maxResults <= 0) {
+            return List.of();
+        }
+        FilterCriteria effectiveCriteria = criteria == null ? FilterCriteria.unfiltered() : criteria;
+        ScoreSourcePreference effectivePreference = scoreSourcePreference == null
+                ? ScoreSourcePreference.OMDB
+                : scoreSourcePreference;
+
+        Condition seenCondition = JooqFilterConditionBuilder.seenCondition(actorId);
+        Condition inProgressCondition = JooqFilterConditionBuilder.inProgressCondition(actorId);
+        Condition ratedCondition = JooqFilterConditionBuilder.ratedCondition(actorId);
+
+        Condition whereCondition = buildTargetCondition(target, actorId)
+                .and(JooqFilterConditionBuilder.buildFilterCondition(
+                        effectiveCriteria,
+                        actorId,
+                        effectivePreference,
+                        effectiveWatchRegion,
+                        effectiveSubscriptions,
+                        seenCondition,
+                        inProgressCondition,
+                        ratedCondition
+                ));
+
+        Field<Boolean> isSeenExpr = actorId == null
+                ? DSL.inline(false)
+                : DSL.when(seenCondition, true).otherwise(false);
+        Field<Boolean> isInProgressExpr = actorId == null
+                ? DSL.inline(false)
+                : DSL.when(inProgressCondition, true).otherwise(false);
+        List<OrderField<?>> orderFields = buildOrderFields(
+                target,
+                SortBy.DEFAULT,
+                SortDirection.DESC,
+                effectivePreference,
+                actorId,
+                isSeenExpr,
+                isInProgressExpr
+        );
+
+        return dsl.select(MEDIA_ITEMS.ID)
+                .from(MEDIA_ITEMS)
+                .innerJoin(MEDIA_TYPES).on(MEDIA_ITEMS.MEDIA_TYPE_ID.eq(MEDIA_TYPES.ID))
+                .where(whereCondition)
+                .orderBy(orderFields)
+                .limit(maxResults)
+                .fetch(r -> new MediaId(r.value1()));
+    }
+
     private static Set<Genre> parseGenreCodes(String[] codes) {
         if (codes == null || codes.length == 0) {
             return Set.of();

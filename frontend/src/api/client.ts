@@ -2,11 +2,13 @@ import type {
   AccountImportReportResponse,
   AdminOverviewResponse,
   AdminUserResponse,
+  BatchWatchlistItemsResponse,
   CatalogBrowseResponse,
   CatalogSearchResponse,
   CatalogTypeFilter,
   CatalogSyncReportResponse,
   FilterMetadata,
+  FilterSliceRequest,
   FilterState,
   ImdbRatingsImportReportResponse,
   LetterboxdImportJobStatusResponse,
@@ -31,6 +33,9 @@ import type {
   UserSubscription,
   WatchlistImportPreviewResponse,
   WatchlistLibraryResponse,
+  WatchlistOperationApplyResponse,
+  WatchlistOperationPreviewResponse,
+  WatchlistOperationRequest,
   WatchlistResponse,
   WatchlistTagLinkResponse,
   WatchlistTagResponse,
@@ -235,6 +240,21 @@ export interface ApiClient {
     tagSlugs: string[],
     tagLinks?: WatchlistTagLinkResponse[],
   ): Promise<SetWatchlistTagsResponse>;
+  previewWatchlistOperation(
+    payload: WatchlistOperationRequest,
+    signal?: AbortSignal,
+  ): Promise<WatchlistOperationPreviewResponse>;
+  applyWatchlistOperation(
+    payload: WatchlistOperationRequest,
+  ): Promise<WatchlistOperationApplyResponse>;
+  batchAddWatchlistItems(
+    watchlistId: string,
+    mediaIds: string[],
+  ): Promise<BatchWatchlistItemsResponse>;
+  batchRemoveWatchlistItems(
+    watchlistId: string,
+    mediaIds: string[],
+  ): Promise<BatchWatchlistItemsResponse>;
   getWatchlistItems(
     watchlistId: string,
     filter: FilterState,
@@ -286,6 +306,42 @@ export interface ApiClient {
     device?: string,
     signal?: AbortSignal,
   ): Promise<TelemetrySummaryResponse>;
+}
+
+export function toFilterSliceRequest(filter: FilterState, quickSearch?: string): FilterSliceRequest {
+  return {
+    minRating: filter.minRating ? Number(filter.minRating) : null,
+    maxRating: filter.maxRating ? Number(filter.maxRating) : null,
+    minYear: filter.minYear ? Number(filter.minYear) : null,
+    maxYear: filter.maxYear ? Number(filter.maxYear) : null,
+    minRuntime: filter.minRuntime ? Number(filter.minRuntime) : null,
+    maxRuntime: filter.maxRuntime ? Number(filter.maxRuntime) : null,
+    minVotes: filter.minVotes ? Number(filter.minVotes) : null,
+    maxVotes: filter.maxVotes ? Number(filter.maxVotes) : null,
+    genres: filter.genres,
+    mediaTypes: filter.mediaTypes,
+    keywords: filter.keywords
+      .split(',')
+      .map((k) => k.trim())
+      .filter(Boolean),
+    excludeSeen: filter.excludeSeen,
+    startedOnly: filter.startedOnly,
+    query: filter.query.trim() || null,
+    quickSearch: quickSearch?.trim() || null,
+    originCountries: filter.originCountries ?? [],
+    certifications: filter.certifications ?? [],
+    originalLanguages: filter.originalLanguages ?? [],
+    minSeasons: filter.minSeasons ? Number(filter.minSeasons) : null,
+    maxSeasons: filter.maxSeasons ? Number(filter.maxSeasons) : null,
+    seriesStatuses: filter.seriesStatuses ?? [],
+    excludeSequels: Boolean(filter.excludeSequels),
+    onlyOnMySubscriptions: Boolean(filter.onlyOnMySubscriptions),
+    watchRegion: filter.watchRegion || null,
+    subscriptions: (filter.subscriptions ?? []).map((s) => ({
+      providerId: s.providerId,
+      regionCode: s.regionCode,
+    })),
+  };
 }
 
 export const api: ApiClient = {
@@ -691,6 +747,41 @@ export const api: ApiClient = {
       body: JSON.stringify({ tagSlugs, tagLinks }),
     }),
 
+  previewWatchlistOperation: (payload, signal) =>
+    request<WatchlistOperationPreviewResponse>('/api/watchlists/operations/preview', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+      signal,
+    }),
+
+  applyWatchlistOperation: (payload) =>
+    request<WatchlistOperationApplyResponse>('/api/watchlists/operations/apply', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    }),
+
+  batchAddWatchlistItems: (watchlistId, mediaIds) =>
+    request<BatchWatchlistItemsResponse>(
+      `/api/watchlists/${encodeURIComponent(watchlistId)}/items/batch-add`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ mediaIds }),
+      },
+    ),
+
+  batchRemoveWatchlistItems: (watchlistId, mediaIds) =>
+    request<BatchWatchlistItemsResponse>(
+      `/api/watchlists/${encodeURIComponent(watchlistId)}/items/batch-remove`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ mediaIds }),
+      },
+    ),
+
   getWatchlistItems: (
     watchlistId,
     filter,
@@ -745,38 +836,7 @@ export const api: ApiClient = {
     request<SelectionResponse>(`/api/watchlists/${encodeURIComponent(watchlistId)}/select`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        minRating: filter.minRating ? Number(filter.minRating) : null,
-        maxRating: filter.maxRating ? Number(filter.maxRating) : null,
-        minYear: filter.minYear ? Number(filter.minYear) : null,
-        maxYear: filter.maxYear ? Number(filter.maxYear) : null,
-        minRuntime: filter.minRuntime ? Number(filter.minRuntime) : null,
-        maxRuntime: filter.maxRuntime ? Number(filter.maxRuntime) : null,
-        minVotes: filter.minVotes ? Number(filter.minVotes) : null,
-        maxVotes: filter.maxVotes ? Number(filter.maxVotes) : null,
-        genres: filter.genres,
-        mediaTypes: filter.mediaTypes,
-        keywords: filter.keywords
-          .split(',')
-          .map((k) => k.trim())
-          .filter(Boolean),
-        excludeSeen: filter.excludeSeen,
-        startedOnly: filter.startedOnly,
-        query: filter.query.trim() || null,
-        originCountries: filter.originCountries ?? [],
-        certifications: filter.certifications ?? [],
-        originalLanguages: filter.originalLanguages ?? [],
-        minSeasons: filter.minSeasons ? Number(filter.minSeasons) : null,
-        maxSeasons: filter.maxSeasons ? Number(filter.maxSeasons) : null,
-        seriesStatuses: filter.seriesStatuses ?? [],
-        excludeSequels: Boolean(filter.excludeSequels),
-        onlyOnMySubscriptions: Boolean(filter.onlyOnMySubscriptions),
-        watchRegion: filter.watchRegion || null,
-        subscriptions: (filter.subscriptions ?? []).map((s) => ({
-          providerId: s.providerId,
-          regionCode: s.regionCode,
-        })),
-      }),
+      body: JSON.stringify(toFilterSliceRequest(filter)),
     }),
 
   getAdminOverview: (signal) => request<AdminOverviewResponse>('/api/admin/overview', { signal }),

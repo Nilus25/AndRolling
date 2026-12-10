@@ -5,6 +5,7 @@ import { AuthPanel } from './components/AuthPanel';
 import { CatalogSearchBar, getSearchItemKey } from './components/CatalogSearchBar';
 import { FilterPanel } from './components/FilterPanel';
 import { WatchlistMembershipModal } from './components/WatchlistMembershipPicker';
+import type { WatchlistMixerPreset } from './components/WatchlistMixerTab';
 import { GuestInfoPanel } from './components/GuestInfoPanel';
 import { PickCard } from './components/PickCard';
 import { ProfileBar } from './components/ProfileBar';
@@ -43,6 +44,8 @@ import type {
   CatalogSearchItemResponse,
   MediaItemResponse,
   UserSubscription,
+  WatchlistOperationApplyResponse,
+  WatchlistOperationRequest,
   WatchlistResponse,
   WatchlistTagLinkResponse,
   WatchlistTagResponse,
@@ -104,6 +107,8 @@ export function App() {
   const [accountModalOpen, setAccountModalOpen] = useState(false);
   const [importModalSource, setImportModalSource] = useState<'letterboxd' | 'imdb' | 'androlling' | null>(null);
   const [libraryModalOpen, setLibraryModalOpen] = useState(false);
+  const [libraryInitialTab, setLibraryInitialTab] = useState<'tree' | 'search' | 'mixer'>('tree');
+  const [libraryMixerPreset, setLibraryMixerPreset] = useState<WatchlistMixerPreset | null>(null);
   const [reviewModalItem, setReviewModalItem] = useState<MediaItemResponse | null>(null);
   const [detailsModalItem, setDetailsModalItem] = useState<MediaItemResponse | null>(null);
   const [detailsModalSource, setDetailsModalSource] = useState<'pick_card' | 'cinematheque' | 'search' | 'profile' | null>(null);
@@ -1442,7 +1447,99 @@ export function App() {
   const handleOpenSettingsImport = useCallback(() => {
     setImportModalSource('androlling');
   }, []);
-  const handleOpenLibraryModal = useCallback(() => setLibraryModalOpen(true), []);
+  const handleOpenLibraryModal = useCallback(() => {
+    setLibraryInitialTab('tree');
+    setLibraryMixerPreset(null);
+    setLibraryModalOpen(true);
+  }, []);
+  const handleSaveFilteredSlice = useCallback(() => {
+    if (isGuest || !watchlistsState.selectedWatchlistId) return;
+    setLibraryInitialTab('mixer');
+    setLibraryMixerPreset({
+      mode: 'FILTER_SLICE',
+      sourceAId: watchlistsState.selectedWatchlistId,
+      autoPreview: true,
+    });
+    setLibraryModalOpen(true);
+  }, [isGuest, watchlistsState.selectedWatchlistId]);
+  const handleApplyWatchlistOperationWithUndo = useCallback(
+    async (req: WatchlistOperationRequest): Promise<WatchlistOperationApplyResponse | null> => {
+      if (isGuest) return null;
+      setError(null);
+      try {
+        const res = await api.applyWatchlistOperation(req);
+        clearMediaDetailsCache();
+        clearCatalogBrowseCache();
+        setCatalogWatchlistOverrides({});
+        await watchlistsState.refreshWatchlists();
+        const targetId = res.watchlist.id;
+        const targetName = res.watchlist.name;
+
+        if (res.createdNewWatchlist) {
+          watchlistsState.setSelectedWatchlistId(targetId);
+          roulette.setPicked(null);
+          router.pushNav({ watchlistId: targetId }, { watchlistName: targetName });
+          pushUndo({
+            label: t('undo.mixerCreated', { name: targetName, count: res.watchlist.itemCount }),
+            undo: async () => {
+              await watchlistsState.deleteWatchlist(targetId, () => roulette.setPicked(null));
+              clearMediaDetailsCache();
+              clearCatalogBrowseCache();
+              setCatalogWatchlistOverrides({});
+            },
+            redo: async () => {
+              await watchlistsState.restoreWatchlist(targetId);
+              clearMediaDetailsCache();
+              clearCatalogBrowseCache();
+              setCatalogWatchlistOverrides({});
+            },
+          });
+        } else {
+          reloadActiveWatchlistIfAffected([targetId]);
+          if (res.addedMediaIds.length > 0) {
+            const addedIds = res.addedMediaIds;
+            pushUndo({
+              label: t('undo.mixerAdded', { count: addedIds.length, name: targetName }),
+              undo: async () => {
+                await api.batchRemoveWatchlistItems(targetId, addedIds);
+                clearMediaDetailsCache();
+                clearCatalogBrowseCache();
+                setCatalogWatchlistOverrides({});
+                await watchlistsState.refreshWatchlists();
+                reloadActiveWatchlistIfAffected([targetId]);
+              },
+              redo: async () => {
+                await api.batchAddWatchlistItems(targetId, addedIds);
+                clearMediaDetailsCache();
+                clearCatalogBrowseCache();
+                setCatalogWatchlistOverrides({});
+                await watchlistsState.refreshWatchlists();
+                reloadActiveWatchlistIfAffected([targetId]);
+              },
+            });
+          }
+        }
+        return res;
+      } catch (err: unknown) {
+        if (err instanceof ApiError && err.status === 401) {
+          handleUnauthorized();
+          return null;
+        }
+        setError(getErrorMessage(err));
+        return null;
+      }
+    },
+    [
+      handleUnauthorized,
+      isGuest,
+      pushUndo,
+      reloadActiveWatchlistIfAffected,
+      roulette,
+      router,
+      t,
+      watchlistsState,
+    ],
+  );
   const handleDismissPrompt = useCallback(() => setLastGeneratedPrompt(null), [setLastGeneratedPrompt]);
   const handleOpenCatalogModal = useCallback(
     (initialQ: string) => {
@@ -1907,6 +2004,7 @@ export function App() {
                 isGuest={isGuest}
                 onExportCsv={!isGuest ? handleExportCsv : undefined}
                 exporting={exportingCsv}
+                onSaveFilteredSlice={!isGuest ? handleSaveFilteredSlice : undefined}
                 onQuickSearchChange={itemsState.setQuickSearch}
                 onChangeSort={itemsState.changeSort}
                 onLoadMore={itemsState.loadMoreItems}
@@ -1969,6 +2067,18 @@ export function App() {
             onSubscribePublic={watchlistsState.subscribePublic}
             onUnsubscribe={(id) => watchlistsState.unsubscribe(id, () => roulette.setPicked(null))}
             onOpenImport={!isGuest ? handleOpenLibraryImport : undefined}
+            initialTab={libraryInitialTab}
+            initialMixerPreset={libraryMixerPreset}
+            filter={itemsState.filter}
+            quickSearch={itemsState.quickSearch}
+            filterMetadata={auth.metadata}
+            queryFlavor={auth.userDetails?.queryFlavor ?? 'NETFLIX_AND_CHILL'}
+            effectiveWatchRegion={filterSubscriptionRegionLabel}
+            subscriptionCount={effectiveSubscriptions.length}
+            onFilterChange={itemsState.setFilter}
+            onFilterReset={itemsState.resetFilter}
+            onOpenWatchSettings={handleOpenAccountModal}
+            onApplyWatchlistOperation={!isGuest ? handleApplyWatchlistOperationWithUndo : undefined}
             closeDisabled={Boolean(importModalSource)}
           />
         </Suspense>
