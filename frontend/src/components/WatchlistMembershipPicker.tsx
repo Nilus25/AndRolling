@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { ArrowLeft, X } from 'lucide-react';
+import { useMemo, useState } from 'react';
+import { ArrowLeft, Pin, X } from 'lucide-react';
 import { useI18n } from '../i18n';
 import type { WatchlistResponse } from '../types/api';
 import { Modal } from './ui/Modal';
@@ -41,6 +41,19 @@ export function WatchlistMembershipPicker({
   const [newWatchlistName, setNewWatchlistName] = useState('');
   const [creatingWatchlist, setCreatingWatchlist] = useState(false);
 
+  const orderedWatchlists = useMemo(() => {
+    const pinned: WatchlistResponse[] = [];
+    const unpinned: WatchlistResponse[] = [];
+    for (const wl of ownedWatchlists) {
+      if (wl.pinned) {
+        pinned.push(wl);
+      } else {
+        unpinned.push(wl);
+      }
+    }
+    return [...pinned, ...unpinned];
+  }, [ownedWatchlists]);
+
   return (
     <div className="rounded-lg border-2 border-[#00E5FF]/55 bg-[#061326]/95 p-3 space-y-2.5">
       <div className="flex items-center justify-between gap-2">
@@ -61,7 +74,7 @@ export function WatchlistMembershipPicker({
         <p className="text-xs text-purple-200/75">{t('titleViewer.noOwnedWatchlists')}</p>
       ) : (
         <div className="scrollbar-none max-h-48 space-y-1 overflow-y-auto pr-1">
-          {ownedWatchlists.map((wl) => {
+          {orderedWatchlists.map((wl) => {
             const checked = draftWatchlistIds.includes(wl.id);
             return (
               <label
@@ -82,6 +95,14 @@ export function WatchlistMembershipPicker({
                     className="h-3.5 w-3.5 accent-[#00E5FF]"
                   />
                   <span className="truncate font-semibold">{wl.name}</span>
+                  {wl.pinned && (
+                    <span
+                      title={t('watchlist.pinnedGroup')}
+                      className="inline-flex shrink-0 items-center text-[#FF1E8A]"
+                    >
+                      <Pin className="h-3 w-3" aria-hidden="true" />
+                    </span>
+                  )}
                 </span>
                 <span className="shrink-0 text-[10px] text-purple-200/65">
                   {wl.itemCount}

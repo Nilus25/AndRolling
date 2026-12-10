@@ -1,5 +1,5 @@
 import { memo, useEffect, useState } from 'react';
-import { Check, Clock, Eye, Film, History, Info, Play, Star, Ticket, Tv, Users } from 'lucide-react';
+import { BookmarkPlus, Check, Clock, Eye, Film, History, Info, Play, Star, Ticket, Tv, Users } from 'lucide-react';
 import { prefetchMediaDetails, useMediaDetails } from '../hooks/useMediaDetails';
 import { useI18n } from '../i18n';
 import { telemetry } from '../telemetry';
@@ -109,6 +109,7 @@ interface PickCardProps {
   onToggleProgress?: (mediaId: string, currentlyInProgress: boolean) => Promise<void>;
   onOpenReview?: (item: MediaItemResponse) => void;
   onOpenDetails?: (item: MediaItemResponse) => void;
+  onSaveToWatchlists?: (item: MediaItemResponse) => void;
 }
 
 interface GoldenTicketStubProps {
@@ -123,6 +124,7 @@ interface GoldenTicketStubProps {
   onToggleProgress?: (mediaId: string, currentlyInProgress: boolean) => Promise<void>;
   onOpenReview?: (item: MediaItemResponse) => void;
   onOpenDetails?: (item: MediaItemResponse) => void;
+  onSaveToWatchlists?: (item: MediaItemResponse) => void;
 }
 
 function GoldenTicketStub({
@@ -137,6 +139,7 @@ function GoldenTicketStub({
   onToggleProgress,
   onOpenReview,
   onOpenDetails,
+  onSaveToWatchlists,
 }: GoldenTicketStubProps) {
   const { t, translateGenre, translateMediaType } = useI18n();
   const [posterFailed, setPosterFailed] = useState(false);
@@ -419,6 +422,17 @@ function GoldenTicketStub({
                     <span>{t('pick.details')}</span>
                   </button>
                 )}
+                {!isGuest && onSaveToWatchlists && (
+                  <button
+                    type="button"
+                    onClick={() => onSaveToWatchlists(picked)}
+                    aria-label={t('titleViewer.manageWatchlists')}
+                    title={t('titleViewer.manageWatchlists')}
+                    className="inline-flex h-[40px] w-[40px] shrink-0 items-center justify-center rounded border-2 border-purple-400/60 bg-[#14062B] text-purple-100 transition hover:border-[#00E5FF] hover:text-[#00E5FF]"
+                  >
+                    <BookmarkPlus className="h-4 w-4" aria-hidden="true" />
+                  </button>
+                )}
                 {!isGuest && pickedIsSeen && onOpenReview && (
                   <button
                     type="button"
@@ -531,6 +545,7 @@ export const PickCard = memo(function PickCard({
   onToggleProgress,
   onOpenReview,
   onOpenDetails,
+  onSaveToWatchlists,
 }: PickCardProps) {
   const { t } = useI18n();
   const canPick = hasWatchlist && queryValid && candidateCount > 0;
@@ -591,6 +606,7 @@ export const PickCard = memo(function PickCard({
           onToggleProgress={onToggleProgress}
           onOpenReview={onOpenReview}
           onOpenDetails={onOpenDetails}
+          onSaveToWatchlists={onSaveToWatchlists}
         />
       )}
 

@@ -1,5 +1,5 @@
 import { memo, type MouseEvent } from 'react';
-import { Check, ExternalLink, Eye, Minus, Play, Star } from 'lucide-react';
+import { BookmarkPlus, Check, ExternalLink, Eye, Minus, Play, Star } from 'lucide-react';
 import { useI18n } from '../i18n';
 import { telemetry } from '../telemetry';
 import type { MatchedStreamingOfferResponse, MediaItemResponse } from '../types/api';
@@ -18,6 +18,7 @@ interface WatchlistRowProps {
   onOpenReview?: (item: MediaItemResponse) => void;
   onOpenDetails?: (item: MediaItemResponse) => void;
   onRemoveItem?: (item: MediaItemResponse) => Promise<void> | void;
+  onBookmarkItem?: (item: MediaItemResponse) => void;
 }
 
 export const WatchlistRow = memo(function WatchlistRow({
@@ -31,6 +32,7 @@ export const WatchlistRow = memo(function WatchlistRow({
   onOpenReview,
   onOpenDetails,
   onRemoveItem,
+  onBookmarkItem,
 }: WatchlistRowProps) {
   const { t } = useI18n();
   const isEpisodic = isEpisodicMediaType(item.mediaType);
@@ -107,7 +109,7 @@ export const WatchlistRow = memo(function WatchlistRow({
             <TitleOriginalSubtitle item={item} />
           </div>
 
-          {!isGuest && onRemoveItem && (
+          {!isGuest && onRemoveItem ? (
             <button
               type="button"
               aria-label={`${t('browser.removeFromWatchlist')}: ${item.title}`}
@@ -117,6 +119,21 @@ export const WatchlistRow = memo(function WatchlistRow({
             >
               <Minus className="h-3 w-3" strokeWidth={2.5} aria-hidden="true" />
             </button>
+          ) : (
+            !isGuest && onBookmarkItem && (
+              <button
+                type="button"
+                aria-label={`${t('titleViewer.manageWatchlists')}: ${item.title}`}
+                title={t('titleViewer.manageWatchlists')}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onBookmarkItem(item);
+                }}
+                className="relative z-10 inline-flex h-5 w-5 shrink-0 items-center justify-center rounded border border-[#FF7A00]/40 bg-[#090118] text-orange-200/80 transition hover:border-[#00E5FF] hover:text-[#00E5FF] focus:outline-none focus-visible:ring-1 focus-visible:ring-[#00E5FF]"
+              >
+                <BookmarkPlus className="h-3 w-3" aria-hidden="true" />
+              </button>
+            )
           )}
         </div>
 

@@ -101,7 +101,10 @@ interface CatalogSearchModalProps {
   onToggleInActiveWatchlist?: (
     item: CatalogSearchItemResponse,
   ) => Promise<CatalogSearchItemResponse | null>;
-  onOpenWatchlistPicker?: (item: CatalogSearchItemResponse) => void;
+  onOpenWatchlistPicker?: (
+    item: CatalogSearchItemResponse,
+    options?: { resolveMembership?: boolean },
+  ) => void;
   onToggleSeen?: (
     item: CatalogSearchItemResponse,
     currentlySeen: boolean,
@@ -1102,61 +1105,102 @@ export const CatalogSearchModal = memo(function CatalogSearchModal({
                         </div>
                       </button>
 
-                      {!isGuest && ((selectedOwnedWatchlist && onToggleInActiveWatchlist) || onToggleSeen) && (
+                      {!isGuest && ((selectedOwnedWatchlist && onToggleInActiveWatchlist) || onOpenWatchlistPicker || onToggleSeen) && (
                         <div className="flex shrink-0 flex-col gap-1.5">
-                          {selectedOwnedWatchlist && onToggleInActiveWatchlist && (
-                            <button
-                              type="button"
-                              disabled={isToggling || Boolean(resolvingKey)}
-                              aria-pressed={inActiveList}
-                              aria-label={t(
-                                inActiveList ? 'titleViewer.removeFromActive' : 'titleViewer.addToActive',
-                                { name: selectedOwnedWatchlist.name },
-                              )}
-                              title={
-                                onOpenWatchlistPicker
-                                  ? `${t(inActiveList ? 'titleViewer.removeFromActive' : 'titleViewer.addToActive', { name: selectedOwnedWatchlist.name })} · ${t('catalogSearch.rightClickSaveHint')}`
-                                  : t(inActiveList ? 'titleViewer.removeFromActive' : 'titleViewer.addToActive', {
-                                      name: selectedOwnedWatchlist.name,
-                                    })
-                              }
-                              onContextMenu={(e) => {
-                                if (!onOpenWatchlistPicker) return;
-                                e.preventDefault();
-                                e.stopPropagation();
-                                onOpenWatchlistPicker(item);
-                              }}
-                              onClick={async (e) => {
-                                e.stopPropagation();
-                                setTogglingKey(key);
-                                try {
-                                  const updated = await onToggleInActiveWatchlist(item);
-                                  if (updated) {
-                                    updateDisplayedItem(item, updated);
+                          {((selectedOwnedWatchlist && onToggleInActiveWatchlist) || onOpenWatchlistPicker) && (() => {
+                            if (selectedOwnedWatchlist && onToggleInActiveWatchlist) {
+                              return (
+                                <button
+                                  type="button"
+                                  disabled={isToggling || Boolean(resolvingKey)}
+                                  aria-pressed={inActiveList}
+                                  aria-label={t(
+                                    inActiveList ? 'titleViewer.removeFromActive' : 'titleViewer.addToActive',
+                                    { name: selectedOwnedWatchlist.name },
+                                  )}
+                                  title={
+                                    onOpenWatchlistPicker
+                                      ? `${t(inActiveList ? 'titleViewer.removeFromActive' : 'titleViewer.addToActive', { name: selectedOwnedWatchlist.name })} · ${t('catalogSearch.rightClickSaveHint')}`
+                                      : t(inActiveList ? 'titleViewer.removeFromActive' : 'titleViewer.addToActive', {
+                                          name: selectedOwnedWatchlist.name,
+                                        })
                                   }
-                                } finally {
-                                  setTogglingKey(null);
-                                }
-                              }}
-                              className={`flex h-7 w-7 items-center justify-center rounded border transition disabled:opacity-50 ${
-                                inActiveList
-                                  ? isWatchlistMode
-                                    ? 'border-[#FF7A00] bg-[#FF7A00] text-[#090118] hover:bg-[#FF9E44]'
-                                    : 'border-[#00E5FF] bg-[#00E5FF] text-[#061326] hover:bg-[#5CEEFF]'
-                                  : isWatchlistMode
-                                    ? 'border-purple-400/45 bg-[#14062B] text-purple-200 hover:border-[#FF7A00] hover:text-[#FF9E44]'
-                                    : 'border-purple-400/45 bg-[#14062B] text-purple-200 hover:border-[#00E5FF] hover:text-[#00E5FF]'
-                              }`}
-                            >
-                              {isToggling ? (
-                                <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
-                              ) : inActiveList ? (
-                                <BookmarkCheck className="h-3.5 w-3.5" aria-hidden="true" />
-                              ) : (
-                                <BookmarkPlus className="h-3.5 w-3.5" aria-hidden="true" />
-                              )}
-                            </button>
-                          )}
+                                  onContextMenu={(e) => {
+                                    if (!onOpenWatchlistPicker) return;
+                                    e.preventDefault();
+                                    e.stopPropagation();
+                                    if (isWatchlistMode) {
+                                      onOpenWatchlistPicker(item, { resolveMembership: true });
+                                    } else {
+                                      onOpenWatchlistPicker(item);
+                                    }
+                                  }}
+                                  onClick={async (e) => {
+                                    e.stopPropagation();
+                                    setTogglingKey(key);
+                                    try {
+                                      const updated = await onToggleInActiveWatchlist(item);
+                                      if (updated) {
+                                        updateDisplayedItem(item, updated);
+                                      }
+                                    } finally {
+                                      setTogglingKey(null);
+                                    }
+                                  }}
+                                  className={`flex h-7 w-7 items-center justify-center rounded border transition disabled:opacity-50 ${
+                                    inActiveList
+                                      ? isWatchlistMode
+                                        ? 'border-[#FF7A00] bg-[#FF7A00] text-[#090118] hover:bg-[#FF9E44]'
+                                        : 'border-[#00E5FF] bg-[#00E5FF] text-[#061326] hover:bg-[#5CEEFF]'
+                                      : isWatchlistMode
+                                        ? 'border-purple-400/45 bg-[#14062B] text-purple-200 hover:border-[#FF7A00] hover:text-[#FF9E44]'
+                                        : 'border-purple-400/45 bg-[#14062B] text-purple-200 hover:border-[#00E5FF] hover:text-[#00E5FF]'
+                                  }`}
+                                >
+                                  {isToggling ? (
+                                    <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                                  ) : inActiveList ? (
+                                    <BookmarkCheck className="h-3.5 w-3.5" aria-hidden="true" />
+                                  ) : (
+                                    <BookmarkPlus className="h-3.5 w-3.5" aria-hidden="true" />
+                                  )}
+                                </button>
+                              );
+                            }
+                            const inAnyList = effectiveWatchlistIds.length > 0;
+                            return (
+                              <button
+                                type="button"
+                                disabled={Boolean(resolvingKey)}
+                                aria-label={t('titleViewer.manageWatchlists')}
+                                title={t('titleViewer.manageWatchlists')}
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  if (!onOpenWatchlistPicker) return;
+                                  if (isWatchlistMode) {
+                                    onOpenWatchlistPicker(item, { resolveMembership: true });
+                                  } else {
+                                    onOpenWatchlistPicker(item);
+                                  }
+                                }}
+                                className={`flex h-7 w-7 items-center justify-center rounded border transition disabled:opacity-50 ${
+                                  inAnyList
+                                    ? isWatchlistMode
+                                      ? 'border-[#FF7A00] bg-[#FF7A00] text-[#090118] hover:bg-[#FF9E44]'
+                                      : 'border-[#00E5FF] bg-[#00E5FF] text-[#061326] hover:bg-[#5CEEFF]'
+                                    : isWatchlistMode
+                                      ? 'border-purple-400/45 bg-[#14062B] text-purple-200 hover:border-[#FF7A00] hover:text-[#FF9E44]'
+                                      : 'border-purple-400/45 bg-[#14062B] text-purple-200 hover:border-[#00E5FF] hover:text-[#00E5FF]'
+                                }`}
+                              >
+                                {inAnyList ? (
+                                  <BookmarkCheck className="h-3.5 w-3.5" aria-hidden="true" />
+                                ) : (
+                                  <BookmarkPlus className="h-3.5 w-3.5" aria-hidden="true" />
+                                )}
+                              </button>
+                            );
+                          })()}
 
                           {onToggleSeen && (
                             <button

@@ -648,53 +648,81 @@ export function TitleViewerModal({
             <ArrowLeft className="h-5 w-5" aria-hidden="true" />
           </button>
 
-          {!isGuest && selectedOwnedWatchlist && onToggleInActiveWatchlist && (() => {
-            const inActiveList = containingWatchlistIds.includes(selectedOwnedWatchlist.id);
-            const activeLabel = t(
-              inActiveList ? 'titleViewer.removeFromActive' : 'titleViewer.addToActive',
-              { name: selectedOwnedWatchlist.name },
-            );
+          {!isGuest && ((selectedOwnedWatchlist && onToggleInActiveWatchlist) || onSaveWatchlistMembership) && (() => {
+            if (selectedOwnedWatchlist && onToggleInActiveWatchlist) {
+              const inActiveList = containingWatchlistIds.includes(selectedOwnedWatchlist.id);
+              const activeLabel = t(
+                inActiveList ? 'titleViewer.removeFromActive' : 'titleViewer.addToActive',
+                { name: selectedOwnedWatchlist.name },
+              );
+              return (
+                <button
+                  type="button"
+                  disabled={savingWatchlists}
+                  aria-pressed={inActiveList}
+                  aria-label={activeLabel}
+                  title={activeLabel}
+                  onContextMenu={(e) => {
+                    if (!onSaveWatchlistMembership) return;
+                    e.preventDefault();
+                    e.stopPropagation();
+                    setDraftWatchlistIds(containingWatchlistIds);
+                    setWatchlistPickerOpen(true);
+                  }}
+                  onClick={async () => {
+                    setSavingWatchlists(true);
+                    try {
+                      const ok = await onToggleInActiveWatchlist(
+                        selectedOwnedWatchlist,
+                        activeItem.id,
+                        activeItem.title,
+                        inActiveList,
+                      );
+                      if (ok) {
+                        setContainingWatchlistIds((prev) =>
+                          inActiveList
+                            ? prev.filter((id) => id !== selectedOwnedWatchlist.id)
+                            : [...prev, selectedOwnedWatchlist.id],
+                        );
+                      }
+                    } finally {
+                      setSavingWatchlists(false);
+                    }
+                  }}
+                  className={`absolute top-3 right-3 z-20 flex h-10 w-10 sm:h-8 sm:w-8 items-center justify-center rounded border transition disabled:opacity-50 ${
+                    inActiveList
+                      ? 'border-[#FF7A00] bg-[#FF7A00] text-[#090118] shadow-[0_0_12px_rgba(255,122,0,0.45)] hover:bg-[#FF9E44]'
+                      : 'border-[#FF7A00]/65 bg-[#090118]/90 text-[#FF9E44] hover:border-[#FF7A00] hover:bg-[#FF7A00]/20'
+                  }`}
+                >
+                  {inActiveList ? (
+                    <BookmarkCheck className="h-4 w-4" aria-hidden="true" />
+                  ) : (
+                    <BookmarkPlus className="h-4 w-4" aria-hidden="true" />
+                  )}
+                </button>
+              );
+            }
+
+            const inAnyList = containingWatchlistIds.length > 0;
+            const saveLabel = t('titleViewer.manageWatchlists');
             return (
               <button
                 type="button"
-                disabled={savingWatchlists}
-                aria-pressed={inActiveList}
-                aria-label={activeLabel}
-                title={activeLabel}
-                onContextMenu={(e) => {
-                  if (!onSaveWatchlistMembership) return;
-                  e.preventDefault();
-                  e.stopPropagation();
+                aria-expanded={watchlistPickerOpen}
+                aria-label={saveLabel}
+                title={saveLabel}
+                onClick={() => {
                   setDraftWatchlistIds(containingWatchlistIds);
-                  setWatchlistPickerOpen(true);
+                  setWatchlistPickerOpen((prev) => !prev);
                 }}
-                onClick={async () => {
-                  setSavingWatchlists(true);
-                  try {
-                    const ok = await onToggleInActiveWatchlist(
-                      selectedOwnedWatchlist,
-                      activeItem.id,
-                      activeItem.title,
-                      inActiveList,
-                    );
-                    if (ok) {
-                      setContainingWatchlistIds((prev) =>
-                        inActiveList
-                          ? prev.filter((id) => id !== selectedOwnedWatchlist.id)
-                          : [...prev, selectedOwnedWatchlist.id],
-                      );
-                    }
-                  } finally {
-                    setSavingWatchlists(false);
-                  }
-                }}
-                className={`absolute top-3 right-3 z-20 flex h-10 w-10 sm:h-8 sm:w-8 items-center justify-center rounded border transition disabled:opacity-50 ${
-                  inActiveList
-                    ? 'border-[#FF7A00] bg-[#FF7A00] text-[#090118] shadow-[0_0_12px_rgba(255,122,0,0.45)] hover:bg-[#FF9E44]'
-                    : 'border-[#FF7A00]/65 bg-[#090118]/90 text-[#FF9E44] hover:border-[#FF7A00] hover:bg-[#FF7A00]/20'
+                className={`absolute top-3 right-3 z-20 flex h-10 w-10 sm:h-8 sm:w-8 items-center justify-center rounded border transition ${
+                  inAnyList
+                    ? 'border-[#00E5FF] bg-[#00E5FF] text-[#061326] shadow-[0_0_12px_rgba(0,229,255,0.45)] hover:bg-[#5CEEFF]'
+                    : 'border-[#00E5FF]/65 bg-[#090118]/90 text-[#00E5FF] hover:border-[#00E5FF] hover:bg-[#00E5FF]/20'
                 }`}
               >
-                {inActiveList ? (
+                {inAnyList ? (
                   <BookmarkCheck className="h-4 w-4" aria-hidden="true" />
                 ) : (
                   <BookmarkPlus className="h-4 w-4" aria-hidden="true" />

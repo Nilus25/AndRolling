@@ -325,58 +325,87 @@ export const CatalogSearchBar = memo(function CatalogSearchBar({
                     )}
                   </button>
 
-                  {!isGuest && ((selectedOwnedWatchlist && onToggleInActiveWatchlist) || onToggleSeen) && (
+                  {!isGuest && ((selectedOwnedWatchlist && onToggleInActiveWatchlist) || onOpenWatchlistPicker || onToggleSeen) && (
                     <div className="flex shrink-0 items-center gap-1.5">
-                      {selectedOwnedWatchlist && onToggleInActiveWatchlist && (
-                        <button
-                          type="button"
-                          disabled={isToggling || Boolean(resolvingKey)}
-                          aria-pressed={inActiveList}
-                          aria-label={t(
-                            inActiveList ? 'titleViewer.removeFromActive' : 'titleViewer.addToActive',
-                            { name: selectedOwnedWatchlist.name },
-                          )}
-                          title={
-                            onOpenWatchlistPicker
-                              ? `${t(inActiveList ? 'titleViewer.removeFromActive' : 'titleViewer.addToActive', { name: selectedOwnedWatchlist.name })} · ${t('catalogSearch.rightClickSaveHint')}`
-                              : t(inActiveList ? 'titleViewer.removeFromActive' : 'titleViewer.addToActive', {
-                                  name: selectedOwnedWatchlist.name,
-                                })
-                          }
-                          onContextMenu={(e) => {
-                            if (!onOpenWatchlistPicker) return;
-                            e.preventDefault();
-                            e.stopPropagation();
-                            setOpen(false);
-                            onOpenWatchlistPicker(item);
-                          }}
-                          onClick={async (e) => {
-                            e.stopPropagation();
-                            setTogglingKey(key);
-                            try {
-                              const updated = await onToggleInActiveWatchlist(item);
-                              if (updated) {
-                                updateItem(item, updated);
+                      {((selectedOwnedWatchlist && onToggleInActiveWatchlist) || onOpenWatchlistPicker) && (() => {
+                        if (selectedOwnedWatchlist && onToggleInActiveWatchlist) {
+                          return (
+                            <button
+                              type="button"
+                              disabled={isToggling || Boolean(resolvingKey)}
+                              aria-pressed={inActiveList}
+                              aria-label={t(
+                                inActiveList ? 'titleViewer.removeFromActive' : 'titleViewer.addToActive',
+                                { name: selectedOwnedWatchlist.name },
+                              )}
+                              title={
+                                onOpenWatchlistPicker
+                                  ? `${t(inActiveList ? 'titleViewer.removeFromActive' : 'titleViewer.addToActive', { name: selectedOwnedWatchlist.name })} · ${t('catalogSearch.rightClickSaveHint')}`
+                                  : t(inActiveList ? 'titleViewer.removeFromActive' : 'titleViewer.addToActive', {
+                                      name: selectedOwnedWatchlist.name,
+                                    })
                               }
-                            } finally {
-                              setTogglingKey(null);
-                            }
-                          }}
-                          className={`flex h-7 w-7 items-center justify-center rounded border transition disabled:opacity-50 ${
-                            inActiveList
-                              ? 'border-[#00E5FF] bg-[#00E5FF] text-[#061326] hover:bg-[#5CEEFF]'
-                              : 'border-purple-400/45 bg-[#14062B] text-purple-200 hover:border-[#00E5FF] hover:text-[#00E5FF]'
-                          }`}
-                        >
-                          {isToggling ? (
-                            <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
-                          ) : inActiveList ? (
-                            <BookmarkCheck className="h-3.5 w-3.5" aria-hidden="true" />
-                          ) : (
-                            <BookmarkPlus className="h-3.5 w-3.5" aria-hidden="true" />
-                          )}
-                        </button>
-                      )}
+                              onContextMenu={(e) => {
+                                if (!onOpenWatchlistPicker) return;
+                                e.preventDefault();
+                                e.stopPropagation();
+                                setOpen(false);
+                                onOpenWatchlistPicker(item);
+                              }}
+                              onClick={async (e) => {
+                                e.stopPropagation();
+                                setTogglingKey(key);
+                                try {
+                                  const updated = await onToggleInActiveWatchlist(item);
+                                  if (updated) {
+                                    updateItem(item, updated);
+                                  }
+                                } finally {
+                                  setTogglingKey(null);
+                                }
+                              }}
+                              className={`flex h-7 w-7 items-center justify-center rounded border transition disabled:opacity-50 ${
+                                inActiveList
+                                  ? 'border-[#00E5FF] bg-[#00E5FF] text-[#061326] hover:bg-[#5CEEFF]'
+                                  : 'border-purple-400/45 bg-[#14062B] text-purple-200 hover:border-[#00E5FF] hover:text-[#00E5FF]'
+                              }`}
+                            >
+                              {isToggling ? (
+                                <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                              ) : inActiveList ? (
+                                <BookmarkCheck className="h-3.5 w-3.5" aria-hidden="true" />
+                              ) : (
+                                <BookmarkPlus className="h-3.5 w-3.5" aria-hidden="true" />
+                              )}
+                            </button>
+                          );
+                        }
+                        const inAnyList = effectiveWatchlistIds.length > 0;
+                        return (
+                          <button
+                            type="button"
+                            disabled={Boolean(resolvingKey)}
+                            aria-label={t('titleViewer.manageWatchlists')}
+                            title={t('titleViewer.manageWatchlists')}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setOpen(false);
+                              onOpenWatchlistPicker?.(item);
+                            }}
+                            className={`flex h-7 w-7 items-center justify-center rounded border transition disabled:opacity-50 ${
+                              inAnyList
+                                ? 'border-[#00E5FF] bg-[#00E5FF] text-[#061326] hover:bg-[#5CEEFF]'
+                                : 'border-purple-400/45 bg-[#14062B] text-purple-200 hover:border-[#00E5FF] hover:text-[#00E5FF]'
+                            }`}
+                          >
+                            {inAnyList ? (
+                              <BookmarkCheck className="h-3.5 w-3.5" aria-hidden="true" />
+                            ) : (
+                              <BookmarkPlus className="h-3.5 w-3.5" aria-hidden="true" />
+                            )}
+                          </button>
+                        );
+                      })()}
 
                       {onToggleSeen && (
                         <button
