@@ -1,9 +1,7 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
-import { AlertTriangle, ArrowLeft, Check, ChevronDown, Download, Globe, KeyRound, Projector, Search, Sparkles, Tv, Upload, X } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+import { ArrowLeft, Check, ChevronDown, Download, Globe, KeyRound, Projector, Search, Sparkles, Tv, Upload, X } from 'lucide-react';
 import { api, type ApiClient } from '../api/client';
 import type {
-  AccountImportReportResponse,
-  ImdbRatingsImportReportResponse,
   QueryFlavor,
   UserSubscription,
   WatchProviderOption,
@@ -27,7 +25,6 @@ import { useI18n } from '../i18n';
 import type { PwaState } from '../hooks/usePwa';
 import { ErrorBanner } from './ui/ErrorBanner';
 import { InstallAppAction } from './ui/InstallAppAction';
-import { LetterboxdImportSection } from './LetterboxdImportSection';
 import { LocaleSwitcher } from './ui/LocaleSwitcher';
 import { Modal } from './ui/Modal';
 
@@ -38,11 +35,11 @@ interface AccountModalProps {
   isGuest?: boolean;
   watchRegion?: string | null;
   subscriptions?: UserSubscription[];
-  initialSection?: 'letterboxd' | null;
   onFlavorUpdated: (next: QueryFlavor) => void;
   onWatchPreferencesUpdated?: (watchRegion: string | null, subscriptions: UserSubscription[]) => void;
-  onAccountRestored?: () => Promise<void> | void;
+  onOpenImport?: () => void;
   onOpenAdmin?: () => void;
+  closeDisabled?: boolean;
   onClose: () => void;
   apiClient?: ApiClient;
   pwa?: Pick<PwaState, 'canInstall' | 'isStandalone' | 'showIosInstallTip' | 'promptInstall'>;
@@ -55,11 +52,11 @@ export function AccountModal({
   isGuest = false,
   watchRegion = null,
   subscriptions = [],
-  initialSection = null,
   onFlavorUpdated,
   onWatchPreferencesUpdated,
-  onAccountRestored,
+  onOpenImport,
   onOpenAdmin,
+  closeDisabled = false,
   onClose,
   apiClient = api,
   pwa,
@@ -224,33 +221,8 @@ export function AccountModal({
   const [exportError, setExportError] = useState<string | null>(null);
   const [exportSuccess, setExportSuccess] = useState(false);
 
-  const backupInputRef = useRef<HTMLInputElement | null>(null);
-  const [backupFile, setBackupFile] = useState<File | null>(null);
-  const [overwriteConflicts, setOverwriteConflicts] = useState(false);
-  const [importPreview, setImportPreview] = useState<AccountImportReportResponse | null>(null);
-  const [previewingImport, setPreviewingImport] = useState(false);
-  const [applyingImport, setApplyingImport] = useState(false);
-  const [importError, setImportError] = useState<string | null>(null);
-  const [importResult, setImportResult] = useState<AccountImportReportResponse | null>(null);
-
-  const imdbInputRef = useRef<HTMLInputElement | null>(null);
-  const [imdbFile, setImdbFile] = useState<File | null>(null);
-  const [imdbOverwrite, setImdbOverwrite] = useState(false);
-  const [imdbPreview, setImdbPreview] = useState<ImdbRatingsImportReportResponse | null>(null);
-  const [previewingImdb, setPreviewingImdb] = useState(false);
-  const [applyingImdb, setApplyingImdb] = useState(false);
-  const [imdbError, setImdbError] = useState<string | null>(null);
-  const [imdbResult, setImdbResult] = useState<ImdbRatingsImportReportResponse | null>(null);
-
   const [showScrollCue, setShowScrollCue] = useState(false);
   const scrollRef = useRef<HTMLDivElement | null>(null);
-  const letterboxdRef = useRef<HTMLDivElement | null>(null);
-
-  useEffect(() => {
-    if (initialSection === 'letterboxd' && letterboxdRef.current) {
-      letterboxdRef.current.scrollIntoView({ behavior: 'smooth', block: 'center' });
-    }
-  }, [initialSection]);
 
   const updateScrollCue = useCallback(() => {
     const el = scrollRef.current;
@@ -336,133 +308,11 @@ export function AccountModal({
     }
   };
 
-  const runImportPreview = async (file: File, overwrite: boolean) => {
-    setImportError(null);
-    setImportResult(null);
-    setPreviewingImport(true);
-    try {
-      const preview = await apiClient.previewAccountImport(file, overwrite);
-      setImportPreview(preview);
-    } catch (err: unknown) {
-      setImportPreview(null);
-      setBackupFile(null);
-      setImportError(getErrorMessage(err));
-    } finally {
-      setPreviewingImport(false);
-    }
-  };
-
-  const handleBackupFileSelected = async (e: ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    e.target.value = '';
-    if (!file) return;
-    setBackupFile(file);
-    await runImportPreview(file, overwriteConflicts);
-  };
-
-  const handleToggleOverwrite = async (nextOverwrite: boolean) => {
-    setOverwriteConflicts(nextOverwrite);
-    if (backupFile) {
-      await runImportPreview(backupFile, nextOverwrite);
-    }
-  };
-
-  const handleConfirmRestore = async () => {
-    if (!backupFile) return;
-    setImportError(null);
-    setApplyingImport(true);
-    try {
-      const result = await apiClient.importAccountBackup(backupFile, overwriteConflicts);
-      setImportResult(result);
-      setImportPreview(null);
-      setBackupFile(null);
-      await onAccountRestored?.();
-    } catch (err: unknown) {
-      setImportError(getErrorMessage(err));
-    } finally {
-      setApplyingImport(false);
-    }
-  };
-
-  const handleCancelRestore = () => {
-    setBackupFile(null);
-    setImportPreview(null);
-    setImportError(null);
-  };
-
-  const runImdbPreview = async (file: File, overwrite: boolean) => {
-    setImdbError(null);
-    setImdbResult(null);
-    setPreviewingImdb(true);
-    try {
-      const preview = await apiClient.previewImdbRatingsImport(file, overwrite);
-      setImdbPreview(preview);
-    } catch (err: unknown) {
-      setImdbPreview(null);
-      setImdbFile(null);
-      setImdbError(getErrorMessage(err));
-    } finally {
-      setPreviewingImdb(false);
-    }
-  };
-
-  const handleImdbFileSelected = async (e: ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    e.target.value = '';
-    if (!file) return;
-    setImdbFile(file);
-    await runImdbPreview(file, imdbOverwrite);
-  };
-
-  const handleToggleImdbOverwrite = async (nextOverwrite: boolean) => {
-    setImdbOverwrite(nextOverwrite);
-    if (imdbFile) {
-      await runImdbPreview(imdbFile, nextOverwrite);
-    }
-  };
-
-  const handleConfirmImdbImport = async () => {
-    if (!imdbFile) return;
-    setImdbError(null);
-    setApplyingImdb(true);
-    try {
-      const result = await apiClient.importImdbRatings(imdbFile, imdbOverwrite);
-      setImdbResult(result);
-      setImdbPreview(null);
-      setImdbFile(null);
-      await onAccountRestored?.();
-    } catch (err: unknown) {
-      setImdbError(getErrorMessage(err));
-    } finally {
-      setApplyingImdb(false);
-    }
-  };
-
-  const handleCancelImdbImport = () => {
-    setImdbFile(null);
-    setImdbPreview(null);
-    setImdbError(null);
-  };
-
-  const hasAnyBackupChanges = (report: AccountImportReportResponse): boolean =>
-    report.preferencesWillUpdate ||
-    report.streamingSubscriptionsToAdd > 0 ||
-    report.watchlistsToCreate > 0 ||
-    report.watchlistsToMerge > 0 ||
-    report.watchlistsToOverwrite > 0 ||
-    report.watchStatusToAdd > 0 ||
-    report.watchStatusToUpdate > 0 ||
-    report.ratingsToAdd > 0 ||
-    report.ratingsToUpdate > 0 ||
-    report.reviewsToAdd > 0 ||
-    report.subscriptionsToAdd > 0 ||
-    report.pinsToAdd > 0 ||
-    report.tagVotesToApply > 0;
-
   return (
     <Modal
       titleId="account-modal-title"
       onClose={onClose}
+      closeDisabled={closeDisabled}
       wrapperClassName="w-full max-w-md"
       panelClassName="rounded-md border-2 border-[#00E5FF]/50 bg-[#0D0620] shadow-[0_0_28px_rgba(0,229,255,0.14)] w-full max-w-md max-h-[90dvh] sm:max-h-[85dvh] !p-4 sm:!p-5"
     >
@@ -897,286 +747,23 @@ export function AccountModal({
           <button
             type="button"
             onClick={() => void handleExport()}
-            disabled={exporting || applyingImport}
+            disabled={exporting}
             className="inline-flex w-full items-center justify-center gap-2 rounded border-2 border-purple-400/50 bg-[#14062B] px-3 py-2 text-xs font-extrabold text-purple-100 transition hover:border-[#00E5FF] hover:text-[#00E5FF] disabled:opacity-50"
           >
             <Download className="h-3.5 w-3.5" aria-hidden="true" />
             <span>{t('account.exportButton')}</span>
           </button>
 
-          <input
-            ref={backupInputRef}
-            type="file"
-            accept=".json,application/json"
-            onChange={(e) => void handleBackupFileSelected(e)}
-            className="sr-only"
-            aria-label={t('account.importButton')}
-          />
-
-          <button
-            type="button"
-            onClick={() => backupInputRef.current?.click()}
-            disabled={previewingImport || applyingImport}
-            className="inline-flex w-full items-center justify-center gap-2 rounded border-2 border-[#00E5FF]/60 bg-[#061326] px-3 py-2 text-xs font-extrabold text-[#00E5FF] transition hover:border-[#00E5FF] hover:bg-[#00E5FF]/15 disabled:opacity-50"
-          >
-            <Upload className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>{t('account.importButton')}</span>
-          </button>
-
-          {importError && (
-            <ErrorBanner message={importError} onDismiss={() => setImportError(null)} compact />
-          )}
-
-          {importResult && (
-            <div
-              role="status"
-              className="space-y-1.5 rounded border border-[#39FF14]/70 bg-[#07240D] px-3 py-2.5 text-xs text-[#39FF14]"
+          {onOpenImport && (
+            <button
+              type="button"
+              onClick={onOpenImport}
+              className="inline-flex w-full items-center justify-center gap-2 rounded border-2 border-[#00E5FF]/65 bg-[#061326] px-3 py-2 text-xs font-extrabold text-[#00E5FF] transition hover:border-[#00E5FF] hover:bg-[#00E5FF]/15"
             >
-              <div className="flex items-center gap-1.5 font-bold">
-                <Check className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                <span>{t('account.importSuccess')}</span>
-              </div>
-              <p className="text-[11px] text-green-200/90">
-                {t('account.importWatchlistsSummary', {
-                  create: importResult.watchlistsToCreate,
-                  merge: importResult.watchlistsToMerge,
-                  overwrite: importResult.watchlistsToOverwrite,
-                })}
-              </p>
-              <p className="text-[11px] text-green-200/90">
-                {t('account.importRatingsReviewsSummary', {
-                  ratingsAdded: importResult.ratingsToAdd,
-                  ratingsUpdated: importResult.ratingsToUpdate,
-                  reviewsAdded: importResult.reviewsToAdd,
-                  reviewsDupes: importResult.reviewsSkippedAsDuplicate,
-                })}
-              </p>
-              {importResult.unresolvedTitles.length > 0 && (
-                <p className="text-[11px] text-amber-300">
-                  {t('account.importUnresolvedWarning', { count: importResult.unresolvedTitles.length })}
-                </p>
-              )}
-            </div>
+              <Upload className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>{t('account.openImportButton')}</span>
+            </button>
           )}
-
-          {importPreview && (
-            <div className="space-y-2.5 rounded-lg border border-[#00E5FF]/50 bg-[#090118] p-3 text-xs">
-              <div className="flex items-center justify-between gap-2">
-                <span className="font-extrabold text-[#00E5FF]">{t('account.importPreviewTitle')}</span>
-                {backupFile && (
-                  <span className="truncate text-[11px] text-purple-200/70" title={backupFile.name}>
-                    {backupFile.name}
-                  </span>
-                )}
-              </div>
-
-              <label className="flex items-start gap-2 rounded border border-purple-500/35 bg-[#14062B]/70 p-2 text-[11px] text-purple-100 cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={overwriteConflicts}
-                  disabled={previewingImport || applyingImport}
-                  onChange={(e) => void handleToggleOverwrite(e.target.checked)}
-                  className="mt-0.5 h-3.5 w-3.5 rounded border-purple-400 bg-[#090118] text-[#00E5FF] accent-[#00E5FF]"
-                />
-                <span className="space-y-0.5">
-                  <span className="block font-bold">{t('account.importOverwriteLabel')}</span>
-                  <span className="block text-[10px] text-purple-200/70">{t('account.importOverwriteHint')}</span>
-                </span>
-              </label>
-
-              {hasAnyBackupChanges(importPreview) ? (
-                <ul className="space-y-1 text-[11px] text-purple-100/90">
-                  <li>
-                    {t('account.importWatchlistsSummary', {
-                      create: importPreview.watchlistsToCreate,
-                      merge: importPreview.watchlistsToMerge,
-                      overwrite: importPreview.watchlistsToOverwrite,
-                    })}
-                  </li>
-                  <li>
-                    {t('account.importProgressSummary', {
-                      added: importPreview.watchStatusToAdd,
-                      updated: importPreview.watchStatusToUpdate,
-                    })}
-                  </li>
-                  <li>
-                    {t('account.importRatingsReviewsSummary', {
-                      ratingsAdded: importPreview.ratingsToAdd,
-                      ratingsUpdated: importPreview.ratingsToUpdate,
-                      reviewsAdded: importPreview.reviewsToAdd,
-                      reviewsDupes: importPreview.reviewsSkippedAsDuplicate,
-                    })}
-                  </li>
-                  <li>
-                    {t('account.importExtrasSummary', {
-                      subs: importPreview.subscriptionsToAdd,
-                      pins: importPreview.pinsToAdd,
-                      streaming: importPreview.streamingSubscriptionsToAdd,
-                      votes: importPreview.tagVotesToApply,
-                    })}
-                  </li>
-                  {importPreview.preferencesWillUpdate && (
-                    <li className="text-[#00E5FF]">{t('account.importPrefsUpdated')}</li>
-                  )}
-                </ul>
-              ) : (
-                <p className="text-[11px] text-purple-200/75">{t('account.importNothingNew')}</p>
-              )}
-
-              {importPreview.unresolvedTitles.length > 0 && (
-                <div className="flex items-start gap-1.5 rounded border border-amber-400/50 bg-amber-950/30 px-2.5 py-2 text-[11px] text-amber-200">
-                  <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-300" aria-hidden="true" />
-                  <span>
-                    {t('account.importUnresolvedWarning', { count: importPreview.unresolvedTitles.length })}
-                  </span>
-                </div>
-              )}
-
-              <div className="flex items-center gap-2 pt-1">
-                <button
-                  type="button"
-                  onClick={() => void handleConfirmRestore()}
-                  disabled={previewingImport || applyingImport}
-                  className="flex-1 rounded border-2 border-[#39FF14] bg-[#39FF14]/15 px-3 py-1.5 text-xs font-extrabold text-[#39FF14] transition hover:bg-[#39FF14] hover:text-[#090118] disabled:opacity-50"
-                >
-                  {t('account.importConfirmButton')}
-                </button>
-                <button
-                  type="button"
-                  onClick={handleCancelRestore}
-                  disabled={applyingImport}
-                  className="rounded border border-purple-400/50 bg-[#14062B] px-3 py-1.5 text-xs font-bold text-purple-200 transition hover:border-purple-300 hover:text-white disabled:opacity-50"
-                >
-                  {t('account.importCancelButton')}
-                </button>
-              </div>
-            </div>
-          )}
-
-          <input
-            ref={imdbInputRef}
-            type="file"
-            accept=".csv,text/csv"
-            onChange={(e) => void handleImdbFileSelected(e)}
-            className="sr-only"
-            aria-label={t('account.imdbImportButton')}
-          />
-
-          <button
-            type="button"
-            onClick={() => imdbInputRef.current?.click()}
-            disabled={previewingImdb || applyingImdb}
-            className="inline-flex w-full items-center justify-center gap-2 rounded border-2 border-[#FFE600]/55 bg-[#14062B] px-3 py-2 text-xs font-extrabold text-[#FFE600] transition hover:border-[#FFE600] hover:bg-[#FFE600]/15 disabled:opacity-50"
-          >
-            <Upload className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>{t('account.imdbImportButton')}</span>
-          </button>
-
-          {imdbError && (
-            <ErrorBanner message={imdbError} onDismiss={() => setImdbError(null)} compact />
-          )}
-
-          {imdbResult && (
-            <div
-              role="status"
-              className="space-y-1.5 rounded border border-[#39FF14]/70 bg-[#07240D] px-3 py-2.5 text-xs text-[#39FF14]"
-            >
-              <div className="flex items-center gap-1.5 font-bold">
-                <Check className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                <span>{t('account.imdbImportSuccess')}</span>
-              </div>
-              <p className="text-[11px] text-green-200/90">
-                {t('account.imdbRatingsSummary', {
-                  seen: imdbResult.watchStatusToAdd,
-                  added: imdbResult.ratingsToAdd,
-                  updated: imdbResult.ratingsToUpdate,
-                  reviews: imdbResult.reviewsToAdd,
-                  dupes: imdbResult.reviewsSkippedAsDuplicate,
-                })}
-              </p>
-              {imdbResult.skippedItems.length > 0 && (
-                <p className="text-[11px] text-amber-300">
-                  {t('account.imdbSkippedSummary', { count: imdbResult.skippedItems.length })}
-                </p>
-              )}
-            </div>
-          )}
-
-          {imdbPreview && (
-            <div className="space-y-2.5 rounded-lg border border-[#FFE600]/55 bg-[#090118] p-3 text-xs">
-              <div className="flex items-center justify-between gap-2">
-                <span className="font-extrabold text-[#FFE600]">{t('account.imdbPreviewTitle')}</span>
-                {imdbFile && (
-                  <span className="truncate text-[11px] text-purple-200/70" title={imdbFile.name}>
-                    {imdbFile.name}
-                  </span>
-                )}
-              </div>
-
-              <label className="flex items-start gap-2 rounded border border-purple-500/35 bg-[#14062B]/70 p-2 text-[11px] text-purple-100 cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={imdbOverwrite}
-                  disabled={previewingImdb || applyingImdb}
-                  onChange={(e) => void handleToggleImdbOverwrite(e.target.checked)}
-                  className="mt-0.5 h-3.5 w-3.5 rounded border-purple-400 bg-[#090118] accent-[#FFE600]"
-                />
-                <span className="font-bold">{t('account.imdbOverwriteLabel')}</span>
-              </label>
-
-              <ul className="space-y-1 text-[11px] text-purple-100/90">
-                <li>
-                  {t('account.imdbRowsSummary', {
-                    total: imdbPreview.totalRows,
-                    matched: imdbPreview.matchedInCatalog,
-                    lookup: imdbPreview.needsExternalLookup,
-                  })}
-                </li>
-                <li>
-                  {t('account.imdbRatingsSummary', {
-                    seen: imdbPreview.watchStatusToAdd,
-                    added: imdbPreview.ratingsToAdd,
-                    updated: imdbPreview.ratingsToUpdate,
-                    reviews: imdbPreview.reviewsToAdd,
-                    dupes: imdbPreview.reviewsSkippedAsDuplicate,
-                  })}
-                </li>
-              </ul>
-
-              {imdbPreview.skippedItems.length > 0 && (
-                <div className="flex items-start gap-1.5 rounded border border-amber-400/50 bg-amber-950/30 px-2.5 py-2 text-[11px] text-amber-200">
-                  <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-300" aria-hidden="true" />
-                  <span>{t('account.imdbSkippedSummary', { count: imdbPreview.skippedItems.length })}</span>
-                </div>
-              )}
-
-              <div className="flex items-center gap-2 pt-1">
-                <button
-                  type="button"
-                  onClick={() => void handleConfirmImdbImport()}
-                  disabled={previewingImdb || applyingImdb}
-                  className="flex-1 rounded border-2 border-[#39FF14] bg-[#39FF14]/15 px-3 py-1.5 text-xs font-extrabold text-[#39FF14] transition hover:bg-[#39FF14] hover:text-[#090118] disabled:opacity-50"
-                >
-                  {t('account.imdbImportConfirmButton')}
-                </button>
-                <button
-                  type="button"
-                  onClick={handleCancelImdbImport}
-                  disabled={applyingImdb}
-                  className="rounded border border-purple-400/50 bg-[#14062B] px-3 py-1.5 text-xs font-bold text-purple-200 transition hover:border-purple-300 hover:text-white disabled:opacity-50"
-                >
-                  {t('account.importCancelButton')}
-                </button>
-              </div>
-            </div>
-          )}
-
-          <LetterboxdImportSection
-            apiClient={apiClient}
-            onImportCompleted={onAccountRestored}
-            sectionRef={letterboxdRef}
-            highlight={initialSection === 'letterboxd'}
-          />
         </div>
         </>
         )}

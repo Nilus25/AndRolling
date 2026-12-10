@@ -29,7 +29,6 @@ import type {
   PublicWatchlistHitResponse,
   VirtualWatchlistKind,
   VirtualWatchlistResponse,
-  WatchlistImportPreviewResponse,
   WatchlistLibraryResponse,
   WatchlistResponse,
   WatchlistTagLinkResponse,
@@ -76,7 +75,8 @@ interface LibraryModalProps {
   onSubscribeByCode: (shareCode: string) => Promise<boolean>;
   onSubscribePublic: (id: string) => Promise<boolean>;
   onUnsubscribe: (id: string) => Promise<boolean>;
-  onOpenLetterboxdImport?: () => void;
+  onOpenImport?: () => void;
+  closeDisabled?: boolean;
   apiClient?: ApiClient;
 }
 
@@ -93,7 +93,6 @@ export function LibraryModal({
   onSelectWatchlist,
   onSelectPublicHit,
   onPinWatchlist,
-  onImportWatchlist,
   onCreateEmptyWatchlist,
   onUpdateWatchlistCsv,
   onChangeVisibility,
@@ -104,7 +103,8 @@ export function LibraryModal({
   onSubscribeByCode,
   onSubscribePublic,
   onUnsubscribe,
-  onOpenLetterboxdImport,
+  onOpenImport,
+  closeDisabled = false,
   apiClient = api,
 }: LibraryModalProps) {
   const { t, translateWatchlistName, formatNumber } = useI18n();
@@ -128,16 +128,9 @@ export function LibraryModal({
   } | null>(null);
   const [shareCodeInput, setShareCodeInput] = useState('');
   const [subscribingCode, setSubscribingCode] = useState(false);
-  const [importOpen, setImportOpen] = useState(false);
   const [createEmptyOpen, setCreateEmptyOpen] = useState(false);
   const [emptyName, setEmptyName] = useState('');
   const [creatingEmpty, setCreatingEmpty] = useState(false);
-  const [newName, setNewName] = useState('');
-  const [newFile, setNewFile] = useState<File | null>(null);
-  const [importPreview, setImportPreview] = useState<WatchlistImportPreviewResponse | null>(null);
-  const [applyPersonalData, setApplyPersonalData] = useState(true);
-  const [overwritePersonalData, setOverwritePersonalData] = useState(false);
-  const [importing, setImporting] = useState(false);
   const [updatingId, setUpdatingId] = useState<string | null>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [cloningId, setCloningId] = useState<string | null>(null);
@@ -158,62 +151,6 @@ export function LibraryModal({
       }
     };
   }, []);
-
-  const runNewImportPreview = async (
-    file: File,
-    nextApplyPersonal: boolean,
-    nextOverwrite: boolean,
-  ) => {
-    if (typeof apiClient.previewWatchlistImport !== 'function') {
-      setImportPreview(null);
-      return;
-    }
-    try {
-      const preview = await apiClient.previewWatchlistImport(file, {
-        applyPersonalData: nextApplyPersonal,
-        overwriteConflicts: nextOverwrite,
-      });
-      setImportPreview(preview);
-      if (preview.suggestedName) {
-        setNewName((prev) => (prev.trim() ? prev : preview.suggestedName ?? ''));
-      }
-    } catch {
-      setImportPreview(null);
-    }
-  };
-
-  const handleImportFileChange = (file: File | null) => {
-    setNewFile(file);
-    if (file) {
-      void runNewImportPreview(file, applyPersonalData, overwritePersonalData);
-    } else {
-      setImportPreview(null);
-    }
-  };
-
-  const handleImport = async (e: FormEvent) => {
-    e.preventDefault();
-    if (!onImportWatchlist || !newName.trim() || !newFile || importing) return;
-    setImporting(true);
-    try {
-      const ok = !applyPersonalData || overwritePersonalData
-        ? await onImportWatchlist(newName.trim(), newFile, {
-            applyPersonalData,
-            overwriteConflicts: overwritePersonalData,
-          })
-        : await onImportWatchlist(newName.trim(), newFile);
-      if (ok) {
-        setNewName('');
-        setNewFile(null);
-        setImportPreview(null);
-        setApplyPersonalData(true);
-        setOverwritePersonalData(false);
-        setImportOpen(false);
-      }
-    } finally {
-      setImporting(false);
-    }
-  };
 
   const triggerUpdateCsv = (id: string) => {
     setUpdatingId(id);
@@ -745,7 +682,6 @@ export function LibraryModal({
               aria-expanded={createEmptyOpen}
               onClick={() => {
                 setCreateEmptyOpen((open) => !open);
-                setImportOpen(false);
               }}
               className="inline-flex shrink-0 items-center gap-1 rounded border-2 border-[#FF1E8A] bg-[#FF1E8A]/15 px-2.5 py-1 text-xs font-bold text-[#FF5CA8] transition hover:bg-[#FF1E8A] hover:text-white"
             >
@@ -800,16 +736,16 @@ export function LibraryModal({
             {lists.length === 0 ? (
               <div className="space-y-2">
                 <p className="text-[11px] text-pink-200/60">{t('library.emptySection')}</p>
-                {key === 'mine' && !isGuest && onOpenLetterboxdImport && (
+                {key === 'mine' && !isGuest && onOpenImport && (
                   <div className="rounded border border-[#00E5FF]/40 bg-[#061326]/70 px-3 py-2 text-[11px] text-cyan-100/90">
                     <p>{t('library.emptyMineHint')}</p>
                     <button
                       type="button"
-                      onClick={onOpenLetterboxdImport}
+                      onClick={onOpenImport}
                       className="mt-1.5 inline-flex items-center gap-1.5 rounded border border-[#00E5FF]/70 bg-[#00E5FF]/15 px-2.5 py-1 text-[11px] font-bold text-[#00E5FF] transition hover:bg-[#00E5FF] hover:text-[#090118]"
                     >
                       <Upload className="h-3 w-3" aria-hidden="true" />
-                      <span>{t('library.importLetterboxdShortcut')}</span>
+                      <span>{t('library.importButton')}</span>
                     </button>
                   </div>
                 )}
@@ -927,6 +863,7 @@ export function LibraryModal({
     <Modal
       titleId="library-modal-title"
       onClose={onClose}
+      closeDisabled={closeDisabled}
       wrapperClassName="w-full max-w-5xl"
       panelClassName="neo-panel-pink h-[88dvh] sm:h-[78dvh] w-full !p-3.5 sm:!p-5 text-white"
     >
@@ -988,125 +925,19 @@ export function LibraryModal({
             </button>
           </div>
 
-          {activeTab === 'tree' && onImportWatchlist && (
+          {activeTab === 'tree' && onOpenImport && (
             <div className="flex flex-wrap items-center gap-2">
-              {onOpenLetterboxdImport && (
-                <button
-                  type="button"
-                  onClick={onOpenLetterboxdImport}
-                  className="inline-flex items-center gap-1 rounded border border-[#00E5FF]/65 bg-[#061326] px-2.5 py-1 text-xs font-bold text-[#00E5FF] transition hover:border-[#00E5FF] hover:bg-[#00E5FF]/15"
-                >
-                  <Upload className="h-3.5 w-3.5" aria-hidden="true" />
-                  <span>{t('library.importLetterboxdShortcut')}</span>
-                </button>
-              )}
               <button
                 type="button"
-                aria-expanded={importOpen}
-                onClick={() => {
-                  setImportOpen((open) => !open);
-                  setCreateEmptyOpen(false);
-                }}
-                className="inline-flex items-center gap-1 rounded border-2 border-[#FF1E8A] bg-[#FF1E8A]/15 px-3 py-1 text-xs font-bold text-[#FF5CA8] transition hover:bg-[#FF1E8A] hover:text-white"
+                onClick={onOpenImport}
+                className="inline-flex items-center gap-1.5 rounded border-2 border-[#00E5FF]/70 bg-[#061326] px-3 py-1 text-xs font-bold text-[#00E5FF] transition hover:border-[#00E5FF] hover:bg-[#00E5FF]/15"
               >
-                {importOpen ? (
-                  <X className="h-3.5 w-3.5" aria-hidden="true" />
-                ) : (
-                  <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-                )}
-                <span>{importOpen ? t('common.cancel') : t('watchlist.importCsv')}</span>
+                <Upload className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>{t('library.importButton')}</span>
               </button>
             </div>
           )}
         </div>
-      )}
-
-      {!isGuest && !mobileSettingsList && activeTab === 'tree' && importOpen && onImportWatchlist && (
-        <form
-          onSubmit={handleImport}
-          className="mt-3 space-y-2.5 rounded border-2 border-[#FF1E8A]/60 bg-[#090118] p-3"
-        >
-          <div className="grid gap-2 sm:grid-cols-[1fr_1fr_auto]">
-            <input
-              type="text"
-              aria-label="New watchlist name"
-              value={newName}
-              onChange={(e) => setNewName(e.target.value)}
-              placeholder="Watchlist name..."
-              className="rounded border-2 border-pink-500/50 bg-[#1F0722] px-3 py-1.5 text-xs text-white placeholder-pink-300/40 focus:border-[#FF7A00] focus:outline-none"
-            />
-            <label className="flex cursor-pointer items-center justify-center gap-2 rounded border-2 border-dashed border-[#FF7A00]/80 bg-[#1F0722] px-3 py-1.5 text-xs font-bold text-[#FF9E44] hover:border-[#FF1E8A]">
-              <Upload className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-              <span className="truncate">{newFile ? newFile.name : t('library.chooseCsvHint')}</span>
-              <input
-                type="file"
-                accept=".csv,text/csv"
-                onChange={(e) => handleImportFileChange(e.target.files?.[0] ?? null)}
-                className="hidden"
-              />
-            </label>
-            <button
-              type="submit"
-              disabled={importing || !newName.trim() || !newFile}
-              className="rounded border-2 border-[#FF1E8A] bg-[#FF1E8A] px-4 py-1.5 text-xs font-extrabold text-white hover:brightness-110 disabled:opacity-40"
-            >
-              Upload Watchlist
-            </button>
-          </div>
-          {importPreview && (
-            <div className="space-y-1.5 rounded border border-pink-500/35 bg-[#14062B] px-3 py-2 text-[11px] text-pink-100">
-              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 font-semibold">
-                <span className="text-[#FF5CA8]">
-                  {importPreview.matchedInCatalog} in catalog
-                </span>
-                {importPreview.needsExternalLookup > 0 && (
-                  <span className="text-[#FFE600]">
-                    {importPreview.needsExternalLookup} to look up
-                  </span>
-                )}
-                {importPreview.skippedItems.length > 0 && (
-                  <span className="text-amber-300">
-                    {importPreview.skippedItems.length} skipped
-                  </span>
-                )}
-              </div>
-              {importPreview.hasPersonalData && (
-                <div className="flex flex-wrap items-center gap-4 pt-0.5 text-[11px] text-purple-200">
-                  <label className="inline-flex items-center gap-1.5 cursor-pointer">
-                    <input
-                      type="checkbox"
-                      checked={applyPersonalData}
-                      onChange={(e) => {
-                        const next = e.target.checked;
-                        setApplyPersonalData(next);
-                        if (newFile) void runNewImportPreview(newFile, next, overwritePersonalData);
-                      }}
-                      className="h-3.5 w-3.5 accent-[#39FF14]"
-                    />
-                    <span>
-                      Apply ratings and Seen status (+{importPreview.watchStatusToAdd} seen, +{importPreview.ratingsToAdd} ratings)
-                    </span>
-                  </label>
-                  {applyPersonalData && (
-                    <label className="inline-flex items-center gap-1.5 cursor-pointer">
-                      <input
-                        type="checkbox"
-                        checked={overwritePersonalData}
-                        onChange={(e) => {
-                          const next = e.target.checked;
-                          setOverwritePersonalData(next);
-                          if (newFile) void runNewImportPreview(newFile, applyPersonalData, next);
-                        }}
-                        className="h-3.5 w-3.5 accent-[#FFE600]"
-                      />
-                      <span>Overwrite existing ratings ({importPreview.ratingsToUpdate})</span>
-                    </label>
-                  )}
-                </div>
-              )}
-            </div>
-          )}
-        </form>
       )}
 
       <input
