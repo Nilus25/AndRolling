@@ -24,6 +24,7 @@ const sampleItems: CatalogSearchItemResponse[] = [
     mediaType: 'Movie',
     title: 'Prey',
     originalTitle: 'Prey',
+    director: 'Dan Trachtenberg',
     releaseYear: 2022,
     posterPath: '/prey.jpg',
     rating: 7.1,
@@ -107,6 +108,8 @@ describe('CatalogSearchBar quick search actions', () => {
     const addBtns = screen.getAllByRole('button', { name: /Add to My List/i });
     expect(removeBtns).toHaveLength(1);
     expect(addBtns).toHaveLength(1);
+    expect(removeBtns[0]).toHaveClass('border-[#FF7A00]', 'bg-[#FF7A00]', 'text-[#090118]');
+    expect(screen.getByText('Dan Trachtenberg')).toBeInTheDocument();
 
     const seenButtons = screen.getAllByRole('button', { name: /Seen|Mark as seen/i });
     expect(seenButtons).toHaveLength(2);

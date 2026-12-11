@@ -368,8 +368,12 @@ class WatchlistHttpApiTest {
                 authContext
         ).registerRoutes(app);
 
-        List<MediaItem> parsed = csvParser.parse(
-                new ByteArrayInputStream(CSV_WITH_BOM.getBytes(StandardCharsets.UTF_8)));
+        List<MediaItem> parsed = csvParser.parseEntries(
+                new ByteArrayInputStream(CSV_WITH_BOM.getBytes(StandardCharsets.UTF_8)))
+                .validEntries().stream()
+                .map(com.imdbselector.application.port.out.CsvWatchlistParserPort.CsvWatchlistEntry::seedItem)
+                .filter(java.util.Objects::nonNull)
+                .toList();
         mediaRepo.upsertAuthoritative(parsed);
 
         User curator = userRepo.save(User.create("AndRolling"));

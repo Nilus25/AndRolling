@@ -1,12 +1,12 @@
 package com.imdbselector.application.usecase.catalog;
 
 import com.imdbselector.application.port.out.CatalogEnrichmentRepositoryPort;
+import com.imdbselector.application.port.out.CatalogRatingEnrichmentPort.RatingEnrichment;
 import com.imdbselector.application.port.out.CatalogSyncStateRepository;
 import com.imdbselector.application.port.out.CatalogSyncStateRepository.SyncState;
 import com.imdbselector.application.port.out.MediaCatalogLookupPort;
 import com.imdbselector.application.port.out.MediaCatalogLookupPort.CollectionDetails;
 import com.imdbselector.application.port.out.MediaCatalogLookupPort.LookupOutcome;
-import com.imdbselector.application.port.out.MediaCatalogLookupPort.OmdbEnrichment;
 import com.imdbselector.application.port.out.MediaItemRepository;
 import com.imdbselector.domain.model.CatalogEnrichment;
 import com.imdbselector.domain.model.Franchise;
@@ -251,7 +251,7 @@ public final class SyncMediaCatalogUseCase {
             details = fetched.get();
             batchCollections.put(ref.tmdbCollectionId(), details);
             enrichmentRepository.saveFranchise(new Franchise(
-                    details.tmdbCollectionId(),
+                    details.collectionId(),
                     details.name(),
                     details.posterPath(),
                     details.totalParts(),
@@ -259,11 +259,11 @@ public final class SyncMediaCatalogUseCase {
                     now.plus(180L, ChronoUnit.DAYS)
             ));
         }
-        int index = details.orderedMovieTmdbIds().indexOf(movieTmdbId);
+        int index = details.orderedMovieIds().indexOf(movieTmdbId);
         Integer position = index >= 0 ? index + 1 : currentPart;
         return enrichment.withFranchise(
                 new Franchise(
-                        details.tmdbCollectionId(),
+                        details.collectionId(),
                         details.name(),
                         details.posterPath(),
                         details.totalParts(),
@@ -307,12 +307,12 @@ public final class SyncMediaCatalogUseCase {
         List<MediaItem> enriched = new ArrayList<>();
         Map<MediaId, String> awardsByMediaId = new HashMap<>();
         for (MediaItem existing : candidates) {
-            Optional<OmdbEnrichment> updated = catalogLookup.enrichOmdb(existing);
+            Optional<RatingEnrichment> updated = catalogLookup.enrichRatings(existing);
             if (updated.isPresent()) {
-                OmdbEnrichment omdb = updated.get();
-                enriched.add(omdb.item());
-                if (omdb.awardsText() != null) {
-                    awardsByMediaId.put(existing.id(), omdb.awardsText());
+                RatingEnrichment ratingEnrichment = updated.get();
+                enriched.add(ratingEnrichment.item());
+                if (ratingEnrichment.awardsText() != null) {
+                    awardsByMediaId.put(existing.id(), ratingEnrichment.awardsText());
                 }
             }
         }

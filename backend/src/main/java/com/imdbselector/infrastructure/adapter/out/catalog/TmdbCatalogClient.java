@@ -2,10 +2,11 @@ package com.imdbselector.infrastructure.adapter.out.catalog;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.imdbselector.application.port.out.CatalogExternalSearchPort.CatalogSearchHit;
+import com.imdbselector.application.port.out.CatalogExternalSearchPort.SearchOutcome;
+import com.imdbselector.application.port.out.CatalogExternalSearchPort.SearchScope;
 import com.imdbselector.application.port.out.MediaCatalogLookupPort.CollectionDetails;
 import com.imdbselector.application.port.out.MediaCatalogLookupPort.LookupOutcome;
-import com.imdbselector.application.port.out.MediaCatalogLookupPort.SearchOutcome;
-import com.imdbselector.application.port.out.MediaCatalogLookupPort.TmdbSearchHit;
 import com.imdbselector.domain.model.CatalogEnrichment;
 import com.imdbselector.domain.model.MediaItem;
 import com.imdbselector.domain.valueobject.Genre;
@@ -273,22 +274,25 @@ public final class TmdbCatalogClient {
     private record FindCandidate(long tmdbId, boolean isTv, int voteCount, double popularity) {
     }
 
-    public List<TmdbSearchHit> searchByText(String query, int limit) {
-        return searchByText(query, true, true, limit);
+    public List<CatalogSearchHit> searchByText(String query, int limit) {
+        return searchByText(query, SearchScope.ALL, limit);
     }
 
-    public List<TmdbSearchHit> searchByText(String query, boolean includeMovies, boolean includeTv, int limit) {
-        if (!isConfigured() || query == null || query.isBlank() || limit <= 0 || (!includeMovies && !includeTv)) {
+    public List<CatalogSearchHit> searchByText(String query, SearchScope scope, int limit) {
+        SearchScope effectiveScope = scope == null ? SearchScope.ALL : scope;
+        if (!isConfigured() || query == null || query.isBlank() || limit <= 0) {
             return List.of();
         }
+        boolean includeMovies = effectiveScope.includesMovies();
+        boolean includeTv = effectiveScope.includesSeries();
         String encoded = URLEncoder.encode(query.trim(), StandardCharsets.UTF_8);
         String moviePath = "/search/movie?query=" + encoded + "&include_adult=false&page=1";
         String tvPath = "/search/tv?query=" + encoded + "&include_adult=false&page=1";
         if (includeMovies && includeTv) {
-            CompletableFuture<List<TmdbSearchHit>> movieFuture = fetchSearchPageAsync(moviePath, false, limit);
-            CompletableFuture<List<TmdbSearchHit>> tvFuture = fetchSearchPageAsync(tvPath, true, limit);
+            CompletableFuture<List<CatalogSearchHit>> movieFuture = fetchSearchPageAsync(moviePath, false, limit);
+            CompletableFuture<List<CatalogSearchHit>> tvFuture = fetchSearchPageAsync(tvPath, true, limit);
             CompletableFuture.allOf(movieFuture, tvFuture).join();
-            List<TmdbSearchHit> combined = new ArrayList<>();
+            List<CatalogSearchHit> combined = new ArrayList<>();
             combined.addAll(movieFuture.join());
             combined.addAll(tvFuture.join());
             return List.copyOf(combined);
@@ -302,23 +306,25 @@ public final class TmdbCatalogClient {
     public SearchOutcome searchByTitleAndYear(
             String query,
             Integer releaseYear,
-            boolean includeMovies,
-            boolean includeTv,
+            SearchScope scope,
             int limit
     ) {
-        if (query == null || query.isBlank() || limit <= 0 || (!includeMovies && !includeTv)) {
+        SearchScope effectiveScope = scope == null ? SearchScope.ALL : scope;
+        if (query == null || query.isBlank() || limit <= 0) {
             return new SearchOutcome.Hits(List.of());
         }
         if (!isConfigured()) {
             return new SearchOutcome.Unavailable("TMDB access token not configured");
         }
+        boolean includeMovies = effectiveScope.includesMovies();
+        boolean includeTv = effectiveScope.includesSeries();
         String encoded = URLEncoder.encode(query.trim(), StandardCharsets.UTF_8);
         String movieYear = releaseYear != null ? "&year=" + releaseYear : "";
         String tvYear = releaseYear != null ? "&first_air_date_year=" + releaseYear : "";
         String moviePath = "/search/movie?query=" + encoded + "&include_adult=false&page=1" + movieYear;
         String tvPath = "/search/tv?query=" + encoded + "&include_adult=false&page=1" + tvYear;
 
-        List<TmdbSearchHit> combined = new ArrayList<>();
+        List<CatalogSearchHit> combined = new ArrayList<>();
         if (includeMovies) {
             SearchOutcome movieOutcome = fetchSearchOutcome(moviePath, false, limit);
             if (!(movieOutcome instanceof SearchOutcome.Hits hits)) {
@@ -370,7 +376,7 @@ public final class TmdbCatalogClient {
         }
     }
 
-    private CompletableFuture<List<TmdbSearchHit>> fetchSearchPageAsync(String path, boolean isTv, int maxPerType) {
+    private CompletableFuture<List<CatalogSearchHit>> fetchSearchPageAsync(String path, boolean isTv, int maxPerType) {
         HttpRequest request = buildGetRequest(path);
         return httpClient.sendAsync(request, HttpResponse.BodyHandlers.ofString())
                 .thenApply(response -> parseSearchPage(response, path, isTv, maxPerType))
@@ -385,7 +391,7 @@ public final class TmdbCatalogClient {
                 });
     }
 
-    private List<TmdbSearchHit> fetchSearchPage(String path, boolean isTv, int maxPerType) {
+    private List<CatalogSearchHit> fetchSearchPage(String path, boolean isTv, int maxPerType) {
         try {
             HttpResponse<String> response = getJson(path);
             return parseSearchPage(response, path, isTv, maxPerType);
@@ -398,7 +404,7 @@ public final class TmdbCatalogClient {
         }
     }
 
-    private List<TmdbSearchHit> parseSearchPage(
+    private List<CatalogSearchHit> parseSearchPage(
             HttpResponse<String> response,
             String path,
             boolean isTv,
@@ -408,7 +414,7 @@ public final class TmdbCatalogClient {
             log.warn("TMDB search {} returned HTTP {}", path, response.statusCode());
             return List.of();
         }
-        List<TmdbSearchHit> target = new ArrayList<>();
+        List<CatalogSearchHit> target = new ArrayList<>();
         try {
             JsonNode results = objectMapper.readTree(response.body()).path("results");
             if (!results.isArray()) {
@@ -434,7 +440,7 @@ public final class TmdbCatalogClient {
                         ? BigDecimal.valueOf(node.path("popularity").asDouble(0.0)).setScale(3, RoundingMode.HALF_UP)
                         : null;
                 String overview = trimToLength(textOrNull(node, "overview"), MediaItem.MAX_OVERVIEW_LENGTH);
-                target.add(new TmdbSearchHit(
+                target.add(new CatalogSearchHit(
                         tmdbId,
                         isTv ? MediaType.TV_SERIES : MediaType.MOVIE,
                         title,

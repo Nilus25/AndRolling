@@ -510,6 +510,7 @@ export interface CatalogSearchItemResponse {
   mediaType: string;
   title: string;
   originalTitle: string | null;
+  director?: string | null;
   releaseYear: number | null;
   runtimeMinutes?: number | null;
   posterPath: string | null;

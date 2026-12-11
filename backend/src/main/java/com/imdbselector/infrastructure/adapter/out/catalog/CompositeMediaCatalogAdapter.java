@@ -29,7 +29,9 @@ public final class CompositeMediaCatalogAdapter implements MediaCatalogLookupPor
         LookupOutcome tmdbOutcome = tmdbClient.lookupByImdbId(imdbId, preferredType);
         if (tmdbOutcome instanceof LookupOutcome.Found found) {
             if (omdbClient.isConfigured() && omdbClient.hasRemainingBudget()) {
-                MediaItem enriched = omdbClient.enrichFromOmdb(found.item()).orElse(found.item());
+                MediaItem enriched = omdbClient.enrichRatings(found.item())
+                        .map(RatingEnrichment::item)
+                        .orElse(found.item());
                 return new LookupOutcome.Found(enriched, found.enrichment());
             }
             return tmdbOutcome;
@@ -42,40 +44,39 @@ public final class CompositeMediaCatalogAdapter implements MediaCatalogLookupPor
     }
 
     @Override
-    public LookupOutcome lookupByImdbIdWithoutOmdb(ImdbId imdbId, MediaType preferredType) {
+    public LookupOutcome lookupPrimaryByImdbId(ImdbId imdbId, MediaType preferredType) {
         Objects.requireNonNull(imdbId, "imdbId must not be null");
         return tmdbClient.lookupByImdbId(imdbId, preferredType);
     }
 
     @Override
-    public LookupOutcome lookupByTmdbId(long tmdbId, MediaType mediaType) {
-        return tmdbClient.lookupByTmdbId(tmdbId, mediaType);
+    public LookupOutcome lookupByTmdbId(long externalId, MediaType mediaType) {
+        return tmdbClient.lookupByTmdbId(externalId, mediaType);
     }
 
     @Override
-    public Optional<CollectionDetails> fetchCollection(long tmdbCollectionId) {
-        return tmdbClient.fetchCollection(tmdbCollectionId);
+    public Optional<CollectionDetails> fetchCollection(long collectionId) {
+        return tmdbClient.fetchCollection(collectionId);
     }
 
     @Override
-    public List<TmdbSearchHit> searchByText(String query, int limit) {
+    public List<CatalogSearchHit> searchByText(String query, int limit) {
         return tmdbClient.searchByText(query, limit);
     }
 
     @Override
-    public List<TmdbSearchHit> searchByText(String query, boolean includeMovies, boolean includeTv, int limit) {
-        return tmdbClient.searchByText(query, includeMovies, includeTv, limit);
+    public List<CatalogSearchHit> searchByText(String query, SearchScope scope, int limit) {
+        return tmdbClient.searchByText(query, scope, limit);
     }
 
     @Override
     public SearchOutcome searchByTitleAndYear(
             String query,
             Integer releaseYear,
-            boolean includeMovies,
-            boolean includeTv,
+            SearchScope scope,
             int limit
     ) {
-        return tmdbClient.searchByTitleAndYear(query, releaseYear, includeMovies, includeTv, limit);
+        return tmdbClient.searchByTitleAndYear(query, releaseYear, scope, limit);
     }
 
     @Override
@@ -84,12 +85,7 @@ public final class CompositeMediaCatalogAdapter implements MediaCatalogLookupPor
     }
 
     @Override
-    public Optional<MediaItem> enrichFromOmdb(MediaItem existing) {
-        return omdbClient.enrichFromOmdb(existing);
-    }
-
-    @Override
-    public Optional<OmdbEnrichment> enrichOmdb(MediaItem existing) {
-        return omdbClient.enrichOmdb(existing);
+    public Optional<RatingEnrichment> enrichRatings(MediaItem existing) {
+        return omdbClient.enrichRatings(existing);
     }
 }

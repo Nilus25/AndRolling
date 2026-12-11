@@ -73,29 +73,16 @@ public final class CreateOfficialWatchlistUseCase {
             throw new IllegalArgumentException("Watchlist name must not be blank");
         }
         String normalizedName = name.trim();
-        if (catalogLookup != null) {
-            CsvParseResult csvResult = csvParser.parseEntries(csvStream);
-            return transactionPort.inTransaction(() -> {
-                AdminAuthorization.requireAdmin(userRepository, actorId);
-                Instant now = clock.instant();
-                User curator = AdminAuthorization.findOrCreateCurator(userRepository, now);
-                if (watchlistRepository.findByOwnerAndName(curator.id(), normalizedName).isPresent()) {
-                    throw new DuplicateResourceException("Official watchlist already exists: " + normalizedName);
-                }
-                ResolutionResult resolution = CatalogMediaResolution.resolveEntries(
-                        mediaItemRepository,
-                        catalogLookup,
-                        csvResult,
-                        CatalogMediaResolution.DEFAULT_EXTERNAL_LOOKUP_CAP
-                );
-                List<MediaId> orderedIds = new ArrayList<>(
-                        new LinkedHashSet<>(resolution.resolvedItems().stream().map(MediaItem::id).toList()));
-                Watchlist official = Watchlist.createOfficial(curator.id(), normalizedName, orderedIds, now);
-                return new ImportResult(watchlistRepository.save(official), resolution.report());
-            });
-        }
-
-        List<MediaItem> parsed = csvParser.parse(csvStream);
+        AdminAuthorization.requireAdmin(userRepository, actorId);
+        CsvParseResult csvResult = csvParser.parseEntries(csvStream);
+        ResolutionResult resolution = CatalogMediaResolution.resolveEntries(
+                mediaItemRepository,
+                catalogLookup,
+                null,
+                csvResult,
+                CatalogMediaResolution.DEFAULT_EXTERNAL_LOOKUP_CAP,
+                catalogLookup == null
+        );
         return transactionPort.inTransaction(() -> {
             AdminAuthorization.requireAdmin(userRepository, actorId);
             Instant now = clock.instant();
@@ -103,13 +90,10 @@ public final class CreateOfficialWatchlistUseCase {
             if (watchlistRepository.findByOwnerAndName(curator.id(), normalizedName).isPresent()) {
                 throw new DuplicateResourceException("Official watchlist already exists: " + normalizedName);
             }
-            List<MediaItem> resolved = CatalogMediaResolution.resolveAndInsertMissing(mediaItemRepository, parsed);
-            List<MediaId> orderedIds = new ArrayList<>(new LinkedHashSet<>(resolved.stream().map(MediaItem::id).toList()));
+            List<MediaId> orderedIds = new ArrayList<>(
+                    new LinkedHashSet<>(resolution.resolvedItems().stream().map(MediaItem::id).toList()));
             Watchlist official = Watchlist.createOfficial(curator.id(), normalizedName, orderedIds, now);
-            return new ImportResult(
-                    watchlistRepository.save(official),
-                    new WatchlistImportReport(resolved.size(), 0, List.of())
-            );
+            return new ImportResult(watchlistRepository.save(official), resolution.report());
         });
     }
 }

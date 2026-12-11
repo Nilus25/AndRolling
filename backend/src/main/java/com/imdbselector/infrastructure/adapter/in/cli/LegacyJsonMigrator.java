@@ -8,7 +8,6 @@ import com.imdbselector.application.port.out.PasswordHasherPort;
 import com.imdbselector.application.port.out.TransactionPort;
 import com.imdbselector.application.port.out.UserRepository;
 import com.imdbselector.application.port.out.WatchlistRepository;
-import com.imdbselector.application.usecase.catalog.CatalogMediaResolution;
 import com.imdbselector.domain.model.MediaItem;
 import com.imdbselector.domain.model.User;
 import com.imdbselector.domain.model.Watchlist;
@@ -139,7 +138,7 @@ public final class LegacyJsonMigrator {
         }
 
         transactionPort.inTransaction(() -> {
-            List<MediaItem> resolved = CatalogMediaResolution.resolveAndInsertMissing(mediaRepo, allToResolve);
+            List<MediaItem> resolved = resolveAndInsertMissing(mediaRepo, allToResolve);
             List<MediaItem> resolvedSeen = resolved.subList(0, seenItems.size());
             MediaItem resolvedLast = lastGenerated != null ? resolved.get(resolved.size() - 1) : null;
 
@@ -188,7 +187,7 @@ public final class LegacyJsonMigrator {
         List<MediaItem> items = toMediaItems(raw.watchList());
 
         transactionPort.inTransaction(() -> {
-            List<MediaItem> resolved = CatalogMediaResolution.resolveAndInsertMissing(mediaRepo, items);
+            List<MediaItem> resolved = resolveAndInsertMissing(mediaRepo, items);
             List<MediaId> ids = resolved.stream().map(MediaItem::id).toList();
             Instant now = clock.instant();
             Watchlist watchlist = watchlistRepo.findByOwnerAndName(owner.id(), watchlistName)
@@ -200,6 +199,53 @@ public final class LegacyJsonMigrator {
             watchlistRepo.save(watchlist);
             log.info("Migrated watchlist '{}' for owner '{}' ({} items)", watchlist.name(), owner.name(), ids.size());
         });
+    }
+
+    private static List<MediaItem> resolveAndInsertMissing(
+            MediaItemRepository mediaItemRepository,
+            List<MediaItem> parsedItems
+    ) {
+        if (parsedItems == null || parsedItems.isEmpty()) {
+            return List.of();
+        }
+        List<ImdbId> imdbIds = parsedItems.stream()
+                .map(MediaItem::imdbId)
+                .filter(Objects::nonNull)
+                .distinct()
+                .toList();
+
+        java.util.Map<ImdbId, MediaItem> existingByImdbId = new java.util.LinkedHashMap<>();
+        if (!imdbIds.isEmpty()) {
+            for (MediaItem existing : mediaItemRepository.findByImdbIds(imdbIds)) {
+                if (existing.imdbId() != null) {
+                    existingByImdbId.putIfAbsent(existing.imdbId(), existing);
+                }
+            }
+        }
+
+        java.util.Map<ImdbId, MediaItem> newlyResolvedByImdbId = new java.util.LinkedHashMap<>();
+        List<MediaItem> missing = new ArrayList<>();
+        List<MediaItem> resolved = new ArrayList<>(parsedItems.size());
+
+        for (MediaItem candidate : parsedItems) {
+            ImdbId imdbId = candidate.imdbId();
+            if (imdbId != null && existingByImdbId.containsKey(imdbId)) {
+                resolved.add(existingByImdbId.get(imdbId));
+            } else if (imdbId != null && newlyResolvedByImdbId.containsKey(imdbId)) {
+                resolved.add(newlyResolvedByImdbId.get(imdbId));
+            } else {
+                if (imdbId != null) {
+                    newlyResolvedByImdbId.put(imdbId, candidate);
+                }
+                missing.add(candidate);
+                resolved.add(candidate);
+            }
+        }
+
+        if (!missing.isEmpty()) {
+            mediaItemRepository.insertMissing(missing);
+        }
+        return resolved;
     }
 
     private static <T> T readJsonFile(Path file, Class<T> type) throws IOException {

@@ -44,7 +44,29 @@ describe('CatalogSearchModal', () => {
       limit: 24,
       hasMore: false,
       nextOffset: null,
-      items: [],
+      items: [
+        {
+          mediaId: 'media-0',
+          tmdbId: 335984,
+          mediaType: 'Movie',
+          title: 'Blade Runner 2049',
+          originalTitle: 'Blade Runner 2049',
+          director: 'Denis Villeneuve',
+          releaseYear: 2017,
+          runtimeMinutes: 164,
+          posterPath: '/br2049.jpg',
+          rating: 8.0,
+          tmdbRating: 7.6,
+          imdbRating: 8.0,
+          appRating: null,
+          appRatingCount: 0,
+          popularity: 95,
+          overview: 'A young blade runner.',
+          genres: ['Sci-Fi'],
+          inLocalCatalog: true,
+          inOwnedWatchlistIds: [],
+        },
+      ],
     });
     const searchCatalog = vi.fn().mockResolvedValue({
       query: 'fresh',
@@ -127,7 +149,29 @@ describe('CatalogSearchModal', () => {
       limit: 24,
       hasMore: false,
       nextOffset: null,
-      items: [],
+      items: [
+        {
+          mediaId: 'media-0',
+          tmdbId: 335984,
+          mediaType: 'Movie',
+          title: 'Blade Runner 2049',
+          originalTitle: 'Blade Runner 2049',
+          director: 'Denis Villeneuve',
+          releaseYear: 2017,
+          runtimeMinutes: 164,
+          posterPath: '/br2049.jpg',
+          rating: 8.0,
+          tmdbRating: 7.6,
+          imdbRating: 8.0,
+          appRating: null,
+          appRatingCount: 0,
+          popularity: 95,
+          overview: 'A young blade runner.',
+          genres: ['Sci-Fi'],
+          inLocalCatalog: true,
+          inOwnedWatchlistIds: [],
+        },
+      ],
     });
     const searchCatalog = vi.fn().mockResolvedValue({
       query: 'director:"Dan Trachtenberg"',
@@ -196,7 +240,29 @@ describe('CatalogSearchModal', () => {
       limit: 24,
       hasMore: false,
       nextOffset: null,
-      items: [],
+      items: [
+        {
+          mediaId: 'media-0',
+          tmdbId: 335984,
+          mediaType: 'Movie',
+          title: 'Blade Runner 2049',
+          originalTitle: 'Blade Runner 2049',
+          director: 'Denis Villeneuve',
+          releaseYear: 2017,
+          runtimeMinutes: 164,
+          posterPath: '/br2049.jpg',
+          rating: 8.0,
+          tmdbRating: 7.6,
+          imdbRating: 8.0,
+          appRating: null,
+          appRatingCount: 0,
+          popularity: 95,
+          overview: 'A young blade runner.',
+          genres: ['Sci-Fi'],
+          inLocalCatalog: true,
+          inOwnedWatchlistIds: [],
+        },
+      ],
     });
     const getWatchlistItems = vi.fn().mockResolvedValue({
       items: [
@@ -323,6 +389,8 @@ describe('CatalogSearchModal', () => {
     expect(typeAllInitial).toHaveClass('bg-[#00E5FF]');
     expect(searchboxInitial).toHaveClass('border-[#00E5FF]/50');
 
+    expect(await screen.findByText('Directed by Denis Villeneuve')).toBeInTheDocument();
+
     fireEvent.click(screen.getByRole('tab', { name: /browse watchlist/i }));
     const hiddenHeading = screen.getByRole('heading', { name: /^browse$/i });
     expect(hiddenHeading).toHaveClass('sr-only');
@@ -364,6 +432,7 @@ describe('CatalogSearchModal', () => {
     });
 
     expect(await screen.findByText('The Matrix')).toBeInTheDocument();
+    expect(screen.getByText('Directed by Lana Wachowski')).toBeInTheDocument();
 
     const selectorButton = screen.getByRole('button', { name: /^watchlist$/i });
     expect(selectorButton).toHaveTextContent('My Sci-Fi (1)');
@@ -444,7 +513,29 @@ describe('CatalogSearchModal', () => {
       limit: 24,
       hasMore: false,
       nextOffset: null,
-      items: [],
+      items: [
+        {
+          mediaId: 'media-0',
+          tmdbId: 335984,
+          mediaType: 'Movie',
+          title: 'Blade Runner 2049',
+          originalTitle: 'Blade Runner 2049',
+          director: 'Denis Villeneuve',
+          releaseYear: 2017,
+          runtimeMinutes: 164,
+          posterPath: '/br2049.jpg',
+          rating: 8.0,
+          tmdbRating: 7.6,
+          imdbRating: 8.0,
+          appRating: null,
+          appRatingCount: 0,
+          popularity: 95,
+          overview: 'A young blade runner.',
+          genres: ['Sci-Fi'],
+          inLocalCatalog: true,
+          inOwnedWatchlistIds: [],
+        },
+      ],
     });
     const mockApi = { browseCatalog, searchCatalog: vi.fn() } as unknown as ApiClient;
 

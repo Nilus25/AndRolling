@@ -1,18 +1,20 @@
 package com.imdbselector.application.usecase.user;
 
+import com.imdbselector.application.port.out.AsyncCatalogResolutionExecutor;
+import com.imdbselector.application.port.out.AsyncCatalogResolutionExecutor.RatePermit;
 import com.imdbselector.application.port.out.CatalogEnrichmentRepositoryPort;
+import com.imdbselector.application.port.out.CatalogExternalSearchPort.CatalogSearchHit;
+import com.imdbselector.application.port.out.CatalogExternalSearchPort.SearchOutcome;
+import com.imdbselector.application.port.out.CatalogExternalSearchPort.SearchScope;
 import com.imdbselector.application.port.out.CsvWatchlistParserPort.CsvWatchlistEntry;
 import com.imdbselector.application.port.out.LetterboxdArchiveParserPort;
 import com.imdbselector.application.port.out.LetterboxdArchiveParserPort.LetterboxdArchive;
 import com.imdbselector.application.port.out.LetterboxdArchiveParserPort.LetterboxdFilmEntry;
-import com.imdbselector.application.port.out.LetterboxdArchiveParserPort.LetterboxdListExport;
 import com.imdbselector.application.port.out.LetterboxdArchiveParserPort.LetterboxdRatingEntry;
 import com.imdbselector.application.port.out.LetterboxdLinkResolverPort;
 import com.imdbselector.application.port.out.LetterboxdLinkResolverPort.ResolveOutcome;
 import com.imdbselector.application.port.out.MediaCatalogLookupPort;
 import com.imdbselector.application.port.out.MediaCatalogLookupPort.LookupOutcome;
-import com.imdbselector.application.port.out.MediaCatalogLookupPort.SearchOutcome;
-import com.imdbselector.application.port.out.MediaCatalogLookupPort.TmdbSearchHit;
 import com.imdbselector.application.port.out.MediaItemRepository;
 import com.imdbselector.application.port.out.ReviewRepository;
 import com.imdbselector.application.port.out.TransactionPort;
@@ -20,25 +22,23 @@ import com.imdbselector.application.port.out.UserRepository;
 import com.imdbselector.application.port.out.WatchlistRepository;
 import com.imdbselector.application.port.out.WatchlistTagRepository;
 import com.imdbselector.application.usecase.catalog.CatalogMediaResolution;
-import com.imdbselector.application.usecase.catalog.CsvPersonalDataApplier;
-import com.imdbselector.application.usecase.catalog.CsvPersonalDataApplier.PersonalDataSummary;
+import com.imdbselector.application.usecase.catalog.PersonalActivityImportService;
+import com.imdbselector.application.usecase.catalog.PersonalActivityImportService.PersonalDataSummary;
 import com.imdbselector.application.usecase.user.LetterboxdImportJobStatus.Phase;
 import com.imdbselector.application.usecase.user.LetterboxdImportPreview.DetectedList;
 import com.imdbselector.application.usecase.user.LetterboxdImportReport.UnresolvedTitle;
 import com.imdbselector.application.usecase.user.LetterboxdTitleMatcher.CanonicalFilm;
 import com.imdbselector.application.usecase.user.LetterboxdTitleMatcher.MergedLogsResult;
 import com.imdbselector.application.usecase.user.LetterboxdTitleMatcher.MergedReviewLog;
+import com.imdbselector.application.usecase.user.LetterboxdWatchlistApplier.WatchlistApplyCounts;
 import com.imdbselector.domain.exception.ResourceNotFoundException;
 import com.imdbselector.domain.model.CatalogEnrichment;
 import com.imdbselector.domain.model.MediaItem;
-import com.imdbselector.domain.model.Watchlist;
-import com.imdbselector.domain.valueobject.ImdbId;
 import com.imdbselector.domain.valueobject.MediaId;
 import com.imdbselector.domain.valueobject.MediaType;
 import com.imdbselector.domain.valueobject.ProgressStatus;
-import com.imdbselector.domain.valueobject.TagSlug;
+import com.imdbselector.domain.valueobject.Rating;
 import com.imdbselector.domain.valueobject.UserId;
-import com.imdbselector.domain.valueobject.WatchlistName;
 
 import java.io.ByteArrayInputStream;
 import java.io.InputStream;
@@ -47,21 +47,16 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
-import java.util.Collection;
 import java.util.LinkedHashMap;
-import java.util.LinkedHashSet;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
-import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.Function;
 
 public final class ImportLetterboxdArchiveUseCase {
     public static final int DEFAULT_MAX_TMDB_LOOKUPS = 3_000;
@@ -78,11 +73,11 @@ public final class ImportLetterboxdArchiveUseCase {
     private final MediaItemRepository mediaItemRepository;
     private final CatalogEnrichmentRepositoryPort enrichmentRepository;
     private final ReviewRepository reviewRepository;
-    private final WatchlistRepository watchlistRepository;
-    private final WatchlistTagRepository tagRepository;
+    private final LetterboxdWatchlistApplier watchlistApplier;
     private final LetterboxdArchiveParserPort archiveParser;
     private final MediaCatalogLookupPort catalogLookup;
     private final LetterboxdLinkResolverPort linkResolver;
+    private final AsyncCatalogResolutionExecutor asyncExecutor;
     private final TransactionPort txManager;
     private final LetterboxdImportJobRegistry jobRegistry;
     private final Clock clock;
@@ -115,6 +110,7 @@ public final class ImportLetterboxdArchiveUseCase {
                 archiveParser,
                 catalogLookup,
                 linkResolver,
+                null,
                 txManager,
                 jobRegistry,
                 clock,
@@ -143,15 +139,56 @@ public final class ImportLetterboxdArchiveUseCase {
             int tmdbPerSecond,
             int boxdItPerSecond
     ) {
+        this(
+                userRepository,
+                mediaItemRepository,
+                enrichmentRepository,
+                reviewRepository,
+                watchlistRepository,
+                tagRepository,
+                archiveParser,
+                catalogLookup,
+                linkResolver,
+                null,
+                txManager,
+                jobRegistry,
+                clock,
+                maxTmdbLookups,
+                maxBoxdItLookups,
+                tmdbPerSecond,
+                boxdItPerSecond
+        );
+    }
+
+    public ImportLetterboxdArchiveUseCase(
+            UserRepository userRepository,
+            MediaItemRepository mediaItemRepository,
+            CatalogEnrichmentRepositoryPort enrichmentRepository,
+            ReviewRepository reviewRepository,
+            WatchlistRepository watchlistRepository,
+            WatchlistTagRepository tagRepository,
+            LetterboxdArchiveParserPort archiveParser,
+            MediaCatalogLookupPort catalogLookup,
+            LetterboxdLinkResolverPort linkResolver,
+            AsyncCatalogResolutionExecutor asyncExecutor,
+            TransactionPort txManager,
+            LetterboxdImportJobRegistry jobRegistry,
+            Clock clock,
+            int maxTmdbLookups,
+            int maxBoxdItLookups,
+            int tmdbPerSecond,
+            int boxdItPerSecond
+    ) {
         this.userRepository = Objects.requireNonNull(userRepository);
         this.mediaItemRepository = Objects.requireNonNull(mediaItemRepository);
         this.enrichmentRepository = enrichmentRepository;
         this.reviewRepository = reviewRepository;
-        this.watchlistRepository = Objects.requireNonNull(watchlistRepository);
-        this.tagRepository = tagRepository;
+        Objects.requireNonNull(watchlistRepository);
+        this.watchlistApplier = new LetterboxdWatchlistApplier(watchlistRepository, tagRepository);
         this.archiveParser = Objects.requireNonNull(archiveParser);
         this.catalogLookup = catalogLookup;
         this.linkResolver = linkResolver;
+        this.asyncExecutor = asyncExecutor == null ? sequentialExecutor() : asyncExecutor;
         this.txManager = Objects.requireNonNull(txManager);
         this.jobRegistry = Objects.requireNonNull(jobRegistry);
         this.clock = Objects.requireNonNull(clock);
@@ -278,20 +315,19 @@ public final class ImportLetterboxdArchiveUseCase {
                 ? LetterboxdTitleMatcher.mergeDiaryAndReviews(archive, options.includeOrphaned())
                 : new MergedLogsResult(List.of(), 0);
 
-        List<CsvWatchlistEntry> personalEntries = buildPersonalEntries(archive, options, mergedLogs.logs(), resolvedByFilmKey);
-        List<MediaItem> resolvedItems = List.copyOf(new LinkedHashSet<>(resolvedByFilmKey.values()));
+        PersonalActivityBatch personalBatch = buildPersonalEntries(archive, options, mergedLogs.logs(), resolvedByFilmKey);
 
         Instant now = clock.instant();
         LocalDate today = LocalDate.now(clock.withZone(ZoneOffset.UTC));
 
         TxImportCounts txCounts = txManager.inTransaction(() -> {
-            PersonalDataSummary personalSummary = CsvPersonalDataApplier.apply(
+            PersonalDataSummary personalSummary = PersonalActivityImportService.apply(
                     userRepository,
                     reviewRepository,
                     actorId,
-                    personalEntries,
-                    resolvedItems,
-                    !personalEntries.isEmpty(),
+                    personalBatch.entries(),
+                    personalBatch.resolvedByEntry(),
+                    !personalBatch.entries().isEmpty(),
                     options.overwriteConflicts(),
                     false,
                     now,
@@ -299,7 +335,8 @@ public final class ImportLetterboxdArchiveUseCase {
             );
 
             handle.updateProgress(Phase.CREATING_WATCHLISTS, canonical.size(), canonical.size(), "Saving watchlists");
-            WatchlistApplyCounts watchlistCounts = applyWatchlists(actorId, archive, options, resolvedByFilmKey, now);
+            WatchlistApplyCounts watchlistCounts = watchlistApplier.applyWatchlists(
+                    actorId, archive, options, resolvedByFilmKey, now);
             return new TxImportCounts(personalSummary, watchlistCounts);
         });
 
@@ -313,9 +350,9 @@ public final class ImportLetterboxdArchiveUseCase {
                 txCounts.personalSummary.reviewsAdded(),
                 txCounts.personalSummary.reviewsSkippedAsDuplicate(),
                 mergedLogs.truncatedCount(),
-                txCounts.watchlistCounts.created,
-                txCounts.watchlistCounts.updated,
-                txCounts.watchlistCounts.itemsLinked,
+                txCounts.watchlistCounts.created(),
+                txCounts.watchlistCounts.updated(),
+                txCounts.watchlistCounts.itemsLinked(),
                 externalStats.unresolvedTitles,
                 archive.warnings()
         );
@@ -332,75 +369,23 @@ public final class ImportLetterboxdArchiveUseCase {
         if (missingFilms.isEmpty()) {
             return new ResolutionBatchStats(0, 0, List.of());
         }
-        RatePacer tmdbPacer = new RatePacer(tmdbPerSecond);
-        RatePacer boxdItPacer = new RatePacer(boxdItPerSecond);
+        RatePermit tmdbPacer = asyncExecutor.createRatePermit(tmdbPerSecond);
+        RatePermit boxdItPacer = asyncExecutor.createRatePermit(boxdItPerSecond);
         AtomicInteger tmdbAttempted = new AtomicInteger(0);
         AtomicInteger boxdItAttempted = new AtomicInteger(0);
         AtomicInteger boxdItConsecutiveFailures = new AtomicInteger(0);
         AtomicInteger processedCounter = new AtomicInteger(alreadyProcessed);
         CatalogBatchPersister batchPersister = new CatalogBatchPersister(mediaItemRepository, enrichmentRepository);
 
-        List<ExternalResolveOutcome> outcomes = resolveConcurrently(
+        List<ExternalResolveOutcome> outcomes = asyncExecutor.runConcurrentBatch(
                 missingFilms,
-                totalTitles,
-                tmdbPacer,
-                boxdItPacer,
-                tmdbAttempted,
-                boxdItAttempted,
-                boxdItConsecutiveFailures,
-                processedCounter,
-                batchPersister,
-                handle
-        );
-        batchPersister.flushRemaining();
-
-        int newlyCataloged = 0;
-        int resolvedViaBoxdIt = 0;
-        List<UnresolvedTitle> unresolved = new ArrayList<>();
-
-        for (ExternalResolveOutcome outcome : outcomes) {
-            if (outcome.item != null) {
-                MediaItem canonical = batchPersister.canonicalItemFor(outcome.item);
-                resolvedByFilmKey.put(outcome.film.key(), canonical);
-                if (!outcome.alreadyInCatalog && canonical.id().equals(outcome.item.id())) {
-                    newlyCataloged++;
-                }
-                if (outcome.viaBoxdIt) {
-                    resolvedViaBoxdIt++;
-                }
-            } else {
-                unresolved.add(new UnresolvedTitle(outcome.film.title(), outcome.film.releaseYear(), outcome.failureReason));
-            }
-        }
-        return new ResolutionBatchStats(newlyCataloged, resolvedViaBoxdIt, List.copyOf(unresolved));
-    }
-
-    private List<ExternalResolveOutcome> resolveConcurrently(
-            List<CanonicalFilm> missingFilms,
-            int totalTitles,
-            RatePacer tmdbPacer,
-            RatePacer boxdItPacer,
-            AtomicInteger tmdbAttempted,
-            AtomicInteger boxdItAttempted,
-            AtomicInteger boxdItConsecutiveFailures,
-            AtomicInteger processedCounter,
-            CatalogBatchPersister batchPersister,
-            LetterboxdImportJobRegistry.JobHandle handle
-    ) {
-        int threads = Math.min(TMDB_WORKERS, Math.max(1, missingFilms.size()));
-        ExecutorService pool = Executors.newFixedThreadPool(threads, r -> {
-            Thread t = new Thread(r, "letterboxd-resolve-worker");
-            t.setDaemon(true);
-            return t;
-        });
-        try {
-            List<CompletableFuture<ExternalResolveOutcome>> futures = new ArrayList<>(missingFilms.size());
-            for (CanonicalFilm film : missingFilms) {
-                futures.add(CompletableFuture.supplyAsync(() -> {
+                TMDB_WORKERS,
+                "letterboxd-resolve-worker",
+                film -> {
                     ExternalResolveOutcome outcome = resolveSingleExternal(
                             film, tmdbPacer, boxdItPacer, tmdbAttempted, boxdItAttempted, boxdItConsecutiveFailures);
-                    if (outcome.item != null && !outcome.alreadyInCatalog) {
-                        batchPersister.enqueue(outcome.item, outcome.enrichment);
+                    if (outcome instanceof ExternalResolveOutcome.Cataloged cataloged) {
+                        batchPersister.enqueue(cataloged.item(), cataloged.enrichment());
                     }
                     int done = processedCounter.incrementAndGet();
                     if (done % 10 == 0 || done == totalTitles) {
@@ -412,31 +397,55 @@ public final class ImportLetterboxdArchiveUseCase {
                         );
                     }
                     return outcome;
-                }, pool));
+                }
+        );
+        batchPersister.flushRemaining();
+
+        int newlyCataloged = 0;
+        int resolvedViaBoxdIt = 0;
+        List<UnresolvedTitle> unresolved = new ArrayList<>();
+
+        for (ExternalResolveOutcome outcome : outcomes) {
+            switch (outcome) {
+                case ExternalResolveOutcome.Existing existing -> {
+                    resolvedByFilmKey.put(existing.film().key(), existing.item());
+                    if (existing.viaBoxdIt()) {
+                        resolvedViaBoxdIt++;
+                    }
+                }
+                case ExternalResolveOutcome.Cataloged cataloged -> {
+                    MediaItem canonical = batchPersister.canonicalItemFor(cataloged.item());
+                    resolvedByFilmKey.put(cataloged.film().key(), canonical);
+                    if (canonical.id().equals(cataloged.item().id())) {
+                        newlyCataloged++;
+                    }
+                    if (cataloged.viaBoxdIt()) {
+                        resolvedViaBoxdIt++;
+                    }
+                }
+                case ExternalResolveOutcome.Failed failed -> unresolved.add(new UnresolvedTitle(
+                        failed.film().title(),
+                        failed.film().releaseYear(),
+                        failed.failureReason()
+                ));
             }
-            List<ExternalResolveOutcome> results = new ArrayList<>(futures.size());
-            for (CompletableFuture<ExternalResolveOutcome> future : futures) {
-                results.add(future.join());
-            }
-            return results;
-        } finally {
-            pool.shutdownNow();
         }
+        return new ResolutionBatchStats(newlyCataloged, resolvedViaBoxdIt, List.copyOf(unresolved));
     }
 
     private ExternalResolveOutcome resolveSingleExternal(
             CanonicalFilm film,
-            RatePacer tmdbPacer,
-            RatePacer boxdItPacer,
+            RatePermit tmdbPacer,
+            RatePermit boxdItPacer,
             AtomicInteger tmdbAttempted,
             AtomicInteger boxdItAttempted,
             AtomicInteger boxdItConsecutiveFailures
     ) {
         if (catalogLookup == null) {
-            return ExternalResolveOutcome.failed(film, "PROVIDER_UNAVAILABLE");
+            return new ExternalResolveOutcome.Failed(film, "PROVIDER_UNAVAILABLE");
         }
         if (tmdbAttempted.get() >= maxTmdbLookups) {
-            return ExternalResolveOutcome.failed(film, "LOOKUP_CAP_REACHED");
+            return new ExternalResolveOutcome.Failed(film, "LOOKUP_CAP_REACHED");
         }
 
         if (film.title() != null && !film.title().isBlank()) {
@@ -465,53 +474,54 @@ public final class ImportLetterboxdArchiveUseCase {
             }
         }
 
-        return ExternalResolveOutcome.failed(film, tmdbAttempted.get() >= maxTmdbLookups ? "LOOKUP_CAP_REACHED" : "NOT_FOUND");
+        return new ExternalResolveOutcome.Failed(
+                film, tmdbAttempted.get() >= maxTmdbLookups ? "LOOKUP_CAP_REACHED" : "NOT_FOUND");
     }
 
     private ExternalResolveOutcome tryTmdbSearch(
             CanonicalFilm film,
-            RatePacer tmdbPacer,
+            RatePermit tmdbPacer,
             AtomicInteger tmdbAttempted
     ) {
         if (!incrementWithinCap(tmdbAttempted, maxTmdbLookups)) {
-            return ExternalResolveOutcome.failed(film, "LOOKUP_CAP_REACHED");
+            return new ExternalResolveOutcome.Failed(film, "LOOKUP_CAP_REACHED");
         }
         tmdbPacer.acquire();
-        SearchOutcome movieOutcome = searchWithRateLimitRetry(film.title(), film.releaseYear(), true, false, tmdbPacer);
-        TmdbSearchHit match = pickBestSearchHit(film, movieOutcome);
+        SearchOutcome movieOutcome = searchWithRateLimitRetry(film.title(), film.releaseYear(), SearchScope.MOVIES, tmdbPacer);
+        CatalogSearchHit match = pickBestSearchHit(film, movieOutcome);
         if (match == null && incrementWithinCap(tmdbAttempted, maxTmdbLookups)) {
             tmdbPacer.acquire();
-            SearchOutcome tvOutcome = searchWithRateLimitRetry(film.title(), film.releaseYear(), false, true, tmdbPacer);
+            SearchOutcome tvOutcome = searchWithRateLimitRetry(film.title(), film.releaseYear(), SearchScope.SERIES, tmdbPacer);
             match = pickBestSearchHit(film, tvOutcome);
         }
         if (match == null) {
             String stripped = LetterboxdTitleMatcher.stripParenthetical(film.title());
             if (!stripped.equals(film.title()) && incrementWithinCap(tmdbAttempted, maxTmdbLookups)) {
                 tmdbPacer.acquire();
-                SearchOutcome strippedOutcome = searchWithRateLimitRetry(stripped, film.releaseYear(), true, true, tmdbPacer);
+                SearchOutcome strippedOutcome = searchWithRateLimitRetry(stripped, film.releaseYear(), SearchScope.ALL, tmdbPacer);
                 match = pickBestSearchHit(film, strippedOutcome);
             }
         }
         if (match == null) {
             return null;
         }
-        Optional<MediaItem> existing = mediaItemRepository.findByTmdbId(match.tmdbId(), match.mediaType());
+        Optional<MediaItem> existing = mediaItemRepository.findByTmdbId(match.externalId(), match.mediaType());
         if (existing.isPresent()) {
-            return ExternalResolveOutcome.existing(film, existing.get(), false);
+            return new ExternalResolveOutcome.Existing(film, existing.get(), false);
         }
         if (!incrementWithinCap(tmdbAttempted, maxTmdbLookups)) {
-            return ExternalResolveOutcome.failed(film, "LOOKUP_CAP_REACHED");
+            return new ExternalResolveOutcome.Failed(film, "LOOKUP_CAP_REACHED");
         }
         tmdbPacer.acquire();
-        LookupOutcome details = catalogLookup.lookupByTmdbId(match.tmdbId(), match.mediaType());
+        LookupOutcome details = catalogLookup.lookupByTmdbId(match.externalId(), match.mediaType());
         if (details instanceof LookupOutcome.Found found) {
             if (found.item().imdbId() != null) {
                 Optional<MediaItem> existingByImdb = mediaItemRepository.findByImdbId(found.item().imdbId());
                 if (existingByImdb.isPresent()) {
-                    return ExternalResolveOutcome.existing(film, existingByImdb.get(), false);
+                    return new ExternalResolveOutcome.Existing(film, existingByImdb.get(), false);
                 }
             }
-            return ExternalResolveOutcome.cataloged(film, found.item(), found.enrichment(), false);
+            return new ExternalResolveOutcome.Cataloged(film, found.item(), found.enrichment(), false);
         }
         return null;
     }
@@ -519,33 +529,33 @@ public final class ImportLetterboxdArchiveUseCase {
     private ExternalResolveOutcome resolveFromBoxdItIdentifiers(
             CanonicalFilm film,
             ResolveOutcome.Resolved resolved,
-            RatePacer tmdbPacer,
+            RatePermit tmdbPacer,
             AtomicInteger tmdbAttempted
     ) {
         if (resolved.tmdbId() != null) {
             Optional<MediaItem> existing = mediaItemRepository.findByTmdbId(resolved.tmdbId(), resolved.mediaType());
             if (existing.isPresent()) {
-                return ExternalResolveOutcome.existing(film, existing.get(), true);
+                return new ExternalResolveOutcome.Existing(film, existing.get(), true);
             }
             if (incrementWithinCap(tmdbAttempted, maxTmdbLookups)) {
                 tmdbPacer.acquire();
                 MediaType type = resolved.mediaType() == null ? MediaType.MOVIE : resolved.mediaType();
                 LookupOutcome outcome = catalogLookup.lookupByTmdbId(resolved.tmdbId(), type);
                 if (outcome instanceof LookupOutcome.Found found) {
-                    return ExternalResolveOutcome.cataloged(film, found.item(), found.enrichment(), true);
+                    return new ExternalResolveOutcome.Cataloged(film, found.item(), found.enrichment(), true);
                 }
             }
         }
         if (resolved.imdbId() != null) {
             Optional<MediaItem> existing = mediaItemRepository.findByImdbId(resolved.imdbId());
             if (existing.isPresent()) {
-                return ExternalResolveOutcome.existing(film, existing.get(), true);
+                return new ExternalResolveOutcome.Existing(film, existing.get(), true);
             }
             if (incrementWithinCap(tmdbAttempted, maxTmdbLookups)) {
                 tmdbPacer.acquire();
-                LookupOutcome outcome = catalogLookup.lookupByImdbIdWithoutOmdb(resolved.imdbId(), resolved.mediaType());
+                LookupOutcome outcome = catalogLookup.lookupPrimaryByImdbId(resolved.imdbId(), resolved.mediaType());
                 if (outcome instanceof LookupOutcome.Found found) {
-                    return ExternalResolveOutcome.cataloged(film, found.item(), found.enrichment(), true);
+                    return new ExternalResolveOutcome.Cataloged(film, found.item(), found.enrichment(), true);
                 }
             }
         }
@@ -555,29 +565,28 @@ public final class ImportLetterboxdArchiveUseCase {
     private SearchOutcome searchWithRateLimitRetry(
             String query,
             Integer releaseYear,
-            boolean includeMovies,
-            boolean includeTv,
-            RatePacer tmdbPacer
+            SearchScope scope,
+            RatePermit tmdbPacer
     ) {
-        SearchOutcome first = catalogLookup.searchByTitleAndYear(query, releaseYear, includeMovies, includeTv, 8);
+        SearchOutcome first = catalogLookup.searchByTitleAndYear(query, releaseYear, scope, 8);
         if (first instanceof SearchOutcome.RateLimited rateLimited) {
             tmdbPacer.pauseSeconds(rateLimited.retryAfterSeconds());
-            return catalogLookup.searchByTitleAndYear(query, releaseYear, includeMovies, includeTv, 8);
+            return catalogLookup.searchByTitleAndYear(query, releaseYear, scope, 8);
         }
         return first;
     }
 
-    private static TmdbSearchHit pickBestSearchHit(CanonicalFilm film, SearchOutcome outcome) {
+    private static CatalogSearchHit pickBestSearchHit(CanonicalFilm film, SearchOutcome outcome) {
         if (!(outcome instanceof SearchOutcome.Hits hitsResponse)) {
             return null;
         }
-        List<TmdbSearchHit> hits = hitsResponse.hits();
+        List<CatalogSearchHit> hits = hitsResponse.hits();
         if (hits == null || hits.isEmpty()) {
             return null;
         }
-        TmdbSearchHit fallback = null;
-        for (TmdbSearchHit hit : hits) {
-            if (hit == null || hit.tmdbId() <= 0 || hit.mediaType() == null) {
+        CatalogSearchHit fallback = null;
+        for (CatalogSearchHit hit : hits) {
+            if (hit == null || hit.externalId() <= 0 || hit.mediaType() == null) {
                 continue;
             }
             if (film.releaseYear() != null && hit.releaseYear() != null
@@ -598,7 +607,7 @@ public final class ImportLetterboxdArchiveUseCase {
             return fallback;
         }
         if (hits.size() == 1 && film.releaseYear() != null) {
-            TmdbSearchHit single = hits.getFirst();
+            CatalogSearchHit single = hits.getFirst();
             if (single.releaseYear() != null && single.releaseYear().equals(film.releaseYear())) {
                 return single;
             }
@@ -671,20 +680,21 @@ public final class ImportLetterboxdArchiveUseCase {
         }
     }
 
-    private List<CsvWatchlistEntry> buildPersonalEntries(
+    private PersonalActivityBatch buildPersonalEntries(
             LetterboxdArchive archive,
             LetterboxdImportOptions options,
             List<MergedReviewLog> mergedLogs,
             Map<String, MediaItem> resolvedByFilmKey
     ) {
         List<CsvWatchlistEntry> entries = new ArrayList<>();
+        Map<CsvWatchlistEntry, MediaItem> resolvedByEntry = new LinkedHashMap<>();
         if (options.importDiaryAndReviews()) {
             for (MergedReviewLog log : mergedLogs) {
                 MediaItem resolved = resolvedByFilmKey.get(log.filmKey());
                 if (resolved == null) {
                     continue;
                 }
-                entries.add(toResolvedEntry(
+                CsvWatchlistEntry entry = toResolvedEntry(
                         resolved,
                         log.title(),
                         log.releaseYear(),
@@ -692,7 +702,9 @@ public final class ImportLetterboxdArchiveUseCase {
                         log.scaledRating(),
                         log.watchedDate(),
                         log.reviewText()
-                ));
+                );
+                entries.add(entry);
+                resolvedByEntry.put(entry, resolved);
             }
         }
         if (options.importRatings()) {
@@ -703,7 +715,7 @@ public final class ImportLetterboxdArchiveUseCase {
                 if (resolved == null) {
                     continue;
                 }
-                entries.add(toResolvedEntry(
+                CsvWatchlistEntry entry = toResolvedEntry(
                         resolved,
                         rating.title(),
                         rating.releaseYear(),
@@ -711,7 +723,9 @@ public final class ImportLetterboxdArchiveUseCase {
                         rating.scaledRating(),
                         null,
                         null
-                ));
+                );
+                entries.add(entry);
+                resolvedByEntry.put(entry, resolved);
             }
         }
         if (options.importWatched()) {
@@ -722,7 +736,7 @@ public final class ImportLetterboxdArchiveUseCase {
                 if (resolved == null) {
                     continue;
                 }
-                entries.add(toResolvedEntry(
+                CsvWatchlistEntry entry = toResolvedEntry(
                         resolved,
                         watched.title(),
                         watched.releaseYear(),
@@ -730,10 +744,12 @@ public final class ImportLetterboxdArchiveUseCase {
                         null,
                         null,
                         null
-                ));
+                );
+                entries.add(entry);
+                resolvedByEntry.put(entry, resolved);
             }
         }
-        return entries;
+        return new PersonalActivityBatch(entries, resolvedByEntry);
     }
 
     private static CsvWatchlistEntry toResolvedEntry(
@@ -741,7 +757,7 @@ public final class ImportLetterboxdArchiveUseCase {
             String title,
             Integer year,
             ProgressStatus status,
-            com.imdbselector.domain.valueobject.Rating rating,
+            Rating rating,
             LocalDate watchedAt,
             String note
     ) {
@@ -758,184 +774,35 @@ public final class ImportLetterboxdArchiveUseCase {
         );
     }
 
-    private WatchlistApplyCounts applyWatchlists(
-            UserId actorId,
-            LetterboxdArchive archive,
-            LetterboxdImportOptions options,
-            Map<String, MediaItem> resolvedByFilmKey,
-            Instant now
-    ) {
-        Map<String, Watchlist> existingByLowerName = new LinkedHashMap<>();
-        for (Watchlist existing : watchlistRepository.findByOwner(actorId)) {
-            if (!existing.isDeleted()) {
-                existingByLowerName.putIfAbsent(existing.name().trim().toLowerCase(Locale.ROOT), existing);
-            }
-        }
-
-        int created = 0;
-        int updated = 0;
-        int itemsLinked = 0;
-
-        if (options.importWatchlist() && !archive.watchlist().isEmpty()) {
-            WatchlistResult res = upsertWatchlist(
-                    actorId,
-                    options.watchlistName(),
-                    archive.watchlist(),
-                    List.of(),
-                    false,
-                    options.overwriteConflicts(),
-                    resolvedByFilmKey,
-                    existingByLowerName,
-                    now
-            );
-            created += res.created;
-            updated += res.updated;
-            itemsLinked += res.itemsLinked;
-        }
-
-        Set<String> selectedSlugs = options.selectedListSlugs() == null
-                ? null
-                : new LinkedHashSet<>(options.selectedListSlugs());
-        for (LetterboxdListExport list : archive.lists()) {
-            if (selectedSlugs != null && !selectedSlugs.contains(list.slug())) {
-                continue;
-            }
-            if (list.items().isEmpty()) {
-                continue;
-            }
-            WatchlistResult res = upsertWatchlist(
-                    actorId,
-                    list.name(),
-                    list.items(),
-                    list.tags(),
-                    options.importListTags(),
-                    options.overwriteConflicts(),
-                    resolvedByFilmKey,
-                    existingByLowerName,
-                    now
-            );
-            created += res.created;
-            updated += res.updated;
-            itemsLinked += res.itemsLinked;
-        }
-        return new WatchlistApplyCounts(created, updated, itemsLinked);
-    }
-
-    private WatchlistResult upsertWatchlist(
-            UserId actorId,
-            String rawName,
-            List<LetterboxdFilmEntry> sourceItems,
-            List<String> rawTags,
-            boolean importTags,
-            boolean overwriteConflicts,
-            Map<String, MediaItem> resolvedByFilmKey,
-            Map<String, Watchlist> existingByLowerName,
-            Instant now
-    ) {
-        List<MediaId> mediaIds = new ArrayList<>();
-        Set<MediaId> seenIds = new LinkedHashSet<>();
-        for (LetterboxdFilmEntry entry : sourceItems) {
-            String key = LetterboxdTitleMatcher.canonicalKey(entry.title(), entry.releaseYear(), entry.letterboxdUri());
-            MediaItem resolved = resolvedByFilmKey.get(key);
-            if (resolved != null && seenIds.add(resolved.id())) {
-                mediaIds.add(resolved.id());
-            }
-        }
-        if (mediaIds.isEmpty()) {
-            return new WatchlistResult(0, 0, 0);
-        }
-
-        String safeName = clampWatchlistName(rawName);
-        String nameKey = safeName.toLowerCase(Locale.ROOT);
-        Watchlist existing = existingByLowerName.get(nameKey);
-
-        Watchlist target;
-        int created = 0;
-        int updated = 0;
-        int itemsLinked = 0;
-
-        if (existing == null) {
-            target = Watchlist.create(actorId, safeName, mediaIds, now);
-            target = watchlistRepository.save(target);
-            existingByLowerName.put(nameKey, target);
-            created = 1;
-            itemsLinked = mediaIds.size();
-        } else {
-            boolean changed = false;
-            if (overwriteConflicts) {
-                if (!existing.mediaItemIds().equals(mediaIds)) {
-                    existing.replaceItems(mediaIds, now);
-                    changed = true;
-                    itemsLinked = mediaIds.size();
-                }
-            } else {
-                for (MediaId mediaId : mediaIds) {
-                    if (existing.addItem(mediaId, now)) {
-                        changed = true;
-                        itemsLinked++;
+    private static AsyncCatalogResolutionExecutor sequentialExecutor() {
+        return new AsyncCatalogResolutionExecutor() {
+            @Override
+            public RatePermit createRatePermit(int requestsPerSecond) {
+                return new RatePermit() {
+                    @Override
+                    public void acquire() {
                     }
-                }
-            }
-            if (changed) {
-                watchlistRepository.save(existing);
-                updated = 1;
-            }
-            target = existing;
-        }
 
-        if (importTags && tagRepository != null && rawTags != null && !rawTags.isEmpty()) {
-            List<TagSlug> slugs = normalizeTags(rawTags);
-            if (!slugs.isEmpty()) {
-                for (int i = 0; i < slugs.size(); i++) {
-                    TagSlug slug = slugs.get(i);
-                    String label = i < rawTags.size() && rawTags.get(i) != null && !rawTags.get(i).isBlank()
-                            ? rawTags.get(i).trim()
-                            : slug.value();
-                    tagRepository.ensureTagExists(slug, label.length() > 64 ? label.substring(0, 64) : label);
-                }
-                tagRepository.replaceTags(target.id(), slugs);
+                    @Override
+                    public void pauseSeconds(int seconds) {
+                    }
+                };
             }
-        }
-        return new WatchlistResult(created, updated, itemsLinked);
-    }
 
-    private static List<TagSlug> normalizeTags(Collection<String> rawTags) {
-        List<TagSlug> slugs = new ArrayList<>();
-        Set<TagSlug> seen = new LinkedHashSet<>();
-        for (String raw : rawTags) {
-            if (raw == null || raw.isBlank()) {
-                continue;
-            }
-            String sanitized = raw.trim().toLowerCase(Locale.ROOT)
-                    .replaceAll("[^a-z0-9-]+", "-")
-                    .replaceAll("^-+|-+$", "");
-            if (sanitized.isEmpty()) {
-                continue;
-            }
-            if (sanitized.length() > TagSlug.MAX_LENGTH) {
-                sanitized = sanitized.substring(0, TagSlug.MAX_LENGTH);
-            }
-            try {
-                TagSlug slug = TagSlug.of(sanitized);
-                if (seen.add(slug)) {
-                    slugs.add(slug);
+            @Override
+            public <I, O> List<O> runConcurrentBatch(
+                    List<I> inputs,
+                    int maxWorkers,
+                    String threadNamePrefix,
+                    Function<I, O> task
+            ) {
+                List<O> results = new ArrayList<>(inputs.size());
+                for (I input : inputs) {
+                    results.add(task.apply(input));
                 }
-            } catch (IllegalArgumentException ignored) {
+                return results;
             }
-        }
-        return slugs;
-    }
-
-    private static String clampWatchlistName(String raw) {
-        String trimmed = raw == null || raw.isBlank() ? LetterboxdImportOptions.DEFAULT_WATCHLIST_NAME : raw.trim();
-        trimmed = trimmed.replaceAll("\\p{Cntrl}", " ").trim();
-        if (trimmed.isEmpty()) {
-            trimmed = LetterboxdImportOptions.DEFAULT_WATCHLIST_NAME;
-        }
-        if (trimmed.length() > WatchlistName.MAX_LENGTH) {
-            trimmed = trimmed.substring(0, WatchlistName.MAX_LENGTH).trim();
-        }
-        return WatchlistName.of(trimmed).value();
+        };
     }
 
     private static boolean incrementWithinCap(AtomicInteger counter, int cap) {
@@ -956,6 +823,12 @@ public final class ImportLetterboxdArchiveUseCase {
         }
     }
 
+    private record PersonalActivityBatch(
+            List<CsvWatchlistEntry> entries,
+            Map<CsvWatchlistEntry, MediaItem> resolvedByEntry
+    ) {
+    }
+
     private record ResolutionBatchStats(
             int newlyCataloged,
             int resolvedViaBoxdIt,
@@ -963,87 +836,25 @@ public final class ImportLetterboxdArchiveUseCase {
     ) {
     }
 
-    private record ExternalResolveOutcome(
-            CanonicalFilm film,
-            MediaItem item,
-            CatalogEnrichment enrichment,
-            boolean alreadyInCatalog,
-            boolean viaBoxdIt,
-            String failureReason
-    ) {
-        private static ExternalResolveOutcome existing(CanonicalFilm film, MediaItem item, boolean viaBoxdIt) {
-            return new ExternalResolveOutcome(film, item, null, true, viaBoxdIt, null);
+    private sealed interface ExternalResolveOutcome permits
+            ExternalResolveOutcome.Existing,
+            ExternalResolveOutcome.Cataloged,
+            ExternalResolveOutcome.Failed {
+        CanonicalFilm film();
+
+        record Existing(CanonicalFilm film, MediaItem item, boolean viaBoxdIt)
+                implements ExternalResolveOutcome {
         }
 
-        private static ExternalResolveOutcome cataloged(
-                CanonicalFilm film,
-                MediaItem item,
-                CatalogEnrichment enrichment,
-                boolean viaBoxdIt
-        ) {
-            return new ExternalResolveOutcome(film, item, enrichment, false, viaBoxdIt, null);
+        record Cataloged(CanonicalFilm film, MediaItem item, CatalogEnrichment enrichment, boolean viaBoxdIt)
+                implements ExternalResolveOutcome {
         }
 
-        private static ExternalResolveOutcome failed(CanonicalFilm film, String reason) {
-            return new ExternalResolveOutcome(film, null, null, false, false, reason);
+        record Failed(CanonicalFilm film, String failureReason)
+                implements ExternalResolveOutcome {
         }
     }
 
     private record TxImportCounts(PersonalDataSummary personalSummary, WatchlistApplyCounts watchlistCounts) {
-    }
-
-    private record WatchlistApplyCounts(int created, int updated, int itemsLinked) {
-    }
-
-    private record WatchlistResult(int created, int updated, int itemsLinked) {
-    }
-
-    private static final class RatePacer {
-        private final long intervalNanos;
-        private long nextAllowedNanos;
-
-        private RatePacer(int requestsPerSecond) {
-            this.intervalNanos = 1_000_000_000L / Math.max(1, requestsPerSecond);
-            this.nextAllowedNanos = System.nanoTime();
-        }
-
-        private void acquire() {
-            long waitNanos;
-            synchronized (this) {
-                long now = System.nanoTime();
-                if (now >= nextAllowedNanos) {
-                    nextAllowedNanos = now + intervalNanos;
-                    waitNanos = 0L;
-                } else {
-                    waitNanos = nextAllowedNanos - now;
-                    nextAllowedNanos += intervalNanos;
-                }
-            }
-            sleepNanos(waitNanos);
-        }
-
-        private void pauseSeconds(int seconds) {
-            long delayNanos = Math.max(1L, seconds) * 1_000_000_000L;
-            synchronized (this) {
-                long target = System.nanoTime() + delayNanos;
-                if (target > nextAllowedNanos) {
-                    nextAllowedNanos = target;
-                }
-            }
-            sleepNanos(delayNanos);
-        }
-
-        private static void sleepNanos(long nanos) {
-            if (nanos <= 0L) {
-                return;
-            }
-            long millis = nanos / 1_000_000L;
-            int extraNanos = (int) (nanos % 1_000_000L);
-            try {
-                Thread.sleep(millis, extraNanos);
-            } catch (InterruptedException ex) {
-                Thread.currentThread().interrupt();
-            }
-        }
     }
 }

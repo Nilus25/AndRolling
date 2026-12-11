@@ -1,6 +1,8 @@
 package com.imdbselector.application.usecase.watchlist;
 
 import com.imdbselector.application.port.out.CsvWatchlistParserPort;
+import com.imdbselector.application.port.out.CsvWatchlistParserPort.CsvParseResult;
+import com.imdbselector.application.port.out.CsvWatchlistParserPort.CsvWatchlistEntry;
 import com.imdbselector.application.port.out.MediaCatalogLookupPort;
 import com.imdbselector.application.port.out.MediaCatalogLookupPort.LookupOutcome;
 import com.imdbselector.application.port.out.MediaItemRepository;
@@ -92,7 +94,11 @@ public final class SeedOfficialWatchlistsUseCase {
         Set<ImdbId> allImdbIds = new LinkedHashSet<>();
 
         for (OfficialCatalogSourcePort.OfficialWatchlistSource source : sources) {
-            List<MediaItem> items = csvParser.parse(new ByteArrayInputStream(source.csvBytes()));
+            CsvParseResult parseResult = csvParser.parseEntries(new ByteArrayInputStream(source.csvBytes()));
+            List<MediaItem> items = parseResult.validEntries().stream()
+                    .map(CsvWatchlistEntry::seedItem)
+                    .filter(Objects::nonNull)
+                    .toList();
             for (MediaItem item : items) {
                 if (item.imdbId() != null) {
                     allImdbIds.add(item.imdbId());

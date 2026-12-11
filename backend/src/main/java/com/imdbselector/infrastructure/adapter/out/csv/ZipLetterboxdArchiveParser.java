@@ -14,13 +14,9 @@ import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
-import java.math.BigDecimal;
-import java.math.RoundingMode;
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
-import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -33,11 +29,9 @@ public final class ZipLetterboxdArchiveParser implements LetterboxdArchiveParser
     public static final int DEFAULT_MAX_ENTRIES = 150;
     public static final int DEFAULT_MAX_ENTRY_BYTES = 5 * 1024 * 1024;
     public static final long DEFAULT_MAX_TOTAL_UNCOMPRESSED_BYTES = 25L * 1024 * 1024;
-    public static final int DEFAULT_MAX_ROWS_PER_CSV = 20_000;
+    public static final int DEFAULT_MAX_ROWS_PER_CSV = CsvSupport.MAX_CSV_ROWS;
 
-    private static final String UTF8_BOM = "\uFEFF";
     private static final Pattern SAFE_LIST_ENTRY = Pattern.compile("^lists/[A-Za-z0-9._-]+\\.csv$");
-    private static final Pattern LETTERBOXD_LIST_HEADER = Pattern.compile("^Letterboxd list export.*", Pattern.CASE_INSENSITIVE);
 
     private final int maxEntries;
     private final int maxEntryBytes;
@@ -225,13 +219,13 @@ public final class ZipLetterboxdArchiveParser implements LetterboxdArchiveParser
         List<Map<String, String>> rows = readTabularRows(bytes, sourceName);
         List<LetterboxdFilmEntry> items = new ArrayList<>(rows.size());
         for (Map<String, String> row : rows) {
-            String title = blankToNull(firstPresent(row, "Name", "Title"));
+            String title = CsvSupport.blankToNull(CsvSupport.firstPresent(row, "Name", "Title"));
             if (title == null) {
                 continue;
             }
-            Integer year = parseYear(firstPresent(row, "Year"));
-            String uri = blankToNull(firstPresent(row, "Letterboxd URI", "URL"));
-            LocalDate date = parseDate(firstPresent(row, "Date"));
+            Integer year = parseYearValue(CsvSupport.firstPresent(row, "Year"));
+            String uri = CsvSupport.blankToNull(CsvSupport.firstPresent(row, "Letterboxd URI", "URL"));
+            LocalDate date = CsvSupport.parseLocalDate(CsvSupport.firstPresent(row, "Date"));
             if (year == null && uri == null) {
                 warnings.add(sourceName + ": skipped row missing both year and URI for '" + title + "'");
                 continue;
@@ -245,14 +239,14 @@ public final class ZipLetterboxdArchiveParser implements LetterboxdArchiveParser
         List<Map<String, String>> rows = readTabularRows(bytes, "ratings.csv");
         List<LetterboxdRatingEntry> items = new ArrayList<>(rows.size());
         for (Map<String, String> row : rows) {
-            String title = blankToNull(firstPresent(row, "Name", "Title"));
-            Rating scaled = parseScaledRating(firstPresent(row, "Rating"));
+            String title = CsvSupport.blankToNull(CsvSupport.firstPresent(row, "Name", "Title"));
+            Rating scaled = CsvSupport.parseScaledLetterboxdRating(CsvSupport.firstPresent(row, "Rating"));
             if (title == null || scaled == null) {
                 continue;
             }
-            Integer year = parseYear(firstPresent(row, "Year"));
-            String uri = blankToNull(firstPresent(row, "Letterboxd URI", "URL"));
-            LocalDate ratedDate = parseDate(firstPresent(row, "Date"));
+            Integer year = parseYearValue(CsvSupport.firstPresent(row, "Year"));
+            String uri = CsvSupport.blankToNull(CsvSupport.firstPresent(row, "Letterboxd URI", "URL"));
+            LocalDate ratedDate = CsvSupport.parseLocalDate(CsvSupport.firstPresent(row, "Date"));
             if (year == null && uri == null) {
                 warnings.add("ratings.csv: skipped row missing both year and URI for '" + title + "'");
                 continue;
@@ -271,19 +265,19 @@ public final class ZipLetterboxdArchiveParser implements LetterboxdArchiveParser
         List<Map<String, String>> rows = readTabularRows(bytes, sourceName);
         List<LetterboxdDiaryEntry> items = new ArrayList<>(rows.size());
         for (Map<String, String> row : rows) {
-            String title = blankToNull(firstPresent(row, "Name", "Title"));
+            String title = CsvSupport.blankToNull(CsvSupport.firstPresent(row, "Name", "Title"));
             if (title == null) {
                 continue;
             }
-            Integer year = parseYear(firstPresent(row, "Year"));
-            String uri = blankToNull(firstPresent(row, "Letterboxd URI", "URL"));
-            Rating scaled = parseScaledRating(firstPresent(row, "Rating"));
-            LocalDate watchedDate = parseDate(firstPresent(row, "Watched Date"));
+            Integer year = parseYearValue(CsvSupport.firstPresent(row, "Year"));
+            String uri = CsvSupport.blankToNull(CsvSupport.firstPresent(row, "Letterboxd URI", "URL"));
+            Rating scaled = CsvSupport.parseScaledLetterboxdRating(CsvSupport.firstPresent(row, "Rating"));
+            LocalDate watchedDate = CsvSupport.parseLocalDate(CsvSupport.firstPresent(row, "Watched Date"));
             if (watchedDate == null) {
-                watchedDate = parseDate(firstPresent(row, "Date"));
+                watchedDate = CsvSupport.parseLocalDate(CsvSupport.firstPresent(row, "Date"));
             }
-            boolean rewatch = "yes".equalsIgnoreCase(nullToEmpty(firstPresent(row, "Rewatch")));
-            String reviewText = hasReviewColumn ? blankToNull(firstPresent(row, "Review")) : null;
+            boolean rewatch = "yes".equalsIgnoreCase(CsvSupport.nullToEmpty(CsvSupport.firstPresent(row, "Rewatch")));
+            String reviewText = hasReviewColumn ? CsvSupport.blankToNull(CsvSupport.firstPresent(row, "Review")) : null;
             if (year == null && uri == null) {
                 warnings.add(sourceName + ": skipped row missing both year and URI for '" + title + "'");
                 continue;
@@ -300,23 +294,23 @@ public final class ZipLetterboxdArchiveParser implements LetterboxdArchiveParser
             if (firstRow == null || firstRow.length == 0) {
                 return java.util.Optional.empty();
             }
-            String firstCell = stripBom(firstRow[0]);
+            String firstCell = CsvSupport.stripBom(firstRow[0]);
             String[] headerRow;
             String listName = fallbackListNameFromSlug(slug);
             List<String> tags = List.of();
 
-            if (LETTERBOXD_LIST_HEADER.matcher(firstCell).matches()) {
+            if (CsvSupport.LETTERBOXD_LIST_HEADER.matcher(firstCell).matches()) {
                 String[] metaHeaders = reader.readNext();
                 String[] metaValues = reader.readNext();
                 if (metaHeaders != null && metaValues != null) {
-                    Map<String, String> metaMap = toRowMap(metaHeaders, metaValues);
-                    String parsedName = blankToNull(firstPresent(metaMap, "Name"));
+                    Map<String, String> metaMap = CsvSupport.toRowMap(metaHeaders, metaValues);
+                    String parsedName = CsvSupport.blankToNull(CsvSupport.firstPresent(metaMap, "Name"));
                     if (parsedName != null) {
                         listName = parsedName;
                     }
-                    tags = parseTagList(firstPresent(metaMap, "Tags"));
+                    tags = CsvSupport.parseTagList(CsvSupport.firstPresent(metaMap, "Tags"));
                 }
-                headerRow = findNextNonBlankRow(reader);
+                headerRow = CsvSupport.findNextNonBlankRow(reader);
             } else {
                 headerRow = firstRow;
             }
@@ -333,16 +327,16 @@ public final class ZipLetterboxdArchiveParser implements LetterboxdArchiveParser
                 if (rowCount > maxRowsPerCsv) {
                     throw new InvalidCsvException(safePath + " exceeds maximum row limit of " + maxRowsPerCsv);
                 }
-                if (isBlankRow(rowValues)) {
+                if (CsvSupport.isBlankRow(rowValues)) {
                     continue;
                 }
-                Map<String, String> row = toRowMap(headerRow, rowValues);
-                String title = blankToNull(firstPresent(row, "Name", "Title"));
+                Map<String, String> row = CsvSupport.toRowMap(headerRow, rowValues);
+                String title = CsvSupport.blankToNull(CsvSupport.firstPresent(row, "Name", "Title"));
                 if (title == null) {
                     continue;
                 }
-                Integer year = parseYear(firstPresent(row, "Year"));
-                String uri = blankToNull(firstPresent(row, "URL", "Letterboxd URI"));
+                Integer year = parseYearValue(CsvSupport.firstPresent(row, "Year"));
+                String uri = CsvSupport.blankToNull(CsvSupport.firstPresent(row, "URL", "Letterboxd URI"));
                 if (year == null && uri == null) {
                     warnings.add(safePath + ": skipped item missing both year and URI for '" + title + "'");
                     continue;
@@ -362,7 +356,7 @@ public final class ZipLetterboxdArchiveParser implements LetterboxdArchiveParser
             if (headers == null || headers.length == 0) {
                 return List.of();
             }
-            headers[0] = stripBom(headers[0]);
+            headers[0] = CsvSupport.stripBom(headers[0]);
             List<Map<String, String>> rows = new ArrayList<>();
             String[] values;
             int rowCount = 0;
@@ -371,10 +365,10 @@ public final class ZipLetterboxdArchiveParser implements LetterboxdArchiveParser
                 if (rowCount > maxRowsPerCsv) {
                     throw new InvalidCsvException(sourceName + " exceeds maximum row limit of " + maxRowsPerCsv);
                 }
-                if (isBlankRow(values)) {
+                if (CsvSupport.isBlankRow(values)) {
                     continue;
                 }
-                rows.add(toRowMap(headers, values));
+                rows.add(CsvSupport.toRowMap(headers, values));
             }
             return rows;
         } catch (IOException | CsvValidationException ex) {
@@ -383,108 +377,9 @@ public final class ZipLetterboxdArchiveParser implements LetterboxdArchiveParser
         }
     }
 
-    private static String[] findNextNonBlankRow(CSVReader reader) throws IOException, CsvValidationException {
-        String[] row;
-        while ((row = reader.readNext()) != null) {
-            if (!isBlankRow(row)) {
-                return row;
-            }
-        }
-        return null;
-    }
-
-    private static boolean isBlankRow(String[] row) {
-        if (row == null || row.length == 0) {
-            return true;
-        }
-        for (String cell : row) {
-            if (cell != null && !cell.isBlank()) {
-                return false;
-            }
-        }
-        return true;
-    }
-
-    private static Map<String, String> toRowMap(String[] headers, String[] values) {
-        Map<String, String> map = new LinkedHashMap<>();
-        int len = Math.min(headers.length, values.length);
-        for (int i = 0; i < len; i++) {
-            String header = headers[i] == null ? "" : stripBom(headers[i]).trim();
-            if (!header.isEmpty()) {
-                map.putIfAbsent(header, values[i]);
-            }
-        }
-        return map;
-    }
-
-    private static String firstPresent(Map<String, String> row, String... keys) {
-        for (String key : keys) {
-            for (Map.Entry<String, String> entry : row.entrySet()) {
-                if (entry.getKey() != null && entry.getKey().equalsIgnoreCase(key)) {
-                    return entry.getValue();
-                }
-            }
-        }
-        return null;
-    }
-
-    private static Rating parseScaledRating(String raw) {
-        if (raw == null || raw.isBlank()) {
-            return null;
-        }
-        try {
-            BigDecimal stars = new BigDecimal(raw.trim());
-            if (stars.compareTo(BigDecimal.ZERO) <= 0 || stars.compareTo(BigDecimal.valueOf(5.0)) > 0) {
-                return null;
-            }
-            BigDecimal scaled = stars.multiply(BigDecimal.valueOf(2))
-                    .setScale(1, RoundingMode.HALF_UP);
-            return Rating.ofOneDecimal(scaled);
-        } catch (IllegalArgumentException ex) {
-            return null;
-        }
-    }
-
-    private static Integer parseYear(String raw) {
-        if (raw == null || raw.isBlank()) {
-            return null;
-        }
-        try {
-            int parsed = Integer.parseInt(raw.trim());
-            return new ReleaseYear(parsed).value();
-        } catch (IllegalArgumentException ex) {
-            return null;
-        }
-    }
-
-    private static LocalDate parseDate(String raw) {
-        if (raw == null || raw.isBlank()) {
-            return null;
-        }
-        String trimmed = raw.trim();
-        if (trimmed.length() >= 10) {
-            trimmed = trimmed.substring(0, 10);
-        }
-        try {
-            return LocalDate.parse(trimmed);
-        } catch (DateTimeParseException ex) {
-            return null;
-        }
-    }
-
-    private static List<String> parseTagList(String raw) {
-        if (raw == null || raw.isBlank()) {
-            return List.of();
-        }
-        String[] parts = raw.split(",");
-        List<String> result = new ArrayList<>();
-        for (String part : parts) {
-            String trimmed = part == null ? "" : part.trim();
-            if (!trimmed.isEmpty()) {
-                result.add(trimmed);
-            }
-        }
-        return List.copyOf(result);
+    private static Integer parseYearValue(String raw) {
+        ReleaseYear year = CsvSupport.parseYear(raw);
+        return year == null ? null : year.value();
     }
 
     private static String extractSlug(String safePath) {
@@ -501,23 +396,5 @@ public final class ZipLetterboxdArchiveParser implements LetterboxdArchiveParser
             return "Letterboxd List";
         }
         return cleaned.substring(0, 1).toUpperCase(Locale.ROOT) + cleaned.substring(1);
-    }
-
-    private static String stripBom(String raw) {
-        if (raw != null && raw.startsWith(UTF8_BOM)) {
-            return raw.substring(1);
-        }
-        return raw;
-    }
-
-    private static String blankToNull(String value) {
-        if (value == null || value.isBlank()) {
-            return null;
-        }
-        return value.trim();
-    }
-
-    private static String nullToEmpty(String value) {
-        return value == null ? "" : value.trim();
     }
 }

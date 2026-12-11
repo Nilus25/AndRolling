@@ -1,6 +1,8 @@
 package com.imdbselector.application.usecase.user;
 
 import com.imdbselector.application.port.out.CatalogEnrichmentRepositoryPort;
+import com.imdbselector.application.port.out.CatalogExternalSearchPort.CatalogSearchHit;
+import com.imdbselector.application.port.out.CatalogExternalSearchPort.SearchScope;
 import com.imdbselector.application.port.out.LetterboxdArchiveParserPort.LetterboxdArchive;
 import com.imdbselector.application.port.out.LetterboxdLinkResolverPort;
 import com.imdbselector.application.port.out.MediaCatalogLookupPort;
@@ -116,12 +118,11 @@ class ImportLetterboxdArchiveUseCaseTest {
             public SearchOutcome searchByTitleAndYear(
                     String query,
                     Integer releaseYear,
-                    boolean includeMovies,
-                    boolean includeTv,
+                    SearchScope scope,
                     int limit
             ) {
-                if ("The Queen's Gambit".equals(query) && includeTv) {
-                    return new SearchOutcome.Hits(List.of(new TmdbSearchHit(
+                if ("The Queen's Gambit".equals(query) && scope.includesSeries()) {
+                    return new SearchOutcome.Hits(List.of(new CatalogSearchHit(
                             87739L, MediaType.TV_MINI_SERIES, "The Queen's Gambit",
                             "The Queen's Gambit", 2020, null, BigDecimal.valueOf(8.5), BigDecimal.valueOf(80), null
                     )));
@@ -135,7 +136,7 @@ class ImportLetterboxdArchiveUseCaseTest {
             }
 
             @Override
-            public Optional<MediaItem> enrichFromOmdb(MediaItem existing) {
+            public Optional<RatingEnrichment> enrichRatings(MediaItem existing) {
                 omdbCalls.incrementAndGet();
                 return Optional.empty();
             }
@@ -363,7 +364,7 @@ class ImportLetterboxdArchiveUseCaseTest {
             }
 
             @Override
-            public Optional<MediaItem> enrichFromOmdb(MediaItem existing) {
+            public Optional<RatingEnrichment> enrichRatings(MediaItem existing) {
                 return Optional.empty();
             }
         };

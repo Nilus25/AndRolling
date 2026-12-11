@@ -61,6 +61,7 @@ function mapWatchlistRowToCatalogItem(
     mediaType: item.mediaType,
     title: item.title,
     originalTitle: item.originalTitle,
+    director: item.director ?? null,
     releaseYear: item.releaseYear,
     runtimeMinutes: item.runtimeMinutes ?? null,
     posterPath: item.posterPath ?? null,
@@ -1094,6 +1095,14 @@ export const CatalogSearchModal = memo(function CatalogSearchModal({
                               </span>
                             )}
                           </div>
+                          {item.director && (
+                            <p
+                              className="truncate text-[11px] font-medium text-purple-200/80"
+                              title={`${t('preview.director')}: ${item.director}`}
+                            >
+                              {t('pick.directedBy', { director: item.director })}
+                            </p>
+                          )}
                           {visibleGenres.length > 0 && (
                             <div className="flex flex-wrap gap-1 pt-0.5">
                               {visibleGenres.map((genre) => (
@@ -1166,9 +1175,7 @@ export const CatalogSearchModal = memo(function CatalogSearchModal({
                                   }}
                                   className={`group/bm flex h-7 w-7 items-center justify-center rounded border transition disabled:opacity-50 ${
                                     inActiveList
-                                      ? isWatchlistMode
-                                        ? 'border-[#FF7A00] bg-[#FF7A00] text-[#090118] hover:border-[#FF2E54] hover:bg-[#FF2E54] hover:text-white'
-                                        : 'border-[#00E5FF]/75 bg-[#14062B] text-[#00E5FF] hover:border-[#FF2E54] hover:bg-[#FF2E54]/20 hover:text-[#FF2E54]'
+                                      ? 'border-[#FF7A00] bg-[#FF7A00] text-[#090118] hover:border-[#FF2E54] hover:bg-[#FF2E54] hover:text-white'
                                       : isWatchlistMode
                                         ? 'border-purple-400/45 bg-[#14062B] text-purple-200 hover:border-[#FF7A00] hover:text-[#FF9E44]'
                                         : 'border-purple-400/45 bg-[#14062B] text-purple-200 hover:border-[#00E5FF] hover:text-[#00E5FF]'

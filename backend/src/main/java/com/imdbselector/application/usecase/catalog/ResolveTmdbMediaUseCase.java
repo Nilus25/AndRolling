@@ -1,10 +1,10 @@
 package com.imdbselector.application.usecase.catalog;
 
 import com.imdbselector.application.port.out.CatalogEnrichmentRepositoryPort;
+import com.imdbselector.application.port.out.CatalogRatingEnrichmentPort.RatingEnrichment;
 import com.imdbselector.application.port.out.MediaCatalogLookupPort;
 import com.imdbselector.application.port.out.MediaCatalogLookupPort.CollectionDetails;
 import com.imdbselector.application.port.out.MediaCatalogLookupPort.LookupOutcome;
-import com.imdbselector.application.port.out.MediaCatalogLookupPort.OmdbEnrichment;
 import com.imdbselector.application.port.out.MediaItemRepository;
 import com.imdbselector.application.port.out.TransactionPort;
 import com.imdbselector.domain.exception.ResourceNotFoundException;
@@ -93,12 +93,12 @@ public final class ResolveTmdbMediaUseCase {
                 ? fetchedItem
                 : mergeWithExisting(existing, fetchedItem);
 
-        Optional<OmdbEnrichment> omdbOpt = (merged.omdbEnrichedAt() == null && merged.imdbId() != null)
-                ? catalogLookup.enrichOmdb(merged)
+        Optional<RatingEnrichment> omdbOpt = (merged.omdbEnrichedAt() == null && merged.imdbId() != null)
+                ? catalogLookup.enrichRatings(merged)
                 : Optional.empty();
 
-        MediaItem finalItem = omdbOpt.map(OmdbEnrichment::item).orElse(merged);
-        String omdbAwards = omdbOpt.map(OmdbEnrichment::awardsText).orElse(null);
+        MediaItem finalItem = omdbOpt.map(RatingEnrichment::item).orElse(merged);
+        String omdbAwards = omdbOpt.map(RatingEnrichment::awardsText).orElse(null);
 
         CatalogEnrichment resolvedEnrichment = found.enrichment() == null
                 ? null
@@ -152,7 +152,7 @@ public final class ResolveTmdbMediaUseCase {
         }
         CollectionDetails details = fetched.get();
         Franchise franchise = new Franchise(
-                details.tmdbCollectionId(),
+                details.collectionId(),
                 details.name(),
                 details.posterPath(),
                 details.totalParts(),
@@ -160,7 +160,7 @@ public final class ResolveTmdbMediaUseCase {
                 now.plus(FRANCHISE_TTL_DAYS, ChronoUnit.DAYS)
         );
         enrichmentRepository.saveFranchise(franchise);
-        int index = details.orderedMovieTmdbIds().indexOf(tmdbId);
+        int index = details.orderedMovieIds().indexOf(tmdbId);
         Integer position = index >= 0 ? index + 1 : currentPart;
         return enrichment.withFranchise(franchise, position);
     }

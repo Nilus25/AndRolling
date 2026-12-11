@@ -1,6 +1,8 @@
 package com.imdbselector.application.usecase.user;
 
 import com.imdbselector.application.port.out.CatalogEnrichmentRepositoryPort;
+import com.imdbselector.application.port.out.CatalogExternalSearchPort.CatalogSearchHit;
+import com.imdbselector.application.port.out.CatalogExternalSearchPort.SearchScope;
 import com.imdbselector.application.port.out.MediaCatalogLookupPort;
 import com.imdbselector.domain.model.CatalogEnrichment;
 import com.imdbselector.domain.model.Franchise;
@@ -96,9 +98,9 @@ class ImportImdbRatingsUseCaseTest {
             }
 
             @Override
-            public List<TmdbSearchHit> searchByText(String query, boolean includeMovies, boolean includeTv, int limit) {
+            public List<CatalogSearchHit> searchByText(String query, SearchScope scope, int limit) {
                 if ("The Dark Knight".equalsIgnoreCase(query)) {
-                    return List.of(new TmdbSearchHit(
+                    return List.of(new CatalogSearchHit(
                             155L, MediaType.MOVIE, "The Dark Knight", "The Dark Knight", 2008, null, null, null, null));
                 }
                 return List.of();
@@ -121,7 +123,7 @@ class ImportImdbRatingsUseCaseTest {
             }
 
             @Override
-            public Optional<MediaItem> enrichFromOmdb(MediaItem existing) {
+            public Optional<RatingEnrichment> enrichRatings(MediaItem existing) {
                 return Optional.empty();
             }
         };

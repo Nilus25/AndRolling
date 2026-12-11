@@ -103,7 +103,7 @@ class CatalogImportResolutionTest {
             }
 
             @Override
-            public Optional<MediaItem> enrichFromOmdb(MediaItem item) {
+            public Optional<RatingEnrichment> enrichRatings(MediaItem item) {
                 return Optional.empty();
             }
         };
@@ -202,7 +202,7 @@ class CatalogImportResolutionTest {
             }
 
             @Override
-            public Optional<MediaItem> enrichFromOmdb(MediaItem item) {
+            public Optional<RatingEnrichment> enrichRatings(MediaItem item) {
                 assertFalse(insideTx.get(), "External OMDb enrichment must run outside TransactionPort");
                 return Optional.empty();
             }

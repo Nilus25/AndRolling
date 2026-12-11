@@ -13,6 +13,7 @@ import java.io.ByteArrayInputStream;
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Objects;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -28,8 +29,14 @@ class OpenCsvWatchlistParserTest {
                 """;
 
         OpenCsvWatchlistParser parser = new OpenCsvWatchlistParser();
-        List<MediaItem> items = parser.parse(new ByteArrayInputStream(csv.getBytes(StandardCharsets.UTF_8)));
+        CsvParseResult result = parser.parseEntries(new ByteArrayInputStream(csv.getBytes(StandardCharsets.UTF_8)));
+        List<MediaItem> items = result.validEntries().stream()
+                .map(CsvParseResultEntry -> CsvParseResultEntry.seedItem())
+                .filter(Objects::nonNull)
+                .toList();
 
+        assertThat(result.skippedEntries()).hasSize(1);
+        assertThat(result.skippedEntries().get(0).reason()).isEqualTo(SkipReason.UNSUPPORTED_MEDIA_TYPE);
         assertThat(items).hasSize(2);
         assertThat(items.get(0).id()).isNotNull();
         assertThat(items.get(0).imdbId()).isEqualTo(new ImdbId("tt0111161"));

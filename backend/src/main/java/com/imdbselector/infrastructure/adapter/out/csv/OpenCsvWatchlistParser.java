@@ -12,7 +12,6 @@ import com.imdbselector.domain.valueobject.ProgressStatus;
 import com.imdbselector.domain.valueobject.Rating;
 import com.imdbselector.domain.valueobject.ReleaseYear;
 import com.opencsv.CSVReader;
-import com.opencsv.CSVReaderHeaderAware;
 import com.opencsv.exceptions.CsvValidationException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -20,28 +19,19 @@ import org.slf4j.LoggerFactory;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
-import java.math.BigDecimal;
-import java.math.RoundingMode;
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
-import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
-import java.util.Arrays;
-import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.regex.Pattern;
-import java.util.stream.Collectors;
 
 public final class OpenCsvWatchlistParser implements CsvWatchlistParserPort {
     private static final Logger log = LoggerFactory.getLogger(OpenCsvWatchlistParser.class);
-    public static final int MAX_CSV_ROWS = 20_000;
-    private static final String UTF8_BOM = "\uFEFF";
+    public static final int MAX_CSV_ROWS = CsvSupport.MAX_CSV_ROWS;
     private static final Pattern IMDB_ID_PATTERN = Pattern.compile("^tt\\d{5,}$");
-    private static final Pattern LETTERBOXD_LIST_HEADER = Pattern.compile("^Letterboxd list export.*", Pattern.CASE_INSENSITIVE);
 
     @Override
     public CsvParseResult parseEntries(InputStream csvStream) {
@@ -56,17 +46,17 @@ public final class OpenCsvWatchlistParser implements CsvWatchlistParserPort {
             if (firstRow == null || firstRow.length == 0) {
                 throw new InvalidCsvException("CSV contained no valid media items");
             }
-            firstRow[0] = normalizeHeader(firstRow[0]);
-            boolean isLetterboxdListExport = LETTERBOXD_LIST_HEADER.matcher(firstRow[0]).matches();
+            firstRow[0] = CsvSupport.normalizeHeader(firstRow[0]);
+            boolean isLetterboxdListExport = CsvSupport.LETTERBOXD_LIST_HEADER.matcher(firstRow[0]).matches();
             String[] headers;
             if (isLetterboxdListExport) {
                 String[] metaHeaders = reader.readNext();
                 String[] metaValues = reader.readNext();
                 if (metaHeaders != null && metaValues != null) {
-                    Map<String, String> meta = toRowMap(metaHeaders, metaValues);
-                    suggestedWatchlistName = blankToNull(firstPresent(meta, "Name"));
+                    Map<String, String> meta = CsvSupport.toRowMap(metaHeaders, metaValues);
+                    suggestedWatchlistName = CsvSupport.blankToNull(CsvSupport.firstPresent(meta, "Name"));
                 }
-                headers = findNextNonBlankRow(reader);
+                headers = CsvSupport.findNextNonBlankRow(reader);
             } else {
                 headers = firstRow;
             }
@@ -78,18 +68,18 @@ public final class OpenCsvWatchlistParser implements CsvWatchlistParserPort {
             int rowCount = 0;
             String[] values;
             while ((values = reader.readNext()) != null) {
-                if (isBlankRow(values)) {
+                if (CsvSupport.isBlankRow(values)) {
                     continue;
                 }
                 rowCount++;
                 if (rowCount > MAX_CSV_ROWS) {
                     throw new InvalidCsvException("CSV exceeds maximum allowed row count of " + MAX_CSV_ROWS);
                 }
-                Map<String, String> row = toRowMap(headers, values);
-                String rawId = blankToNull(firstPresent(row, "IMDb ID", "Const", "const"));
-                String rawTmdbId = blankToNull(firstPresent(row, "TMDB ID", "tmdb_id", "tmdbId"));
-                String rawTitle = blankToNull(firstPresent(row, "Title", "title", "Name"));
-                String rawType = blankToNull(firstPresent(row, "Title Type", "Type"));
+                Map<String, String> row = CsvSupport.toRowMap(headers, values);
+                String rawId = CsvSupport.blankToNull(CsvSupport.firstPresent(row, "IMDb ID", "Const", "const"));
+                String rawTmdbId = CsvSupport.blankToNull(CsvSupport.firstPresent(row, "TMDB ID", "tmdb_id", "tmdbId"));
+                String rawTitle = CsvSupport.blankToNull(CsvSupport.firstPresent(row, "Title", "title", "Name"));
+                String rawType = CsvSupport.blankToNull(CsvSupport.firstPresent(row, "Title Type", "Type"));
                 if (rawId == null && rawTmdbId == null && rawTitle == null && rawType == null) {
                     continue;
                 }
@@ -108,8 +98,8 @@ public final class OpenCsvWatchlistParser implements CsvWatchlistParserPort {
                     imdbId = new ImdbId(rawId);
                 }
 
-                Long tmdbId = parsePositiveLong(rawTmdbId);
-                ReleaseYear year = parseYear(firstPresent(row, "Year"));
+                Long tmdbId = CsvSupport.parsePositiveLong(rawTmdbId);
+                ReleaseYear year = CsvSupport.parseYear(CsvSupport.firstPresent(row, "Year"));
                 Integer releaseYear = year == null ? null : year.value();
                 if (imdbId == null && tmdbId == null && (rawTitle == null || releaseYear == null)) {
                     skippedEntries.add(new SkippedCsvEntry(
@@ -141,15 +131,20 @@ public final class OpenCsvWatchlistParser implements CsvWatchlistParserPort {
                     resolvedType = mediaTypeOpt.get();
                 }
 
-                ProgressStatus watchStatus = parseWatchStatus(firstPresent(row, "Watch Status"));
-                Rating userRating = parseOneDecimalRating(firstPresent(row, "Your Rating"));
+                ProgressStatus watchStatus = CsvSupport.parseWatchStatus(CsvSupport.firstPresent(row, "Watch Status"));
+                Rating userRating = CsvSupport.parseOneDecimalRating(CsvSupport.firstPresent(row, "Your Rating"));
                 if (userRating == null && letterboxdFormat) {
-                    userRating = parseScaledLetterboxdRating(firstPresent(row, "Rating"));
+                    userRating = CsvSupport.parseScaledLetterboxdRating(CsvSupport.firstPresent(row, "Rating"));
                 }
-                LocalDate lastWatchedAt = parseLocalDate(firstPresent(row, "Watched Date", "Last Watched", "Date Rated"));
+                LocalDate lastWatchedAt = CsvSupport.parseLocalDate(
+                        CsvSupport.firstPresent(row, "Watched Date", "Last Watched", "Date Rated"));
                 String note = isLetterboxdListExport
                         ? null
-                        : blankToNull(firstPresent(row, "Review", "Description"));
+                        : CsvSupport.blankToNull(CsvSupport.firstPresent(row, "Review", "Description"));
+                MediaItem seedItem = (!letterboxdFormat && (imdbId != null || tmdbId != null)
+                        && rawTitle != null && resolvedType != null)
+                        ? buildSeedItem(row, imdbId, tmdbId, rawTitle, resolvedType, year)
+                        : null;
 
                 validEntries.add(new CsvWatchlistEntry(
                         imdbId,
@@ -160,7 +155,8 @@ public final class OpenCsvWatchlistParser implements CsvWatchlistParserPort {
                         watchStatus,
                         userRating,
                         lastWatchedAt,
-                        note
+                        note,
+                        seedItem
                 ));
             }
         } catch (IllegalArgumentException e) {
@@ -175,149 +171,35 @@ public final class OpenCsvWatchlistParser implements CsvWatchlistParserPort {
         return new CsvParseResult(List.copyOf(validEntries), List.copyOf(skippedEntries), suggestedWatchlistName);
     }
 
-    @Override
-    public List<MediaItem> parse(InputStream csvStream) {
-        if (csvStream == null) {
-            throw new InvalidCsvException("CSV input stream must not be null");
-        }
-        List<MediaItem> items = new ArrayList<>();
-        try (CSVReaderHeaderAware reader = new CSVReaderHeaderAware(new InputStreamReader(csvStream, StandardCharsets.UTF_8))) {
-            int rowCount = 0;
-            Map<String, String> row;
-            while ((row = reader.readMap()) != null) {
-                rowCount++;
-                if (rowCount > MAX_CSV_ROWS) {
-                    throw new InvalidCsvException("CSV exceeds maximum allowed row count of " + MAX_CSV_ROWS);
-                }
-                String rawId = blankToNull(firstPresent(row, "IMDb ID", "Const", "const"));
-                String rawTmdbId = blankToNull(firstPresent(row, "TMDB ID", "tmdb_id", "tmdbId"));
-                String rawTitle = blankToNull(firstPresent(row, "Title", "title"));
-                Long tmdbId = parsePositiveLong(rawTmdbId);
-                if ((rawId == null && tmdbId == null) || rawTitle == null) {
-                    continue;
-                }
-                ImdbId imdbId = rawId != null ? new ImdbId(rawId) : null;
-                Optional<MediaType> mediaTypeOpt = MediaType.tryFromLabel(firstPresent(row, "Title Type", "Type"));
-                if (mediaTypeOpt.isEmpty()) {
-                    continue;
-                }
-                String originalTitle = blankToNull(firstPresent(row, "Original Title", "original_title"));
-                String director = nullToEmpty(firstPresent(row, "Directors", "Director"));
-                ReleaseYear year = parseYear(firstPresent(row, "Year"));
-                Rating rating = parseRating(firstPresent(row, "IMDb Rating", "Rating"));
-                Integer runtimeMinutes = parseNonNegativeInt(firstPresent(row, "Runtime (mins)", "Runtime"));
-                Integer numVotes = parseNonNegativeInt(firstPresent(row, "Num Votes", "Votes"));
-                String url = firstPresent(row, "URL", "url");
-                Set<Genre> genres = parseGenres(firstPresent(row, "Genres", "Genre"));
+    private static MediaItem buildSeedItem(
+            Map<String, String> row,
+            ImdbId imdbId,
+            Long tmdbId,
+            String title,
+            MediaType mediaType,
+            ReleaseYear year
+    ) {
+        String originalTitle = CsvSupport.blankToNull(CsvSupport.firstPresent(row, "Original Title", "original_title"));
+        String director = CsvSupport.nullToEmpty(CsvSupport.firstPresent(row, "Directors", "Director"));
+        Rating rating = CsvSupport.parseRating(CsvSupport.firstPresent(row, "IMDb Rating", "Rating"));
+        Integer runtimeMinutes = CsvSupport.parseNonNegativeInt(CsvSupport.firstPresent(row, "Runtime (mins)", "Runtime"));
+        Integer numVotes = CsvSupport.parseNonNegativeInt(CsvSupport.firstPresent(row, "Num Votes", "Votes"));
+        String url = CsvSupport.firstPresent(row, "URL", "url");
+        Set<Genre> genres = CsvSupport.parseGenres(CsvSupport.firstPresent(row, "Genres", "Genre"));
 
-                items.add(MediaItem.builder(MediaId.random(), rawTitle, mediaTypeOpt.get())
-                        .imdbId(imdbId)
-                        .tmdbId(tmdbId)
-                        .originalTitle(originalTitle)
-                        .director(director)
-                        .releaseYear(year)
-                        .imdbRating(rating)
-                        .imdbVotes(numVotes)
-                        .runtimeMinutes(runtimeMinutes)
-                        .imdbUrl(url)
-                        .genres(genres)
-                        .source(imdbId != null ? MetadataSource.CSV : MetadataSource.TMDB)
-                        .build());
-            }
-        } catch (IllegalArgumentException e) {
-            throw new InvalidCsvException("Failed to parse watchlist CSV: " + e.getMessage());
-        } catch (IOException | CsvValidationException e) {
-            log.warn("Failed to parse watchlist CSV", e);
-            throw new InvalidCsvException("Failed to parse watchlist CSV. Please verify the CSV formatting.");
-        }
-        if (items.isEmpty()) {
-            throw new InvalidCsvException("CSV contained no valid media items");
-        }
-        return items;
-    }
-
-    private static String firstPresent(Map<String, String> row, String... keys) {
-        for (String key : keys) {
-            for (Map.Entry<String, String> entry : row.entrySet()) {
-                if (entry.getKey() != null && normalizeHeader(entry.getKey()).equalsIgnoreCase(key)) {
-                    return entry.getValue();
-                }
-            }
-        }
-        return null;
-    }
-
-    private static String normalizeHeader(String header) {
-        String trimmed = header.trim();
-        if (trimmed.startsWith(UTF8_BOM)) {
-            return trimmed.substring(1).trim();
-        }
-        return trimmed;
-    }
-
-    private static String nullToEmpty(String value) {
-        return value == null ? "" : value.trim();
-    }
-
-    private static String blankToNull(String value) {
-        if (value == null || value.isBlank()) {
-            return null;
-        }
-        return value.trim();
-    }
-
-    private static Long parsePositiveLong(String raw) {
-        if (raw == null || raw.isBlank()) {
-            return null;
-        }
-        try {
-            long parsed = Long.parseLong(raw.trim());
-            return parsed > 0 ? parsed : null;
-        } catch (NumberFormatException e) {
-            return null;
-        }
-    }
-
-    private static ProgressStatus parseWatchStatus(String raw) {
-        if (raw == null || raw.isBlank()) {
-            return null;
-        }
-        String normalized = raw.trim().toUpperCase(Locale.ROOT);
-        if (ProgressStatus.SEEN.name().equals(normalized)) {
-            return ProgressStatus.SEEN;
-        }
-        if (ProgressStatus.IN_PROGRESS.name().equals(normalized)) {
-            return ProgressStatus.IN_PROGRESS;
-        }
-        return null;
-    }
-
-    private static Rating parseOneDecimalRating(String raw) {
-        if (raw == null || raw.isBlank()) {
-            return null;
-        }
-        try {
-            BigDecimal decimal = new BigDecimal(raw.trim()).setScale(1, RoundingMode.HALF_UP);
-            return Rating.ofOneDecimal(decimal);
-        } catch (IllegalArgumentException e) {
-            return null;
-        }
-    }
-
-    private static Rating parseScaledLetterboxdRating(String raw) {
-        if (raw == null || raw.isBlank()) {
-            return null;
-        }
-        try {
-            BigDecimal stars = new BigDecimal(raw.trim());
-            if (stars.compareTo(BigDecimal.ZERO) <= 0 || stars.compareTo(BigDecimal.valueOf(5.0)) > 0) {
-                return null;
-            }
-            BigDecimal scaled = stars.multiply(BigDecimal.valueOf(2)).setScale(1, RoundingMode.HALF_UP);
-            return Rating.ofOneDecimal(scaled);
-        } catch (IllegalArgumentException e) {
-            return null;
-        }
+        return MediaItem.builder(MediaId.random(), title, mediaType)
+                .imdbId(imdbId)
+                .tmdbId(tmdbId)
+                .originalTitle(originalTitle)
+                .director(director)
+                .releaseYear(year)
+                .imdbRating(rating)
+                .imdbVotes(numVotes)
+                .runtimeMinutes(runtimeMinutes)
+                .imdbUrl(url)
+                .genres(genres)
+                .source(imdbId != null ? MetadataSource.CSV : MetadataSource.TMDB)
+                .build();
     }
 
     private static boolean isLetterboxdTableHeaders(String[] headers) {
@@ -326,7 +208,7 @@ public final class OpenCsvWatchlistParser implements CsvWatchlistParserPort {
         boolean hasYear = false;
         boolean hasImdbOrTmdb = false;
         for (String rawHeader : headers) {
-            String header = normalizeHeader(rawHeader == null ? "" : rawHeader);
+            String header = CsvSupport.normalizeHeader(rawHeader == null ? "" : rawHeader);
             if ("Name".equalsIgnoreCase(header)) {
                 hasName = true;
             } else if ("Letterboxd URI".equalsIgnoreCase(header)) {
@@ -341,96 +223,5 @@ public final class OpenCsvWatchlistParser implements CsvWatchlistParserPort {
             }
         }
         return hasLetterboxdUri || (hasName && hasYear && !hasImdbOrTmdb);
-    }
-
-    private static String[] findNextNonBlankRow(CSVReader reader) throws IOException, CsvValidationException {
-        String[] row;
-        while ((row = reader.readNext()) != null) {
-            if (!isBlankRow(row)) {
-                return row;
-            }
-        }
-        return null;
-    }
-
-    private static boolean isBlankRow(String[] row) {
-        if (row == null || row.length == 0) {
-            return true;
-        }
-        for (String cell : row) {
-            if (cell != null && !cell.isBlank()) {
-                return false;
-            }
-        }
-        return true;
-    }
-
-    private static Map<String, String> toRowMap(String[] headers, String[] values) {
-        Map<String, String> map = new LinkedHashMap<>();
-        int len = Math.min(headers.length, values.length);
-        for (int i = 0; i < len; i++) {
-            String key = normalizeHeader(headers[i] == null ? "" : headers[i]);
-            if (!key.isEmpty()) {
-                map.putIfAbsent(key, values[i]);
-            }
-        }
-        return map;
-    }
-
-    private static LocalDate parseLocalDate(String raw) {
-        if (raw == null || raw.isBlank()) {
-            return null;
-        }
-        try {
-            return LocalDate.parse(raw.trim());
-        } catch (DateTimeParseException e) {
-            return null;
-        }
-    }
-
-    private static ReleaseYear parseYear(String raw) {
-        if (raw == null || raw.isBlank()) {
-            return null;
-        }
-        try {
-            return new ReleaseYear(Integer.parseInt(raw.trim()));
-        } catch (IllegalArgumentException e) {
-            return null;
-        }
-    }
-
-    private static Rating parseRating(String raw) {
-        if (raw == null || raw.isBlank()) {
-            return null;
-        }
-        try {
-            return Rating.of(raw.trim());
-        } catch (IllegalArgumentException e) {
-            return null;
-        }
-    }
-
-    private static Integer parseNonNegativeInt(String raw) {
-        if (raw == null || raw.isBlank()) {
-            return null;
-        }
-        try {
-            int parsed = Integer.parseInt(raw.trim());
-            return parsed >= 0 ? parsed : null;
-        } catch (NumberFormatException e) {
-            return null;
-        }
-    }
-
-    private static Set<Genre> parseGenres(String raw) {
-        if (raw == null || raw.isBlank()) {
-            return Set.of();
-        }
-        return Arrays.stream(raw.split(","))
-                .map(String::trim)
-                .filter(s -> !s.isEmpty())
-                .map(Genre::tryFromLabel)
-                .flatMap(Optional::stream)
-                .collect(Collectors.toSet());
     }
 }
