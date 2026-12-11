@@ -122,7 +122,7 @@ public final class UpdateOfficialWatchlistUseCase {
                 watchlist.mediaItemIds(), currentIds, incomingIds, safeExclude, safeKeep);
         Instant now = clock.instant();
 
-        watchlist.replaceItems(finalIds, now);
+        watchlist.replaceOfficialItems(finalIds, now);
         return watchlistRepository.save(watchlist);
     }
 }

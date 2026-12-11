@@ -15,6 +15,7 @@ import com.imdbselector.domain.valueobject.MediaId;
 import com.imdbselector.domain.valueobject.MediaType;
 import com.imdbselector.domain.valueobject.MetadataSource;
 import com.imdbselector.domain.valueobject.Rating;
+import com.imdbselector.domain.valueobject.RegionCode;
 import com.imdbselector.domain.valueobject.ReleaseYear;
 import com.imdbselector.domain.valueobject.ScoreSourcePreference;
 import com.imdbselector.domain.valueobject.SortBy;
@@ -27,6 +28,7 @@ import com.imdbselector.testdoubles.InMemoryUserRepository;
 import com.imdbselector.testdoubles.InMemoryWatchlistRepository;
 import com.imdbselector.testdoubles.InMemoryWatchlistSubscriptionRepository;
 import com.imdbselector.testdoubles.NoopTransactionPort;
+import com.imdbselector.testdoubles.TestFixtures;
 import org.junit.jupiter.api.Test;
 
 import java.math.BigDecimal;
@@ -96,16 +98,16 @@ class ScoreSourcePreferenceTest {
         InMemoryMediaItemRepository mediaRepo = new InMemoryMediaItemRepository(List.of(enriched, tmdbFresh));
         InMemoryUserRepository userRepo = new InMemoryUserRepository(user);
 
-        GetWatchlistItemsUseCase tmdbBrowse = new GetWatchlistItemsUseCase(
-                watchlistRepo, subscriptionRepo, mediaRepo, userRepo, ScoreSourcePreference.TMDB);
+        GetWatchlistItemsUseCase tmdbBrowse = TestFixtures.getWatchlistItems(
+                watchlistRepo, subscriptionRepo, mediaRepo, userRepo, null, null, ScoreSourcePreference.TMDB);
         PagedWatchlistItems tmdbByVotes = tmdbBrowse.executePaged(
                 user.id(), watchlist.id(), FilterCriteria.unfiltered(), SortBy.VOTES, SortDirection.DESC, 0, 10);
         assertThat(tmdbByVotes.items()).extracting(v -> v.item().title())
                 .containsExactly("TMDB Fresh", "Enriched");
         assertThat(tmdbByVotes.avgRating()).isEqualByComparingTo(new BigDecimal("7.3"));
 
-        GetWatchlistItemsUseCase omdbBrowse = new GetWatchlistItemsUseCase(
-                watchlistRepo, subscriptionRepo, mediaRepo, userRepo, ScoreSourcePreference.OMDB);
+        GetWatchlistItemsUseCase omdbBrowse = TestFixtures.getWatchlistItems(
+                watchlistRepo, subscriptionRepo, mediaRepo, userRepo, null, null, ScoreSourcePreference.OMDB);
         PagedWatchlistItems omdbByVotes = omdbBrowse.executePaged(
                 user.id(), watchlist.id(), FilterCriteria.unfiltered(), SortBy.VOTES, SortDirection.DESC, 0, 10);
         assertThat(omdbByVotes.items()).extracting(v -> v.item().title())
@@ -117,15 +119,18 @@ class ScoreSourcePreferenceTest {
                 subscriptionRepo,
                 mediaRepo,
                 userRepo,
+                null,
+                null,
+                null,
+                RegionCode.of("ES"),
                 new NoopTransactionPort(),
                 new CinemaRoulette(new Random(42)),
                 Clock.fixed(Instant.parse("2026-12-01T12:00:00Z"), ZoneOffset.UTC),
                 ScoreSourcePreference.TMDB
         );
-        FilterCriteria queryFilter = new FilterCriteria(
-                null, null, null, null, null, null, null, null,
-                Set.of(), Set.of(), List.of(), false,
-                "votes >= 5000 AND rating >= 8.0", null, null);
+        FilterCriteria queryFilter = FilterCriteria.builder()
+                .query("votes >= 5000 AND rating >= 8.0")
+                .build();
         SelectionResult picked = tmdbSelect.executeWithReel(watchlist.id(), user.id(), queryFilter);
         assertThat(picked.picked().title()).isEqualTo("TMDB Fresh");
     }
@@ -148,29 +153,20 @@ class ScoreSourcePreferenceTest {
             Rating tmdbRating,
             Integer tmdbVotes
     ) {
-        return new MediaItem(
-                MediaId.random(),
-                new ImdbId("tt" + String.format("%07d", Math.abs(title.hashCode()) % 9_000_000 + 1)),
-                100L + (Math.abs(title.hashCode()) % 10_000L),
-                title,
-                null,
-                "Director",
-                new ReleaseYear(2020),
-                imdbRating,
-                imdbVotes,
-                tmdbRating,
-                tmdbVotes,
-                null,
-                null,
-                120,
-                MediaType.MOVIE,
-                null,
-                "en",
-                "Overview",
-                null,
-                Set.of(Genre.DRAMA),
-                MetadataSource.TMDB,
-                null
-        );
+        return MediaItem.builder(MediaId.random(), title, MediaType.MOVIE)
+                .imdbId(new ImdbId("tt" + String.format("%07d", Math.abs(title.hashCode()) % 9_000_000 + 1)))
+                .tmdbId(100L + (Math.abs(title.hashCode()) % 10_000L))
+                .director("Director")
+                .releaseYear(new ReleaseYear(2020))
+                .imdbRating(imdbRating)
+                .imdbVotes(imdbVotes)
+                .tmdbRating(tmdbRating)
+                .tmdbVotes(tmdbVotes)
+                .runtimeMinutes(120)
+                .originalLanguage("en")
+                .overview("Overview")
+                .genres(Set.of(Genre.DRAMA))
+                .source(MetadataSource.TMDB)
+                .build();
     }
 }

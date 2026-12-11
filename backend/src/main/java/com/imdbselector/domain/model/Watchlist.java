@@ -3,6 +3,7 @@ package com.imdbselector.domain.model;
 import com.imdbselector.domain.exception.ForbiddenException;
 import com.imdbselector.domain.valueobject.FilterCriteria;
 import com.imdbselector.domain.valueobject.FranchisePlacement;
+import com.imdbselector.domain.valueobject.MediaEvaluationContext;
 import com.imdbselector.domain.valueobject.MediaFilterSignals;
 import com.imdbselector.domain.valueobject.MediaId;
 import com.imdbselector.domain.valueobject.ScoreSourcePreference;
@@ -43,33 +44,6 @@ public final class Watchlist {
             String shareCode,
             List<MediaId> mediaItemIds,
             Instant createdAt,
-            Instant updatedAt
-    ) {
-        this(id, ownerUserId, name, visibility, shareCode, mediaItemIds, createdAt, updatedAt, false);
-    }
-
-    public Watchlist(
-            WatchlistId id,
-            UserId ownerUserId,
-            String name,
-            WatchlistVisibility visibility,
-            String shareCode,
-            List<MediaId> mediaItemIds,
-            Instant createdAt,
-            Instant updatedAt,
-            boolean official
-    ) {
-        this(id, ownerUserId, name, visibility, shareCode, mediaItemIds, createdAt, updatedAt, official, null);
-    }
-
-    public Watchlist(
-            WatchlistId id,
-            UserId ownerUserId,
-            String name,
-            WatchlistVisibility visibility,
-            String shareCode,
-            List<MediaId> mediaItemIds,
-            Instant createdAt,
             Instant updatedAt,
             boolean official,
             Instant deletedAt
@@ -101,7 +75,8 @@ public final class Watchlist {
                 mediaItemIds,
                 now,
                 now,
-                false
+                false,
+                null
         );
     }
 
@@ -116,7 +91,8 @@ public final class Watchlist {
                 mediaItemIds,
                 now,
                 now,
-                true
+                true,
+                null
         );
     }
 
@@ -138,6 +114,13 @@ public final class Watchlist {
     }
 
     public void replaceItems(List<MediaId> newMediaItemIds, Instant updatedAt) {
+        assertUserMutable();
+        this.mediaItemIds = deduplicate(newMediaItemIds);
+        this.updatedAt = Objects.requireNonNull(updatedAt, "updatedAt must not be null");
+    }
+
+    public void replaceOfficialItems(List<MediaId> newMediaItemIds, Instant updatedAt) {
+        assertOfficialMutable();
         this.mediaItemIds = deduplicate(newMediaItemIds);
         this.updatedAt = Objects.requireNonNull(updatedAt, "updatedAt must not be null");
     }
@@ -145,12 +128,7 @@ public final class Watchlist {
     public boolean addItem(MediaId mediaId, Instant updatedAt) {
         Objects.requireNonNull(mediaId, "mediaId must not be null");
         Instant now = Objects.requireNonNull(updatedAt, "updatedAt must not be null");
-        if (official) {
-            throw new ForbiddenException("Official watchlists cannot be modified via user endpoints");
-        }
-        if (isDeleted()) {
-            throw new IllegalStateException("Deleted watchlist cannot be modified");
-        }
+        assertUserMutable();
         if (this.mediaItemIds.contains(mediaId)) {
             return false;
         }
@@ -165,12 +143,7 @@ public final class Watchlist {
     public boolean removeItem(MediaId mediaId, Instant updatedAt) {
         Objects.requireNonNull(mediaId, "mediaId must not be null");
         Instant now = Objects.requireNonNull(updatedAt, "updatedAt must not be null");
-        if (official) {
-            throw new ForbiddenException("Official watchlists cannot be modified via user endpoints");
-        }
-        if (isDeleted()) {
-            throw new IllegalStateException("Deleted watchlist cannot be modified");
-        }
+        assertUserMutable();
         if (!this.mediaItemIds.contains(mediaId)) {
             return false;
         }
@@ -186,27 +159,62 @@ public final class Watchlist {
     }
 
     public void changeVisibility(WatchlistVisibility newVisibility, String newShareCode, Instant updatedAt) {
-        this.visibility = Objects.requireNonNull(newVisibility, "visibility must not be null");
-        this.shareCode = newShareCode;
+        assertUserMutable();
+        WatchlistVisibility nextVisibility = Objects.requireNonNull(newVisibility, "visibility must not be null");
+        String effectiveShareCode;
+        if (nextVisibility == WatchlistVisibility.PRIVATE) {
+            effectiveShareCode = null;
+        } else if (nextVisibility == WatchlistVisibility.SHARED) {
+            if (newShareCode == null || newShareCode.isBlank()) {
+                throw new IllegalArgumentException("Shared watchlists require a share code");
+            }
+            effectiveShareCode = newShareCode.trim();
+        } else {
+            effectiveShareCode = (newShareCode == null || newShareCode.isBlank()) ? null : newShareCode.trim();
+        }
+        this.visibility = nextVisibility;
+        this.shareCode = effectiveShareCode;
         this.updatedAt = Objects.requireNonNull(updatedAt, "updatedAt must not be null");
     }
 
     public void rename(String newName, Instant updatedAt) {
-        if (isDeleted()) {
-            throw new IllegalStateException("Deleted watchlist cannot be renamed");
-        }
+        assertUserMutable();
+        this.name = WatchlistName.of(newName).value();
+        this.updatedAt = Objects.requireNonNull(updatedAt, "updatedAt must not be null");
+    }
+
+    public void renameOfficial(String newName, Instant updatedAt) {
+        assertOfficialMutable();
         this.name = WatchlistName.of(newName).value();
         this.updatedAt = Objects.requireNonNull(updatedAt, "updatedAt must not be null");
     }
 
     public void softDelete(Instant deletedAt) {
         if (official) {
-            throw new ForbiddenException("Official watchlists cannot be deleted via user endpoints");
+            throw new ForbiddenException("Official watchlists cannot be deleted");
         }
         Instant now = Objects.requireNonNull(deletedAt, "deletedAt must not be null");
         if (this.deletedAt == null) {
             this.deletedAt = now;
             this.updatedAt = now;
+        }
+    }
+
+    private void assertUserMutable() {
+        if (official) {
+            throw new ForbiddenException("Official watchlists cannot be modified");
+        }
+        if (isDeleted()) {
+            throw new IllegalStateException("Deleted watchlist cannot be modified");
+        }
+    }
+
+    private void assertOfficialMutable() {
+        if (!official) {
+            throw new ForbiddenException("Watchlist is not an official watchlist");
+        }
+        if (isDeleted()) {
+            throw new IllegalStateException("Deleted watchlist cannot be modified");
         }
     }
 
@@ -240,44 +248,6 @@ public final class Watchlist {
         return new WatchlistDiff(added, removed);
     }
 
-    public static List<MediaItem> filterItems(List<MediaItem> items, FilterCriteria criteria) {
-        return filterItems(items, criteria, Set.of());
-    }
-
-    public static List<MediaItem> filterItems(List<MediaItem> items, FilterCriteria criteria, Set<MediaId> seenIds) {
-        return filterItems(items, criteria, seenIds, ScoreSourcePreference.OMDB);
-    }
-
-    public static List<MediaItem> filterItems(
-            List<MediaItem> items,
-            FilterCriteria criteria,
-            Set<MediaId> seenIds,
-            ScoreSourcePreference preference
-    ) {
-        return filterItems(items, criteria, seenIds, Set.of(), preference);
-    }
-
-    public static List<MediaItem> filterItems(
-            List<MediaItem> items,
-            FilterCriteria criteria,
-            Set<MediaId> seenIds,
-            Set<MediaId> inProgressIds,
-            ScoreSourcePreference preference
-    ) {
-        return filterItems(items, criteria, seenIds, inProgressIds, Set.of(), preference);
-    }
-
-    public static List<MediaItem> filterItems(
-            List<MediaItem> items,
-            FilterCriteria criteria,
-            Set<MediaId> seenIds,
-            Set<MediaId> inProgressIds,
-            Set<MediaId> ratedIds,
-            ScoreSourcePreference preference
-    ) {
-        return filterItems(items, criteria, seenIds, inProgressIds, ratedIds, preference, Map.of());
-    }
-
     public static List<MediaItem> filterItems(
             List<MediaItem> items,
             FilterCriteria criteria,
@@ -300,14 +270,17 @@ public final class Watchlist {
         return items.stream()
                 .filter(item -> item.matches(
                         effective,
-                        effectiveSeen.contains(item.id()),
-                        effectiveInProgress.contains(item.id()),
-                        effectiveRated.contains(item.id()),
-                        effectivePreference,
-                        enrichPreviousPartSeen(
-                                item,
-                                effectiveSignals.getOrDefault(item.id(), MediaFilterSignals.EMPTY),
-                                seenPlacements)))
+                        MediaEvaluationContext.of(
+                                effectiveSeen.contains(item.id()),
+                                effectiveInProgress.contains(item.id()),
+                                effectiveRated.contains(item.id()),
+                                effectivePreference,
+                                enrichPreviousPartSeen(
+                                        item,
+                                        effectiveSignals.getOrDefault(item.id(), MediaFilterSignals.EMPTY),
+                                        seenPlacements
+                                )
+                        )))
                 .toList();
     }
 

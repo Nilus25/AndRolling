@@ -45,88 +45,73 @@ class JooqCatalogSearchReadAdapterIntegrationTest extends PostgresTestBase {
         JooqCatalogSearchReadAdapter searchAdapter = new JooqCatalogSearchReadAdapter(dsl);
 
         MediaId predatorId = MediaId.random();
-        MediaItem predator = new MediaItem(
-                predatorId,
-                new ImdbId("tt0093773"),
-                106L,
-                "Predator",
-                "Predator",
-                "John McTiernan",
-                new ReleaseYear(1987),
-                new Rating(new BigDecimal("7.8")),
-                450_000,
-                new Rating(new BigDecimal("7.5")),
-                5_000,
-                70,
-                70,
-                107,
-                MediaType.MOVIE,
-                "/predator.jpg",
-                "en",
-                "US",
-                "R",
-                "A team of commandos in a Central American jungle.",
-                null,
-                Set.of(),
-                MetadataSource.TMDB,
-                FIXED_NOW
-        );
+        MediaItem predator = MediaItem.builder(predatorId, "Predator", MediaType.MOVIE)
+                .imdbId(new ImdbId("tt0093773"))
+                .tmdbId(106L)
+                .originalTitle("Predator")
+                .director("John McTiernan")
+                .releaseYear(new ReleaseYear(1987))
+                .imdbRating(new Rating(new BigDecimal("7.8")))
+                .imdbVotes(450_000)
+                .tmdbRating(new Rating(new BigDecimal("7.5")))
+                .tmdbVotes(5_000)
+                .rtCriticScore(70)
+                .metacriticScore(70)
+                .runtimeMinutes(107)
+                .posterPath("/predator.jpg")
+                .originalLanguage("en")
+                .originCountry("US")
+                .rated("R")
+                .overview("A team of commandos in a Central American jungle.")
+                .source(MetadataSource.TMDB)
+                .omdbEnrichedAt(FIXED_NOW)
+                .build();
 
         MediaId preyId = MediaId.random();
-        MediaItem prey = new MediaItem(
-                preyId,
-                new ImdbId("tt11866324"),
-                766507L,
-                "Prey",
-                "Prey",
-                "Dan Trachtenberg",
-                new ReleaseYear(2022),
-                new Rating(new BigDecimal("7.1")),
-                230_000,
-                new Rating(new BigDecimal("7.7")),
-                6_000,
-                90,
-                71,
-                100,
-                MediaType.MOVIE,
-                "/prey.jpg",
-                "en",
-                "US",
-                "R",
-                "Set in the Comanche Nation 300 years ago.",
-                null,
-                Set.of(),
-                MetadataSource.TMDB,
-                FIXED_NOW
-        );
+        MediaItem prey = MediaItem.builder(preyId, "Prey", MediaType.MOVIE)
+                .imdbId(new ImdbId("tt11866324"))
+                .tmdbId(766507L)
+                .originalTitle("Prey")
+                .director("Dan Trachtenberg")
+                .releaseYear(new ReleaseYear(2022))
+                .imdbRating(new Rating(new BigDecimal("7.1")))
+                .imdbVotes(230_000)
+                .tmdbRating(new Rating(new BigDecimal("7.7")))
+                .tmdbVotes(6_000)
+                .rtCriticScore(90)
+                .metacriticScore(71)
+                .runtimeMinutes(100)
+                .posterPath("/prey.jpg")
+                .originalLanguage("en")
+                .originCountry("US")
+                .rated("R")
+                .overview("Set in the Comanche Nation 300 years ago.")
+                .source(MetadataSource.TMDB)
+                .omdbEnrichedAt(FIXED_NOW)
+                .build();
 
         MediaId tagOnlyId = MediaId.random();
-        MediaItem tagOnly = new MediaItem(
-                tagOnlyId,
-                new ImdbId("tt0000999"),
-                999999L,
-                "Jungle Survival",
-                "Jungle Survival",
-                "Someone Else",
-                new ReleaseYear(2020),
-                new Rating(new BigDecimal("6.5")),
-                10_000,
-                new Rating(new BigDecimal("6.5")),
-                1_000,
-                10,
-                50,
-                95,
-                MediaType.MOVIE,
-                "/jungle.jpg",
-                "en",
-                "US",
-                "PG-13",
-                "Unrelated movie with a matching tag.",
-                null,
-                Set.of(),
-                MetadataSource.TMDB,
-                FIXED_NOW
-        );
+        MediaItem tagOnly = MediaItem.builder(tagOnlyId, "Jungle Survival", MediaType.MOVIE)
+                .imdbId(new ImdbId("tt0000999"))
+                .tmdbId(999999L)
+                .originalTitle("Jungle Survival")
+                .director("Someone Else")
+                .releaseYear(new ReleaseYear(2020))
+                .imdbRating(new Rating(new BigDecimal("6.5")))
+                .imdbVotes(10_000)
+                .tmdbRating(new Rating(new BigDecimal("6.5")))
+                .tmdbVotes(1_000)
+                .rtCriticScore(10)
+                .metacriticScore(50)
+                .runtimeMinutes(95)
+                .posterPath("/jungle.jpg")
+                .originalLanguage("en")
+                .originCountry("US")
+                .rated("PG-13")
+                .overview("Unrelated movie with a matching tag.")
+                .source(MetadataSource.TMDB)
+                .omdbEnrichedAt(FIXED_NOW)
+                .build();
 
         mediaRepo.insertMissing(List.of(predator, prey, tagOnly));
 
@@ -270,84 +255,61 @@ class JooqCatalogSearchReadAdapterIntegrationTest extends PostgresTestBase {
                 dsl,
                 Clock.fixed(FIXED_NOW, ZoneOffset.UTC)
         );
-        MediaItem tvSeries = new MediaItem(
-                MediaId.random(),
-                new ImdbId("tt0101198"),
-                3114L,
-                "Silk Stalkings",
-                "Silk Stalkings",
-                null,
-                new ReleaseYear(1991),
-                new Rating(new BigDecimal("6.8")),
-                3_000,
-                new Rating(new BigDecimal("6.5")),
-                50,
-                null,
-                null,
-                45,
-                MediaType.TV_SERIES,
-                "/silk.jpg",
-                "en",
-                "US",
-                "TV-14",
-                "Detectives.",
-                null,
-                Set.of(),
-                MetadataSource.TMDB,
-                FIXED_NOW
-        );
-        MediaItem movie = new MediaItem(
-                MediaId.random(),
-                new ImdbId("tt0049730"),
-                3114L,
-                "The Searchers",
-                "The Searchers",
-                "John Ford",
-                new ReleaseYear(1956),
-                new Rating(new BigDecimal("7.8")),
-                104_018,
-                new Rating(new BigDecimal("7.7")),
-                1_675,
-                null,
-                94,
-                119,
-                MediaType.MOVIE,
-                "/searchers.jpg",
-                "en",
-                "US",
-                "Approved",
-                "Civil War veteran.",
-                null,
-                Set.of(),
-                MetadataSource.COMPOSITE,
-                FIXED_NOW
-        );
-        MediaItem compositeMissingTmdb = new MediaItem(
-                MediaId.random(),
-                new ImdbId("tt0050000"),
-                null,
-                "Needs Rebackfill",
-                "Needs Rebackfill",
-                null,
-                new ReleaseYear(1957),
-                new Rating(new BigDecimal("7.1")),
-                1_200,
-                new Rating(new BigDecimal("7.0")),
-                40,
-                null,
-                null,
-                90,
-                MediaType.MOVIE,
-                "/rebackfill.jpg",
-                "en",
-                "US",
-                "Approved",
-                "Composite row with null tmdb_id.",
-                null,
-                Set.of(),
-                MetadataSource.COMPOSITE,
-                FIXED_NOW
-        );
+        MediaItem tvSeries = MediaItem.builder(MediaId.random(), "Silk Stalkings", MediaType.TV_SERIES)
+                .imdbId(new ImdbId("tt0101198"))
+                .tmdbId(3114L)
+                .originalTitle("Silk Stalkings")
+                .releaseYear(new ReleaseYear(1991))
+                .imdbRating(new Rating(new BigDecimal("6.8")))
+                .imdbVotes(3_000)
+                .tmdbRating(new Rating(new BigDecimal("6.5")))
+                .tmdbVotes(50)
+                .runtimeMinutes(45)
+                .posterPath("/silk.jpg")
+                .originalLanguage("en")
+                .originCountry("US")
+                .rated("TV-14")
+                .overview("Detectives.")
+                .source(MetadataSource.TMDB)
+                .omdbEnrichedAt(FIXED_NOW)
+                .build();
+        MediaItem movie = MediaItem.builder(MediaId.random(), "The Searchers", MediaType.MOVIE)
+                .imdbId(new ImdbId("tt0049730"))
+                .tmdbId(3114L)
+                .originalTitle("The Searchers")
+                .director("John Ford")
+                .releaseYear(new ReleaseYear(1956))
+                .imdbRating(new Rating(new BigDecimal("7.8")))
+                .imdbVotes(104_018)
+                .tmdbRating(new Rating(new BigDecimal("7.7")))
+                .tmdbVotes(1_675)
+                .metacriticScore(94)
+                .runtimeMinutes(119)
+                .posterPath("/searchers.jpg")
+                .originalLanguage("en")
+                .originCountry("US")
+                .rated("Approved")
+                .overview("Civil War veteran.")
+                .source(MetadataSource.COMPOSITE)
+                .omdbEnrichedAt(FIXED_NOW)
+                .build();
+        MediaItem compositeMissingTmdb = MediaItem.builder(MediaId.random(), "Needs Rebackfill", MediaType.MOVIE)
+                .imdbId(new ImdbId("tt0050000"))
+                .originalTitle("Needs Rebackfill")
+                .releaseYear(new ReleaseYear(1957))
+                .imdbRating(new Rating(new BigDecimal("7.1")))
+                .imdbVotes(1_200)
+                .tmdbRating(new Rating(new BigDecimal("7.0")))
+                .tmdbVotes(40)
+                .runtimeMinutes(90)
+                .posterPath("/rebackfill.jpg")
+                .originalLanguage("en")
+                .originCountry("US")
+                .rated("Approved")
+                .overview("Composite row with null tmdb_id.")
+                .source(MetadataSource.COMPOSITE)
+                .omdbEnrichedAt(FIXED_NOW)
+                .build();
 
         mediaRepo.insertMissing(List.of(tvSeries, movie, compositeMissingTmdb));
 

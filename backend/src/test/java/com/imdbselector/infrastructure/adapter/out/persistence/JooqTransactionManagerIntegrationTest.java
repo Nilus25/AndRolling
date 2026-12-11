@@ -34,18 +34,12 @@ class JooqTransactionManagerIntegrationTest extends PostgresTestBase {
         User owner = User.register("RollbackUser", "hash", clock.instant());
         userRepo.save(owner);
 
-        MediaItem item = new MediaItem(
-                MediaId.random(),
-                new ImdbId("tt0111161"),
-                "The Shawshank Redemption",
-                "Frank Darabont",
-                null,
-                null,
-                MediaType.MOVIE,
-                null,
-                Set.of(Genre.DRAMA, Genre.CRIME),
-                MetadataSource.CSV
-        );
+        MediaItem item = MediaItem.builder(MediaId.random(), "The Shawshank Redemption", MediaType.MOVIE)
+                .imdbId(new ImdbId("tt0111161"))
+                .director("Frank Darabont")
+                .genres(Set.of(Genre.DRAMA, Genre.CRIME))
+                .source(MetadataSource.CSV)
+                .build();
 
         assertThatThrownBy(() -> txManager.inTransaction(() -> {
             mediaRepo.insertMissing(List.of(item));
@@ -68,18 +62,12 @@ class JooqTransactionManagerIntegrationTest extends PostgresTestBase {
         User owner = User.register("CommitUser", "hash", clock.instant());
         userRepo.save(owner);
 
-        MediaItem item = new MediaItem(
-                MediaId.random(),
-                new ImdbId("tt0068646"),
-                "The Godfather",
-                "Francis Ford Coppola",
-                null,
-                null,
-                MediaType.MOVIE,
-                null,
-                Set.of(Genre.DRAMA),
-                MetadataSource.CSV
-        );
+        MediaItem item = MediaItem.builder(MediaId.random(), "The Godfather", MediaType.MOVIE)
+                .imdbId(new ImdbId("tt0068646"))
+                .director("Francis Ford Coppola")
+                .genres(Set.of(Genre.DRAMA))
+                .source(MetadataSource.CSV)
+                .build();
 
         txManager.inTransaction(() -> {
             mediaRepo.insertMissing(List.of(item));

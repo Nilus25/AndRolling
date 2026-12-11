@@ -56,6 +56,7 @@ import com.imdbselector.testdoubles.InMemoryWatchlistRepository;
 import com.imdbselector.testdoubles.InMemoryWatchlistSubscriptionRepository;
 import com.imdbselector.testdoubles.InMemoryWatchlistTagRepository;
 import com.imdbselector.testdoubles.NoopTransactionPort;
+import com.imdbselector.testdoubles.TestFixtures;
 import org.junit.jupiter.api.Test;
 
 import java.math.BigDecimal;
@@ -78,18 +79,15 @@ class WatchlistLibraryUseCaseTest {
     private static final Instant T0 = Instant.parse("2026-01-01T12:00:00Z");
 
     private static MediaItem movie(String imdb, String title) {
-        return new MediaItem(
-                MediaId.random(),
-                new ImdbId(imdb),
-                title,
-                "Director",
-                new ReleaseYear(2020),
-                new Rating(BigDecimal.valueOf(8.0)),
-                MediaType.MOVIE,
-                "https://www.imdb.com/title/" + imdb + "/",
-                Set.of(Genre.DRAMA),
-                MetadataSource.CSV
-        );
+        return MediaItem.builder(MediaId.random(), title, MediaType.MOVIE)
+                .imdbId(new ImdbId(imdb))
+                .director("Director")
+                .releaseYear(new ReleaseYear(2020))
+                .imdbRating(new Rating(BigDecimal.valueOf(8.0)))
+                .imdbUrl("https://www.imdb.com/title/" + imdb + "/")
+                .genres(Set.of(Genre.DRAMA))
+                .source(MetadataSource.CSV)
+                .build();
     }
 
     @Test
@@ -97,8 +95,8 @@ class WatchlistLibraryUseCaseTest {
         UserId owner = UserId.random();
         UserId other = UserId.random();
         InMemoryUserRepository userRepo = new InMemoryUserRepository(
-                new User(owner, "owner", "hash", Set.of(), null, T0, T0),
-                new User(other, "other", "hash", Set.of(), null, T0, T0)
+                User.builder(owner, "owner").passwordHash("hash").createdAt(T0).build(),
+                User.builder(other, "other").passwordHash("hash").createdAt(T0).build()
         );
         Watchlist listA = Watchlist.create(owner, "Favorites", List.of(), T0);
         Watchlist listB = Watchlist.create(owner, "Sci-Fi", List.of(), T0);
@@ -185,11 +183,11 @@ class WatchlistLibraryUseCaseTest {
         UserId owner = UserId.random();
         UserId subscriber = UserId.random();
         InMemoryUserRepository userRepo = new InMemoryUserRepository(
-                new User(owner, "owner", "hash", Set.of(), null, T0, T0),
-                new User(subscriber, "sub", "hash", Set.of(), null, T0, T0)
+                User.builder(owner, "owner").passwordHash("hash").createdAt(T0).build(),
+                User.builder(subscriber, "sub").passwordHash("hash").createdAt(T0).build()
         );
         Watchlist shared = new Watchlist(
-                WatchlistId.random(), owner, "Weekend", WatchlistVisibility.PUBLIC, null, List.of(), T0, T0, false);
+                WatchlistId.random(), owner, "Weekend", WatchlistVisibility.PUBLIC, null, List.of(), T0, T0, false, null);
         InMemoryWatchlistRepository repo = new InMemoryWatchlistRepository(shared);
         InMemoryWatchlistSubscriptionRepository subRepo = new InMemoryWatchlistSubscriptionRepository();
         subRepo.subscribe(subscriber, shared.id());
@@ -249,7 +247,12 @@ class WatchlistLibraryUseCaseTest {
         MediaItem seenMovie = movie("tt0000001", "Seen Film");
         MediaItem progShow = movie("tt0000002", "In Progress Show");
         InMemoryUserRepository userRepo = new InMemoryUserRepository(
-                new User(userId, "cinephile", "hash", Set.of(seenMovie.id()), Set.of(progShow.id()), null, T0, T0, null, 0, UserRole.USER));
+                User.builder(userId, "cinephile")
+                        .passwordHash("hash")
+                        .seenMediaIds(Set.of(seenMovie.id()))
+                        .inProgressMediaIds(Set.of(progShow.id()))
+                        .createdAt(T0)
+                        .build());
         InMemoryMediaItemRepository mediaRepo = new InMemoryMediaItemRepository(List.of(seenMovie, progShow));
         InMemoryWatchlistRepository repo = new InMemoryWatchlistRepository();
         InMemoryWatchlistSubscriptionRepository subRepo = new InMemoryWatchlistSubscriptionRepository();
@@ -257,7 +260,7 @@ class WatchlistLibraryUseCaseTest {
         virtualPort.put(userId, VirtualWatchlistKind.SEEN, List.of(seenMovie.id()));
         virtualPort.put(userId, VirtualWatchlistKind.IN_PROGRESS, List.of(progShow.id()));
 
-        GetWatchlistItemsUseCase getItems = new GetWatchlistItemsUseCase(
+        GetWatchlistItemsUseCase getItems = TestFixtures.getWatchlistItems(
                 repo, subRepo, mediaRepo, userRepo, null, virtualPort, ScoreSourcePreference.OMDB);
         assertThat(getItems.execute(
                 userId, new WatchlistTarget.Virtual(VirtualWatchlistKind.SEEN),
@@ -278,7 +281,7 @@ class WatchlistLibraryUseCaseTest {
                 .isNotEmpty();
 
         SelectRandomMediaUseCase select = new SelectRandomMediaUseCase(
-                repo, subRepo, mediaRepo, userRepo, null, virtualPort,
+                repo, subRepo, mediaRepo, userRepo, null, virtualPort, null, RegionCode.of("ES"),
                 new NoopTransactionPort(), new CinemaRoulette(new Random(42)),
                 Clock.fixed(T0, ZoneOffset.UTC), ScoreSourcePreference.OMDB);
         assertThat(select.executeWithReel(
@@ -355,7 +358,7 @@ class WatchlistLibraryUseCaseTest {
         InMemoryWatchlistSubscriptionRepository subRepo = new InMemoryWatchlistSubscriptionRepository();
         InMemoryMediaItemRepository mediaRepo = new InMemoryMediaItemRepository(List.of(filmA, filmB));
         InMemoryUserRepository userRepo = new InMemoryUserRepository(
-                new User(viewerId, "viewer", "hash", Set.of(), Set.of(), null, T0, T0, null, 0, UserRole.USER));
+                User.builder(viewerId, "viewer").passwordHash("hash").createdAt(T0).build());
 
         CatalogSearchReadPort searchPort = new CatalogSearchReadPort() {
             @Override

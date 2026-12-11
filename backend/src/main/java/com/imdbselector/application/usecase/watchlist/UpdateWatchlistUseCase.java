@@ -49,42 +49,6 @@ public final class UpdateWatchlistUseCase {
             WatchlistRepository watchlistRepository,
             MediaItemRepository mediaItemRepository,
             UserRepository userRepository,
-            CsvWatchlistParserPort csvParser,
-            TransactionPort transactionPort,
-            Clock clock
-    ) {
-        this(watchlistRepository, mediaItemRepository, userRepository, null, csvParser, null, null, transactionPort, clock);
-    }
-
-    public UpdateWatchlistUseCase(
-            WatchlistRepository watchlistRepository,
-            MediaItemRepository mediaItemRepository,
-            UserRepository userRepository,
-            CsvWatchlistParserPort csvParser,
-            MediaCatalogLookupPort catalogLookup,
-            TransactionPort transactionPort,
-            Clock clock
-    ) {
-        this(watchlistRepository, mediaItemRepository, userRepository, null, csvParser, catalogLookup, null, transactionPort, clock);
-    }
-
-    public UpdateWatchlistUseCase(
-            WatchlistRepository watchlistRepository,
-            MediaItemRepository mediaItemRepository,
-            UserRepository userRepository,
-            ReviewRepository reviewRepository,
-            CsvWatchlistParserPort csvParser,
-            MediaCatalogLookupPort catalogLookup,
-            TransactionPort transactionPort,
-            Clock clock
-    ) {
-        this(watchlistRepository, mediaItemRepository, userRepository, reviewRepository, csvParser, catalogLookup, null, transactionPort, clock);
-    }
-
-    public UpdateWatchlistUseCase(
-            WatchlistRepository watchlistRepository,
-            MediaItemRepository mediaItemRepository,
-            UserRepository userRepository,
             ReviewRepository reviewRepository,
             CsvWatchlistParserPort csvParser,
             MediaCatalogLookupPort catalogLookup,

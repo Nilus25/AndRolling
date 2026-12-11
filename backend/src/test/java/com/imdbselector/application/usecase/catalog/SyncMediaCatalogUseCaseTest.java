@@ -36,21 +36,16 @@ class SyncMediaCatalogUseCaseTest {
     @Test
     void sync_backfills_discovers_and_enriches_within_limits() {
         InMemoryMediaItemRepository repo = new InMemoryMediaItemRepository();
-        MediaItem legacyItem = new MediaItem(
-                MediaId.random(),
-                new ImdbId("tt0111161"),
-                "The Shawshank Redemption",
-                null,
-                "Frank Darabont",
-                new ReleaseYear(1994),
-                Rating.of("9.3"),
-                142,
-                2_900_000,
-                MediaType.MOVIE,
-                null,
-                Set.of(Genre.DRAMA),
-                MetadataSource.CSV
-        );
+        MediaItem legacyItem = MediaItem.builder(MediaId.random(), "The Shawshank Redemption", MediaType.MOVIE)
+                .imdbId(new ImdbId("tt0111161"))
+                .director("Frank Darabont")
+                .releaseYear(new ReleaseYear(1994))
+                .imdbRating(Rating.of("9.3"))
+                .runtimeMinutes(142)
+                .imdbVotes(2_900_000)
+                .genres(Set.of(Genre.DRAMA))
+                .source(MetadataSource.CSV)
+                .build();
         repo.insertMissing(List.of(legacyItem));
 
         Map<String, CatalogSyncStateRepository.SyncState> syncStates = new LinkedHashMap<>();
@@ -75,30 +70,21 @@ class SyncMediaCatalogUseCaseTest {
             @Override
             public LookupOutcome lookupByImdbId(ImdbId imdbId) {
                 if (imdbId.equals(legacyItem.imdbId())) {
-                    return new LookupOutcome.Found(new MediaItem(
-                            MediaId.random(),
-                            imdbId,
-                            278L,
-                            "The Shawshank Redemption",
-                            "The Shawshank Redemption",
-                            "Frank Darabont",
-                            new ReleaseYear(1994),
-                            null,
-                            null,
-                            Rating.of("8.7"),
-                            27000,
-                            null,
-                            null,
-                            142,
-                            MediaType.MOVIE,
-                            "/shawshank.jpg",
-                            "en",
-                            "Framed in the 1940s.",
-                            null,
-                            Set.of(Genre.DRAMA),
-                            MetadataSource.TMDB,
-                            null
-                    ));
+                    return new LookupOutcome.Found(MediaItem.builder(MediaId.random(), "The Shawshank Redemption", MediaType.MOVIE)
+                            .imdbId(imdbId)
+                            .tmdbId(278L)
+                            .originalTitle("The Shawshank Redemption")
+                            .director("Frank Darabont")
+                            .releaseYear(new ReleaseYear(1994))
+                            .tmdbRating(Rating.of("8.7"))
+                            .tmdbVotes(27000)
+                            .runtimeMinutes(142)
+                            .posterPath("/shawshank.jpg")
+                            .originalLanguage("en")
+                            .overview("Framed in the 1940s.")
+                            .genres(Set.of(Genre.DRAMA))
+                            .source(MetadataSource.TMDB)
+                            .build());
                 }
                 return new LookupOutcome.NotFound();
             }
@@ -106,60 +92,46 @@ class SyncMediaCatalogUseCaseTest {
             @Override
             public List<MediaItem> discoverPage(String feedName, int page, int minVotes) {
                 if ("movie/popular".equals(feedName) && page == 1) {
-                    return List.of(new MediaItem(
-                            MediaId.random(),
-                            null,
-                            999001L,
-                            "Tmdb Only Film",
-                            null,
-                            "Jane Doe",
-                            new ReleaseYear(2024),
-                            null,
-                            null,
-                            Rating.of("7.4"),
-                            120,
-                            null,
-                            null,
-                            105,
-                            MediaType.MOVIE,
-                            "/tmdb-only.jpg",
-                            "ca",
-                            "Discovered from TMDB.",
-                            null,
-                            Set.of(Genre.DRAMA),
-                            MetadataSource.TMDB,
-                            null
-                    ));
+                    return List.of(MediaItem.builder(MediaId.random(), "Tmdb Only Film", MediaType.MOVIE)
+                            .tmdbId(999001L)
+                            .director("Jane Doe")
+                            .releaseYear(new ReleaseYear(2024))
+                            .tmdbRating(Rating.of("7.4"))
+                            .tmdbVotes(120)
+                            .runtimeMinutes(105)
+                            .posterPath("/tmdb-only.jpg")
+                            .originalLanguage("ca")
+                            .overview("Discovered from TMDB.")
+                            .genres(Set.of(Genre.DRAMA))
+                            .source(MetadataSource.TMDB)
+                            .build());
                 }
                 return List.of();
             }
 
             @Override
             public Optional<MediaItem> enrichFromOmdb(MediaItem existing) {
-                return Optional.of(new MediaItem(
-                        existing.id(),
-                        existing.imdbId(),
-                        existing.tmdbId(),
-                        existing.title(),
-                        existing.originalTitle(),
-                        existing.director(),
-                        existing.releaseYear(),
-                        existing.imdbRating(),
-                        existing.imdbVotes(),
-                        existing.tmdbRating(),
-                        existing.tmdbVotes(),
-                        91,
-                        82,
-                        existing.runtimeMinutes(),
-                        existing.mediaType(),
-                        existing.posterPath(),
-                        existing.originalLanguage(),
-                        existing.overview(),
-                        existing.imdbUrl(),
-                        existing.genres(),
-                        MetadataSource.COMPOSITE,
-                        Instant.parse("2026-06-01T12:00:00Z")
-                ));
+                return Optional.of(MediaItem.builder(existing.id(), existing.title(), existing.mediaType())
+                        .imdbId(existing.imdbId())
+                        .tmdbId(existing.tmdbId())
+                        .originalTitle(existing.originalTitle())
+                        .director(existing.director())
+                        .releaseYear(existing.releaseYear())
+                        .imdbRating(existing.imdbRating())
+                        .imdbVotes(existing.imdbVotes())
+                        .tmdbRating(existing.tmdbRating())
+                        .tmdbVotes(existing.tmdbVotes())
+                        .rtCriticScore(91)
+                        .metacriticScore(82)
+                        .runtimeMinutes(existing.runtimeMinutes())
+                        .posterPath(existing.posterPath())
+                        .originalLanguage(existing.originalLanguage())
+                        .overview(existing.overview())
+                        .imdbUrl(existing.imdbUrl())
+                        .genres(existing.genres())
+                        .source(MetadataSource.COMPOSITE)
+                        .omdbEnrichedAt(Instant.parse("2026-06-01T12:00:00Z"))
+                        .build());
             }
         };
 
@@ -183,45 +155,29 @@ class SyncMediaCatalogUseCaseTest {
     @Test
     void backfill_skips_claiming_tmdb_id_when_already_owned_by_another_row() {
         InMemoryMediaItemRepository repo = new InMemoryMediaItemRepository();
-        MediaItem tmdbDiscoveredRow = new MediaItem(
-                MediaId.random(),
-                null,
-                1600L,
-                "The Double Life of Véronique",
-                null,
-                "Krzysztof Kieślowski",
-                new ReleaseYear(1991),
-                null,
-                null,
-                Rating.of("7.5"),
-                942,
-                null,
-                null,
-                98,
-                MediaType.MOVIE,
-                "/veronique.jpg",
-                "fr",
-                "Existing TMDB-only row.",
-                null,
-                Set.of(Genre.DRAMA),
-                MetadataSource.TMDB,
-                null
-        );
-        MediaItem csvRow = new MediaItem(
-                MediaId.random(),
-                new ImdbId("tt0101765"),
-                "The Double Life of Véronique",
-                null,
-                "Krzysztof Kieślowski",
-                new ReleaseYear(1991),
-                Rating.of("7.6"),
-                98,
-                57749,
-                MediaType.MOVIE,
-                null,
-                Set.of(Genre.DRAMA),
-                MetadataSource.CSV
-        );
+        MediaItem tmdbDiscoveredRow = MediaItem.builder(MediaId.random(), "The Double Life of Véronique", MediaType.MOVIE)
+                .tmdbId(1600L)
+                .director("Krzysztof Kieślowski")
+                .releaseYear(new ReleaseYear(1991))
+                .tmdbRating(Rating.of("7.5"))
+                .tmdbVotes(942)
+                .runtimeMinutes(98)
+                .posterPath("/veronique.jpg")
+                .originalLanguage("fr")
+                .overview("Existing TMDB-only row.")
+                .genres(Set.of(Genre.DRAMA))
+                .source(MetadataSource.TMDB)
+                .build();
+        MediaItem csvRow = MediaItem.builder(MediaId.random(), "The Double Life of Véronique", MediaType.MOVIE)
+                .imdbId(new ImdbId("tt0101765"))
+                .director("Krzysztof Kieślowski")
+                .releaseYear(new ReleaseYear(1991))
+                .imdbRating(Rating.of("7.6"))
+                .runtimeMinutes(98)
+                .imdbVotes(57749)
+                .genres(Set.of(Genre.DRAMA))
+                .source(MetadataSource.CSV)
+                .build();
         repo.insertMissing(List.of(tmdbDiscoveredRow, csvRow));
 
         CatalogSyncStateRepository syncStateRepo = new CatalogSyncStateRepository() {
@@ -243,32 +199,27 @@ class SyncMediaCatalogUseCaseTest {
         MediaCatalogLookupPort lookupPort = new MediaCatalogLookupPort() {
             @Override
             public LookupOutcome lookupByImdbId(ImdbId imdbId) {
-                return new LookupOutcome.Found(new MediaItem(
-                        MediaId.random(),
-                        imdbId,
-                        1600L,
-                        "The Double Life of Véronique",
-                        "La Double Vie de Véronique",
-                        "Krzysztof Kieślowski",
-                        new ReleaseYear(1991),
-                        Rating.of("7.6"),
-                        57749,
-                        Rating.of("7.5"),
-                        942,
-                        null,
-                        86,
-                        98,
-                        MediaType.MOVIE,
-                        "/veronique.jpg",
-                        "fr",
-                        "PL, FR",
-                        "R",
-                        "Overview",
-                        null,
-                        Set.of(Genre.DRAMA),
-                        MetadataSource.COMPOSITE,
-                        Instant.parse("2026-06-01T12:00:00Z")
-                ));
+                return new LookupOutcome.Found(MediaItem.builder(MediaId.random(), "The Double Life of Véronique", MediaType.MOVIE)
+                        .imdbId(imdbId)
+                        .tmdbId(1600L)
+                        .originalTitle("La Double Vie de Véronique")
+                        .director("Krzysztof Kieślowski")
+                        .releaseYear(new ReleaseYear(1991))
+                        .imdbRating(Rating.of("7.6"))
+                        .imdbVotes(57749)
+                        .tmdbRating(Rating.of("7.5"))
+                        .tmdbVotes(942)
+                        .metacriticScore(86)
+                        .runtimeMinutes(98)
+                        .posterPath("/veronique.jpg")
+                        .originalLanguage("fr")
+                        .originCountry("PL, FR")
+                        .rated("R")
+                        .overview("Overview")
+                        .genres(Set.of(Genre.DRAMA))
+                        .source(MetadataSource.COMPOSITE)
+                        .omdbEnrichedAt(Instant.parse("2026-06-01T12:00:00Z"))
+                        .build());
             }
 
             @Override
@@ -315,89 +266,29 @@ class SyncMediaCatalogUseCaseTest {
             }
         };
 
-        MediaItem existingSeries = new MediaItem(
-                MediaId.random(),
-                new ImdbId("tt0101198"),
-                3114L,
-                "Silk Stalkings",
-                "Silk Stalkings",
-                null,
-                new ReleaseYear(1991),
-                Rating.of("6.8"),
-                3_000,
-                Rating.of("6.5"),
-                50,
-                null,
-                null,
-                45,
-                MediaType.TV_SERIES,
-                "/silk.jpg",
-                "en",
-                "US",
-                "TV-14",
-                "Detectives.",
-                null,
-                Set.of(Genre.DRAMA),
-                MetadataSource.TMDB,
-                Instant.parse("2026-06-01T12:00:00Z")
-        );
-        MediaItem csvMovie = new MediaItem(
-                MediaId.random(),
-                new ImdbId("tt0049730"),
-                null,
-                "The Searchers",
-                null,
-                "John Ford",
-                new ReleaseYear(1956),
-                Rating.of("7.8"),
-                104_000,
-                null,
-                null,
-                null,
-                null,
-                119,
-                MediaType.MOVIE,
-                null,
-                null,
-                null,
-                null,
-                null,
-                null,
-                Set.of(Genre.WESTERN),
-                MetadataSource.CSV,
-                null
-        );
+        MediaItem existingSeries = MediaItem.builder(MediaId.random(), "Silk Stalkings", MediaType.TV_SERIES)
+                .imdbId(new ImdbId("tt0101198")).tmdbId(3114L).originalTitle("Silk Stalkings")
+                .releaseYear(new ReleaseYear(1991)).imdbRating(Rating.of("6.8")).imdbVotes(3_000)
+                .tmdbRating(Rating.of("6.5")).tmdbVotes(50).runtimeMinutes(45).posterPath("/silk.jpg")
+                .originalLanguage("en").originCountry("US").rated("TV-14").overview("Detectives.")
+                .genres(Set.of(Genre.DRAMA)).source(MetadataSource.TMDB)
+                .omdbEnrichedAt(Instant.parse("2026-06-01T12:00:00Z")).build();
+        MediaItem csvMovie = MediaItem.builder(MediaId.random(), "The Searchers", MediaType.MOVIE)
+                .imdbId(new ImdbId("tt0049730")).director("John Ford").releaseYear(new ReleaseYear(1956))
+                .imdbRating(Rating.of("7.8")).imdbVotes(104_000).runtimeMinutes(119)
+                .genres(Set.of(Genre.WESTERN)).source(MetadataSource.CSV).build();
         repo.insertMissing(List.of(existingSeries, csvMovie));
 
         MediaCatalogLookupPort lookupPort = new MediaCatalogLookupPort() {
             @Override
             public LookupOutcome lookupByImdbId(ImdbId imdbId) {
-                return new LookupOutcome.Found(new MediaItem(
-                        MediaId.random(),
-                        imdbId,
-                        3114L,
-                        "The Searchers",
-                        "The Searchers",
-                        "John Ford",
-                        new ReleaseYear(1956),
-                        null,
-                        null,
-                        Rating.of("7.7"),
-                        1675,
-                        null,
-                        null,
-                        119,
-                        MediaType.MOVIE,
-                        "/searchers.jpg",
-                        "en",
-                        "US",
-                        "Approved",
-                        "Civil War veteran.",
-                        null,
-                        Set.of(Genre.WESTERN),
-                        MetadataSource.COMPOSITE,
-                        Instant.parse("2026-06-01T12:00:00Z")
-                ));
+                return new LookupOutcome.Found(MediaItem.builder(MediaId.random(), "The Searchers", MediaType.MOVIE)
+                        .imdbId(imdbId).tmdbId(3114L).originalTitle("The Searchers").director("John Ford")
+                        .releaseYear(new ReleaseYear(1956)).tmdbRating(Rating.of("7.7")).tmdbVotes(1675)
+                        .runtimeMinutes(119).posterPath("/searchers.jpg").originalLanguage("en")
+                        .originCountry("US").rated("Approved").overview("Civil War veteran.")
+                        .genres(Set.of(Genre.WESTERN)).source(MetadataSource.COMPOSITE)
+                        .omdbEnrichedAt(Instant.parse("2026-06-01T12:00:00Z")).build());
             }
 
             @Override
@@ -443,58 +334,16 @@ class SyncMediaCatalogUseCaseTest {
             }
         };
 
-        MediaItem partTwo = new MediaItem(
-                MediaId.random(),
-                new ImdbId("tt0080684"),
-                null,
-                "The Empire Strikes Back",
-                null,
-                null,
-                new ReleaseYear(1980),
-                Rating.of("8.7"),
-                1_400_000,
-                null,
-                null,
-                null,
-                null,
-                124,
-                MediaType.MOVIE,
-                null,
-                "en",
-                "US",
-                null,
-                null,
-                null,
-                Set.of(Genre.SCI_FI),
-                MetadataSource.CSV,
-                null
-        );
-        MediaItem partThree = new MediaItem(
-                MediaId.random(),
-                new ImdbId("tt0086190"),
-                null,
-                "Return of the Jedi",
-                null,
-                null,
-                new ReleaseYear(1983),
-                Rating.of("8.3"),
-                1_100_000,
-                null,
-                null,
-                null,
-                null,
-                131,
-                MediaType.MOVIE,
-                null,
-                "en",
-                "US",
-                null,
-                null,
-                null,
-                Set.of(Genre.SCI_FI),
-                MetadataSource.CSV,
-                null
-        );
+        MediaItem partTwo = MediaItem.builder(MediaId.random(), "The Empire Strikes Back", MediaType.MOVIE)
+                .imdbId(new ImdbId("tt0080684")).releaseYear(new ReleaseYear(1980))
+                .imdbRating(Rating.of("8.7")).imdbVotes(1_400_000).runtimeMinutes(124)
+                .originalLanguage("en").originCountry("US").genres(Set.of(Genre.SCI_FI))
+                .source(MetadataSource.CSV).build();
+        MediaItem partThree = MediaItem.builder(MediaId.random(), "Return of the Jedi", MediaType.MOVIE)
+                .imdbId(new ImdbId("tt0086190")).releaseYear(new ReleaseYear(1983))
+                .imdbRating(Rating.of("8.3")).imdbVotes(1_100_000).runtimeMinutes(131)
+                .originalLanguage("en").originCountry("US").genres(Set.of(Genre.SCI_FI))
+                .source(MetadataSource.CSV).build();
         repo.upsertAuthoritative(List.of(partTwo, partThree));
 
         Franchise cachedFranchise = new Franchise(
@@ -531,32 +380,24 @@ class SyncMediaCatalogUseCaseTest {
             @Override
             public LookupOutcome lookupByImdbId(ImdbId imdbId) {
                 long tmdbId = imdbId.value().equals("tt0080684") ? 1891L : 1892L;
-                MediaItem item = new MediaItem(
-                        MediaId.random(),
-                        imdbId,
-                        tmdbId,
-                        imdbId.value().equals("tt0080684") ? "The Empire Strikes Back" : "Return of the Jedi",
-                        null,
-                        null,
-                        new ReleaseYear(imdbId.value().equals("tt0080684") ? 1980 : 1983),
-                        null,
-                        null,
-                        Rating.of("8.4"),
-                        15_000,
-                        null,
-                        null,
-                        124,
-                        MediaType.MOVIE,
-                        "/poster.jpg",
-                        "en",
-                        "US",
-                        null,
-                        "Overview",
-                        null,
-                        Set.of(Genre.SCI_FI),
-                        MetadataSource.TMDB,
-                        now
-                );
+                MediaItem item = MediaItem.builder(
+                                MediaId.random(),
+                                imdbId.value().equals("tt0080684") ? "The Empire Strikes Back" : "Return of the Jedi",
+                                MediaType.MOVIE)
+                        .imdbId(imdbId)
+                        .tmdbId(tmdbId)
+                        .releaseYear(new ReleaseYear(imdbId.value().equals("tt0080684") ? 1980 : 1983))
+                        .tmdbRating(Rating.of("8.4"))
+                        .tmdbVotes(15_000)
+                        .runtimeMinutes(124)
+                        .posterPath("/poster.jpg")
+                        .originalLanguage("en")
+                        .originCountry("US")
+                        .overview("Overview")
+                        .genres(Set.of(Genre.SCI_FI))
+                        .source(MetadataSource.TMDB)
+                        .omdbEnrichedAt(now)
+                        .build();
                 CatalogEnrichment enrichment = new CatalogEnrichment(
                         null,
                         null,

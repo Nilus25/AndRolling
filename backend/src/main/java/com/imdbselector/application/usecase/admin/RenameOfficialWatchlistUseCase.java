@@ -43,7 +43,7 @@ public final class RenameOfficialWatchlistUseCase {
             if (existing.isPresent() && !existing.get().id().equals(watchlist.id())) {
                 throw new DuplicateResourceException("Official watchlist already exists: " + normalizedName);
             }
-            watchlist.rename(normalizedName, clock.instant());
+            watchlist.renameOfficial(normalizedName, clock.instant());
             return watchlistRepository.save(watchlist);
         });
     }

@@ -297,16 +297,24 @@ public final class JooqWatchlistRepository implements WatchlistRepository, Watch
 
     @Override
     public void updateVisibility(WatchlistId id, WatchlistVisibility visibility, String shareCode, Instant updatedAt) {
-        dsl.update(WATCHLISTS)
+        int updated = dsl.update(WATCHLISTS)
                 .set(WATCHLISTS.VISIBILITY, visibility.name())
                 .set(WATCHLISTS.SHARE_CODE, shareCode)
                 .set(WATCHLISTS.UPDATED_AT, updatedAt.atOffset(ZoneOffset.UTC))
                 .where(WATCHLISTS.ID.eq(id.value()))
+                .and(WATCHLISTS.IS_OFFICIAL.isFalse())
+                .and(WATCHLISTS.DELETED_AT.isNull())
                 .execute();
+        if (updated == 0) {
+            throw new IllegalStateException("Watchlist cannot change visibility: " + id.value());
+        }
     }
 
     @Override
     public boolean addItem(WatchlistId watchlistId, MediaId mediaId, Instant updatedAt) {
+        if (!isUserMutable(watchlistId)) {
+            return false;
+        }
         OffsetDateTime ts = updatedAt.atOffset(ZoneOffset.UTC);
         int inserted = dsl.insertInto(WATCHLIST_ITEMS)
                 .set(WATCHLIST_ITEMS.WATCHLIST_ID, watchlistId.value())
@@ -326,6 +334,9 @@ public final class JooqWatchlistRepository implements WatchlistRepository, Watch
 
     @Override
     public boolean removeItem(WatchlistId watchlistId, MediaId mediaId, Instant updatedAt) {
+        if (!isUserMutable(watchlistId)) {
+            return false;
+        }
         OffsetDateTime ts = updatedAt.atOffset(ZoneOffset.UTC);
         int deleted = dsl.deleteFrom(WATCHLIST_ITEMS)
                 .where(WATCHLIST_ITEMS.WATCHLIST_ID.eq(watchlistId.value())
@@ -343,7 +354,7 @@ public final class JooqWatchlistRepository implements WatchlistRepository, Watch
 
     @Override
     public List<MediaId> addItems(WatchlistId watchlistId, Collection<MediaId> mediaIds, Instant updatedAt) {
-        if (mediaIds == null || mediaIds.isEmpty()) {
+        if (mediaIds == null || mediaIds.isEmpty() || !isUserMutable(watchlistId)) {
             return List.of();
         }
         List<UUID> distinctIds = mediaIds.stream()
@@ -391,7 +402,7 @@ public final class JooqWatchlistRepository implements WatchlistRepository, Watch
 
     @Override
     public List<MediaId> removeItems(WatchlistId watchlistId, Collection<MediaId> mediaIds, Instant updatedAt) {
-        if (mediaIds == null || mediaIds.isEmpty()) {
+        if (mediaIds == null || mediaIds.isEmpty() || !isUserMutable(watchlistId)) {
             return List.of();
         }
         List<UUID> distinctIds = mediaIds.stream()
@@ -426,6 +437,16 @@ public final class JooqWatchlistRepository implements WatchlistRepository, Watch
             }
         });
         return List.copyOf(removedIds);
+    }
+
+    private boolean isUserMutable(WatchlistId watchlistId) {
+        return dsl.fetchExists(
+                dsl.selectOne()
+                        .from(WATCHLISTS)
+                        .where(WATCHLISTS.ID.eq(watchlistId.value()))
+                        .and(WATCHLISTS.IS_OFFICIAL.isFalse())
+                        .and(WATCHLISTS.DELETED_AT.isNull())
+        );
     }
 
     @Override

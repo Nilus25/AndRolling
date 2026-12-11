@@ -6,14 +6,18 @@ import com.imdbselector.domain.valueobject.MatchedStreamingOffer;
 import com.imdbselector.domain.valueobject.MediaFilterSignals;
 import com.imdbselector.domain.valueobject.MediaId;
 import com.imdbselector.domain.valueobject.MonetizationType;
+import com.imdbselector.domain.valueobject.ProgressStatus;
 import com.imdbselector.domain.valueobject.RegionCode;
+import com.imdbselector.domain.valueobject.SignalFacet;
+import com.imdbselector.domain.valueobject.UserId;
 import com.imdbselector.domain.valueobject.UserSubscription;
 import com.imdbselector.domain.valueobject.WatchProviderOption;
+import com.imdbselector.infrastructure.jooq.tables.MediaItems;
 import org.jooq.Condition;
 import org.jooq.DSLContext;
 import org.jooq.Record;
+import org.jooq.Record1;
 import org.jooq.Result;
-import org.jooq.impl.DSL;
 import org.jooq.impl.DSL;
 
 import java.util.ArrayList;
@@ -35,6 +39,7 @@ import static com.imdbselector.infrastructure.jooq.Tables.PEOPLE;
 import static com.imdbselector.infrastructure.jooq.Tables.STUDIOS;
 import static com.imdbselector.infrastructure.jooq.Tables.TAGS;
 import static com.imdbselector.infrastructure.jooq.Tables.TITLE_TAGS;
+import static com.imdbselector.infrastructure.jooq.Tables.USER_SEEN_MEDIA;
 import static com.imdbselector.infrastructure.jooq.Tables.WATCH_PROVIDERS;
 
 public final class JooqMediaFilterLookupAdapter implements MediaFilterLookupPort {
@@ -49,18 +54,26 @@ public final class JooqMediaFilterLookupAdapter implements MediaFilterLookupPort
     @Override
     public Map<MediaId, MediaFilterSignals> loadSignals(
             Set<MediaId> mediaIds,
+            UserId actorId,
             RegionCode region,
-            boolean includePeople,
-            boolean includeStudios,
-            boolean includeTags,
-            boolean includeProviderNames,
+            Set<SignalFacet> facets,
             Set<UserSubscription> subscriptions
     ) {
         if (mediaIds == null || mediaIds.isEmpty()) {
             return Map.of();
         }
-        boolean includeSubscriptionOffers = subscriptions != null && !subscriptions.isEmpty();
-        if (!includePeople && !includeStudios && !includeTags && !includeProviderNames && !includeSubscriptionOffers) {
+        Set<SignalFacet> effectiveFacets = facets == null ? Set.of() : facets;
+        boolean includePeople = effectiveFacets.contains(SignalFacet.PEOPLE);
+        boolean includeStudios = effectiveFacets.contains(SignalFacet.STUDIOS);
+        boolean includeTags = effectiveFacets.contains(SignalFacet.TAGS);
+        boolean includeProviderNames = effectiveFacets.contains(SignalFacet.PROVIDER_NAMES);
+        boolean includeSubscriptionOffers = effectiveFacets.contains(SignalFacet.SUBSCRIPTION_OFFERS)
+                && subscriptions != null
+                && !subscriptions.isEmpty();
+        boolean includePreviousPartSeen = effectiveFacets.contains(SignalFacet.PREVIOUS_PART_SEEN)
+                && actorId != null;
+        if (!includePeople && !includeStudios && !includeTags && !includeProviderNames
+                && !includeSubscriptionOffers && !includePreviousPartSeen) {
             return Map.of();
         }
 
@@ -81,6 +94,9 @@ public final class JooqMediaFilterLookupAdapter implements MediaFilterLookupPort
             if (includeProviderNames || includeSubscriptionOffers) {
                 loadProvidersChunk(chunk, region, includeProviderNames, subscriptions, accumulators);
             }
+            if (includePreviousPartSeen) {
+                loadPreviousPartSeenChunk(chunk, actorId, accumulators);
+            }
         }
 
         Map<MediaId, MediaFilterSignals> result = new HashMap<>(accumulators.size());
@@ -88,6 +104,33 @@ public final class JooqMediaFilterLookupAdapter implements MediaFilterLookupPort
             result.put(entry.getKey(), entry.getValue().build());
         }
         return result;
+    }
+
+    private void loadPreviousPartSeenChunk(
+            List<UUID> chunk,
+            UserId actorId,
+            Map<MediaId, SignalAccumulator> accumulators
+    ) {
+        MediaItems curItem = MEDIA_ITEMS.as("cur_media");
+        MediaItems prevItem = MEDIA_ITEMS.as("prev_media");
+        List<UUID> matchedIds = dsl.selectDistinct(curItem.ID)
+                .from(curItem)
+                .join(prevItem).on(
+                        prevItem.TMDB_COLLECTION_ID.eq(curItem.TMDB_COLLECTION_ID)
+                                .and(prevItem.COLLECTION_POSITION.eq(curItem.COLLECTION_POSITION.minus(1))))
+                .join(USER_SEEN_MEDIA).on(
+                        USER_SEEN_MEDIA.MEDIA_ID.eq(prevItem.ID)
+                                .and(USER_SEEN_MEDIA.USER_ID.eq(actorId.value()))
+                                .and(USER_SEEN_MEDIA.STATUS.eq(ProgressStatus.SEEN.name())))
+                .where(curItem.ID.in(chunk))
+                .and(curItem.TMDB_COLLECTION_ID.isNotNull())
+                .and(curItem.TMDB_COLLECTION_ID.gt(0L))
+                .and(curItem.COLLECTION_POSITION.isNotNull())
+                .and(curItem.COLLECTION_POSITION.gt(1))
+                .fetch(Record1::value1);
+        for (UUID id : matchedIds) {
+            accumulators.computeIfAbsent(new MediaId(id), ignored -> new SignalAccumulator()).previousPartSeen = true;
+        }
     }
 
     private void loadPeopleChunk(List<UUID> chunk, Map<MediaId, SignalAccumulator> accumulators) {
@@ -110,15 +153,19 @@ public final class JooqMediaFilterLookupAdapter implements MediaFilterLookupPort
             if (role == null) {
                 continue;
             }
-            switch (role.trim().toUpperCase(Locale.ROOT)) {
-                case "DIRECTOR" -> acc.directors.add(lowerName);
-                case "ACTOR", "CAST" -> acc.actors.add(lowerName);
-                case "WRITER" -> acc.writers.add(lowerName);
-                case "COMPOSER", "ORIGINAL_MUSIC_COMPOSER" -> acc.composers.add(lowerName);
-                case "CINEMATOGRAPHER", "DIRECTOR_OF_PHOTOGRAPHY" -> acc.cinematographers.add(lowerName);
-                case "CREATOR" -> acc.creators.add(lowerName);
-                default -> {
-                }
+            String normalizedRole = role.trim().toUpperCase(Locale.ROOT);
+            if (MediaCreditRoles.DIRECTOR_ROLES.contains(normalizedRole)) {
+                acc.directors.add(lowerName);
+            } else if (MediaCreditRoles.ACTOR_ROLES.contains(normalizedRole)) {
+                acc.actors.add(lowerName);
+            } else if (MediaCreditRoles.WRITER_ROLES.contains(normalizedRole)) {
+                acc.writers.add(lowerName);
+            } else if (MediaCreditRoles.COMPOSER_ROLES.contains(normalizedRole)) {
+                acc.composers.add(lowerName);
+            } else if (MediaCreditRoles.CINEMATOGRAPHER_ROLES.contains(normalizedRole)) {
+                acc.cinematographers.add(lowerName);
+            } else if (MediaCreditRoles.CREATOR_ROLES.contains(normalizedRole)) {
+                acc.creators.add(lowerName);
             }
         }
     }
@@ -406,6 +453,7 @@ public final class JooqMediaFilterLookupAdapter implements MediaFilterLookupPort
         final Set<String> tags = new LinkedHashSet<>();
         final Set<String> providerNames = new LinkedHashSet<>();
         final Map<String, MatchedStreamingOffer> offers = new LinkedHashMap<>();
+        boolean previousPartSeen;
 
         MediaFilterSignals build() {
             return new MediaFilterSignals(
@@ -419,7 +467,8 @@ public final class JooqMediaFilterLookupAdapter implements MediaFilterLookupPort
                     studios,
                     tags,
                     providerNames,
-                    new ArrayList<>(offers.values())
+                    new ArrayList<>(offers.values()),
+                    previousPartSeen
             );
         }
     }

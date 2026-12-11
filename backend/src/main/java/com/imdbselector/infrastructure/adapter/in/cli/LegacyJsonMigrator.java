@@ -246,18 +246,15 @@ public final class LegacyJsonMigrator {
                         .map(Genre::tryFromLabel)
                         .flatMap(Optional::stream)
                         .collect(Collectors.toSet());
-        return new MediaItem(
-                MediaId.random(),
-                new ImdbId(m.IMDBTag()),
-                m.title(),
-                m.director(),
-                year,
-                rating,
-                mediaTypeOpt.get(),
-                m.URL(),
-                genres,
-                MetadataSource.CSV
-        );
+        return MediaItem.builder(MediaId.random(), m.title(), mediaTypeOpt.get())
+                .imdbId(new ImdbId(m.IMDBTag()))
+                .director(m.director())
+                .releaseYear(year)
+                .imdbRating(rating)
+                .imdbUrl(m.URL())
+                .genres(genres)
+                .source(MetadataSource.CSV)
+                .build();
     }
 
     private static ReleaseYear parseYear(String raw) {

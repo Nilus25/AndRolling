@@ -51,18 +51,13 @@ class ReviewUseCasesTest {
         User user = User.register("alice", "hash", FIXED_NOW);
         UserId userId = user.id();
         MediaId mediaId = MediaId.random();
-        MediaItem media = new MediaItem(
-                mediaId,
-                new ImdbId("tt0111161"),
-                "Shawshank",
-                "Frank Darabont",
-                new ReleaseYear(1994),
-                Rating.of(9.3),
-                MediaType.MOVIE,
-                null,
-                Set.of(),
-                MetadataSource.CSV
-        );
+        MediaItem media = MediaItem.builder(mediaId, "Shawshank", MediaType.MOVIE)
+                .imdbId(new ImdbId("tt0111161"))
+                .director("Frank Darabont")
+                .releaseYear(new ReleaseYear(1994))
+                .imdbRating(Rating.of(9.3))
+                .source(MetadataSource.CSV)
+                .build();
 
         StubUserRepository userRepo = new StubUserRepository(user);
         StubMediaItemRepository mediaRepo = new StubMediaItemRepository(media);

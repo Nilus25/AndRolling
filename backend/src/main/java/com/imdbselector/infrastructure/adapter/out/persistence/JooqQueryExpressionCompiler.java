@@ -33,13 +33,6 @@ import static com.imdbselector.infrastructure.jooq.Tables.USER_SEEN_MEDIA;
 import static com.imdbselector.infrastructure.jooq.Tables.WATCH_PROVIDERS;
 
 final class JooqQueryExpressionCompiler {
-    private static final List<String> DIRECTOR_ROLES = List.of("DIRECTOR");
-    private static final List<String> ACTOR_ROLES = List.of("ACTOR", "CAST");
-    private static final List<String> WRITER_ROLES = List.of("WRITER");
-    private static final List<String> COMPOSER_ROLES = List.of("COMPOSER", "ORIGINAL_MUSIC_COMPOSER");
-    private static final List<String> CINEMATOGRAPHER_ROLES = List.of("CINEMATOGRAPHER", "DIRECTOR_OF_PHOTOGRAPHY");
-    private static final List<String> CREATOR_ROLES = List.of("CREATOR");
-
     private JooqQueryExpressionCompiler() {
     }
 
@@ -152,14 +145,7 @@ final class JooqQueryExpressionCompiler {
     }
 
     static Field<BigDecimal> effectiveRatingField(ScoreSourcePreference preference) {
-        Field<BigDecimal> appRating = DSL.when(
-                MEDIA_ITEMS.APP_RATING_COUNT.gt(0).and(MEDIA_ITEMS.APP_RATING_SUM.isNotNull()),
-                DSL.round(
-                        MEDIA_ITEMS.APP_RATING_SUM.cast(BigDecimal.class)
-                                .div(MEDIA_ITEMS.APP_RATING_COUNT.cast(BigDecimal.class)),
-                        2
-                )
-        ).otherwise((BigDecimal) null);
+        Field<BigDecimal> appRating = MediaCreditRoles.appRatingField();
         if (preference == ScoreSourcePreference.ANDROLLING) {
             return DSL.coalesce(appRating, MEDIA_ITEMS.TMDB_RATING, MEDIA_ITEMS.IMDB_RATING);
         }
@@ -207,17 +193,7 @@ final class JooqQueryExpressionCompiler {
             case TMDB_RATING -> compareDecimal(MEDIA_ITEMS.TMDB_RATING, numeric.operator(), targetDecimal);
             case RT_SCORE -> compareNumber(MEDIA_ITEMS.RT_CRITIC_SCORE, numeric.operator(), numeric.target());
             case MC_SCORE -> compareNumber(MEDIA_ITEMS.METACRITIC_SCORE, numeric.operator(), numeric.target());
-            case APP_RATING -> {
-                Field<BigDecimal> appRating = DSL.when(
-                        MEDIA_ITEMS.APP_RATING_COUNT.gt(0).and(MEDIA_ITEMS.APP_RATING_SUM.isNotNull()),
-                        DSL.round(
-                                MEDIA_ITEMS.APP_RATING_SUM.cast(BigDecimal.class)
-                                        .div(DSL.nullif(MEDIA_ITEMS.APP_RATING_COUNT, 0).cast(BigDecimal.class)),
-                                2
-                        )
-                ).otherwise((BigDecimal) null);
-                yield compareDecimal(appRating, numeric.operator(), targetDecimal);
-            }
+            case APP_RATING -> compareDecimal(MediaCreditRoles.appRatingField(), numeric.operator(), targetDecimal);
             case POPULARITY -> compareDecimal(MEDIA_ITEMS.TMDB_POPULARITY, numeric.operator(), targetDecimal);
             case YEAR -> compareNumber(MEDIA_ITEMS.RELEASE_YEAR, numeric.operator(), numeric.target());
             case RUNTIME -> compareNumber(MEDIA_ITEMS.RUNTIME_MINS, numeric.operator(), numeric.target());
@@ -235,15 +211,15 @@ final class JooqQueryExpressionCompiler {
             case TITLE -> ilikeField(MEDIA_ITEMS.TITLE, pattern)
                     .or(ilikeField(MEDIA_ITEMS.ORIGINAL_TITLE, pattern));
             case DIRECTOR -> ilikeField(MEDIA_ITEMS.DIRECTOR, pattern)
-                    .or(personRoleCondition(pattern, DIRECTOR_ROLES));
+                    .or(personRoleCondition(pattern, MediaCreditRoles.DIRECTOR_ROLES));
             case KEYWORD -> unifiedKeywordCondition(text.lowerNeedle());
             case PERSON -> ilikeField(MEDIA_ITEMS.DIRECTOR, pattern)
                     .or(personRoleCondition(pattern, null));
-            case ACTOR -> personRoleCondition(pattern, ACTOR_ROLES);
-            case WRITER -> personRoleCondition(pattern, WRITER_ROLES);
-            case COMPOSER -> personRoleCondition(pattern, COMPOSER_ROLES);
-            case CINEMATOGRAPHER -> personRoleCondition(pattern, CINEMATOGRAPHER_ROLES);
-            case CREATOR -> personRoleCondition(pattern, CREATOR_ROLES);
+            case ACTOR -> personRoleCondition(pattern, MediaCreditRoles.ACTOR_ROLES);
+            case WRITER -> personRoleCondition(pattern, MediaCreditRoles.WRITER_ROLES);
+            case COMPOSER -> personRoleCondition(pattern, MediaCreditRoles.COMPOSER_ROLES);
+            case CINEMATOGRAPHER -> personRoleCondition(pattern, MediaCreditRoles.CINEMATOGRAPHER_ROLES);
+            case CREATOR -> personRoleCondition(pattern, MediaCreditRoles.CREATOR_ROLES);
             case STUDIO -> studioCondition(pattern);
             case TAG -> tagCondition(pattern);
             case PROVIDER -> providerCondition(pattern, effectiveRegion);
@@ -251,7 +227,7 @@ final class JooqQueryExpressionCompiler {
             case LANGUAGE -> ilikeField(MEDIA_ITEMS.ORIGINAL_LANGUAGE, pattern);
             case CERTIFICATION -> {
                 if ("unrated".equals(text.lowerNeedle())) {
-                    yield JooqWatchlistQueryAdapter.unratedCondition();
+                    yield MediaCreditRoles.unratedCondition();
                 }
                 yield ilikeField(MEDIA_ITEMS.RATED, pattern);
             }

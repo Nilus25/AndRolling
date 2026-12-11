@@ -4,6 +4,8 @@ import com.imdbselector.domain.model.MediaItem;
 import com.imdbselector.domain.query.QueryExpression;
 import com.imdbselector.domain.query.QueryParser;
 import com.imdbselector.domain.valueobject.ImdbId;
+import com.imdbselector.domain.valueobject.MediaEvaluationContext;
+import com.imdbselector.domain.valueobject.MediaFilterSignals;
 import com.imdbselector.domain.valueobject.MediaId;
 import com.imdbselector.domain.valueobject.MediaType;
 import com.imdbselector.domain.valueobject.MetadataSource;
@@ -47,65 +49,47 @@ class ReviewDomainTest {
 
     @Test
     void scoreSourceAndrollingFallsBackToTmdbThenImdb() {
-        MediaItem withApp = new MediaItem(
-                MediaId.random(),
-                new ImdbId("tt0111161"),
-                278L,
-                "The Shawshank Redemption",
-                null,
-                "Frank Darabont",
-                new ReleaseYear(1994),
-                Rating.of(9.3),
-                2_900_000,
-                Rating.of(8.7),
-                26_000,
-                91,
-                82,
-                142,
-                MediaType.MOVIE,
-                null,
-                "en",
-                "US",
-                "R",
-                "Overview",
-                null,
-                Set.of(),
-                MetadataSource.CSV,
-                null,
-                new BigDecimal("9.15"),
-                12
-        );
+        MediaItem withApp = MediaItem.builder(MediaId.random(), "The Shawshank Redemption", MediaType.MOVIE)
+                .imdbId(new ImdbId("tt0111161"))
+                .tmdbId(278L)
+                .director("Frank Darabont")
+                .releaseYear(new ReleaseYear(1994))
+                .imdbRating(Rating.of(9.3))
+                .imdbVotes(2_900_000)
+                .tmdbRating(Rating.of(8.7))
+                .tmdbVotes(26_000)
+                .rtCriticScore(91)
+                .metacriticScore(82)
+                .runtimeMinutes(142)
+                .originalLanguage("en")
+                .originCountry("US")
+                .rated("R")
+                .overview("Overview")
+                .source(MetadataSource.CSV)
+                .appRating(new BigDecimal("9.15"))
+                .appRatingCount(12)
+                .build();
         assertEquals(new BigDecimal("9.15"), withApp.rating(ScoreSourcePreference.ANDROLLING).value());
         assertEquals(12, withApp.numVotes(ScoreSourcePreference.ANDROLLING));
 
-        MediaItem withoutApp = new MediaItem(
-                MediaId.random(),
-                new ImdbId("tt0111161"),
-                278L,
-                "The Shawshank Redemption",
-                null,
-                "Frank Darabont",
-                new ReleaseYear(1994),
-                Rating.of(9.3),
-                2_900_000,
-                Rating.of(8.7),
-                26_000,
-                91,
-                82,
-                142,
-                MediaType.MOVIE,
-                null,
-                "en",
-                "US",
-                "R",
-                "Overview",
-                null,
-                Set.of(),
-                MetadataSource.CSV,
-                null,
-                null,
-                0
-        );
+        MediaItem withoutApp = MediaItem.builder(MediaId.random(), "The Shawshank Redemption", MediaType.MOVIE)
+                .imdbId(new ImdbId("tt0111161"))
+                .tmdbId(278L)
+                .director("Frank Darabont")
+                .releaseYear(new ReleaseYear(1994))
+                .imdbRating(Rating.of(9.3))
+                .imdbVotes(2_900_000)
+                .tmdbRating(Rating.of(8.7))
+                .tmdbVotes(26_000)
+                .rtCriticScore(91)
+                .metacriticScore(82)
+                .runtimeMinutes(142)
+                .originalLanguage("en")
+                .originCountry("US")
+                .rated("R")
+                .overview("Overview")
+                .source(MetadataSource.CSV)
+                .build();
         assertEquals(new BigDecimal("8.7"), withoutApp.rating(ScoreSourcePreference.ANDROLLING).value());
         assertEquals(26_000, withoutApp.numVotes(ScoreSourcePreference.ANDROLLING));
         assertEquals(ScoreSourcePreference.ANDROLLING, ScoreSourcePreference.fromString("androlling"));
@@ -115,9 +99,13 @@ class ReviewDomainTest {
 
         QueryExpression ratedExpr = QueryParser.parse("rated");
         QueryExpression notRatedExpr = QueryParser.parse("NOT rated");
-        assertEquals(true, ratedExpr.evaluate(withApp, true, false, true, ScoreSourcePreference.ANDROLLING));
-        assertEquals(false, ratedExpr.evaluate(withApp, true, false, false, ScoreSourcePreference.ANDROLLING));
-        assertEquals(true, notRatedExpr.evaluate(withApp, true, false, false, ScoreSourcePreference.ANDROLLING));
-        assertEquals(false, notRatedExpr.evaluate(withApp, true, false, true, ScoreSourcePreference.ANDROLLING));
+        MediaEvaluationContext ratedCtx = MediaEvaluationContext.of(
+                true, false, true, ScoreSourcePreference.ANDROLLING, MediaFilterSignals.EMPTY);
+        MediaEvaluationContext unratedCtx = MediaEvaluationContext.of(
+                true, false, false, ScoreSourcePreference.ANDROLLING, MediaFilterSignals.EMPTY);
+        assertEquals(true, ratedExpr.evaluate(withApp, ratedCtx));
+        assertEquals(false, ratedExpr.evaluate(withApp, unratedCtx));
+        assertEquals(true, notRatedExpr.evaluate(withApp, unratedCtx));
+        assertEquals(false, notRatedExpr.evaluate(withApp, ratedCtx));
     }
 }

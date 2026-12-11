@@ -26,6 +26,7 @@ import com.imdbselector.testdoubles.InMemoryUserRepository;
 import com.imdbselector.testdoubles.InMemoryWatchlistRepository;
 import com.imdbselector.testdoubles.InMemoryWatchlistSubscriptionRepository;
 import com.imdbselector.testdoubles.NoopTransactionPort;
+import com.imdbselector.testdoubles.TestFixtures;
 import io.javalin.Javalin;
 import org.junit.jupiter.api.Test;
 
@@ -71,15 +72,23 @@ class SelectionHttpApiTest {
                 authContext
         ).registerRoutes(app);
         new SelectionController(
-                new SelectRandomMediaUseCase(
+                TestFixtures.selectRandomMedia(
                         wlRepo, subRepo, mediaRepo, userRepo, noopTx, new CinemaRoulette(new Random(42)), clock),
                 authContext
         ).registerRoutes(app);
 
-        MediaItem m1 = new MediaItem(MediaId.random(), new ImdbId("tt0111161"), "Shawshank", "Darabont",
-                null, null, MediaType.MOVIE, null, Set.of(Genre.DRAMA), MetadataSource.CSV);
-        MediaItem m2 = new MediaItem(MediaId.random(), new ImdbId("tt0468569"), "Dark Knight", "Nolan",
-                null, null, MediaType.MOVIE, null, Set.of(Genre.ACTION), MetadataSource.CSV);
+        MediaItem m1 = MediaItem.builder(MediaId.random(), "Shawshank", MediaType.MOVIE)
+                .imdbId(new ImdbId("tt0111161"))
+                .director("Darabont")
+                .genres(Set.of(Genre.DRAMA))
+                .source(MetadataSource.CSV)
+                .build();
+        MediaItem m2 = MediaItem.builder(MediaId.random(), "Dark Knight", MediaType.MOVIE)
+                .imdbId(new ImdbId("tt0468569"))
+                .director("Nolan")
+                .genres(Set.of(Genre.ACTION))
+                .source(MetadataSource.CSV)
+                .build();
         mediaRepo.upsertAuthoritative(List.of(m1, m2));
 
         app.start(0);
@@ -161,15 +170,23 @@ class SelectionHttpApiTest {
         Javalin app = Javalin.create(cfg -> cfg.http.defaultContentType = "application/json");
         HttpObservability.register(app);
         new SelectionController(
-                new SelectRandomMediaUseCase(
+                TestFixtures.selectRandomMedia(
                         wlRepo, subRepo, mediaRepo, userRepo, noopTx, new CinemaRoulette(new Random(42)), clock),
                 authContext
         ).registerRoutes(app);
 
-        MediaItem m1 = new MediaItem(MediaId.random(), new ImdbId("tt0111161"), "Shawshank", "Darabont",
-                null, null, MediaType.MOVIE, null, Set.of(Genre.DRAMA), MetadataSource.CSV);
-        MediaItem m2 = new MediaItem(MediaId.random(), new ImdbId("tt0468569"), "Dark Knight", "Nolan",
-                null, null, MediaType.MOVIE, null, Set.of(Genre.ACTION), MetadataSource.CSV);
+        MediaItem m1 = MediaItem.builder(MediaId.random(), "Shawshank", MediaType.MOVIE)
+                .imdbId(new ImdbId("tt0111161"))
+                .director("Darabont")
+                .genres(Set.of(Genre.DRAMA))
+                .source(MetadataSource.CSV)
+                .build();
+        MediaItem m2 = MediaItem.builder(MediaId.random(), "Dark Knight", MediaType.MOVIE)
+                .imdbId(new ImdbId("tt0468569"))
+                .director("Nolan")
+                .genres(Set.of(Genre.ACTION))
+                .source(MetadataSource.CSV)
+                .build();
         mediaRepo.upsertAuthoritative(List.of(m1, m2));
 
         User curator = userRepo.save(User.create("AndRolling"));

@@ -12,13 +12,16 @@ import com.imdbselector.domain.valueobject.ImdbId;
 import com.imdbselector.domain.valueobject.MediaId;
 import com.imdbselector.domain.valueobject.MediaType;
 import com.imdbselector.domain.valueobject.MetadataSource;
+import com.imdbselector.domain.valueobject.OperationDestination;
 import com.imdbselector.domain.valueobject.Rating;
 import com.imdbselector.domain.valueobject.RegionCode;
 import com.imdbselector.domain.valueobject.ReleaseYear;
 import com.imdbselector.domain.valueobject.ScoreSourcePreference;
 import com.imdbselector.domain.valueobject.UserId;
 import com.imdbselector.domain.valueobject.VirtualWatchlistKind;
+import com.imdbselector.domain.valueobject.WatchlistName;
 import com.imdbselector.domain.valueobject.WatchlistOperationMode;
+import com.imdbselector.domain.valueobject.WatchlistOperationSpec;
 import com.imdbselector.domain.valueobject.WatchlistTarget;
 import com.imdbselector.domain.valueobject.WatchlistVisibility;
 import com.imdbselector.testdoubles.InMemoryMediaItemRepository;
@@ -108,12 +111,8 @@ class WatchlistOperationsUseCaseTest {
         WatchlistOperationPreview preview = previewUseCase.execute(
                 alice.id(),
                 new WatchlistOperationCommand(
-                        WatchlistOperationMode.COPY,
-                        new WatchlistTarget.Persisted(officialList.id()),
-                        null,
-                        null,
-                        targetList.id(),
-                        null,
+                        new WatchlistOperationSpec.Copy(new WatchlistTarget.Persisted(officialList.id())),
+                        new OperationDestination.ExistingWatchlist(targetList.id()),
                         Set.of()
                 )
         );
@@ -125,12 +124,8 @@ class WatchlistOperationsUseCaseTest {
         WatchlistOperationResult applied = executeUseCase.execute(
                 alice.id(),
                 new WatchlistOperationCommand(
-                        WatchlistOperationMode.COPY,
-                        new WatchlistTarget.Persisted(officialList.id()),
-                        null,
-                        null,
-                        targetList.id(),
-                        null,
+                        new WatchlistOperationSpec.Copy(new WatchlistTarget.Persisted(officialList.id())),
+                        new OperationDestination.ExistingWatchlist(targetList.id()),
                         Set.of(parasite.id())
                 )
         );
@@ -155,12 +150,8 @@ class WatchlistOperationsUseCaseTest {
         WatchlistOperationResult fromVirtual = executeUseCase.execute(
                 alice.id(),
                 new WatchlistOperationCommand(
-                        WatchlistOperationMode.COPY,
-                        new WatchlistTarget.Virtual(VirtualWatchlistKind.SEEN),
-                        null,
-                        null,
-                        null,
-                        "Watched Backup",
+                        new WatchlistOperationSpec.Copy(new WatchlistTarget.Virtual(VirtualWatchlistKind.SEEN)),
+                        new OperationDestination.NewWatchlist(WatchlistName.of("Watched Backup")),
                         Set.of()
                 )
         );
@@ -180,12 +171,12 @@ class WatchlistOperationsUseCaseTest {
         WatchlistOperationResult union = executeUseCase.execute(
                 alice.id(),
                 new WatchlistOperationCommand(
-                        WatchlistOperationMode.UNION,
-                        new WatchlistTarget.Persisted(a.id()),
-                        new WatchlistTarget.Persisted(b.id()),
-                        null,
-                        null,
-                        "Union List",
+                        new WatchlistOperationSpec.BinarySetOp(
+                                WatchlistOperationMode.UNION,
+                                new WatchlistTarget.Persisted(a.id()),
+                                new WatchlistTarget.Persisted(b.id())
+                        ),
+                        new OperationDestination.NewWatchlist(WatchlistName.of("Union List")),
                         Set.of()
                 )
         );
@@ -195,12 +186,12 @@ class WatchlistOperationsUseCaseTest {
         WatchlistOperationResult inter = executeUseCase.execute(
                 alice.id(),
                 new WatchlistOperationCommand(
-                        WatchlistOperationMode.INTERSECTION,
-                        new WatchlistTarget.Persisted(a.id()),
-                        new WatchlistTarget.Persisted(b.id()),
-                        null,
-                        null,
-                        "Intersection List",
+                        new WatchlistOperationSpec.BinarySetOp(
+                                WatchlistOperationMode.INTERSECTION,
+                                new WatchlistTarget.Persisted(a.id()),
+                                new WatchlistTarget.Persisted(b.id())
+                        ),
+                        new OperationDestination.NewWatchlist(WatchlistName.of("Intersection List")),
                         Set.of()
                 )
         );
@@ -209,32 +200,27 @@ class WatchlistOperationsUseCaseTest {
         WatchlistOperationResult diff = executeUseCase.execute(
                 alice.id(),
                 new WatchlistOperationCommand(
-                        WatchlistOperationMode.DIFFERENCE,
-                        new WatchlistTarget.Persisted(a.id()),
-                        new WatchlistTarget.Persisted(b.id()),
-                        null,
-                        null,
-                        "Difference List",
+                        new WatchlistOperationSpec.BinarySetOp(
+                                WatchlistOperationMode.DIFFERENCE,
+                                new WatchlistTarget.Persisted(a.id()),
+                                new WatchlistTarget.Persisted(b.id())
+                        ),
+                        new OperationDestination.NewWatchlist(WatchlistName.of("Difference List")),
                         Set.of()
                 )
         );
         assertThat(diff.addedMediaIds()).containsExactly(matrix.id(), severance.id());
 
-        FilterCriteria sciFiMovies = new FilterCriteria(
-                null, null, null, null, null, null, null, null,
-                Set.of(Genre.SCI_FI), Set.of(MediaType.MOVIE), List.of(),
-                false, false, "rating >= 8.5", null, null,
-                Set.of(), Set.of(), Set.of(), null, null, Set.of(), false, false, null, Set.of()
-        );
+        FilterCriteria sciFiMovies = FilterCriteria.builder()
+                .genres(Set.of(Genre.SCI_FI))
+                .mediaTypes(Set.of(MediaType.MOVIE))
+                .query("rating >= 8.5")
+                .build();
         WatchlistOperationResult filteredSlice = executeUseCase.execute(
                 alice.id(),
                 new WatchlistOperationCommand(
-                        WatchlistOperationMode.FILTER_SLICE,
-                        new WatchlistTarget.Persisted(a.id()),
-                        null,
-                        sciFiMovies,
-                        null,
-                        "Top Sci-Fi Movies",
+                        new WatchlistOperationSpec.FilterSlice(new WatchlistTarget.Persisted(a.id()), sciFiMovies),
+                        new OperationDestination.NewWatchlist(WatchlistName.of("Top Sci-Fi Movies")),
                         Set.of()
                 )
         );
@@ -253,41 +239,41 @@ class WatchlistOperationsUseCaseTest {
         assertThatThrownBy(() -> previewUseCase.execute(
                 null,
                 new WatchlistOperationCommand(
-                        WatchlistOperationMode.COPY,
-                        new WatchlistTarget.Persisted(aliceList.id()),
-                        null, null, null, null, Set.of())))
+                        new WatchlistOperationSpec.Copy(new WatchlistTarget.Persisted(aliceList.id())),
+                        null,
+                        Set.of())))
                 .isInstanceOf(UnauthorizedException.class);
 
         assertThatThrownBy(() -> previewUseCase.execute(
                 alice.id(),
                 new WatchlistOperationCommand(
-                        WatchlistOperationMode.COPY,
-                        new WatchlistTarget.Persisted(bobPrivate.id()),
-                        null, null, null, null, Set.of())))
+                        new WatchlistOperationSpec.Copy(new WatchlistTarget.Persisted(bobPrivate.id())),
+                        null,
+                        Set.of())))
                 .isInstanceOf(ForbiddenException.class);
 
         assertThatThrownBy(() -> executeUseCase.execute(
                 alice.id(),
                 new WatchlistOperationCommand(
-                        WatchlistOperationMode.COPY,
-                        new WatchlistTarget.Persisted(aliceList.id()),
-                        null, null, officialList.id(), null, Set.of())))
+                        new WatchlistOperationSpec.Copy(new WatchlistTarget.Persisted(aliceList.id())),
+                        new OperationDestination.ExistingWatchlist(officialList.id()),
+                        Set.of())))
                 .isInstanceOf(ForbiddenException.class);
 
         assertThatThrownBy(() -> executeUseCase.execute(
                 alice.id(),
                 new WatchlistOperationCommand(
-                        WatchlistOperationMode.COPY,
-                        new WatchlistTarget.Persisted(aliceList.id()),
-                        null, null, bobPrivate.id(), null, Set.of())))
+                        new WatchlistOperationSpec.Copy(new WatchlistTarget.Persisted(aliceList.id())),
+                        new OperationDestination.ExistingWatchlist(bobPrivate.id()),
+                        Set.of())))
                 .isInstanceOf(ForbiddenException.class);
 
         assertThatThrownBy(() -> executeUseCase.execute(
                 alice.id(),
                 new WatchlistOperationCommand(
-                        WatchlistOperationMode.COPY,
-                        new WatchlistTarget.Persisted(aliceList.id()),
-                        null, null, null, "Alice List", Set.of())))
+                        new WatchlistOperationSpec.Copy(new WatchlistTarget.Persisted(aliceList.id())),
+                        new OperationDestination.NewWatchlist(WatchlistName.of("Alice List")),
+                        Set.of())))
                 .isInstanceOf(DuplicateResourceException.class);
 
         assertThatThrownBy(() -> batchRemoveUseCase.execute(
@@ -303,31 +289,20 @@ class WatchlistOperationsUseCaseTest {
             MediaType type,
             Set<Genre> genres
     ) {
-        return new MediaItem(
-                MediaId.random(),
-                new ImdbId(imdbId),
-                null,
-                title,
-                title,
-                "Director",
-                new ReleaseYear(year),
-                Rating.of(rating),
-                10_000,
-                null,
-                null,
-                null,
-                null,
-                120,
-                type,
-                null,
-                "en",
-                "US",
-                "PG-13",
-                null,
-                null,
-                genres,
-                MetadataSource.TMDB,
-                T0
-        );
+        return MediaItem.builder(MediaId.random(), title, type)
+                .imdbId(new ImdbId(imdbId))
+                .originalTitle(title)
+                .director("Director")
+                .releaseYear(new ReleaseYear(year))
+                .imdbRating(Rating.of(rating))
+                .imdbVotes(10_000)
+                .runtimeMinutes(120)
+                .originalLanguage("en")
+                .originCountry("US")
+                .rated("PG-13")
+                .genres(genres)
+                .source(MetadataSource.TMDB)
+                .omdbEnrichedAt(T0)
+                .build();
     }
 }

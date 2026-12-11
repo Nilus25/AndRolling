@@ -4,6 +4,8 @@ import com.imdbselector.domain.valueobject.FeaturedWatchProviderRule;
 import com.imdbselector.domain.valueobject.MediaFilterSignals;
 import com.imdbselector.domain.valueobject.MediaId;
 import com.imdbselector.domain.valueobject.RegionCode;
+import com.imdbselector.domain.valueobject.SignalFacet;
+import com.imdbselector.domain.valueobject.UserId;
 import com.imdbselector.domain.valueobject.UserSubscription;
 import com.imdbselector.domain.valueobject.WatchProviderOption;
 
@@ -14,11 +16,9 @@ import java.util.Set;
 public interface MediaFilterLookupPort {
     Map<MediaId, MediaFilterSignals> loadSignals(
             Set<MediaId> mediaIds,
+            UserId actorId,
             RegionCode region,
-            boolean includePeople,
-            boolean includeStudios,
-            boolean includeTags,
-            boolean includeProviderNames,
+            Set<SignalFacet> facets,
             Set<UserSubscription> subscriptions
     );
 

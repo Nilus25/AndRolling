@@ -5,6 +5,7 @@ import com.imdbselector.domain.valueobject.FilterCriteria;
 import com.imdbselector.domain.valueobject.FranchisePlacement;
 import com.imdbselector.domain.valueobject.Genre;
 import com.imdbselector.domain.valueobject.ImdbId;
+import com.imdbselector.domain.valueobject.MediaEvaluationContext;
 import com.imdbselector.domain.valueobject.MediaFilterSignals;
 import com.imdbselector.domain.valueobject.MediaId;
 import com.imdbselector.domain.valueobject.MediaType;
@@ -74,6 +75,10 @@ public record MediaItem(
     public static final int MAX_BACKDROP_PATH_LENGTH = CatalogText.MAX_PATH_LENGTH;
     public static final int MAX_TAGLINE_LENGTH = 500;
     public static final int MAX_AWARDS_LENGTH = 500;
+    public static final Set<String> COMMON_CERTIFICATIONS = Set.of(
+            "G", "PG", "PG-13", "R", "NC-17",
+            "TV-Y", "TV-Y7", "TV-G", "TV-PG", "TV-14", "TV-MA"
+    );
 
     public MediaItem {
         Objects.requireNonNull(id, "id must not be null");
@@ -129,249 +134,8 @@ public record MediaItem(
         }
     }
 
-    public MediaItem(
-            MediaId id,
-            ImdbId imdbId,
-            Long tmdbId,
-            String title,
-            String originalTitle,
-            String director,
-            ReleaseYear releaseYear,
-            Rating imdbRating,
-            Integer imdbVotes,
-            Rating tmdbRating,
-            Integer tmdbVotes,
-            Integer rtCriticScore,
-            Integer metacriticScore,
-            Integer runtimeMinutes,
-            MediaType mediaType,
-            String posterPath,
-            String originalLanguage,
-            String originCountry,
-            String rated,
-            String overview,
-            String imdbUrl,
-            Set<Genre> genres,
-            MetadataSource source,
-            Instant omdbEnrichedAt,
-            BigDecimal appRating,
-            int appRatingCount
-    ) {
-        this(
-                id,
-                imdbId,
-                tmdbId,
-                title,
-                originalTitle,
-                director,
-                releaseYear,
-                imdbRating,
-                imdbVotes,
-                tmdbRating,
-                tmdbVotes,
-                rtCriticScore,
-                metacriticScore,
-                runtimeMinutes,
-                mediaType,
-                posterPath,
-                originalLanguage,
-                originCountry,
-                rated,
-                overview,
-                imdbUrl,
-                genres,
-                source,
-                omdbEnrichedAt,
-                appRating,
-                appRatingCount,
-                null,
-                null,
-                null,
-                null,
-                null,
-                null,
-                null,
-                null,
-                null
-        );
-    }
-
-    public MediaItem(
-            MediaId id,
-            ImdbId imdbId,
-            Long tmdbId,
-            String title,
-            String originalTitle,
-            String director,
-            ReleaseYear releaseYear,
-            Rating imdbRating,
-            Integer imdbVotes,
-            Rating tmdbRating,
-            Integer tmdbVotes,
-            Integer rtCriticScore,
-            Integer metacriticScore,
-            Integer runtimeMinutes,
-            MediaType mediaType,
-            String posterPath,
-            String originalLanguage,
-            String originCountry,
-            String rated,
-            String overview,
-            String imdbUrl,
-            Set<Genre> genres,
-            MetadataSource source,
-            Instant omdbEnrichedAt
-    ) {
-        this(
-                id,
-                imdbId,
-                tmdbId,
-                title,
-                originalTitle,
-                director,
-                releaseYear,
-                imdbRating,
-                imdbVotes,
-                tmdbRating,
-                tmdbVotes,
-                rtCriticScore,
-                metacriticScore,
-                runtimeMinutes,
-                mediaType,
-                posterPath,
-                originalLanguage,
-                originCountry,
-                rated,
-                overview,
-                imdbUrl,
-                genres,
-                source,
-                omdbEnrichedAt,
-                null,
-                0
-        );
-    }
-
-    public MediaItem(
-            MediaId id,
-            ImdbId imdbId,
-            Long tmdbId,
-            String title,
-            String originalTitle,
-            String director,
-            ReleaseYear releaseYear,
-            Rating imdbRating,
-            Integer imdbVotes,
-            Rating tmdbRating,
-            Integer tmdbVotes,
-            Integer rtCriticScore,
-            Integer metacriticScore,
-            Integer runtimeMinutes,
-            MediaType mediaType,
-            String posterPath,
-            String originalLanguage,
-            String overview,
-            String imdbUrl,
-            Set<Genre> genres,
-            MetadataSource source,
-            Instant omdbEnrichedAt
-    ) {
-        this(
-                id,
-                imdbId,
-                tmdbId,
-                title,
-                originalTitle,
-                director,
-                releaseYear,
-                imdbRating,
-                imdbVotes,
-                tmdbRating,
-                tmdbVotes,
-                rtCriticScore,
-                metacriticScore,
-                runtimeMinutes,
-                mediaType,
-                posterPath,
-                originalLanguage,
-                null,
-                null,
-                overview,
-                imdbUrl,
-                genres,
-                source,
-                omdbEnrichedAt
-        );
-    }
-
-    public MediaItem(
-            MediaId id,
-            ImdbId imdbId,
-            String title,
-            String originalTitle,
-            String director,
-            ReleaseYear releaseYear,
-            Rating rating,
-            Integer runtimeMinutes,
-            Integer numVotes,
-            MediaType mediaType,
-            String imdbUrl,
-            Set<Genre> genres,
-            MetadataSource source
-    ) {
-        this(
-                id,
-                imdbId,
-                null,
-                title,
-                originalTitle,
-                director,
-                releaseYear,
-                rating,
-                numVotes,
-                null,
-                null,
-                null,
-                null,
-                runtimeMinutes,
-                mediaType,
-                null,
-                null,
-                null,
-                imdbUrl,
-                genres,
-                source,
-                null
-        );
-    }
-
-    public MediaItem(
-            MediaId id,
-            ImdbId imdbId,
-            String title,
-            String director,
-            ReleaseYear releaseYear,
-            Rating rating,
-            MediaType mediaType,
-            String imdbUrl,
-            Set<Genre> genres,
-            MetadataSource source
-    ) {
-        this(
-                id,
-                imdbId,
-                title,
-                null,
-                director,
-                releaseYear,
-                rating,
-                null,
-                null,
-                mediaType,
-                imdbUrl,
-                genres,
-                source
-        );
+    public static Builder builder(MediaId id, String title, MediaType mediaType) {
+        return new Builder(id, title, mediaType);
     }
 
     public Rating rating() {
@@ -379,16 +143,8 @@ public record MediaItem(
     }
 
     public Rating rating(ScoreSourcePreference preference) {
-        if (preference == ScoreSourcePreference.ANDROLLING) {
-            if (appRatingCount > 0 && appRating != null) {
-                return new Rating(appRating);
-            }
-            return tmdbRating != null ? tmdbRating : imdbRating;
-        }
-        if (preference == ScoreSourcePreference.TMDB) {
-            return tmdbRating != null ? tmdbRating : imdbRating;
-        }
-        return imdbRating != null ? imdbRating : tmdbRating;
+        ScoreSourcePreference effective = preference == null ? ScoreSourcePreference.OMDB : preference;
+        return effective.resolveRating(this);
     }
 
     public Integer numVotes() {
@@ -396,55 +152,18 @@ public record MediaItem(
     }
 
     public Integer numVotes(ScoreSourcePreference preference) {
-        if (preference == ScoreSourcePreference.ANDROLLING) {
-            if (appRatingCount > 0) {
-                return appRatingCount;
-            }
-            return tmdbVotes != null ? tmdbVotes : imdbVotes;
-        }
-        if (preference == ScoreSourcePreference.TMDB) {
-            return tmdbVotes != null ? tmdbVotes : imdbVotes;
-        }
-        return imdbVotes != null ? imdbVotes : tmdbVotes;
+        ScoreSourcePreference effective = preference == null ? ScoreSourcePreference.OMDB : preference;
+        return effective.resolveVotes(this);
     }
 
-    public boolean matches(FilterCriteria criteria) {
-        return matches(criteria, false, ScoreSourcePreference.OMDB);
-    }
-
-    public boolean matches(FilterCriteria criteria, boolean seen) {
-        return matches(criteria, seen, ScoreSourcePreference.OMDB);
-    }
-
-    public boolean matches(FilterCriteria criteria, boolean seen, ScoreSourcePreference preference) {
-        return matches(criteria, seen, false, preference);
-    }
-
-    public boolean matches(FilterCriteria criteria, boolean seen, boolean inProgress, ScoreSourcePreference preference) {
-        return matches(criteria, seen, inProgress, false, preference);
-    }
-
-    public boolean matches(
-            FilterCriteria criteria,
-            boolean seen,
-            boolean inProgress,
-            boolean rated,
-            ScoreSourcePreference preference
-    ) {
-        return matches(criteria, seen, inProgress, rated, preference, MediaFilterSignals.EMPTY);
-    }
-
-    public boolean matches(
-            FilterCriteria criteria,
-            boolean seen,
-            boolean inProgress,
-            boolean rated,
-            ScoreSourcePreference preference,
-            MediaFilterSignals signals
-    ) {
+    public boolean matches(FilterCriteria criteria, MediaEvaluationContext context) {
         FilterCriteria effective = criteria == null ? FilterCriteria.unfiltered() : criteria;
-        ScoreSourcePreference effectivePreference = preference == null ? ScoreSourcePreference.OMDB : preference;
-        MediaFilterSignals effectiveSignals = signals == null ? MediaFilterSignals.EMPTY : signals;
+        MediaEvaluationContext effectiveContext = context == null ? MediaEvaluationContext.anonymous() : context;
+        if (effective.excludeSeen() && effectiveContext.seen()) {
+            return false;
+        }
+        ScoreSourcePreference effectivePreference = effectiveContext.scorePreference();
+        MediaFilterSignals effectiveSignals = effectiveContext.signals();
         return matchesRating(effective, effectivePreference)
                 && matchesYear(effective)
                 && matchesRuntime(effective)
@@ -460,8 +179,8 @@ public record MediaItem(
                 && matchesSubscriptions(effective, effectiveSignals)
                 && matchesKeywords(effective, effectiveSignals)
                 && matchesQuickSearch(effective, effectiveSignals)
-                && matchesStarted(effective, inProgress)
-                && matchesQuery(effective, seen, inProgress, rated, effectivePreference, effectiveSignals);
+                && matchesStarted(effective, effectiveContext.inProgress())
+                && matchesQuery(effective, effectiveContext);
     }
 
     private boolean matchesRating(FilterCriteria criteria, ScoreSourcePreference preference) {
@@ -586,18 +305,7 @@ public record MediaItem(
     }
 
     private static boolean isCommonCertification(String cert) {
-        String normalized = cert.trim().toUpperCase(Locale.ROOT);
-        return normalized.equals("G")
-                || normalized.equals("PG")
-                || normalized.equals("PG-13")
-                || normalized.equals("R")
-                || normalized.equals("NC-17")
-                || normalized.equals("TV-Y")
-                || normalized.equals("TV-Y7")
-                || normalized.equals("TV-G")
-                || normalized.equals("TV-PG")
-                || normalized.equals("TV-14")
-                || normalized.equals("TV-MA");
+        return COMMON_CERTIFICATIONS.contains(cert.trim().toUpperCase(Locale.ROOT));
     }
 
     private boolean matchesOriginalLanguages(FilterCriteria criteria) {
@@ -649,16 +357,9 @@ public record MediaItem(
         return !criteria.startedOnly() || inProgress;
     }
 
-    private boolean matchesQuery(
-            FilterCriteria criteria,
-            boolean seen,
-            boolean inProgress,
-            boolean rated,
-            ScoreSourcePreference preference,
-            MediaFilterSignals signals
-    ) {
+    private boolean matchesQuery(FilterCriteria criteria, MediaEvaluationContext context) {
         return criteria.compiledQuery() == null
-                || criteria.compiledQuery().evaluate(this, seen, inProgress, rated, preference, signals);
+                || criteria.compiledQuery().evaluate(this, context);
     }
 
     private static String trimOrNull(String raw, int maxLength, String fieldName) {
@@ -693,5 +394,93 @@ public record MediaItem(
             throw new IllegalArgumentException("imdbUrl host must be an imdb.com domain");
         }
         return candidate;
+    }
+
+    public static final class Builder {
+        private final MediaId id;
+        private final String title;
+        private final MediaType mediaType;
+        private ImdbId imdbId;
+        private Long tmdbId;
+        private String originalTitle;
+        private String director;
+        private ReleaseYear releaseYear;
+        private Rating imdbRating;
+        private Integer imdbVotes;
+        private Rating tmdbRating;
+        private Integer tmdbVotes;
+        private Integer rtCriticScore;
+        private Integer metacriticScore;
+        private Integer runtimeMinutes;
+        private String posterPath;
+        private String originalLanguage;
+        private String originCountry;
+        private String rated;
+        private String overview;
+        private String imdbUrl;
+        private Set<Genre> genres = Set.of();
+        private MetadataSource source = MetadataSource.CSV;
+        private Instant omdbEnrichedAt;
+        private BigDecimal appRating;
+        private int appRatingCount;
+        private String backdropPath;
+        private String tagline;
+        private YoutubeTrailerKey trailer;
+        private BigDecimal popularity;
+        private SeriesRun seriesRun;
+        private String awardsText;
+        private FranchisePlacement franchise;
+        private Instant tmdbEnrichedAt;
+        private Instant tmdbExpiresAt;
+
+        private Builder(MediaId id, String title, MediaType mediaType) {
+            this.id = id;
+            this.title = title;
+            this.mediaType = mediaType;
+        }
+
+        public Builder imdbId(ImdbId imdbId) { this.imdbId = imdbId; return this; }
+        public Builder tmdbId(Long tmdbId) { this.tmdbId = tmdbId; return this; }
+        public Builder originalTitle(String originalTitle) { this.originalTitle = originalTitle; return this; }
+        public Builder director(String director) { this.director = director; return this; }
+        public Builder releaseYear(ReleaseYear releaseYear) { this.releaseYear = releaseYear; return this; }
+        public Builder imdbRating(Rating imdbRating) { this.imdbRating = imdbRating; return this; }
+        public Builder imdbVotes(Integer imdbVotes) { this.imdbVotes = imdbVotes; return this; }
+        public Builder tmdbRating(Rating tmdbRating) { this.tmdbRating = tmdbRating; return this; }
+        public Builder tmdbVotes(Integer tmdbVotes) { this.tmdbVotes = tmdbVotes; return this; }
+        public Builder rtCriticScore(Integer rtCriticScore) { this.rtCriticScore = rtCriticScore; return this; }
+        public Builder metacriticScore(Integer metacriticScore) { this.metacriticScore = metacriticScore; return this; }
+        public Builder runtimeMinutes(Integer runtimeMinutes) { this.runtimeMinutes = runtimeMinutes; return this; }
+        public Builder posterPath(String posterPath) { this.posterPath = posterPath; return this; }
+        public Builder originalLanguage(String originalLanguage) { this.originalLanguage = originalLanguage; return this; }
+        public Builder originCountry(String originCountry) { this.originCountry = originCountry; return this; }
+        public Builder rated(String rated) { this.rated = rated; return this; }
+        public Builder overview(String overview) { this.overview = overview; return this; }
+        public Builder imdbUrl(String imdbUrl) { this.imdbUrl = imdbUrl; return this; }
+        public Builder genres(Set<Genre> genres) { this.genres = genres; return this; }
+        public Builder source(MetadataSource source) { this.source = source; return this; }
+        public Builder omdbEnrichedAt(Instant omdbEnrichedAt) { this.omdbEnrichedAt = omdbEnrichedAt; return this; }
+        public Builder appRating(BigDecimal appRating) { this.appRating = appRating; return this; }
+        public Builder appRatingCount(int appRatingCount) { this.appRatingCount = appRatingCount; return this; }
+        public Builder backdropPath(String backdropPath) { this.backdropPath = backdropPath; return this; }
+        public Builder tagline(String tagline) { this.tagline = tagline; return this; }
+        public Builder trailer(YoutubeTrailerKey trailer) { this.trailer = trailer; return this; }
+        public Builder popularity(BigDecimal popularity) { this.popularity = popularity; return this; }
+        public Builder seriesRun(SeriesRun seriesRun) { this.seriesRun = seriesRun; return this; }
+        public Builder awardsText(String awardsText) { this.awardsText = awardsText; return this; }
+        public Builder franchise(FranchisePlacement franchise) { this.franchise = franchise; return this; }
+        public Builder tmdbEnrichedAt(Instant tmdbEnrichedAt) { this.tmdbEnrichedAt = tmdbEnrichedAt; return this; }
+        public Builder tmdbExpiresAt(Instant tmdbExpiresAt) { this.tmdbExpiresAt = tmdbExpiresAt; return this; }
+
+        public MediaItem build() {
+            return new MediaItem(
+                    id, imdbId, tmdbId, title, originalTitle, director, releaseYear,
+                    imdbRating, imdbVotes, tmdbRating, tmdbVotes, rtCriticScore, metacriticScore,
+                    runtimeMinutes, mediaType, posterPath, originalLanguage, originCountry, rated,
+                    overview, imdbUrl, genres, source, omdbEnrichedAt, appRating, appRatingCount,
+                    backdropPath, tagline, trailer, popularity, seriesRun, awardsText, franchise,
+                    tmdbEnrichedAt, tmdbExpiresAt
+            );
+        }
     }
 }

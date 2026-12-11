@@ -21,6 +21,7 @@ import com.imdbselector.testdoubles.InMemoryMediaItemRepository;
 import com.imdbselector.testdoubles.InMemoryUserRepository;
 import com.imdbselector.testdoubles.InMemoryWatchlistRepository;
 import com.imdbselector.testdoubles.InMemoryWatchlistSubscriptionRepository;
+import com.imdbselector.testdoubles.TestFixtures;
 import org.junit.jupiter.api.Test;
 
 import java.io.ByteArrayInputStream;
@@ -57,21 +58,18 @@ class WatchlistSortingAndCsvMetadataTest {
     @Test
     void sortsItemsByRuntimeVotesAndUnseenWithNullsLastAndHandlesHugePageIndex() {
         User user = User.register("Nil", "hash");
-        MediaItem longMovie = new MediaItem(
-                MediaId.random(), new ImdbId("tt0000001"), "Alpha", null, "Dir A",
-                new ReleaseYear(2000), Rating.of(8.5), 180, 500000,
-                MediaType.MOVIE, null, Set.of(Genre.DRAMA), MetadataSource.CSV
-        );
-        MediaItem shortMovie = new MediaItem(
-                MediaId.random(), new ImdbId("tt0000002"), "Beta", null, "Dir B",
-                new ReleaseYear(2020), Rating.of(7.5), 85, 120000,
-                MediaType.MOVIE, null, Set.of(Genre.COMEDY), MetadataSource.CSV
-        );
-        MediaItem unknownRuntime = new MediaItem(
-                MediaId.random(), new ImdbId("tt0000003"), "Gamma", null, "Dir C",
-                new ReleaseYear(1995), Rating.of(9.0), null, null,
-                MediaType.MOVIE, null, Set.of(Genre.DRAMA), MetadataSource.CSV
-        );
+        MediaItem longMovie = MediaItem.builder(MediaId.random(), "Alpha", MediaType.MOVIE)
+                .imdbId(new ImdbId("tt0000001")).director("Dir A").releaseYear(new ReleaseYear(2000))
+                .imdbRating(Rating.of(8.5)).runtimeMinutes(180).imdbVotes(500000)
+                .genres(Set.of(Genre.DRAMA)).source(MetadataSource.CSV).build();
+        MediaItem shortMovie = MediaItem.builder(MediaId.random(), "Beta", MediaType.MOVIE)
+                .imdbId(new ImdbId("tt0000002")).director("Dir B").releaseYear(new ReleaseYear(2020))
+                .imdbRating(Rating.of(7.5)).runtimeMinutes(85).imdbVotes(120000)
+                .genres(Set.of(Genre.COMEDY)).source(MetadataSource.CSV).build();
+        MediaItem unknownRuntime = MediaItem.builder(MediaId.random(), "Gamma", MediaType.MOVIE)
+                .imdbId(new ImdbId("tt0000003")).director("Dir C").releaseYear(new ReleaseYear(1995))
+                .imdbRating(Rating.of(9.0))
+                .genres(Set.of(Genre.DRAMA)).source(MetadataSource.CSV).build();
         user.markAsSeen(longMovie.id());
 
         Watchlist watchlist = Watchlist.create(
@@ -80,7 +78,7 @@ class WatchlistSortingAndCsvMetadataTest {
                 List.of(longMovie.id(), shortMovie.id(), unknownRuntime.id())
         );
 
-        GetWatchlistItemsUseCase useCase = new GetWatchlistItemsUseCase(
+        GetWatchlistItemsUseCase useCase = TestFixtures.getWatchlistItems(
                 new InMemoryWatchlistRepository(watchlist),
                 new InMemoryWatchlistSubscriptionRepository(),
                 new InMemoryMediaItemRepository(List.of(longMovie, shortMovie, unknownRuntime)),

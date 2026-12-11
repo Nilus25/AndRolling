@@ -218,31 +218,20 @@ class WatchlistOperationsHttpApiTest {
     }
 
     private static MediaItem media(String imdbId, String title, int year) {
-        return new MediaItem(
-                MediaId.random(),
-                new ImdbId(imdbId),
-                null,
-                title,
-                title,
-                "Director",
-                new ReleaseYear(year),
-                Rating.of("8.5"),
-                100_000,
-                null,
-                null,
-                null,
-                null,
-                120,
-                MediaType.MOVIE,
-                null,
-                "en",
-                "US",
-                "PG-13",
-                null,
-                null,
-                Set.of(Genre.SCI_FI),
-                MetadataSource.TMDB,
-                T0
-        );
+        return MediaItem.builder(MediaId.random(), title, MediaType.MOVIE)
+                .imdbId(new ImdbId(imdbId))
+                .originalTitle(title)
+                .director("Director")
+                .releaseYear(new ReleaseYear(year))
+                .imdbRating(Rating.of("8.5"))
+                .imdbVotes(100_000)
+                .runtimeMinutes(120)
+                .originalLanguage("en")
+                .originCountry("US")
+                .rated("PG-13")
+                .genres(Set.of(Genre.SCI_FI))
+                .source(MetadataSource.TMDB)
+                .omdbEnrichedAt(T0)
+                .build();
     }
 }

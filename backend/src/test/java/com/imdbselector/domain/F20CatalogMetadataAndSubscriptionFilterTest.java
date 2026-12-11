@@ -10,6 +10,7 @@ import com.imdbselector.domain.valueobject.FranchisePlacement;
 import com.imdbselector.domain.valueobject.Genre;
 import com.imdbselector.domain.valueobject.ImdbId;
 import com.imdbselector.domain.valueobject.MatchedStreamingOffer;
+import com.imdbselector.domain.valueobject.MediaEvaluationContext;
 import com.imdbselector.domain.valueobject.MediaFilterSignals;
 import com.imdbselector.domain.valueobject.MediaId;
 import com.imdbselector.domain.valueobject.MediaType;
@@ -20,6 +21,7 @@ import com.imdbselector.domain.valueobject.RegionCode;
 import com.imdbselector.domain.valueobject.ReleaseYear;
 import com.imdbselector.domain.valueobject.ScoreSourcePreference;
 import com.imdbselector.domain.valueobject.SeriesRun;
+import com.imdbselector.domain.valueobject.SignalFacet;
 import com.imdbselector.domain.valueobject.UserSubscription;
 import org.junit.jupiter.api.Test;
 
@@ -144,85 +146,72 @@ class F20CatalogMetadataAndSubscriptionFilterTest {
                 Set.of("warner bros"),
                 Set.of("hotel"),
                 Set.of("netflix"),
-                List.of(new MatchedStreamingOffer(8, "Netflix", null, MonetizationType.RENT, RegionCode.of("ES")))
+                List.of(new MatchedStreamingOffer(8, "Netflix", null, MonetizationType.RENT, RegionCode.of("ES"))),
+                false
         );
 
-        assertThat(standaloneMovie.matches(
-                excludeSequels, false, false, false, ScoreSourcePreference.TMDB, rentOfferSignals)).isTrue();
-        assertThat(sequelSeries.matches(
-                excludeSequels, false, false, false, ScoreSourcePreference.TMDB, rentOfferSignals)).isFalse();
+        MediaEvaluationContext rentContext = MediaEvaluationContext.of(false, false, false, ScoreSourcePreference.TMDB, rentOfferSignals);
+        MediaEvaluationContext emptyContext = MediaEvaluationContext.of(false, false, false, ScoreSourcePreference.TMDB, MediaFilterSignals.EMPTY);
+        MediaEvaluationContext prevSeenContext = MediaEvaluationContext.of(
+                false, false, false, ScoreSourcePreference.TMDB, MediaFilterSignals.EMPTY.withPreviousPartSeen(true));
 
-        FilterCriteria excludeSequelsOnly = new FilterCriteria(
-                null, null, null, null, null, null, null, null,
-                Set.of(), Set.of(), List.of(), false, false, null, null, null,
-                Set.of(), Set.of(), Set.of(), null, null, Set.of(),
-                true, false, null, Set.of()
-        );
-        assertThat(sequelSeries.matches(
-                excludeSequelsOnly, false, false, false, ScoreSourcePreference.TMDB, MediaFilterSignals.EMPTY)).isFalse();
-        assertThat(sequelSeries.matches(
-                excludeSequelsOnly, false, false, false, ScoreSourcePreference.TMDB, MediaFilterSignals.EMPTY.withPreviousPartSeen(true)))
-                .isTrue();
+        assertThat(standaloneMovie.matches(excludeSequels, rentContext)).isTrue();
+        assertThat(sequelSeries.matches(excludeSequels, rentContext)).isFalse();
 
-        FilterCriteria noSequelsQueryOnly = new FilterCriteria(
-                null, null, null, null, null, null, null, null,
-                Set.of(), Set.of(), List.of(), false, false,
-                "no_sequels", null, QueryParser.parse("no_sequels"),
-                Set.of(), Set.of(), Set.of(), null, null, Set.of(),
-                false, false, null, Set.of()
-        );
-        assertThat(sequelSeries.matches(
-                noSequelsQueryOnly, false, false, false, ScoreSourcePreference.TMDB, MediaFilterSignals.EMPTY))
-                .isFalse();
-        assertThat(sequelSeries.matches(
-                noSequelsQueryOnly, false, false, false, ScoreSourcePreference.TMDB, MediaFilterSignals.EMPTY.withPreviousPartSeen(true)))
-                .isTrue();
+        FilterCriteria excludeSequelsOnly = FilterCriteria.builder().excludeSequels(true).build();
+        assertThat(sequelSeries.matches(excludeSequelsOnly, emptyContext)).isFalse();
+        assertThat(sequelSeries.matches(excludeSequelsOnly, prevSeenContext)).isTrue();
 
-        FilterCriteria sequelTrueQuery = new FilterCriteria(
-                null, null, null, null, null, null, null, null,
-                Set.of(), Set.of(), List.of(), false, false,
-                "sequel", null, QueryParser.parse("sequel"),
-                Set.of(), Set.of(), Set.of(), null, null, Set.of(),
-                false, false, null, Set.of()
-        );
-        assertThat(sequelSeries.matches(
-                sequelTrueQuery, false, false, false, ScoreSourcePreference.TMDB, MediaFilterSignals.EMPTY.withPreviousPartSeen(true)))
-                .isTrue();
+        FilterCriteria noSequelsQueryOnly = FilterCriteria.builder()
+                .query("no_sequels").compiledQuery(QueryParser.parse("no_sequels")).build();
+        assertThat(sequelSeries.matches(noSequelsQueryOnly, emptyContext)).isFalse();
+        assertThat(sequelSeries.matches(noSequelsQueryOnly, prevSeenContext)).isTrue();
 
-        FilterCriteria unratedEndedSeries = new FilterCriteria(
-                null, null, null, null, null, null, null, null,
-                Set.of(), Set.of(), List.of(), false, false, null, null, null,
-                Set.of("ES"), Set.of("Unrated"), Set.of("es"), 2, 4, Set.of("ended"),
-                false, false, null, Set.of()
-        );
-        assertThat(sequelSeries.matches(
-                unratedEndedSeries, false, false, false, ScoreSourcePreference.TMDB, MediaFilterSignals.EMPTY)).isTrue();
+        FilterCriteria sequelTrueQuery = FilterCriteria.builder()
+                .query("sequel").compiledQuery(QueryParser.parse("sequel")).build();
+        assertThat(sequelSeries.matches(sequelTrueQuery, prevSeenContext)).isTrue();
+
+        FilterCriteria unratedEndedSeries = FilterCriteria.builder()
+                .originCountries(Set.of("ES"))
+                .certifications(Set.of("Unrated"))
+                .originalLanguages(Set.of("es"))
+                .minSeasons(2)
+                .maxSeasons(4)
+                .seriesStatuses(Set.of("ended"))
+                .build();
+        assertThat(sequelSeries.matches(unratedEndedSeries, emptyContext)).isTrue();
     }
 
     @Test
     void detectsZeroJoinsNeededWhenOnlyScalarFiltersAreActive() {
-        FilterCriteria scalarOnly = new FilterCriteria(
-                Rating.of("7.0"), null, null, null, null, null, null, null,
-                Set.of(Genre.HORROR), Set.of(), List.of(), true, false,
-                "rt >= 85 AND cert:Unrated AND no_sequels", null, null,
-                Set.of("ES"), Set.of("Unrated"), Set.of("es"), 1, 3, Set.of("ended"),
-                true, false, null, Set.of()
-        );
+        FilterCriteria scalarOnly = FilterCriteria.builder()
+                .minRating(Rating.of("7.0"))
+                .genres(Set.of(Genre.HORROR))
+                .excludeSeen(true)
+                .query("rt >= 85 AND cert:Unrated")
+                .originCountries(Set.of("ES"))
+                .certifications(Set.of("Unrated"))
+                .originalLanguages(Set.of("es"))
+                .minSeasons(1)
+                .maxSeasons(3)
+                .seriesStatuses(Set.of("ended"))
+                .build();
         FilterSignalRequirements req = FilterSignalRequirements.from(scalarOnly);
         assertThat(req.anyRequired()).isFalse();
 
-        FilterCriteria withPersonAndSub = new FilterCriteria(
-                null, null, null, null, null, null, null, null,
-                Set.of(), Set.of(), List.of("kubrick"), false, false,
-                "subscriptions", null, QueryParser.parse("subscriptions"),
-                Set.of(), Set.of(), Set.of(), null, null, Set.of(),
-                false, true, RegionCode.of("ES"), Set.of(UserSubscription.of(8, "US"))
-        );
+        FilterCriteria withPersonAndSub = FilterCriteria.builder()
+                .keywords(List.of("kubrick"))
+                .query("subscriptions")
+                .compiledQuery(QueryParser.parse("subscriptions"))
+                .onlyOnMySubscriptions(true)
+                .watchRegion(RegionCode.of("ES"))
+                .subscriptions(Set.of(UserSubscription.of(8, "US")))
+                .build();
         FilterSignalRequirements activeReq = FilterSignalRequirements.from(withPersonAndSub);
         assertThat(activeReq.anyRequired()).isTrue();
-        assertThat(activeReq.needPeople()).isTrue();
-        assertThat(activeReq.needStudios()).isTrue();
-        assertThat(activeReq.needTags()).isTrue();
-        assertThat(activeReq.needSubscriptionOffers()).isTrue();
+        assertThat(activeReq.requiresFacet(SignalFacet.PEOPLE)).isTrue();
+        assertThat(activeReq.requiresFacet(SignalFacet.STUDIOS)).isTrue();
+        assertThat(activeReq.requiresFacet(SignalFacet.TAGS)).isTrue();
+        assertThat(activeReq.requiresFacet(SignalFacet.SUBSCRIPTION_OFFERS)).isTrue();
     }
 }

@@ -34,47 +34,27 @@ class OpenCsvWatchlistWriterTest {
         Clock fixedClock = Clock.fixed(Instant.parse("2026-11-30T12:00:00Z"), ZoneOffset.UTC);
         OpenCsvWatchlistWriter writer = new OpenCsvWatchlistWriter(fixedClock);
 
-        MediaItem fullItem = new MediaItem(
-                MediaId.random(),
-                new ImdbId("tt0111161"),
-                278L,
-                "The Shawshank Redemption",
-                null,
-                "Frank Darabont",
-                new ReleaseYear(1994),
-                Rating.of("9.3"),
-                2800000,
-                Rating.of("8.7"),
-                26000,
-                null,
-                null,
-                142,
-                MediaType.MOVIE,
-                null,
-                "en",
-                null,
-                null,
-                null,
-                "https://www.imdb.com/title/tt0111161/",
-                Set.of(Genre.DRAMA, Genre.CRIME),
-                MetadataSource.TMDB,
-                null
-        );
-        MediaItem minimalItem = new MediaItem(
-                MediaId.random(),
-                new ImdbId("tt9999999"),
-                "Upcoming Short",
-                "Original Upcoming Short",
-                "",
-                null,
-                null,
-                null,
-                null,
-                MediaType.SHORT,
-                null,
-                Set.of(Genre.DRAMA),
-                MetadataSource.CSV
-        );
+        MediaItem fullItem = MediaItem.builder(MediaId.random(), "The Shawshank Redemption", MediaType.MOVIE)
+                .imdbId(new ImdbId("tt0111161"))
+                .tmdbId(278L)
+                .director("Frank Darabont")
+                .releaseYear(new ReleaseYear(1994))
+                .imdbRating(Rating.of("9.3"))
+                .imdbVotes(2800000)
+                .tmdbRating(Rating.of("8.7"))
+                .tmdbVotes(26000)
+                .runtimeMinutes(142)
+                .originalLanguage("en")
+                .imdbUrl("https://www.imdb.com/title/tt0111161/")
+                .genres(Set.of(Genre.DRAMA, Genre.CRIME))
+                .source(MetadataSource.TMDB)
+                .build();
+        MediaItem minimalItem = MediaItem.builder(MediaId.random(), "Upcoming Short", MediaType.SHORT)
+                .imdbId(new ImdbId("tt9999999"))
+                .originalTitle("Original Upcoming Short")
+                .genres(Set.of(Genre.DRAMA))
+                .source(MetadataSource.CSV)
+                .build();
 
         byte[] csvBytes = writer.writeRows(List.of(
                 new CsvExportRow(fullItem, ProgressStatus.SEEN, new BigDecimal("9.5"), LocalDate.of(2026, 11, 20)),
@@ -137,30 +117,20 @@ class OpenCsvWatchlistWriterTest {
         Clock fixedClock = Clock.fixed(Instant.parse("2026-11-30T12:00:00Z"), ZoneOffset.UTC);
         OpenCsvWatchlistWriter writer = new OpenCsvWatchlistWriter(fixedClock);
 
-        MediaItem tmdbOnly = new MediaItem(
-                MediaId.random(),
-                null,
-                550L,
-                "Fight Club",
-                "Fight Club",
-                "David Fincher",
-                new ReleaseYear(1999),
-                null,
-                null,
-                Rating.of("8.4"),
-                28000,
-                null,
-                null,
-                139,
-                MediaType.MOVIE,
-                "/poster.jpg",
-                "en",
-                "Overview",
-                null,
-                Set.of(Genre.DRAMA),
-                MetadataSource.TMDB,
-                null
-        );
+        MediaItem tmdbOnly = MediaItem.builder(MediaId.random(), "Fight Club", MediaType.MOVIE)
+                .tmdbId(550L)
+                .originalTitle("Fight Club")
+                .director("David Fincher")
+                .releaseYear(new ReleaseYear(1999))
+                .tmdbRating(Rating.of("8.4"))
+                .tmdbVotes(28000)
+                .runtimeMinutes(139)
+                .posterPath("/poster.jpg")
+                .originalLanguage("en")
+                .overview("Overview")
+                .genres(Set.of(Genre.DRAMA))
+                .source(MetadataSource.TMDB)
+                .build();
 
         byte[] csvBytes = writer.write(List.of(tmdbOnly));
         try (CSVReader reader = new CSVReader(
@@ -219,20 +189,16 @@ class OpenCsvWatchlistWriterTest {
     }
 
     private static MediaItem itemWithTitle(String id, String title) {
-        return new MediaItem(
-                MediaId.random(),
-                new ImdbId(id),
-                title,
-                title,
-                "Director",
-                new ReleaseYear(2020),
-                Rating.of("7.5"),
-                100,
-                500,
-                MediaType.MOVIE,
-                null,
-                Set.of(Genre.THRILLER),
-                MetadataSource.CSV
-        );
+        return MediaItem.builder(MediaId.random(), title, MediaType.MOVIE)
+                .imdbId(new ImdbId(id))
+                .originalTitle(title)
+                .director("Director")
+                .releaseYear(new ReleaseYear(2020))
+                .imdbRating(Rating.of("7.5"))
+                .imdbVotes(100)
+                .runtimeMinutes(500)
+                .genres(Set.of(Genre.THRILLER))
+                .source(MetadataSource.CSV)
+                .build();
     }
 }

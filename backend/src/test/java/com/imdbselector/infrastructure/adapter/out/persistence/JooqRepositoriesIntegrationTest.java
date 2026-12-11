@@ -49,18 +49,14 @@ class JooqRepositoriesIntegrationTest extends PostgresTestBase {
             MediaId mediaId = MediaId.random();
             ImdbId imdbId = new ImdbId(String.format("tt%07d", i));
             ids.add(mediaId);
-            batch.add(new MediaItem(
-                    mediaId,
-                    imdbId,
-                    "Movie " + i,
-                    "Director " + i,
-                    new ReleaseYear(2000 + (i % 25)),
-                    Rating.of(7.5),
-                    MediaType.MOVIE,
-                    null,
-                    Set.of(Genre.DRAMA, Genre.ACTION),
-                    MetadataSource.CSV
-            ));
+            batch.add(MediaItem.builder(mediaId, "Movie " + i, MediaType.MOVIE)
+                    .imdbId(imdbId)
+                    .director("Director " + i)
+                    .releaseYear(new ReleaseYear(2000 + (i % 25)))
+                    .imdbRating(Rating.of(7.5))
+                    .genres(Set.of(Genre.DRAMA, Genre.ACTION))
+                    .source(MetadataSource.CSV)
+                    .build());
         }
 
         mediaRepo.insertMissing(batch);
@@ -101,8 +97,18 @@ class JooqRepositoriesIntegrationTest extends PostgresTestBase {
         MediaId id1 = MediaId.random();
         MediaId id2 = MediaId.random();
         mediaRepo.insertMissing(List.of(
-                new MediaItem(id1, new ImdbId("tt0000001"), "One", "D1", null, null, MediaType.MOVIE, null, Set.of(Genre.DRAMA), MetadataSource.CSV),
-                new MediaItem(id2, new ImdbId("tt0000002"), "Two", "D2", null, null, MediaType.MOVIE, null, Set.of(Genre.COMEDY), MetadataSource.CSV)
+                MediaItem.builder(id1, "One", MediaType.MOVIE)
+                        .imdbId(new ImdbId("tt0000001"))
+                        .director("D1")
+                        .genres(Set.of(Genre.DRAMA))
+                        .source(MetadataSource.CSV)
+                        .build(),
+                MediaItem.builder(id2, "Two", MediaType.MOVIE)
+                        .imdbId(new ImdbId("tt0000002"))
+                        .director("D2")
+                        .genres(Set.of(Genre.COMEDY))
+                        .source(MetadataSource.CSV)
+                        .build()
         ));
 
         CountDownLatch ready = new CountDownLatch(2);
@@ -147,8 +153,18 @@ class JooqRepositoriesIntegrationTest extends PostgresTestBase {
         MediaId movieId = MediaId.random();
         MediaId seriesId = MediaId.random();
         mediaRepo.upsertAuthoritative(List.of(
-                new MediaItem(movieId, new ImdbId("tt0100001"), "Movie One", "D1", null, null, MediaType.MOVIE, null, Set.of(Genre.DRAMA), MetadataSource.CSV),
-                new MediaItem(seriesId, new ImdbId("tt0100002"), "Series Two", "D2", null, null, MediaType.TV_SERIES, null, Set.of(Genre.DRAMA), MetadataSource.CSV)
+                MediaItem.builder(movieId, "Movie One", MediaType.MOVIE)
+                        .imdbId(new ImdbId("tt0100001"))
+                        .director("D1")
+                        .genres(Set.of(Genre.DRAMA))
+                        .source(MetadataSource.CSV)
+                        .build(),
+                MediaItem.builder(seriesId, "Series Two", MediaType.TV_SERIES)
+                        .imdbId(new ImdbId("tt0100002"))
+                        .director("D2")
+                        .genres(Set.of(Genre.DRAMA))
+                        .source(MetadataSource.CSV)
+                        .build()
         ));
 
         userRepo.addSeenMedia(user.id(), movieId, t0);
@@ -196,44 +212,37 @@ class JooqRepositoriesIntegrationTest extends PostgresTestBase {
         JooqUserRepository userRepo = new JooqUserRepository(dsl, clock);
         JooqWatchlistRepository watchlistRepo = new JooqWatchlistRepository(dsl);
 
-        MediaItem authoritative = new MediaItem(
-                MediaId.random(),
-                new ImdbId("tt0111161"),
-                278L,
-                "The Shawshank Redemption",
-                "The Shawshank Redemption",
-                "Frank Darabont",
-                new ReleaseYear(1994),
-                Rating.of("9.3"),
-                2_900_000,
-                Rating.of("8.7"),
-                27_000,
-                91,
-                82,
-                142,
-                MediaType.MOVIE,
-                "/9cqNxx0GxF0bflZmeSMuL5tnGzr.jpg",
-                "en",
-                "Framed in the 1940s...",
-                "https://www.imdb.com/title/tt0111161/",
-                Set.of(Genre.DRAMA, Genre.CRIME),
-                MetadataSource.COMPOSITE,
-                t0
-        );
+        MediaItem authoritative = MediaItem.builder(MediaId.random(), "The Shawshank Redemption", MediaType.MOVIE)
+                .imdbId(new ImdbId("tt0111161"))
+                .tmdbId(278L)
+                .originalTitle("The Shawshank Redemption")
+                .director("Frank Darabont")
+                .releaseYear(new ReleaseYear(1994))
+                .imdbRating(Rating.of("9.3"))
+                .imdbVotes(2_900_000)
+                .tmdbRating(Rating.of("8.7"))
+                .tmdbVotes(27_000)
+                .rtCriticScore(91)
+                .metacriticScore(82)
+                .runtimeMinutes(142)
+                .posterPath("/9cqNxx0GxF0bflZmeSMuL5tnGzr.jpg")
+                .originalLanguage("en")
+                .overview("Framed in the 1940s...")
+                .imdbUrl("https://www.imdb.com/title/tt0111161/")
+                .genres(Set.of(Genre.DRAMA, Genre.CRIME))
+                .source(MetadataSource.COMPOSITE)
+                .omdbEnrichedAt(t0)
+                .build();
         mediaRepo.upsertAuthoritative(List.of(authoritative));
 
-        MediaItem csvAttempt = new MediaItem(
-                MediaId.random(),
-                new ImdbId("tt0111161"),
-                "Overwritten Title",
-                "Bad Director",
-                new ReleaseYear(1995),
-                Rating.of("1.0"),
-                MediaType.SHORT,
-                null,
-                Set.of(Genre.COMEDY),
-                MetadataSource.CSV
-        );
+        MediaItem csvAttempt = MediaItem.builder(MediaId.random(), "Overwritten Title", MediaType.SHORT)
+                .imdbId(new ImdbId("tt0111161"))
+                .director("Bad Director")
+                .releaseYear(new ReleaseYear(1995))
+                .imdbRating(Rating.of("1.0"))
+                .genres(Set.of(Genre.COMEDY))
+                .source(MetadataSource.CSV)
+                .build();
         mediaRepo.insertMissing(List.of(csvAttempt));
 
         MediaItem reloadedAuth = mediaRepo.findByImdbId(new ImdbId("tt0111161")).orElseThrow();
@@ -244,30 +253,21 @@ class JooqRepositoriesIntegrationTest extends PostgresTestBase {
         assertThat(reloadedAuth.metacriticScore()).isEqualTo(82);
         assertThat(reloadedAuth.genres()).containsExactlyInAnyOrder(Genre.DRAMA, Genre.CRIME);
 
-        MediaItem tmdbUpdate = new MediaItem(
-                MediaId.random(),
-                new ImdbId("tt0111161"),
-                278L,
-                "The Shawshank Redemption",
-                "The Shawshank Redemption",
-                "Frank Darabont",
-                new ReleaseYear(1994),
-                null,
-                null,
-                Rating.of("8.8"),
-                28_000,
-                null,
-                null,
-                142,
-                MediaType.MOVIE,
-                "/9cqNxx0GxF0bflZmeSMuL5tnGzr.jpg",
-                "en",
-                "Updated overview",
-                null,
-                Set.of(Genre.DRAMA, Genre.CRIME),
-                MetadataSource.TMDB,
-                null
-        );
+        MediaItem tmdbUpdate = MediaItem.builder(MediaId.random(), "The Shawshank Redemption", MediaType.MOVIE)
+                .imdbId(new ImdbId("tt0111161"))
+                .tmdbId(278L)
+                .originalTitle("The Shawshank Redemption")
+                .director("Frank Darabont")
+                .releaseYear(new ReleaseYear(1994))
+                .tmdbRating(Rating.of("8.8"))
+                .tmdbVotes(28_000)
+                .runtimeMinutes(142)
+                .posterPath("/9cqNxx0GxF0bflZmeSMuL5tnGzr.jpg")
+                .originalLanguage("en")
+                .overview("Updated overview")
+                .genres(Set.of(Genre.DRAMA, Genre.CRIME))
+                .source(MetadataSource.TMDB)
+                .build();
         mediaRepo.upsertAuthoritative(List.of(tmdbUpdate));
         MediaItem merged = mediaRepo.findByTmdbId(278L).orElseThrow();
         assertThat(merged.id()).isEqualTo(authoritative.id());
@@ -275,48 +275,33 @@ class JooqRepositoriesIntegrationTest extends PostgresTestBase {
         assertThat(merged.rtCriticScore()).isEqualTo(91);
         assertThat(merged.omdbEnrichedAt()).isEqualTo(t0);
 
-        MediaItem tmdbOnly = new MediaItem(
-                MediaId.random(),
-                null,
-                999999L,
-                "Festival Short",
-                null,
-                "Director",
-                new ReleaseYear(2024),
-                null,
-                null,
-                Rating.of("7.6"),
-                450,
-                null,
-                null,
-                18,
-                MediaType.SHORT,
-                "/short.jpg",
-                "ca",
-                "Catalan festival short",
-                null,
-                Set.of(Genre.SHORT),
-                MetadataSource.TMDB,
-                null
-        );
+        MediaItem tmdbOnly = MediaItem.builder(MediaId.random(), "Festival Short", MediaType.SHORT)
+                .tmdbId(999999L)
+                .director("Director")
+                .releaseYear(new ReleaseYear(2024))
+                .tmdbRating(Rating.of("7.6"))
+                .tmdbVotes(450)
+                .runtimeMinutes(18)
+                .posterPath("/short.jpg")
+                .originalLanguage("ca")
+                .overview("Catalan festival short")
+                .genres(Set.of(Genre.SHORT))
+                .source(MetadataSource.TMDB)
+                .build();
         mediaRepo.insertMissing(List.of(tmdbOnly));
         MediaItem reloadedTmdbOnly = mediaRepo.findByTmdbIds(List.of(999999L)).get(0);
         assertThat(reloadedTmdbOnly.imdbId()).isNull();
         assertThat(reloadedTmdbOnly.imdbUrl()).isNull();
         assertThat(reloadedTmdbOnly.rating()).isEqualTo(Rating.of("7.6"));
 
-        MediaItem needsBackfillAndOmdb = new MediaItem(
-                MediaId.random(),
-                new ImdbId("tt0068646"),
-                "The Godfather",
-                "Francis Ford Coppola",
-                new ReleaseYear(1972),
-                Rating.of("9.2"),
-                MediaType.MOVIE,
-                null,
-                Set.of(Genre.CRIME, Genre.DRAMA),
-                MetadataSource.CSV
-        );
+        MediaItem needsBackfillAndOmdb = MediaItem.builder(MediaId.random(), "The Godfather", MediaType.MOVIE)
+                .imdbId(new ImdbId("tt0068646"))
+                .director("Francis Ford Coppola")
+                .releaseYear(new ReleaseYear(1972))
+                .imdbRating(Rating.of("9.2"))
+                .genres(Set.of(Genre.CRIME, Genre.DRAMA))
+                .source(MetadataSource.CSV)
+                .build();
         mediaRepo.insertMissing(List.of(needsBackfillAndOmdb));
 
         assertThat(mediaRepo.findDistinctGenres())

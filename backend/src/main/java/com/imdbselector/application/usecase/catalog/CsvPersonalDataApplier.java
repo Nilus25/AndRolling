@@ -28,7 +28,6 @@ import java.util.Map;
 import java.util.Set;
 
 public final class CsvPersonalDataApplier {
-    private static final LocalDate MIN_WATCHED_DATE = LocalDate.of(1888, 1, 1);
     private static final int REVIEW_PAGE_SIZE = 500;
     private static final int MAX_EXISTING_REVIEWS_SCAN = 20_000;
 
@@ -218,7 +217,7 @@ public final class CsvPersonalDataApplier {
             }
 
             ReviewText noteText = ReviewText.ofNullable(trimToReviewMax(entry.note()));
-            LocalDate watchedAt = sanitizeWatchedAt(entry.lastWatchedAt(), today);
+            LocalDate watchedAt = Review.sanitizeWatchedAt(entry.lastWatchedAt(), today);
             boolean shouldCreateDiary = (watchedAt != null && entry.userRating() != null)
                     || noteText != null
                     || (createReviewWhenOnlyRating && entry.userRating() != null);
@@ -367,16 +366,6 @@ public final class CsvPersonalDataApplier {
             offset += page.size();
         }
         return all;
-    }
-
-    private static LocalDate sanitizeWatchedAt(LocalDate raw, LocalDate today) {
-        if (raw == null) {
-            return null;
-        }
-        if (raw.isBefore(MIN_WATCHED_DATE) || raw.isAfter(today.plusDays(1))) {
-            return null;
-        }
-        return raw;
     }
 
     private static String trimToReviewMax(String raw) {

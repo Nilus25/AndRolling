@@ -50,21 +50,23 @@ class ImportImdbRatingsUseCaseTest {
         User user = User.register("alice", "hash", T0);
         userRepo.save(user);
 
-        MediaItem existingMatrix = new MediaItem(
-                MediaId.random(), new ImdbId("tt0133093"), 603L, "The Matrix", "The Matrix",
-                "Wachowski", new ReleaseYear(1999), Rating.of("8.7"), 2_000_000,
-                Rating.of("8.2"), 25_000, null, null, 136, MediaType.MOVIE,
-                null, "en", "US", "R", null, null, Set.of(Genre.SCI_FI), MetadataSource.TMDB, null
-        );
+        MediaItem existingMatrix = MediaItem.builder(MediaId.random(), "The Matrix", MediaType.MOVIE)
+                .imdbId(new ImdbId("tt0133093")).tmdbId(603L).originalTitle("The Matrix")
+                .director("Wachowski").releaseYear(new ReleaseYear(1999))
+                .imdbRating(Rating.of("8.7")).imdbVotes(2_000_000)
+                .tmdbRating(Rating.of("8.2")).tmdbVotes(25_000).runtimeMinutes(136)
+                .originalLanguage("en").originCountry("US").rated("R")
+                .genres(Set.of(Genre.SCI_FI)).source(MetadataSource.TMDB).build();
         mediaRepo.upsertAuthoritative(List.of(existingMatrix));
         reviewRepo.upsertUserRatingAndAdjustAggregate(user.id(), existingMatrix.id(), Rating.of("7.0"), T0);
 
-        MediaItem fallbackDiscovered = new MediaItem(
-                MediaId.random(), new ImdbId("tt0468569"), 155L, "The Dark Knight", "The Dark Knight",
-                "Christopher Nolan", new ReleaseYear(2008), Rating.of("9.0"), 2_800_000,
-                Rating.of("8.5"), 32_000, null, null, 152, MediaType.MOVIE,
-                null, "en", "US", "PG-13", null, null, Set.of(Genre.ACTION), MetadataSource.TMDB, null
-        );
+        MediaItem fallbackDiscovered = MediaItem.builder(MediaId.random(), "The Dark Knight", MediaType.MOVIE)
+                .imdbId(new ImdbId("tt0468569")).tmdbId(155L).originalTitle("The Dark Knight")
+                .director("Christopher Nolan").releaseYear(new ReleaseYear(2008))
+                .imdbRating(Rating.of("9.0")).imdbVotes(2_800_000)
+                .tmdbRating(Rating.of("8.5")).tmdbVotes(32_000).runtimeMinutes(152)
+                .originalLanguage("en").originCountry("US").rated("PG-13")
+                .genres(Set.of(Genre.ACTION)).source(MetadataSource.TMDB).build();
 
         Map<MediaId, CatalogEnrichment> savedEnrichments = new HashMap<>();
         CatalogEnrichmentRepositoryPort enrichmentRepo = new CatalogEnrichmentRepositoryPort() {

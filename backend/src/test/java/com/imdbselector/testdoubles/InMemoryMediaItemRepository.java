@@ -129,30 +129,40 @@ public final class InMemoryMediaItemRepository implements MediaItemRepository {
             MediaId targetId = resolveCanonicalId(item);
             MediaItem normalized = targetId.equals(item.id())
                     ? item
-                    : new MediaItem(
-                            targetId,
-                            item.imdbId(),
-                            item.tmdbId(),
-                            item.title(),
-                            item.originalTitle(),
-                            item.director(),
-                            item.releaseYear(),
-                            item.imdbRating(),
-                            item.imdbVotes(),
-                            item.tmdbRating(),
-                            item.tmdbVotes(),
-                            item.rtCriticScore(),
-                            item.metacriticScore(),
-                            item.runtimeMinutes(),
-                            item.mediaType(),
-                            item.posterPath(),
-                            item.originalLanguage(),
-                            item.overview(),
-                            item.imdbUrl(),
-                            item.genres(),
-                            item.source(),
-                            item.omdbEnrichedAt()
-                    );
+                    : MediaItem.builder(targetId, item.title(), item.mediaType())
+                            .imdbId(item.imdbId())
+                            .tmdbId(item.tmdbId())
+                            .originalTitle(item.originalTitle())
+                            .director(item.director())
+                            .releaseYear(item.releaseYear())
+                            .imdbRating(item.imdbRating())
+                            .imdbVotes(item.imdbVotes())
+                            .tmdbRating(item.tmdbRating())
+                            .tmdbVotes(item.tmdbVotes())
+                            .rtCriticScore(item.rtCriticScore())
+                            .metacriticScore(item.metacriticScore())
+                            .runtimeMinutes(item.runtimeMinutes())
+                            .posterPath(item.posterPath())
+                            .originalLanguage(item.originalLanguage())
+                            .originCountry(item.originCountry())
+                            .rated(item.rated())
+                            .overview(item.overview())
+                            .imdbUrl(item.imdbUrl())
+                            .genres(item.genres())
+                            .source(item.source())
+                            .omdbEnrichedAt(item.omdbEnrichedAt())
+                            .appRating(item.appRating())
+                            .appRatingCount(item.appRatingCount())
+                            .backdropPath(item.backdropPath())
+                            .tagline(item.tagline())
+                            .trailer(item.trailer())
+                            .popularity(item.popularity())
+                            .seriesRun(item.seriesRun())
+                            .awardsText(item.awardsText())
+                            .franchise(item.franchise())
+                            .tmdbEnrichedAt(item.tmdbEnrichedAt())
+                            .tmdbExpiresAt(item.tmdbExpiresAt())
+                            .build();
             store.put(targetId, normalized);
         }
     }

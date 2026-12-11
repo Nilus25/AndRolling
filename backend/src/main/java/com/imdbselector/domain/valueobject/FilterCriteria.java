@@ -96,227 +96,8 @@ public record FilterCriteria(
                 : Collections.unmodifiableSet(new LinkedHashSet<>(subscriptions));
     }
 
-    public FilterCriteria(
-            Rating minRating,
-            Rating maxRating,
-            ReleaseYear minYear,
-            ReleaseYear maxYear,
-            Integer minRuntime,
-            Integer maxRuntime,
-            Integer minVotes,
-            Integer maxVotes,
-            Set<Genre> genres,
-            Set<MediaType> mediaTypes,
-            List<String> keywords,
-            boolean excludeSeen,
-            boolean startedOnly,
-            String query,
-            String quickSearch,
-            QueryExpression compiledQuery
-    ) {
-        this(
-                minRating,
-                maxRating,
-                minYear,
-                maxYear,
-                minRuntime,
-                maxRuntime,
-                minVotes,
-                maxVotes,
-                genres,
-                mediaTypes,
-                keywords,
-                excludeSeen,
-                startedOnly,
-                query,
-                quickSearch,
-                compiledQuery,
-                Set.of(),
-                Set.of(),
-                Set.of(),
-                null,
-                null,
-                Set.of(),
-                false,
-                false,
-                null,
-                Set.of()
-        );
-    }
-
-    public FilterCriteria(
-            Rating minRating,
-            Rating maxRating,
-            ReleaseYear minYear,
-            ReleaseYear maxYear,
-            Integer minRuntime,
-            Integer maxRuntime,
-            Integer minVotes,
-            Integer maxVotes,
-            Set<Genre> genres,
-            Set<MediaType> mediaTypes,
-            List<String> keywords,
-            boolean excludeSeen,
-            String query,
-            String quickSearch,
-            QueryExpression compiledQuery
-    ) {
-        this(
-                minRating,
-                maxRating,
-                minYear,
-                maxYear,
-                minRuntime,
-                maxRuntime,
-                minVotes,
-                maxVotes,
-                genres,
-                mediaTypes,
-                keywords,
-                excludeSeen,
-                false,
-                query,
-                quickSearch,
-                compiledQuery
-        );
-    }
-
-    public FilterCriteria(
-            Rating minRating,
-            Rating maxRating,
-            ReleaseYear minYear,
-            ReleaseYear maxYear,
-            Integer minRuntime,
-            Integer maxRuntime,
-            Integer minVotes,
-            Integer maxVotes,
-            Set<Genre> genres,
-            Set<MediaType> mediaTypes,
-            List<String> keywords,
-            boolean excludeSeen,
-            boolean startedOnly,
-            String query,
-            String quickSearch
-    ) {
-        this(
-                minRating,
-                maxRating,
-                minYear,
-                maxYear,
-                minRuntime,
-                maxRuntime,
-                minVotes,
-                maxVotes,
-                genres,
-                mediaTypes,
-                keywords,
-                excludeSeen,
-                startedOnly,
-                query,
-                quickSearch,
-                null
-        );
-    }
-
-    public FilterCriteria(
-            Rating minRating,
-            Rating maxRating,
-            ReleaseYear minYear,
-            ReleaseYear maxYear,
-            Integer minRuntime,
-            Integer maxRuntime,
-            Integer minVotes,
-            Integer maxVotes,
-            Set<Genre> genres,
-            Set<MediaType> mediaTypes,
-            List<String> keywords,
-            boolean excludeSeen,
-            String query,
-            String quickSearch
-    ) {
-        this(
-                minRating,
-                maxRating,
-                minYear,
-                maxYear,
-                minRuntime,
-                maxRuntime,
-                minVotes,
-                maxVotes,
-                genres,
-                mediaTypes,
-                keywords,
-                excludeSeen,
-                false,
-                query,
-                quickSearch,
-                null
-        );
-    }
-
-    public FilterCriteria(
-            Rating minRating,
-            Rating maxRating,
-            ReleaseYear minYear,
-            ReleaseYear maxYear,
-            Integer minRuntime,
-            Integer maxRuntime,
-            Integer minVotes,
-            Integer maxVotes,
-            Set<Genre> genres,
-            Set<MediaType> mediaTypes,
-            List<String> keywords,
-            boolean excludeSeen,
-            String query
-    ) {
-        this(
-                minRating,
-                maxRating,
-                minYear,
-                maxYear,
-                minRuntime,
-                maxRuntime,
-                minVotes,
-                maxVotes,
-                genres,
-                mediaTypes,
-                keywords,
-                excludeSeen,
-                false,
-                query,
-                null,
-                null
-        );
-    }
-
-    public FilterCriteria(
-            Rating minRating,
-            Rating maxRating,
-            ReleaseYear minYear,
-            ReleaseYear maxYear,
-            Set<Genre> genres,
-            Set<MediaType> mediaTypes,
-            List<String> keywords,
-            boolean excludeSeen
-    ) {
-        this(
-                minRating,
-                maxRating,
-                minYear,
-                maxYear,
-                null,
-                null,
-                null,
-                null,
-                genres,
-                mediaTypes,
-                keywords,
-                excludeSeen,
-                false,
-                null,
-                null,
-                null
-        );
+    public static Builder builder() {
+        return new Builder();
     }
 
     public FilterCriteria forGuest() {
@@ -354,7 +135,7 @@ public record FilterCriteria(
     }
 
     public static FilterCriteria unfiltered() {
-        return new FilterCriteria(null, null, null, null, Set.of(), Set.of(), List.of(), false);
+        return builder().build();
     }
 
     private static Set<String> normalizeUpperSet(Set<String> raw) {
@@ -394,5 +175,73 @@ public record FilterCriteria(
             }
         }
         return Collections.unmodifiableSet(out);
+    }
+
+    public static final class Builder {
+        private Rating minRating;
+        private Rating maxRating;
+        private ReleaseYear minYear;
+        private ReleaseYear maxYear;
+        private Integer minRuntime;
+        private Integer maxRuntime;
+        private Integer minVotes;
+        private Integer maxVotes;
+        private Set<Genre> genres = Set.of();
+        private Set<MediaType> mediaTypes = Set.of();
+        private List<String> keywords = List.of();
+        private boolean excludeSeen;
+        private boolean startedOnly;
+        private String query;
+        private String quickSearch;
+        private QueryExpression compiledQuery;
+        private Set<String> originCountries = Set.of();
+        private Set<String> certifications = Set.of();
+        private Set<String> originalLanguages = Set.of();
+        private Integer minSeasons;
+        private Integer maxSeasons;
+        private Set<String> seriesStatuses = Set.of();
+        private boolean excludeSequels;
+        private boolean onlyOnMySubscriptions;
+        private RegionCode watchRegion;
+        private Set<UserSubscription> subscriptions = Set.of();
+
+        private Builder() {
+        }
+
+        public Builder minRating(Rating minRating) { this.minRating = minRating; return this; }
+        public Builder maxRating(Rating maxRating) { this.maxRating = maxRating; return this; }
+        public Builder minYear(ReleaseYear minYear) { this.minYear = minYear; return this; }
+        public Builder maxYear(ReleaseYear maxYear) { this.maxYear = maxYear; return this; }
+        public Builder minRuntime(Integer minRuntime) { this.minRuntime = minRuntime; return this; }
+        public Builder maxRuntime(Integer maxRuntime) { this.maxRuntime = maxRuntime; return this; }
+        public Builder minVotes(Integer minVotes) { this.minVotes = minVotes; return this; }
+        public Builder maxVotes(Integer maxVotes) { this.maxVotes = maxVotes; return this; }
+        public Builder genres(Set<Genre> genres) { this.genres = genres; return this; }
+        public Builder mediaTypes(Set<MediaType> mediaTypes) { this.mediaTypes = mediaTypes; return this; }
+        public Builder keywords(List<String> keywords) { this.keywords = keywords; return this; }
+        public Builder excludeSeen(boolean excludeSeen) { this.excludeSeen = excludeSeen; return this; }
+        public Builder startedOnly(boolean startedOnly) { this.startedOnly = startedOnly; return this; }
+        public Builder query(String query) { this.query = query; return this; }
+        public Builder quickSearch(String quickSearch) { this.quickSearch = quickSearch; return this; }
+        public Builder compiledQuery(QueryExpression compiledQuery) { this.compiledQuery = compiledQuery; return this; }
+        public Builder originCountries(Set<String> originCountries) { this.originCountries = originCountries; return this; }
+        public Builder certifications(Set<String> certifications) { this.certifications = certifications; return this; }
+        public Builder originalLanguages(Set<String> originalLanguages) { this.originalLanguages = originalLanguages; return this; }
+        public Builder minSeasons(Integer minSeasons) { this.minSeasons = minSeasons; return this; }
+        public Builder maxSeasons(Integer maxSeasons) { this.maxSeasons = maxSeasons; return this; }
+        public Builder seriesStatuses(Set<String> seriesStatuses) { this.seriesStatuses = seriesStatuses; return this; }
+        public Builder excludeSequels(boolean excludeSequels) { this.excludeSequels = excludeSequels; return this; }
+        public Builder onlyOnMySubscriptions(boolean onlyOnMySubscriptions) { this.onlyOnMySubscriptions = onlyOnMySubscriptions; return this; }
+        public Builder watchRegion(RegionCode watchRegion) { this.watchRegion = watchRegion; return this; }
+        public Builder subscriptions(Set<UserSubscription> subscriptions) { this.subscriptions = subscriptions; return this; }
+
+        public FilterCriteria build() {
+            return new FilterCriteria(
+                    minRating, maxRating, minYear, maxYear, minRuntime, maxRuntime, minVotes, maxVotes,
+                    genres, mediaTypes, keywords, excludeSeen, startedOnly, query, quickSearch, compiledQuery,
+                    originCountries, certifications, originalLanguages, minSeasons, maxSeasons, seriesStatuses,
+                    excludeSequels, onlyOnMySubscriptions, watchRegion, subscriptions
+            );
+        }
     }
 }

@@ -13,6 +13,7 @@ import com.imdbselector.domain.model.MediaItem;
 import com.imdbselector.domain.model.Watchlist;
 import com.imdbselector.domain.model.WatchlistSetOperations;
 import com.imdbselector.domain.valueobject.MediaId;
+import com.imdbselector.domain.valueobject.OperationDestination;
 import com.imdbselector.domain.valueobject.RegionCode;
 import com.imdbselector.domain.valueobject.ScoreSourcePreference;
 import com.imdbselector.domain.valueobject.UserId;
@@ -65,8 +66,8 @@ public final class PreviewWatchlistOperationUseCase {
 
         WatchlistOperationSourceResolver.ResolvedOperation resolved = sourceResolver.resolve(actorId, command);
         List<MediaId> existingTargetIds = List.of();
-        if (command.targetWatchlistId() != null) {
-            Watchlist target = sourceResolver.authorizeExistingTarget(actorId, command.targetWatchlistId());
+        if (command.destination() instanceof OperationDestination.ExistingWatchlist existing) {
+            Watchlist target = sourceResolver.authorizeExistingTarget(actorId, existing.watchlistId());
             existingTargetIds = target.mediaItemIds();
         }
 
@@ -89,7 +90,7 @@ public final class PreviewWatchlistOperationUseCase {
         Map<MediaId, MediaItem> hydratedById = loadMediaById(idsToHydrate);
 
         return new WatchlistOperationPreview(
-                command.mode(),
+                command.spec().mode(),
                 resolved.sourceACount(),
                 resolved.sourceBCount(),
                 resolved.candidates().size(),

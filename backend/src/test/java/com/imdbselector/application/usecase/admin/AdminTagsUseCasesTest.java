@@ -65,10 +65,11 @@ class AdminTagsUseCasesTest {
             }
         };
 
-        admin = new User(
-                UserId.random(), "boss", "hash:secret123", Set.of(), null, null,
-                NOW, QueryFlavor.NETFLIX_AND_CHILL, 0, UserRole.ADMIN
-        );
+        admin = User.builder(UserId.random(), "boss")
+                .passwordHash("hash:secret123")
+                .createdAt(NOW)
+                .role(UserRole.ADMIN)
+                .build();
         regularUser = User.register("viewer", "hash:viewer123", NOW);
         userRepo.save(admin);
         userRepo.save(regularUser);

@@ -3,27 +3,34 @@ package com.imdbselector.application.usecase.watchlist;
 import com.imdbselector.application.port.out.MediaFilterLookupPort;
 import com.imdbselector.domain.model.MediaItem;
 import com.imdbselector.domain.model.User;
-import com.imdbselector.domain.query.QueryExpression;
 import com.imdbselector.domain.valueobject.FilterCriteria;
 import com.imdbselector.domain.valueobject.MediaFilterSignals;
 import com.imdbselector.domain.valueobject.MediaId;
 import com.imdbselector.domain.valueobject.RegionCode;
+import com.imdbselector.domain.valueobject.SignalFacet;
+import com.imdbselector.domain.valueobject.UserId;
 import com.imdbselector.domain.valueobject.UserSubscription;
 
+import java.util.Collections;
+import java.util.EnumSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
 
-public record FilterSignalRequirements(
-        boolean needPeople,
-        boolean needStudios,
-        boolean needTags,
-        boolean needProviderNames,
-        boolean needSubscriptionOffers
-) {
+public record FilterSignalRequirements(Set<SignalFacet> facets) {
+    public FilterSignalRequirements {
+        facets = (facets == null || facets.isEmpty())
+                ? Set.of()
+                : Collections.unmodifiableSet(EnumSet.copyOf(facets));
+    }
+
     public boolean anyRequired() {
-        return needPeople || needStudios || needTags || needProviderNames || needSubscriptionOffers;
+        return !facets.isEmpty();
+    }
+
+    public boolean requiresFacet(SignalFacet facet) {
+        return facets.contains(facet);
     }
 
     public static Map<MediaId, MediaFilterSignals> loadSignalsIfNeeded(
@@ -43,11 +50,12 @@ public record FilterSignalRequirements(
         Set<MediaId> candidateIds = items.stream()
                 .map(MediaItem::id)
                 .collect(Collectors.toSet());
+        UserId actorId = actor == null ? null : actor.id();
         RegionCode effectiveRegion = criteria != null && criteria.watchRegion() != null
                 ? criteria.watchRegion()
                 : (actor != null && actor.watchRegion() != null ? actor.watchRegion() : defaultWatchRegion);
         Set<UserSubscription> subscriptions = Set.of();
-        if (req.needSubscriptionOffers()) {
+        if (req.requiresFacet(SignalFacet.SUBSCRIPTION_OFFERS)) {
             if (criteria != null && !criteria.subscriptions().isEmpty()) {
                 subscriptions = criteria.subscriptions();
             } else if (actor != null) {
@@ -56,102 +64,32 @@ public record FilterSignalRequirements(
         }
         return mediaFilterLookupPort.loadSignals(
                 candidateIds,
+                actorId,
                 effectiveRegion,
-                req.needPeople(),
-                req.needStudios(),
-                req.needTags(),
-                req.needProviderNames(),
+                req.facets(),
                 subscriptions
         );
     }
 
     public static FilterSignalRequirements from(FilterCriteria criteria) {
         if (criteria == null) {
-            return new FilterSignalRequirements(false, false, false, false, false);
+            return new FilterSignalRequirements(Set.of());
         }
-        boolean needPeople = !criteria.keywords().isEmpty() || criteria.quickSearch() != null;
-        boolean needStudios = needPeople;
-        boolean needTags = needPeople;
-        boolean needProviderNames = false;
-        boolean needSubscriptionOffers = criteria.onlyOnMySubscriptions();
-
+        EnumSet<SignalFacet> required = EnumSet.noneOf(SignalFacet.class);
+        if (!criteria.keywords().isEmpty() || criteria.quickSearch() != null) {
+            required.add(SignalFacet.PEOPLE);
+            required.add(SignalFacet.STUDIOS);
+            required.add(SignalFacet.TAGS);
+        }
+        if (criteria.excludeSequels()) {
+            required.add(SignalFacet.PREVIOUS_PART_SEEN);
+        }
+        if (criteria.onlyOnMySubscriptions()) {
+            required.add(SignalFacet.SUBSCRIPTION_OFFERS);
+        }
         if (criteria.compiledQuery() != null) {
-            Flags flags = new Flags(needPeople, needStudios, needTags, needProviderNames, needSubscriptionOffers);
-            visit(criteria.compiledQuery(), flags);
-            return new FilterSignalRequirements(
-                    flags.needPeople,
-                    flags.needStudios,
-                    flags.needTags,
-                    flags.needProviderNames,
-                    flags.needSubscriptionOffers
-            );
+            required.addAll(criteria.compiledQuery().requiredFacets());
         }
-        return new FilterSignalRequirements(needPeople, needStudios, needTags, needProviderNames, needSubscriptionOffers);
-    }
-
-    private static void visit(QueryExpression expr, Flags flags) {
-        switch (expr) {
-            case QueryExpression.And and -> {
-                visit(and.left(), flags);
-                visit(and.right(), flags);
-            }
-            case QueryExpression.Or or -> {
-                visit(or.left(), flags);
-                visit(or.right(), flags);
-            }
-            case QueryExpression.Not not -> visit(not.operand(), flags);
-            case QueryExpression.SubscriptionMatch ignored -> flags.needSubscriptionOffers = true;
-            case QueryExpression.TextMatch textMatch -> {
-                switch (textMatch.field()) {
-                    case KEYWORD -> {
-                        flags.needPeople = true;
-                        flags.needStudios = true;
-                        flags.needTags = true;
-                    }
-                    case DIRECTOR, PERSON, ACTOR, WRITER, COMPOSER, CINEMATOGRAPHER, CREATOR -> flags.needPeople = true;
-                    case STUDIO -> flags.needStudios = true;
-                    case TAG -> flags.needTags = true;
-                    case PROVIDER -> flags.needProviderNames = true;
-                    case TITLE, COUNTRY, LANGUAGE, CERTIFICATION, SERIES_STATUS, AWARDS -> {
-                    }
-                }
-            }
-            case QueryExpression.GenreMatch ignored -> {
-            }
-            case QueryExpression.MediaTypeMatch ignored -> {
-            }
-            case QueryExpression.NumericComparison ignored -> {
-            }
-            case QueryExpression.SeenMatch ignored -> {
-            }
-            case QueryExpression.StartedMatch ignored -> {
-            }
-            case QueryExpression.RatedMatch ignored -> {
-            }
-            case QueryExpression.SequelMatch ignored -> {
-            }
-        }
-    }
-
-    private static final class Flags {
-        boolean needPeople;
-        boolean needStudios;
-        boolean needTags;
-        boolean needProviderNames;
-        boolean needSubscriptionOffers;
-
-        Flags(
-                boolean needPeople,
-                boolean needStudios,
-                boolean needTags,
-                boolean needProviderNames,
-                boolean needSubscriptionOffers
-        ) {
-            this.needPeople = needPeople;
-            this.needStudios = needStudios;
-            this.needTags = needTags;
-            this.needProviderNames = needProviderNames;
-            this.needSubscriptionOffers = needSubscriptionOffers;
-        }
+        return new FilterSignalRequirements(required);
     }
 }

@@ -35,90 +35,6 @@ public final class User {
             String name,
             String passwordHash,
             Set<MediaId> seenMediaIds,
-            MediaId lastGeneratedMediaId,
-            Instant lastGeneratedAt,
-            Instant createdAt
-    ) {
-        this(id, name, passwordHash, seenMediaIds, lastGeneratedMediaId, lastGeneratedAt, createdAt, QueryFlavor.NETFLIX_AND_CHILL, 0);
-    }
-
-    public User(
-            UserId id,
-            String name,
-            String passwordHash,
-            Set<MediaId> seenMediaIds,
-            MediaId lastGeneratedMediaId,
-            Instant lastGeneratedAt,
-            Instant createdAt,
-            QueryFlavor queryFlavor
-    ) {
-        this(id, name, passwordHash, seenMediaIds, lastGeneratedMediaId, lastGeneratedAt, createdAt, queryFlavor, 0);
-    }
-
-    public User(
-            UserId id,
-            String name,
-            String passwordHash,
-            Set<MediaId> seenMediaIds,
-            MediaId lastGeneratedMediaId,
-            Instant lastGeneratedAt,
-            Instant createdAt,
-            QueryFlavor queryFlavor,
-            int tokenVersion
-    ) {
-        this(id, name, passwordHash, seenMediaIds, lastGeneratedMediaId, lastGeneratedAt, createdAt, queryFlavor, tokenVersion, UserRole.USER);
-    }
-
-    public User(
-            UserId id,
-            String name,
-            String passwordHash,
-            Set<MediaId> seenMediaIds,
-            MediaId lastGeneratedMediaId,
-            Instant lastGeneratedAt,
-            Instant createdAt,
-            QueryFlavor queryFlavor,
-            int tokenVersion,
-            UserRole role
-    ) {
-        this(id, name, passwordHash, seenMediaIds, Set.of(), lastGeneratedMediaId, lastGeneratedAt, createdAt, queryFlavor, tokenVersion, role);
-    }
-
-    public User(
-            UserId id,
-            String name,
-            String passwordHash,
-            Set<MediaId> seenMediaIds,
-            Set<MediaId> inProgressMediaIds,
-            MediaId lastGeneratedMediaId,
-            Instant lastGeneratedAt,
-            Instant createdAt,
-            QueryFlavor queryFlavor,
-            int tokenVersion,
-            UserRole role
-    ) {
-        this(
-                id,
-                name,
-                passwordHash,
-                seenMediaIds,
-                inProgressMediaIds,
-                lastGeneratedMediaId,
-                lastGeneratedAt,
-                createdAt,
-                queryFlavor,
-                tokenVersion,
-                role,
-                null,
-                Set.of()
-        );
-    }
-
-    public User(
-            UserId id,
-            String name,
-            String passwordHash,
-            Set<MediaId> seenMediaIds,
             Set<MediaId> inProgressMediaIds,
             MediaId lastGeneratedMediaId,
             Instant lastGeneratedAt,
@@ -153,8 +69,12 @@ public final class User {
                 : new LinkedHashSet<>(subscriptions);
     }
 
+    public static Builder builder(UserId id, String name) {
+        return new Builder(id, name);
+    }
+
     public static User create(String name) {
-        return new User(UserId.random(), name, null, Set.of(), null, null, Instant.now(), QueryFlavor.NETFLIX_AND_CHILL, 0);
+        return builder(UserId.random(), name).build();
     }
 
     public static User register(String name, String passwordHash) {
@@ -165,7 +85,10 @@ public final class User {
         if (passwordHash == null || passwordHash.isBlank()) {
             throw new IllegalArgumentException("passwordHash must not be blank");
         }
-        return new User(UserId.random(), name, passwordHash, Set.of(), null, null, createdAt, QueryFlavor.NETFLIX_AND_CHILL, 0);
+        return builder(UserId.random(), name)
+                .passwordHash(passwordHash)
+                .createdAt(createdAt)
+                .build();
     }
 
     public void markAsSeen(MediaId mediaId) {
@@ -300,5 +223,46 @@ public final class User {
 
     public Set<UserSubscription> subscriptions() {
         return Collections.unmodifiableSet(subscriptions);
+    }
+
+    public static final class Builder {
+        private final UserId id;
+        private final String name;
+        private String passwordHash;
+        private Set<MediaId> seenMediaIds = Set.of();
+        private Set<MediaId> inProgressMediaIds = Set.of();
+        private MediaId lastGeneratedMediaId;
+        private Instant lastGeneratedAt;
+        private Instant createdAt;
+        private QueryFlavor queryFlavor = QueryFlavor.NETFLIX_AND_CHILL;
+        private int tokenVersion;
+        private UserRole role = UserRole.USER;
+        private RegionCode watchRegion;
+        private Set<UserSubscription> subscriptions = Set.of();
+
+        private Builder(UserId id, String name) {
+            this.id = id;
+            this.name = name;
+        }
+
+        public Builder passwordHash(String passwordHash) { this.passwordHash = passwordHash; return this; }
+        public Builder seenMediaIds(Set<MediaId> seenMediaIds) { this.seenMediaIds = seenMediaIds; return this; }
+        public Builder inProgressMediaIds(Set<MediaId> inProgressMediaIds) { this.inProgressMediaIds = inProgressMediaIds; return this; }
+        public Builder lastGeneratedMediaId(MediaId lastGeneratedMediaId) { this.lastGeneratedMediaId = lastGeneratedMediaId; return this; }
+        public Builder lastGeneratedAt(Instant lastGeneratedAt) { this.lastGeneratedAt = lastGeneratedAt; return this; }
+        public Builder createdAt(Instant createdAt) { this.createdAt = createdAt; return this; }
+        public Builder queryFlavor(QueryFlavor queryFlavor) { this.queryFlavor = queryFlavor; return this; }
+        public Builder tokenVersion(int tokenVersion) { this.tokenVersion = tokenVersion; return this; }
+        public Builder role(UserRole role) { this.role = role; return this; }
+        public Builder watchRegion(RegionCode watchRegion) { this.watchRegion = watchRegion; return this; }
+        public Builder subscriptions(Set<UserSubscription> subscriptions) { this.subscriptions = subscriptions; return this; }
+
+        public User build() {
+            return new User(
+                    id, name, passwordHash, seenMediaIds, inProgressMediaIds,
+                    lastGeneratedMediaId, lastGeneratedAt, createdAt, queryFlavor,
+                    tokenVersion, role, watchRegion, subscriptions
+            );
+        }
     }
 }
