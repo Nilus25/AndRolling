@@ -56,6 +56,7 @@ public final class SelectionController {
                     req.excludeSeen(),
                     req.startedOnly(),
                     req.query(),
+                    req.quickSearch(),
                     req.originCountries(),
                     req.certifications(),
                     req.originalLanguages(),

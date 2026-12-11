@@ -171,6 +171,9 @@ public final class WatchlistCrudController {
                 ctx.header("Cache-Control", "no-store");
                 WatchlistDtos.CreateEmptyWatchlistRequest request =
                         ctx.bodyAsClass(WatchlistDtos.CreateEmptyWatchlistRequest.class);
+                if (request == null) {
+                    throw new IllegalArgumentException("Request body must not be null");
+                }
                 WatchlistSummary created = createEmptyWatchlist.execute(userId, request.name());
                 ctx.status(201).json(WatchlistDtos.WatchlistResponse.from(created));
             });
@@ -183,6 +186,9 @@ public final class WatchlistCrudController {
                 WatchlistId watchlistId = WatchlistId.fromString(ctx.pathParam("watchlistId"));
                 WatchlistDtos.AddWatchlistItemRequest request =
                         ctx.bodyAsClass(WatchlistDtos.AddWatchlistItemRequest.class);
+                if (request == null) {
+                    throw new IllegalArgumentException("Request body must not be null");
+                }
                 MediaId mediaId = MediaId.fromString(request.mediaId());
                 boolean added = addWatchlistItem.execute(userId, watchlistId, mediaId);
                 ctx.json(new WatchlistDtos.AddWatchlistItemResponse(added));

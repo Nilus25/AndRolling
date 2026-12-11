@@ -47,8 +47,8 @@ public final class ReviewController {
         app.get("/api/users/me/reviews", ctx -> {
             ctx.header("Cache-Control", "no-store");
             UserId userId = authContext.requireAuthenticatedUser(ctx);
-            int limit = parseIntParam(ctx.queryParam("limit"), ListUserReviewsUseCase.DEFAULT_LIMIT);
-            int offset = parseIntParam(ctx.queryParam("offset"), 0);
+            int limit = parseIntParam("limit", ctx.queryParam("limit"), ListUserReviewsUseCase.DEFAULT_LIMIT);
+            int offset = parseIntParam("offset", ctx.queryParam("offset"), 0);
             List<ReviewDtos.ReviewResponse> reviews = listUserReviews.execute(userId, limit, offset)
                     .stream()
                     .map(ReviewDtos.ReviewResponse::from)
@@ -69,6 +69,9 @@ public final class ReviewController {
             UserId userId = authContext.requireAuthenticatedUser(ctx);
             MediaId mediaId = MediaId.fromString(ctx.pathParam("mediaId"));
             ReviewDtos.UpsertReviewRequest body = ctx.bodyAsClass(ReviewDtos.UpsertReviewRequest.class);
+            if (body == null) {
+                throw new IllegalArgumentException("Request body must not be null");
+            }
             Review created = createReview.execute(
                     userId,
                     mediaId,
@@ -84,6 +87,9 @@ public final class ReviewController {
             UserId userId = authContext.requireAuthenticatedUser(ctx);
             ReviewId reviewId = ReviewId.of(ctx.pathParam("reviewId"));
             ReviewDtos.UpsertReviewRequest body = ctx.bodyAsClass(ReviewDtos.UpsertReviewRequest.class);
+            if (body == null) {
+                throw new IllegalArgumentException("Request body must not be null");
+            }
             Review updated = updateReview.execute(
                     userId,
                     reviewId,
@@ -111,10 +117,14 @@ public final class ReviewController {
         });
     }
 
-    private static int parseIntParam(String raw, int fallback) {
+    private static int parseIntParam(String paramName, String raw, int fallback) {
         if (raw == null || raw.isBlank()) {
             return fallback;
         }
-        return Integer.parseInt(raw.trim());
+        try {
+            return Integer.parseInt(raw.trim());
+        } catch (NumberFormatException ex) {
+            throw new IllegalArgumentException("Invalid integer for '" + paramName + "': " + raw);
+        }
     }
 }

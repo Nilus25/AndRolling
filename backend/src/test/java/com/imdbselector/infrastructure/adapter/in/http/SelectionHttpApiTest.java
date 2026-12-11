@@ -115,6 +115,16 @@ class SelectionHttpApiTest {
             assertThat(body.get("picked").get("id").asText()).isEqualTo(m1.id().value().toString());
             assertThat(body.get("picked").get("imdbId").asText()).isEqualTo("tt0111161");
 
+            HttpResponse<String> quickSearchMatch = ownerClient.send(
+                    HttpRequest.newBuilder(URI.create(base + "/api/watchlists/" + wl.id().value() + "/select"))
+                            .header("Content-Type", "application/json")
+                            .POST(HttpRequest.BodyPublishers.ofString("{\"quickSearch\":\"Nolan\"}"))
+                            .build(),
+                    HttpResponse.BodyHandlers.ofString());
+            assertThat(quickSearchMatch.statusCode()).isEqualTo(200);
+            JsonNode quickBody = MAPPER.readTree(quickSearchMatch.body());
+            assertThat(quickBody.get("picked").get("id").asText()).isEqualTo(m2.id().value().toString());
+
             HttpResponse<String> noMatch = ownerClient.send(
                     HttpRequest.newBuilder(URI.create(base + "/api/watchlists/" + wl.id().value() + "/select"))
                             .header("Content-Type", "application/json")

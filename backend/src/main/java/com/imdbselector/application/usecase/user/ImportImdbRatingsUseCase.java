@@ -100,6 +100,15 @@ public final class ImportImdbRatingsUseCase {
     public ImdbRatingsImportReport execute(UserId actorId, InputStream csvStream, boolean overwriteConflicts) {
         Objects.requireNonNull(actorId, "actorId must not be null");
         CsvParseResult csvResult = csvParser.parseEntries(csvStream);
+        userRepository.findById(actorId)
+                .orElseThrow(() -> new ResourceNotFoundException("User not found: " + actorId.value()));
+        ResolutionResult resolution = CatalogMediaResolution.resolveEntries(
+                mediaItemRepository,
+                catalogLookup,
+                enrichmentRepository,
+                csvResult,
+                CatalogMediaResolution.DEFAULT_EXTERNAL_LOOKUP_CAP
+        );
 
         return transactionPort.inTransaction(() -> {
             userRepository.findById(actorId)
@@ -107,13 +116,6 @@ public final class ImportImdbRatingsUseCase {
             Instant now = clock.instant();
             LocalDate today = LocalDate.now(clock.withZone(ZoneOffset.UTC));
 
-            ResolutionResult resolution = CatalogMediaResolution.resolveEntries(
-                    mediaItemRepository,
-                    catalogLookup,
-                    enrichmentRepository,
-                    csvResult,
-                    CatalogMediaResolution.DEFAULT_EXTERNAL_LOOKUP_CAP
-            );
             PersonalDataSummary summary = CsvPersonalDataApplier.apply(
                     userRepository,
                     reviewRepository,

@@ -119,4 +119,35 @@ describe('Modal', () => {
     window.dispatchEvent(new PopStateEvent('popstate', { state: null }));
     expect(onCloseSecond).toHaveBeenCalledTimes(1);
   });
+
+  it('does not steal focus or drop backdrop lock when closeDisabled changes on parent modal', () => {
+    const onCloseParent = vi.fn();
+    const { rerender } = render(
+      <>
+        <Modal titleId="parent-title" onClose={onCloseParent} closeDisabled={false}>
+          <h2 id="parent-title">Parent</h2>
+          <button type="button">Parent Button</button>
+        </Modal>
+      </>,
+    );
+
+    rerender(
+      <>
+        <Modal titleId="parent-title" onClose={onCloseParent} closeDisabled={true}>
+          <h2 id="parent-title">Parent</h2>
+          <button type="button">Parent Button</button>
+        </Modal>
+        <Modal titleId="child-title" onClose={vi.fn()}>
+          <h2 id="child-title">Child</h2>
+          <button type="button">Child Button</button>
+        </Modal>
+      </>,
+    );
+
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Child Button' }));
+    expect(document.body.dataset.modalOpen).toBe('true');
+
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(onCloseParent).not.toHaveBeenCalled();
+  });
 });

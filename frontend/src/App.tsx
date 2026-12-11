@@ -306,7 +306,10 @@ export function App() {
     buildProgressLabel,
     buildReviewAction,
   });
-  watchlistItemsRef.current = itemsState.items;
+
+  useEffect(() => {
+    watchlistItemsRef.current = itemsState.items;
+  }, [itemsState.items]);
 
   const rouletteFilter = useMemo(
     () => ({
@@ -2302,6 +2305,8 @@ export function App() {
             onAccountRestored={async () => {
               clearMediaDetailsCache();
               clearCatalogBrowseCache();
+              setCatalogWatchlistOverrides({});
+              setWatchlistPickerTarget(null);
               await Promise.all([
                 auth.refreshMe(),
                 watchlistsState.refreshWatchlists(),

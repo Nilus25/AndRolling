@@ -595,13 +595,17 @@ public final class AppAssembler implements AutoCloseable {
                 "/api/watchlists/public",
                 "/api/watchlists/public/search",
                 "/api/tags/watchlist",
-                "/api/watchlists/{watchlistId}/items");
+                "/api/watchlists/{watchlistId}/items",
+                "/api/media/{mediaId}/details");
 
         RateLimitFilter libraryWriteRateLimiter = new RateLimitFilter(
                 30, Duration.ofMinutes(1), clock, settings.trustProxy(), RateLimitFilter.DEFAULT_MAX_TRACKED_KEYS,
                 Set.of("POST", "PUT", "PATCH", "DELETE"));
         libraryWriteRateLimiter.register(
                 app,
+                "/api/watchlists/{watchlistId}",
+                "/api/watchlists/{watchlistId}/visibility",
+                "/api/watchlists/{watchlistId}/subscribe",
                 "/api/watchlists/{watchlistId}/clone",
                 "/api/watchlists/{watchlistId}/pin",
                 "/api/watchlists/{watchlistId}/tags",
@@ -641,7 +645,7 @@ public final class AppAssembler implements AutoCloseable {
 
         RateLimitFilter backupImportRateLimiter = new RateLimitFilter(
                 10, Duration.ofMinutes(1), clock, settings.trustProxy(), RateLimitFilter.DEFAULT_MAX_TRACKED_KEYS,
-                Set.of("POST"));
+                Set.of("POST", "PUT"));
         backupImportRateLimiter.register(
                 app,
                 "/api/users/me/import",
@@ -650,7 +654,10 @@ public final class AppAssembler implements AutoCloseable {
                 "/api/users/me/import/imdb-ratings/preview",
                 "/api/users/me/import/letterboxd",
                 "/api/users/me/import/letterboxd/preview",
-                "/api/watchlists/import/preview");
+                "/api/watchlists/import/preview",
+                "/api/watchlists",
+                "/api/watchlists/{watchlistId}/import/preview",
+                "/api/watchlists/{watchlistId}/import");
 
         RateLimitFilter adminRateLimiter = new RateLimitFilter(
                 60, Duration.ofMinutes(1), clock, settings.trustProxy(), RateLimitFilter.DEFAULT_MAX_TRACKED_KEYS,

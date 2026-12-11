@@ -20,7 +20,10 @@ public final class SecurityHeaders {
             } else {
                 ctx.header("Content-Security-Policy", "default-src 'none'; img-src https://image.tmdb.org; frame-ancestors 'none'");
             }
-            if (ctx.path().startsWith("/api/auth")) {
+            String path = ctx.path();
+            if (path.startsWith("/api/auth")
+                    || path.startsWith("/api/admin")
+                    || path.startsWith("/api/users/me")) {
                 ctx.header("Cache-Control", "no-store");
             }
         });

@@ -353,7 +353,7 @@ public final class UserDtos {
                             .filter(p -> p != null && p.media() != null && p.status() != null)
                             .map(p -> new UserBackupDocument.ProgressEntry(
                                     p.media().toDomain(),
-                                    ProgressStatus.valueOf(p.status().trim().toUpperCase(java.util.Locale.ROOT))
+                                    parseProgressStatus(p.status())
                             ))
                             .toList();
 
@@ -430,6 +430,14 @@ public final class UserDtos {
                     mappedSubs,
                     mappedVotes
             );
+        }
+
+        private static ProgressStatus parseProgressStatus(String raw) {
+            try {
+                return ProgressStatus.valueOf(raw.trim().toUpperCase(java.util.Locale.ROOT));
+            } catch (IllegalArgumentException ex) {
+                throw new IllegalArgumentException("Invalid progress status: " + raw);
+            }
         }
     }
 

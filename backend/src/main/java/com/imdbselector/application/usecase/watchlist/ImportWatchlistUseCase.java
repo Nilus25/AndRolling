@@ -134,19 +134,22 @@ public final class ImportWatchlistUseCase {
         String trimmed = name == null ? "" : name.trim();
         if (catalogLookup != null) {
             CsvParseResult csvResult = csvParser.parseEntries(csvStream);
+            watchlistRepository.findByOwnerAndName(ownerId, trimmed).ifPresent(existing -> {
+                throw new DuplicateResourceException("You already have a watchlist named: " + trimmed);
+            });
+            ResolutionResult resolution = CatalogMediaResolution.resolveEntries(
+                    mediaItemRepository,
+                    catalogLookup,
+                    enrichmentRepository,
+                    csvResult,
+                    CatalogMediaResolution.DEFAULT_EXTERNAL_LOOKUP_CAP
+            );
             return transactionPort.inTransaction(() -> {
                 watchlistRepository.findByOwnerAndName(ownerId, trimmed).ifPresent(existing -> {
                     throw new DuplicateResourceException("You already have a watchlist named: " + trimmed);
                 });
                 Instant now = clock.instant();
                 LocalDate today = LocalDate.now(clock.withZone(ZoneOffset.UTC));
-                ResolutionResult resolution = CatalogMediaResolution.resolveEntries(
-                        mediaItemRepository,
-                        catalogLookup,
-                        enrichmentRepository,
-                        csvResult,
-                        CatalogMediaResolution.DEFAULT_EXTERNAL_LOOKUP_CAP
-                );
                 List<MediaId> ids = resolution.resolvedItems().stream().map(MediaItem::id).toList();
                 Watchlist saved = watchlistRepository.save(Watchlist.create(ownerId, trimmed, ids, now));
                 PersonalDataSummary summary = CsvPersonalDataApplier.apply(

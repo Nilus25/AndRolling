@@ -25,6 +25,7 @@ public final class SelectionDtos {
             boolean excludeSeen,
             boolean startedOnly,
             String query,
+            String quickSearch,
             List<String> originCountries,
             List<String> certifications,
             List<String> originalLanguages,
@@ -50,10 +51,42 @@ public final class SelectionDtos {
                 List<String> keywords,
                 boolean excludeSeen,
                 boolean startedOnly,
+                String query,
+                List<String> originCountries,
+                List<String> certifications,
+                List<String> originalLanguages,
+                Integer minSeasons,
+                Integer maxSeasons,
+                List<String> seriesStatuses,
+                boolean excludeSequels,
+                boolean onlyOnMySubscriptions,
+                String watchRegion,
+                List<UserDtos.SubscriptionDto> subscriptions
+        ) {
+            this(minRating, maxRating, minYear, maxYear, minRuntime, maxRuntime, minVotes, maxVotes,
+                    genres, mediaTypes, keywords, excludeSeen, startedOnly, query, null,
+                    originCountries, certifications, originalLanguages, minSeasons, maxSeasons,
+                    seriesStatuses, excludeSequels, onlyOnMySubscriptions, watchRegion, subscriptions);
+        }
+
+        public SelectRequest(
+                BigDecimal minRating,
+                BigDecimal maxRating,
+                Integer minYear,
+                Integer maxYear,
+                Integer minRuntime,
+                Integer maxRuntime,
+                Integer minVotes,
+                Integer maxVotes,
+                List<String> genres,
+                List<String> mediaTypes,
+                List<String> keywords,
+                boolean excludeSeen,
+                boolean startedOnly,
                 String query
         ) {
             this(minRating, maxRating, minYear, maxYear, minRuntime, maxRuntime, minVotes, maxVotes,
-                    genres, mediaTypes, keywords, excludeSeen, startedOnly, query,
+                    genres, mediaTypes, keywords, excludeSeen, startedOnly, query, null,
                     null, null, null, null, null, null, false, false, null, null);
         }
 

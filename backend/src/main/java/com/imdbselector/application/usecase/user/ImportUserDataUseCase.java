@@ -131,16 +131,19 @@ public final class ImportUserDataUseCase {
         Objects.requireNonNull(document, "document must not be null");
         document.validateBounds();
 
+        userRepository.findById(actorId)
+                .orElseThrow(() -> new ResourceNotFoundException("User not found: " + actorId.value()));
+        List<TitleRef> allRefs = collectTitleRefs(document);
+        TitleRefResolutionResult resolution = CatalogMediaResolution.resolveByTitleRefs(
+                mediaItemRepository,
+                catalogLookup,
+                allRefs,
+                CatalogMediaResolution.DEFAULT_EXTERNAL_LOOKUP_CAP
+        );
+
         return transactionPort.inTransaction(() -> {
             User actor = userRepository.findById(actorId)
                     .orElseThrow(() -> new ResourceNotFoundException("User not found: " + actorId.value()));
-            List<TitleRef> allRefs = collectTitleRefs(document);
-            TitleRefResolutionResult resolution = CatalogMediaResolution.resolveByTitleRefs(
-                    mediaItemRepository,
-                    catalogLookup,
-                    allRefs,
-                    CatalogMediaResolution.DEFAULT_EXTERNAL_LOOKUP_CAP
-            );
             RestorePlan plan = buildPlan(actor, document, resolution, overwriteConflicts, false);
             applyPlan(actor, plan);
             return plan.report();

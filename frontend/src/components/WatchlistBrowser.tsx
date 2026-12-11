@@ -135,7 +135,7 @@ export const WatchlistBrowser = memo(function WatchlistBrowser({
     overscan: VIRTUAL_OVERSCAN,
     initialRect: { width: 310, height: 420 },
     observeElementRect,
-    getItemKey: (index) => items[index]?.item.imdbId ?? index,
+    getItemKey: (index) => items[index]?.item.id ?? index,
   });
 
   const virtualRows = rowVirtualizer.getVirtualItems();
