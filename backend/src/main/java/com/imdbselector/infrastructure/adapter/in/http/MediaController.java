@@ -81,8 +81,8 @@ public final class MediaController {
                 FilterCriteria filterCriteria = Boolean.parseBoolean(ctx.queryParam("applyFilters"))
                         ? FilterCriteriaParser.fromQueryParams(ctx)
                         : null;
-                Integer offset = parseOptionalInt(ctx.queryParam("offset"));
-                Integer limit = parseOptionalInt(ctx.queryParam("limit"));
+                Integer offset = parseOptionalInt("offset", ctx.queryParam("offset"));
+                Integer limit = parseOptionalInt("limit", ctx.queryParam("limit"));
                 BrowseMediaCatalogUseCase.BrowseResponse response =
                         browseMediaCatalog.execute(actorId, typeFilter, filterCriteria, offset, limit);
                 ctx.json(CatalogSearchDtos.CatalogBrowseResponse.from(response, scoreSourcePreference));
@@ -101,8 +101,8 @@ public final class MediaController {
                         ? FilterCriteriaParser.fromQueryParams(ctx)
                         : null;
                 boolean includeTmdb = Boolean.parseBoolean(ctx.queryParam("includeTmdb"));
-                Integer offset = parseOptionalInt(ctx.queryParam("offset"));
-                Integer limit = parseOptionalInt(ctx.queryParam("limit"));
+                Integer offset = parseOptionalInt("offset", ctx.queryParam("offset"));
+                Integer limit = parseOptionalInt("limit", ctx.queryParam("limit"));
                 SearchMediaCatalogUseCase.SearchResponse response =
                         searchMediaCatalog.execute(actorId, query, typeFilter, filterCriteria, includeTmdb, offset, limit);
                 ctx.json(CatalogSearchDtos.CatalogSearchResponse.from(response, scoreSourcePreference));
@@ -114,6 +114,9 @@ public final class MediaController {
                 UserId actorId = authContext.requireAuthenticatedUser(ctx);
                 ctx.header("Cache-Control", "no-store");
                 CatalogSearchDtos.ResolveTmdbRequest request = ctx.bodyAsClass(CatalogSearchDtos.ResolveTmdbRequest.class);
+                if (request == null) {
+                    throw new IllegalArgumentException("Request body must not be null");
+                }
                 MediaType mediaType = request.mediaType() == null || request.mediaType().isBlank()
                         ? MediaType.MOVIE
                         : MediaType.fromLabel(request.mediaType());
@@ -130,6 +133,9 @@ public final class MediaController {
                 MediaId mediaId = MediaId.fromString(ctx.pathParam("mediaId"));
                 CatalogSearchDtos.SyncMediaWatchlistsRequest request =
                         ctx.bodyAsClass(CatalogSearchDtos.SyncMediaWatchlistsRequest.class);
+                if (request == null) {
+                    throw new IllegalArgumentException("Request body must not be null");
+                }
                 Set<WatchlistId> desired = new LinkedHashSet<>();
                 if (request.watchlistIds() != null) {
                     for (String rawId : request.watchlistIds()) {
@@ -164,14 +170,14 @@ public final class MediaController {
         return RegionCode.of(rawRegion);
     }
 
-    private static Integer parseOptionalInt(String rawLimit) {
-        if (rawLimit == null || rawLimit.isBlank()) {
+    private static Integer parseOptionalInt(String paramName, String rawValue) {
+        if (rawValue == null || rawValue.isBlank()) {
             return null;
         }
         try {
-            return Integer.parseInt(rawLimit.trim());
+            return Integer.parseInt(rawValue.trim());
         } catch (NumberFormatException ex) {
-            throw new IllegalArgumentException("Invalid limit parameter");
+            throw new IllegalArgumentException("Invalid " + paramName + " parameter");
         }
     }
 }

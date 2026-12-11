@@ -159,15 +159,16 @@ public final class UpdateWatchlistUseCase {
 
         if (catalogLookup != null) {
             CsvParseResult csvResult = csvParser.parseEntries(csvStream);
+            WatchlistAccess.findOwnedOrThrow(watchlistRepository, actorId, watchlistId);
+            ResolutionResult resolution = CatalogMediaResolution.resolveEntries(
+                    mediaItemRepository,
+                    catalogLookup,
+                    enrichmentRepository,
+                    csvResult,
+                    CatalogMediaResolution.DEFAULT_EXTERNAL_LOOKUP_CAP
+            );
             return transactionPort.inTransaction(() -> {
                 Watchlist watchlist = WatchlistAccess.findOwnedOrThrow(watchlistRepository, actorId, watchlistId);
-                ResolutionResult resolution = CatalogMediaResolution.resolveEntries(
-                        mediaItemRepository,
-                        catalogLookup,
-                        enrichmentRepository,
-                        csvResult,
-                        CatalogMediaResolution.DEFAULT_EXTERNAL_LOOKUP_CAP
-                );
                 UpdateOutcome outcome = applyUpdate(
                         actorId,
                         watchlist,

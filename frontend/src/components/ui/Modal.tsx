@@ -107,7 +107,7 @@ export function Modal({
     }
 
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape' && !closeDisabled) {
+      if (event.key === 'Escape' && !closeDisabledRef.current) {
         event.stopPropagation();
         onCloseRef.current();
         return;
@@ -136,7 +136,7 @@ export function Modal({
       releaseLock();
       previousFocus?.focus?.();
     };
-  }, [closeDisabled]);
+  }, []);
 
   return (
     <div

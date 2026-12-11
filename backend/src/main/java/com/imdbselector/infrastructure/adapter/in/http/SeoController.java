@@ -58,13 +58,13 @@ public final class SeoController {
         Optional<Integer> page = parseShardPage(ctx.pathParam("shard"));
         if (page.isEmpty()) {
             ctx.header("Cache-Control", NOT_FOUND_CACHE_HEADER);
-            ctx.status(404).result("Not found");
+            ctx.status(404).contentType("text/plain; charset=utf-8").result("Not found");
             return;
         }
         Optional<String> xml = getSitemap.buildTitleShardXml(page.get());
         if (xml.isEmpty()) {
             ctx.header("Cache-Control", NOT_FOUND_CACHE_HEADER);
-            ctx.status(404).result("Not found");
+            ctx.status(404).contentType("text/plain; charset=utf-8").result("Not found");
             return;
         }
         ctx.header("Cache-Control", PUBLIC_CACHE_HEADER);

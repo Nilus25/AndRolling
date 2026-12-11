@@ -203,4 +203,36 @@ class SecurityHardeningTest {
             app.stop();
         }
     }
+
+    @Test
+    void securityHeadersSetNoStoreOnAuthAdminAndUserMeRoutes() throws Exception {
+        Javalin app = Javalin.create();
+        SecurityHeaders.register(app);
+        app.get("/api/admin/overview", ctx -> ctx.status(200));
+        app.get("/api/users/me/export", ctx -> ctx.status(200));
+        app.get("/api/media/catalog", ctx -> ctx.status(200));
+        app.start(0);
+
+        try {
+            HttpClient client = HttpClient.newHttpClient();
+            String base = "http://localhost:" + app.port();
+
+            HttpResponse<String> adminResp = client.send(
+                    HttpRequest.newBuilder(URI.create(base + "/api/admin/overview")).GET().build(),
+                    HttpResponse.BodyHandlers.ofString());
+            assertThat(adminResp.headers().firstValue("Cache-Control")).contains("no-store");
+
+            HttpResponse<String> userExportResp = client.send(
+                    HttpRequest.newBuilder(URI.create(base + "/api/users/me/export")).GET().build(),
+                    HttpResponse.BodyHandlers.ofString());
+            assertThat(userExportResp.headers().firstValue("Cache-Control")).contains("no-store");
+
+            HttpResponse<String> publicCatalogResp = client.send(
+                    HttpRequest.newBuilder(URI.create(base + "/api/media/catalog")).GET().build(),
+                    HttpResponse.BodyHandlers.ofString());
+            assertThat(publicCatalogResp.headers().firstValue("Cache-Control")).isEmpty();
+        } finally {
+            app.stop();
+        }
+    }
 }

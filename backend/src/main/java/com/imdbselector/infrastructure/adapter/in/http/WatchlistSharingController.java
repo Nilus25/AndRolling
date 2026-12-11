@@ -11,6 +11,7 @@ import com.imdbselector.domain.valueobject.WatchlistVisibility;
 import com.imdbselector.infrastructure.adapter.in.http.dto.WatchlistDtos;
 import io.javalin.Javalin;
 
+import java.util.Locale;
 import java.util.Objects;
 
 public final class WatchlistSharingController {
@@ -39,7 +40,7 @@ public final class WatchlistSharingController {
             if (req == null || req.visibility() == null || req.visibility().isBlank()) {
                 throw new IllegalArgumentException("Visibility is required");
             }
-            WatchlistVisibility visibility = WatchlistVisibility.valueOf(req.visibility().trim().toUpperCase());
+            WatchlistVisibility visibility = parseVisibility(req.visibility());
             Watchlist updated = changeVisibility.execute(userId, watchlistId, visibility);
             ctx.json(WatchlistDtos.WatchlistResponse.from(
                     WatchlistSummary.from(updated, true, "You")));
@@ -68,5 +69,13 @@ public final class WatchlistSharingController {
             unsubscribeWatchlist.execute(userId, watchlistId);
             ctx.status(204);
         });
+    }
+
+    private static WatchlistVisibility parseVisibility(String raw) {
+        try {
+            return WatchlistVisibility.valueOf(raw.trim().toUpperCase(Locale.ROOT));
+        } catch (IllegalArgumentException ex) {
+            throw new IllegalArgumentException("Invalid visibility value: " + raw);
+        }
     }
 }
