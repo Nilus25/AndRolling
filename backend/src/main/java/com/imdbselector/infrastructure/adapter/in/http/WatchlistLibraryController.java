@@ -4,25 +4,26 @@ import com.imdbselector.application.port.out.PublicWatchlistSearchPort;
 import com.imdbselector.application.usecase.watchlist.CloneWatchlistUseCase;
 import com.imdbselector.application.usecase.watchlist.GetWatchlistLibraryUseCase;
 import com.imdbselector.application.usecase.watchlist.PinWatchlistUseCase;
-import com.imdbselector.application.usecase.watchlist.RenameWatchlistUseCase;
 import com.imdbselector.application.usecase.watchlist.RestoreWatchlistUseCase;
 import com.imdbselector.application.usecase.watchlist.SearchPublicWatchlistsUseCase;
 import com.imdbselector.application.usecase.watchlist.SetWatchlistTagsUseCase;
+import com.imdbselector.application.usecase.watchlist.UpdateWatchlistMetadataUseCase;
 import com.imdbselector.application.usecase.watchlist.WatchlistSummary;
 import com.imdbselector.domain.valueobject.UserId;
 import com.imdbselector.domain.valueobject.WatchlistId;
-import com.imdbselector.domain.model.Tag;
 import com.imdbselector.domain.valueobject.WatchlistTarget;
+import com.imdbselector.domain.valueobject.WatchlistVisibility;
 import com.imdbselector.infrastructure.adapter.in.http.dto.WatchlistDtos;
 import io.javalin.Javalin;
 
 import java.util.List;
+import java.util.Locale;
 import java.util.Objects;
 
 public final class WatchlistLibraryController {
     private final GetWatchlistLibraryUseCase getLibrary;
     private final SearchPublicWatchlistsUseCase searchPublic;
-    private final RenameWatchlistUseCase renameWatchlist;
+    private final UpdateWatchlistMetadataUseCase updateMetadata;
     private final RestoreWatchlistUseCase restoreWatchlist;
     private final CloneWatchlistUseCase cloneWatchlist;
     private final PinWatchlistUseCase pinWatchlist;
@@ -32,7 +33,7 @@ public final class WatchlistLibraryController {
     public WatchlistLibraryController(
             GetWatchlistLibraryUseCase getLibrary,
             SearchPublicWatchlistsUseCase searchPublic,
-            RenameWatchlistUseCase renameWatchlist,
+            UpdateWatchlistMetadataUseCase updateMetadata,
             RestoreWatchlistUseCase restoreWatchlist,
             CloneWatchlistUseCase cloneWatchlist,
             PinWatchlistUseCase pinWatchlist,
@@ -41,7 +42,7 @@ public final class WatchlistLibraryController {
     ) {
         this.getLibrary = Objects.requireNonNull(getLibrary);
         this.searchPublic = Objects.requireNonNull(searchPublic);
-        this.renameWatchlist = Objects.requireNonNull(renameWatchlist);
+        this.updateMetadata = Objects.requireNonNull(updateMetadata);
         this.restoreWatchlist = Objects.requireNonNull(restoreWatchlist);
         this.cloneWatchlist = Objects.requireNonNull(cloneWatchlist);
         this.pinWatchlist = Objects.requireNonNull(pinWatchlist);
@@ -88,9 +89,27 @@ public final class WatchlistLibraryController {
         app.patch("/api/watchlists/{watchlistId}", ctx -> {
             UserId userId = authContext.requireAuthenticatedUser(ctx);
             WatchlistId watchlistId = WatchlistId.fromString(ctx.pathParam("watchlistId"));
-            WatchlistDtos.RenameWatchlistRequest req = ctx.bodyAsClass(WatchlistDtos.RenameWatchlistRequest.class);
-            String name = req == null ? null : req.name();
-            WatchlistSummary updated = renameWatchlist.execute(userId, watchlistId, name);
+            WatchlistDtos.UpdateWatchlistRequest req = ctx.bodyAsClass(WatchlistDtos.UpdateWatchlistRequest.class);
+            if (req == null) {
+                throw new IllegalArgumentException("Request body must not be null");
+            }
+            WatchlistVisibility visibility = null;
+            if (req.visibility() != null) {
+                if (req.visibility().isBlank()) {
+                    throw new IllegalArgumentException("Visibility must not be blank");
+                }
+                visibility = parseVisibility(req.visibility());
+            }
+            boolean updateTags = req.tagSlugs() != null || req.tagLinks() != null;
+            List<SetWatchlistTagsUseCase.TagLinkInput> tagLinks = req.tagLinks() == null
+                    ? List.of()
+                    : req.tagLinks().stream()
+                            .filter(Objects::nonNull)
+                            .map(link -> new SetWatchlistTagsUseCase.TagLinkInput(link.parentSlug(), link.childSlug()))
+                            .toList();
+            WatchlistSummary updated = updateMetadata.execute(
+                    userId, watchlistId, req.name(), visibility, updateTags, req.tagSlugs(), tagLinks);
+            ctx.header("Cache-Control", "no-store");
             ctx.json(WatchlistDtos.WatchlistResponse.from(updated));
         });
 
@@ -121,22 +140,13 @@ public final class WatchlistLibraryController {
             pinWatchlist.unpin(userId, watchlistId);
             ctx.status(204);
         });
+    }
 
-        app.put("/api/watchlists/{watchlistId}/tags", ctx -> {
-            UserId userId = authContext.requireAuthenticatedUser(ctx);
-            WatchlistId watchlistId = WatchlistId.fromString(ctx.pathParam("watchlistId"));
-            WatchlistDtos.SetWatchlistTagsRequest req = ctx.bodyAsClass(WatchlistDtos.SetWatchlistTagsRequest.class);
-            List<String> tagSlugs = req == null ? List.of() : req.tagSlugs();
-            List<SetWatchlistTagsUseCase.TagLinkInput> tagLinks = req == null || req.tagLinks() == null
-                    ? List.of()
-                    : req.tagLinks().stream()
-                            .map(link -> new SetWatchlistTagsUseCase.TagLinkInput(link.parentSlug(), link.childSlug()))
-                            .toList();
-            SetWatchlistTagsUseCase.Result result = setTags.executeWithLinks(userId, watchlistId, tagSlugs, tagLinks);
-            ctx.json(new WatchlistDtos.SetWatchlistTagsResponse(
-                    result.tags().stream().map(WatchlistDtos.WatchlistTagResponse::from).toList(),
-                    result.tagLinks().stream().map(WatchlistDtos.WatchlistTagLinkDto::from).toList()
-            ));
-        });
+    private static WatchlistVisibility parseVisibility(String raw) {
+        try {
+            return WatchlistVisibility.valueOf(raw.trim().toUpperCase(Locale.ROOT));
+        } catch (IllegalArgumentException ex) {
+            throw new IllegalArgumentException("Invalid visibility value: " + raw);
+        }
     }
 }

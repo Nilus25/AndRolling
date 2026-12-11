@@ -41,12 +41,16 @@ function createMockApiClient(overrides: Partial<ApiClient> = {}): ApiClient {
     importAccountBackup: vi.fn(),
     previewImdbRatingsImport: vi.fn(),
     importImdbRatings: vi.fn(),
-    listWatchlists: vi.fn().mockResolvedValue([]),
+    previewLetterboxdImport: vi.fn(),
+    startLetterboxdImport: vi.fn(),
+    getActiveLetterboxdImportJob: vi.fn(),
+    getLetterboxdImportJob: vi.fn(),
     listPublicWatchlists: vi.fn().mockResolvedValue([]),
     previewWatchlistImport: vi.fn(),
     importWatchlist: vi.fn(),
     previewWatchlistCsv: vi.fn(),
     updateWatchlistCsv: vi.fn(),
+    updateWatchlist: vi.fn(),
     changeVisibility: vi.fn(),
     subscribeByCode: vi.fn(),
     subscribePublic: vi.fn(),
@@ -63,14 +67,11 @@ function createMockApiClient(overrides: Partial<ApiClient> = {}): ApiClient {
     setWatchlistTags: vi.fn(),
     previewWatchlistOperation: vi.fn(),
     applyWatchlistOperation: vi.fn(),
-    batchAddWatchlistItems: vi.fn(),
-    batchRemoveWatchlistItems: vi.fn(),
+    patchWatchlistItems: vi.fn(),
     getWatchlistItems: vi.fn(),
     exportWatchlistCsv: vi.fn(),
-    markSeen: vi.fn(),
-    unmarkSeen: vi.fn(),
-    startProgress: vi.fn(),
-    clearProgress: vi.fn(),
+    setWatchStatus: vi.fn(),
+    clearWatchStatus: vi.fn(),
     getMediaReviews: vi.fn(),
     createReview: vi.fn(),
     updateReview: vi.fn(),
@@ -85,7 +86,6 @@ function createMockApiClient(overrides: Partial<ApiClient> = {}): ApiClient {
     setAdminOfficialWatchlistTags: vi.fn(),
     listAdminCuratedTags: vi.fn(),
     createAdminTag: vi.fn(),
-    addAdminCuratedTag: vi.fn(),
     setAdminTagCurated: vi.fn(),
     deleteAdminUser: vi.fn(),
     listOfficialWatchlistsAdmin: vi.fn(),
@@ -101,10 +101,10 @@ function createMockApiClient(overrides: Partial<ApiClient> = {}): ApiClient {
 }
 
 describe('useWatchlists', () => {
-  it('loads official public watchlists in guest mode without calling listWatchlists or writing storage', async () => {
+  it('loads official public watchlists in guest mode without calling library or writing storage', async () => {
     const officialList = makeWatchlist({ id: 'pub-official', name: 'IMDb Top 250', official: true });
     const listPublicWatchlists = vi.fn<ApiClient['listPublicWatchlists']>().mockResolvedValue([officialList]);
-    const listWatchlists = vi.fn<ApiClient['listWatchlists']>();
+    const getWatchlistLibrary = vi.fn<ApiClient['getWatchlistLibrary']>();
     const setItemSpy = vi.spyOn(Storage.prototype, 'setItem');
 
     const { result } = renderHook(() =>
@@ -113,7 +113,7 @@ describe('useWatchlists', () => {
         isGuest: true,
         onError: vi.fn(),
         onUnauthorized: vi.fn(),
-        apiClient: createMockApiClient({ listPublicWatchlists, listWatchlists }),
+        apiClient: createMockApiClient({ listPublicWatchlists, getWatchlistLibrary }),
       }),
     );
 
@@ -122,7 +122,7 @@ describe('useWatchlists', () => {
     });
 
     expect(listPublicWatchlists).toHaveBeenCalledWith(undefined, true);
-    expect(listWatchlists).not.toHaveBeenCalled();
+    expect(getWatchlistLibrary).not.toHaveBeenCalled();
     expect(result.current.watchlists).toEqual([]);
     expect(result.current.publicWatchlists).toEqual([officialList]);
     expect(result.current.selectedWatchlistId).toBe('pub-official');
@@ -131,13 +131,15 @@ describe('useWatchlists', () => {
     setItemSpy.mockRestore();
   });
 
-  it('allows authenticated users to select official public lists while excluding non-official unsubscribed lists', async () => {
+  it('hydrates authenticated watchlists exclusively from getWatchlistLibrary and excludes non-official unsubscribed lists', async () => {
     const officialList = makeWatchlist({ id: 'pub-official', name: 'IMDb Top 250', official: true });
-    const communityList = makeWatchlist({ id: 'pub-community', name: 'Community Picks', official: false, ownerName: 'alice' });
-    const listWatchlists = vi.fn<ApiClient['listWatchlists']>().mockResolvedValue([]);
-    const listPublicWatchlists = vi
-      .fn<ApiClient['listPublicWatchlists']>()
-      .mockResolvedValue([officialList, communityList]);
+    const listPublicWatchlists = vi.fn<ApiClient['listPublicWatchlists']>();
+    const getWatchlistLibrary = vi.fn<ApiClient['getWatchlistLibrary']>().mockResolvedValue({
+      mine: [],
+      subscribed: [],
+      official: [officialList],
+      virtualLists: [],
+    });
 
     const { result } = renderHook(() =>
       useWatchlists({
@@ -145,7 +147,7 @@ describe('useWatchlists', () => {
         isGuest: false,
         onError: vi.fn(),
         onUnauthorized: vi.fn(),
-        apiClient: createMockApiClient({ listWatchlists, listPublicWatchlists }),
+        apiClient: createMockApiClient({ getWatchlistLibrary, listPublicWatchlists }),
       }),
     );
 
@@ -153,6 +155,8 @@ describe('useWatchlists', () => {
       await result.current.refreshWatchlists();
     });
 
+    expect(getWatchlistLibrary).toHaveBeenCalledTimes(1);
+    expect(listPublicWatchlists).not.toHaveBeenCalled();
     expect(result.current.selectedWatchlistId).toBe('pub-official');
 
     act(() => {

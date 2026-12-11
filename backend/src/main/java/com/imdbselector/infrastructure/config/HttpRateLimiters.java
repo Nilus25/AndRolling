@@ -35,20 +35,17 @@ final class HttpRateLimiters {
                 Set.of("POST", "PUT", "PATCH", "DELETE"))
                 .register(
                         app,
+                        "/api/watchlists",
                         "/api/watchlists/{watchlistId}",
-                        "/api/watchlists/{watchlistId}/visibility",
                         "/api/watchlists/{watchlistId}/subscribe",
                         "/api/watchlists/{watchlistId}/clone",
                         "/api/watchlists/{watchlistId}/pin",
-                        "/api/watchlists/{watchlistId}/tags",
                         "/api/watchlists/{watchlistId}/restore",
-                        "/api/watchlists/empty",
                         "/api/watchlists/{watchlistId}/items",
                         "/api/watchlists/{watchlistId}/items/{mediaId}",
-                        "/api/watchlists/{watchlistId}/items/batch-add",
-                        "/api/watchlists/{watchlistId}/items/batch-remove",
                         "/api/watchlists/operations/preview",
-                        "/api/media/{mediaId}/watchlists");
+                        "/api/media/{mediaId}/watchlists",
+                        "/api/users/me/watch-status/{mediaId}");
 
         new RateLimitFilter(
                 20, Duration.ofMinutes(1), clock, trustProxy, RateLimitFilter.DEFAULT_MAX_TRACKED_KEYS, Set.of("POST"))
@@ -82,7 +79,7 @@ final class HttpRateLimiters {
                         "/api/users/me/import/letterboxd",
                         "/api/users/me/import/letterboxd/preview",
                         "/api/watchlists/import/preview",
-                        "/api/watchlists",
+                        "/api/watchlists/import",
                         "/api/watchlists/{watchlistId}/import/preview",
                         "/api/watchlists/{watchlistId}/import");
 

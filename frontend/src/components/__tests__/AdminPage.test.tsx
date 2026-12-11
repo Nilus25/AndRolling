@@ -49,11 +49,6 @@ function createMockClient(): ApiClient {
       label,
       curated,
     })),
-    addAdminCuratedTag: vi.fn().mockResolvedValue({
-      slug: 'space-opera',
-      label: 'Space Opera',
-      curated: true,
-    }),
     setAdminTagCurated: vi.fn().mockResolvedValue({
       slug: 'fantasy',
       label: 'Fantasy',

@@ -15,15 +15,21 @@ import com.imdbselector.application.usecase.user.MarkMediaSeenUseCase;
 import com.imdbselector.application.usecase.user.UnmarkMediaSeenUseCase;
 import com.imdbselector.application.usecase.user.UpdateQueryFlavorUseCase;
 import com.imdbselector.application.usecase.watchlist.ChangeWatchlistVisibilityUseCase;
+import com.imdbselector.application.usecase.watchlist.CloneWatchlistUseCase;
 import com.imdbselector.application.usecase.watchlist.DeleteWatchlistUseCase;
 import com.imdbselector.application.usecase.watchlist.ExportWatchlistCsvUseCase;
 import com.imdbselector.application.usecase.watchlist.GetWatchlistItemsUseCase;
+import com.imdbselector.application.usecase.watchlist.GetWatchlistLibraryUseCase;
 import com.imdbselector.application.usecase.watchlist.ImportWatchlistUseCase;
-import com.imdbselector.application.usecase.watchlist.ListAccessibleWatchlistsUseCase;
 import com.imdbselector.application.usecase.watchlist.ListPublicWatchlistsUseCase;
+import com.imdbselector.application.usecase.watchlist.PinWatchlistUseCase;
 import com.imdbselector.application.usecase.watchlist.PreviewWatchlistUpdateUseCase;
+import com.imdbselector.application.usecase.watchlist.RenameWatchlistUseCase;
+import com.imdbselector.application.usecase.watchlist.RestoreWatchlistUseCase;
+import com.imdbselector.application.usecase.watchlist.SetWatchlistTagsUseCase;
 import com.imdbselector.application.usecase.watchlist.SubscribeWatchlistUseCase;
 import com.imdbselector.application.usecase.watchlist.UnsubscribeWatchlistUseCase;
+import com.imdbselector.application.usecase.watchlist.UpdateWatchlistMetadataUseCase;
 import com.imdbselector.application.usecase.watchlist.UpdateWatchlistUseCase;
 import com.imdbselector.domain.model.MediaItem;
 import com.imdbselector.domain.model.User;
@@ -36,8 +42,11 @@ import com.imdbselector.infrastructure.adapter.out.security.JwtTokenAdapter;
 import com.imdbselector.infrastructure.config.SecuritySettings;
 import com.imdbselector.testdoubles.InMemoryMediaItemRepository;
 import com.imdbselector.testdoubles.InMemoryUserRepository;
+import com.imdbselector.testdoubles.InMemoryVirtualWatchlistReadPort;
+import com.imdbselector.testdoubles.InMemoryWatchlistPinRepository;
 import com.imdbselector.testdoubles.InMemoryWatchlistRepository;
 import com.imdbselector.testdoubles.InMemoryWatchlistSubscriptionRepository;
+import com.imdbselector.testdoubles.InMemoryWatchlistTagRepository;
 import com.imdbselector.testdoubles.NoopTransactionPort;
 import com.imdbselector.testdoubles.TestFixtures;
 import com.opencsv.CSVReader;
@@ -88,6 +97,9 @@ class WatchlistHttpApiTest {
         InMemoryMediaItemRepository mediaRepo = new InMemoryMediaItemRepository();
         InMemoryWatchlistRepository wlRepo = new InMemoryWatchlistRepository();
         InMemoryWatchlistSubscriptionRepository subRepo = new InMemoryWatchlistSubscriptionRepository();
+        InMemoryWatchlistPinRepository pinRepo = new InMemoryWatchlistPinRepository();
+        InMemoryWatchlistTagRepository tagRepo = new InMemoryWatchlistTagRepository();
+        InMemoryVirtualWatchlistReadPort virtualPort = new InMemoryVirtualWatchlistReadPort();
         NoopTransactionPort noopTx = new NoopTransactionPort();
         Clock clock = Clock.systemUTC();
         OpenCsvWatchlistParser csvParser = new OpenCsvWatchlistParser();
@@ -110,7 +122,6 @@ class WatchlistHttpApiTest {
                 authContext
         ).registerRoutes(app);
         TestFixtures.userController(
-                getDetails,
                 new ExportUserDataUseCase(userRepo, wlRepo, subRepo, mediaRepo, clock),
                 null,
                 null,
@@ -134,19 +145,38 @@ class WatchlistHttpApiTest {
                 SecuritySettings.DEFAULT_MAX_UPLOAD_BYTES
         ).registerRoutes(app);
         new WatchlistSharingController(
-                new ChangeWatchlistVisibilityUseCase(wlRepo, noopTx, clock),
                 new SubscribeWatchlistUseCase(wlRepo, subRepo),
                 new UnsubscribeWatchlistUseCase(subRepo),
                 authContext
         ).registerRoutes(app);
+        new MetadataController(
+                new GetFilterMetadataUseCase(mediaRepo),
+                null
+        ).registerRoutes(app);
         GetWatchlistItemsUseCase getWatchlistItems = TestFixtures.getWatchlistItems(
                 wlRepo, subRepo, mediaRepo, userRepo);
         new WatchlistBrowseController(
-                new ListAccessibleWatchlistsUseCase(wlRepo, subRepo, userRepo),
                 new ListPublicWatchlistsUseCase(wlRepo, userRepo),
                 getWatchlistItems,
                 new ExportWatchlistCsvUseCase(getWatchlistItems, new OpenCsvWatchlistWriter(clock)),
-                new GetFilterMetadataUseCase(mediaRepo),
+                authContext
+        ).registerRoutes(app);
+        RenameWatchlistUseCase renameWatchlist = new RenameWatchlistUseCase(
+                wlRepo, pinRepo, tagRepo, userRepo, noopTx, clock);
+        ChangeWatchlistVisibilityUseCase changeVisibility = new ChangeWatchlistVisibilityUseCase(
+                wlRepo, noopTx, clock);
+        SetWatchlistTagsUseCase setTags = new SetWatchlistTagsUseCase(wlRepo, tagRepo, noopTx);
+        new WatchlistLibraryController(
+                new GetWatchlistLibraryUseCase(wlRepo, subRepo, pinRepo, tagRepo, virtualPort, userRepo),
+                new com.imdbselector.application.usecase.watchlist.SearchPublicWatchlistsUseCase(
+                        query -> new com.imdbselector.application.port.out.PublicWatchlistSearchPort.PublicWatchlistSearchPage(
+                                List.of(), List.of(), false)),
+                new UpdateWatchlistMetadataUseCase(
+                        wlRepo, pinRepo, tagRepo, userRepo, renameWatchlist, changeVisibility, setTags, noopTx),
+                new RestoreWatchlistUseCase(wlRepo, pinRepo, tagRepo, userRepo, noopTx, clock),
+                new CloneWatchlistUseCase(wlRepo, subRepo, virtualPort, userRepo, noopTx, clock),
+                new PinWatchlistUseCase(wlRepo, subRepo, pinRepo, noopTx, clock),
+                setTags,
                 authContext
         ).registerRoutes(app);
 
@@ -166,12 +196,12 @@ class WatchlistHttpApiTest {
             assertThat(metadataRes.body()).contains("genres");
 
             HttpResponse<String> xssImport = sendMultipart(
-                    ownerClient, "POST", base + "/api/watchlists",
+                    ownerClient, "POST", base + "/api/watchlists/import",
                     Map.of("name", "BadList"), "file", "bad.csv", CSV_XSS_URL);
             assertThat(xssImport.statusCode()).isEqualTo(400);
 
             HttpResponse<String> importRes = sendMultipart(
-                    ownerClient, "POST", base + "/api/watchlists",
+                    ownerClient, "POST", base + "/api/watchlists/import",
                     Map.of("name", "Classics"), "file", "classics.csv", CSV_WITH_BOM);
             assertThat(importRes.statusCode()).isEqualTo(201);
             JsonNode created = MAPPER.readTree(importRes.body());
@@ -205,15 +235,17 @@ class WatchlistHttpApiTest {
             assertThat(MAPPER.readTree(applyRes.body()).get("itemCount").asInt()).isEqualTo(3);
 
             HttpResponse<String> invalidSeen = ownerClient.send(
-                    HttpRequest.newBuilder(URI.create(base + "/api/users/me/seen/not-a-uuid"))
-                            .POST(HttpRequest.BodyPublishers.noBody())
+                    HttpRequest.newBuilder(URI.create(base + "/api/users/me/watch-status/not-a-uuid"))
+                            .header("Content-Type", "application/json")
+                            .PUT(HttpRequest.BodyPublishers.ofString("{\"status\":\"SEEN\"}"))
                             .build(),
                     HttpResponse.BodyHandlers.ofString());
             assertThat(invalidSeen.statusCode()).isEqualTo(400);
 
             HttpResponse<String> unknownSeen = ownerClient.send(
-                    HttpRequest.newBuilder(URI.create(base + "/api/users/me/seen/" + UUID.randomUUID()))
-                            .POST(HttpRequest.BodyPublishers.noBody())
+                    HttpRequest.newBuilder(URI.create(base + "/api/users/me/watch-status/" + UUID.randomUUID()))
+                            .header("Content-Type", "application/json")
+                            .PUT(HttpRequest.BodyPublishers.ofString("{\"status\":\"SEEN\"}"))
                             .build(),
                     HttpResponse.BodyHandlers.ofString());
             assertThat(unknownSeen.statusCode()).isEqualTo(404);
@@ -227,7 +259,7 @@ class WatchlistHttpApiTest {
             assertThat(MAPPER.readTree(overflowItems.body()).get("items")).isEmpty();
 
             HttpResponse<String> nullVisibility = ownerClient.send(
-                    HttpRequest.newBuilder(URI.create(base + "/api/watchlists/" + watchlistId + "/visibility"))
+                    HttpRequest.newBuilder(URI.create(base + "/api/watchlists/" + watchlistId))
                             .header("Content-Type", "application/json")
                             .method("PATCH", HttpRequest.BodyPublishers.ofString("{}"))
                             .build(),
@@ -235,7 +267,7 @@ class WatchlistHttpApiTest {
             assertThat(nullVisibility.statusCode()).isEqualTo(400);
 
             HttpResponse<String> sharedRes = ownerClient.send(
-                    HttpRequest.newBuilder(URI.create(base + "/api/watchlists/" + watchlistId + "/visibility"))
+                    HttpRequest.newBuilder(URI.create(base + "/api/watchlists/" + watchlistId))
                             .header("Content-Type", "application/json")
                             .method("PATCH", HttpRequest.BodyPublishers.ofString("{\"visibility\":\"SHARED\"}"))
                             .build(),
@@ -253,12 +285,12 @@ class WatchlistHttpApiTest {
             assertThat(subRes.statusCode()).isEqualTo(204);
 
             HttpResponse<String> subListWhileShared = subscriberClient.send(
-                    HttpRequest.newBuilder(URI.create(base + "/api/watchlists")).GET().build(),
+                    HttpRequest.newBuilder(URI.create(base + "/api/watchlists/library")).GET().build(),
                     HttpResponse.BodyHandlers.ofString());
-            assertThat(MAPPER.readTree(subListWhileShared.body())).hasSize(1);
+            assertThat(MAPPER.readTree(subListWhileShared.body()).get("subscribed")).hasSize(1);
 
             HttpResponse<String> privateRes = ownerClient.send(
-                    HttpRequest.newBuilder(URI.create(base + "/api/watchlists/" + watchlistId + "/visibility"))
+                    HttpRequest.newBuilder(URI.create(base + "/api/watchlists/" + watchlistId))
                             .header("Content-Type", "application/json")
                             .method("PATCH", HttpRequest.BodyPublishers.ofString("{\"visibility\":\"PRIVATE\"}"))
                             .build(),
@@ -266,9 +298,9 @@ class WatchlistHttpApiTest {
             assertThat(privateRes.statusCode()).isEqualTo(200);
 
             HttpResponse<String> subListWhilePrivate = subscriberClient.send(
-                    HttpRequest.newBuilder(URI.create(base + "/api/watchlists")).GET().build(),
+                    HttpRequest.newBuilder(URI.create(base + "/api/watchlists/library")).GET().build(),
                     HttpResponse.BodyHandlers.ofString());
-            assertThat(MAPPER.readTree(subListWhilePrivate.body())).isEmpty();
+            assertThat(MAPPER.readTree(subListWhilePrivate.body()).get("subscribed")).isEmpty();
 
             HttpResponse<String> subExportWhilePrivate = subscriberClient.send(
                     HttpRequest.newBuilder(URI.create(base + "/api/users/me/export")).GET().build(),
@@ -281,15 +313,15 @@ class WatchlistHttpApiTest {
             assertThat(subItemsWhilePrivate.statusCode()).isEqualTo(403);
 
             ownerClient.send(
-                    HttpRequest.newBuilder(URI.create(base + "/api/watchlists/" + watchlistId + "/visibility"))
+                    HttpRequest.newBuilder(URI.create(base + "/api/watchlists/" + watchlistId))
                             .header("Content-Type", "application/json")
                             .method("PATCH", HttpRequest.BodyPublishers.ofString("{\"visibility\":\"SHARED\"}"))
                             .build(),
                     HttpResponse.BodyHandlers.ofString());
             HttpResponse<String> subListRestored = subscriberClient.send(
-                    HttpRequest.newBuilder(URI.create(base + "/api/watchlists")).GET().build(),
+                    HttpRequest.newBuilder(URI.create(base + "/api/watchlists/library")).GET().build(),
                     HttpResponse.BodyHandlers.ofString());
-            assertThat(MAPPER.readTree(subListRestored.body())).hasSize(1);
+            assertThat(MAPPER.readTree(subListRestored.body()).get("subscribed")).hasSize(1);
 
             HttpResponse<String> deleteRes = ownerClient.send(
                     HttpRequest.newBuilder(URI.create(base + "/api/watchlists/" + watchlistId)).DELETE().build(),
@@ -306,6 +338,9 @@ class WatchlistHttpApiTest {
         InMemoryMediaItemRepository mediaRepo = new InMemoryMediaItemRepository();
         InMemoryWatchlistRepository wlRepo = new InMemoryWatchlistRepository();
         InMemoryWatchlistSubscriptionRepository subRepo = new InMemoryWatchlistSubscriptionRepository();
+        InMemoryWatchlistPinRepository pinRepo = new InMemoryWatchlistPinRepository();
+        InMemoryWatchlistTagRepository tagRepo = new InMemoryWatchlistTagRepository();
+        InMemoryVirtualWatchlistReadPort virtualPort = new InMemoryVirtualWatchlistReadPort();
         NoopTransactionPort noopTx = new NoopTransactionPort();
         Clock clock = Clock.systemUTC();
         OpenCsvWatchlistParser csvParser = new OpenCsvWatchlistParser();
@@ -328,7 +363,6 @@ class WatchlistHttpApiTest {
                 authContext
         ).registerRoutes(app);
         TestFixtures.userController(
-                getDetails,
                 new ExportUserDataUseCase(userRepo, wlRepo, subRepo, mediaRepo, clock),
                 null,
                 null,
@@ -352,19 +386,38 @@ class WatchlistHttpApiTest {
                 SecuritySettings.DEFAULT_MAX_UPLOAD_BYTES
         ).registerRoutes(app);
         new WatchlistSharingController(
-                new ChangeWatchlistVisibilityUseCase(wlRepo, noopTx, clock),
                 new SubscribeWatchlistUseCase(wlRepo, subRepo),
                 new UnsubscribeWatchlistUseCase(subRepo),
                 authContext
         ).registerRoutes(app);
+        new MetadataController(
+                new GetFilterMetadataUseCase(mediaRepo),
+                null
+        ).registerRoutes(app);
         GetWatchlistItemsUseCase getWatchlistItems = TestFixtures.getWatchlistItems(
                 wlRepo, subRepo, mediaRepo, userRepo);
         new WatchlistBrowseController(
-                new ListAccessibleWatchlistsUseCase(wlRepo, subRepo, userRepo),
                 new ListPublicWatchlistsUseCase(wlRepo, userRepo),
                 getWatchlistItems,
                 new ExportWatchlistCsvUseCase(getWatchlistItems, new OpenCsvWatchlistWriter(clock)),
-                new GetFilterMetadataUseCase(mediaRepo),
+                authContext
+        ).registerRoutes(app);
+        RenameWatchlistUseCase renameWatchlist = new RenameWatchlistUseCase(
+                wlRepo, pinRepo, tagRepo, userRepo, noopTx, clock);
+        ChangeWatchlistVisibilityUseCase changeVisibility = new ChangeWatchlistVisibilityUseCase(
+                wlRepo, noopTx, clock);
+        SetWatchlistTagsUseCase setTags = new SetWatchlistTagsUseCase(wlRepo, tagRepo, noopTx);
+        new WatchlistLibraryController(
+                new GetWatchlistLibraryUseCase(wlRepo, subRepo, pinRepo, tagRepo, virtualPort, userRepo),
+                new com.imdbselector.application.usecase.watchlist.SearchPublicWatchlistsUseCase(
+                        query -> new com.imdbselector.application.port.out.PublicWatchlistSearchPort.PublicWatchlistSearchPage(
+                                List.of(), List.of(), false)),
+                new UpdateWatchlistMetadataUseCase(
+                        wlRepo, pinRepo, tagRepo, userRepo, renameWatchlist, changeVisibility, setTags, noopTx),
+                new RestoreWatchlistUseCase(wlRepo, pinRepo, tagRepo, userRepo, noopTx, clock),
+                new CloneWatchlistUseCase(wlRepo, subRepo, virtualPort, userRepo, noopTx, clock),
+                new PinWatchlistUseCase(wlRepo, subRepo, pinRepo, noopTx, clock),
+                setTags,
                 authContext
         ).registerRoutes(app);
 
@@ -391,12 +444,12 @@ class WatchlistHttpApiTest {
             register(memberClient, base, "MemberOne", "password123");
 
             HttpResponse<String> importUserPublic = sendMultipart(
-                    memberClient, "POST", base + "/api/watchlists",
+                    memberClient, "POST", base + "/api/watchlists/import",
                     Map.of("name", "Community Picks"), "file", "picks.csv", CSV_WITH_BOM);
             assertThat(importUserPublic.statusCode()).isEqualTo(201);
             String userPublicId = MAPPER.readTree(importUserPublic.body()).get("id").asText();
             HttpResponse<String> makePublic = memberClient.send(
-                    HttpRequest.newBuilder(URI.create(base + "/api/watchlists/" + userPublicId + "/visibility"))
+                    HttpRequest.newBuilder(URI.create(base + "/api/watchlists/" + userPublicId))
                             .header("Content-Type", "application/json")
                             .method("PATCH", HttpRequest.BodyPublishers.ofString("{\"visibility\":\"PUBLIC\"}"))
                             .build(),
@@ -404,16 +457,16 @@ class WatchlistHttpApiTest {
             assertThat(makePublic.statusCode()).isEqualTo(200);
 
             HttpResponse<String> importUserPrivate = sendMultipart(
-                    memberClient, "POST", base + "/api/watchlists",
+                    memberClient, "POST", base + "/api/watchlists/import",
                     Map.of("name", "Secret List"), "file", "secret.csv", CSV_WITH_BOM);
             String privateId = MAPPER.readTree(importUserPrivate.body()).get("id").asText();
 
             HttpResponse<String> importUserShared = sendMultipart(
-                    memberClient, "POST", base + "/api/watchlists",
+                    memberClient, "POST", base + "/api/watchlists/import",
                     Map.of("name", "Shared List"), "file", "shared.csv", CSV_WITH_BOM);
             String sharedId = MAPPER.readTree(importUserShared.body()).get("id").asText();
             memberClient.send(
-                    HttpRequest.newBuilder(URI.create(base + "/api/watchlists/" + sharedId + "/visibility"))
+                    HttpRequest.newBuilder(URI.create(base + "/api/watchlists/" + sharedId))
                             .header("Content-Type", "application/json")
                             .method("PATCH", HttpRequest.BodyPublishers.ofString("{\"visibility\":\"SHARED\"}"))
                             .build(),
@@ -487,14 +540,15 @@ class WatchlistHttpApiTest {
             assertThat(guestSharedItems.statusCode()).isEqualTo(403);
 
             assertThat(guestClient.send(
-                    HttpRequest.newBuilder(URI.create(base + "/api/watchlists")).GET().build(),
+                    HttpRequest.newBuilder(URI.create(base + "/api/watchlists/library")).GET().build(),
                     HttpResponse.BodyHandlers.ofString()).statusCode()).isEqualTo(401);
             assertThat(guestClient.send(
-                    HttpRequest.newBuilder(URI.create(base + "/api/users/me")).GET().build(),
+                    HttpRequest.newBuilder(URI.create(base + "/api/auth/me")).GET().build(),
                     HttpResponse.BodyHandlers.ofString()).statusCode()).isEqualTo(401);
             assertThat(guestClient.send(
-                    HttpRequest.newBuilder(URI.create(base + "/api/users/me/seen/" + UUID.randomUUID()))
-                            .POST(HttpRequest.BodyPublishers.noBody()).build(),
+                    HttpRequest.newBuilder(URI.create(base + "/api/users/me/watch-status/" + UUID.randomUUID()))
+                            .header("Content-Type", "application/json")
+                            .PUT(HttpRequest.BodyPublishers.ofString("{\"status\":\"SEEN\"}")).build(),
                     HttpResponse.BodyHandlers.ofString()).statusCode()).isEqualTo(401);
             assertThat(guestClient.send(
                     HttpRequest.newBuilder(URI.create(base + "/api/watchlists/" + officialList.id().value()))
@@ -517,6 +571,9 @@ class WatchlistHttpApiTest {
         InMemoryMediaItemRepository mediaRepo = new InMemoryMediaItemRepository();
         InMemoryWatchlistRepository wlRepo = new InMemoryWatchlistRepository();
         InMemoryWatchlistSubscriptionRepository subRepo = new InMemoryWatchlistSubscriptionRepository();
+        InMemoryWatchlistPinRepository pinRepo = new InMemoryWatchlistPinRepository();
+        InMemoryWatchlistTagRepository tagRepo = new InMemoryWatchlistTagRepository();
+        InMemoryVirtualWatchlistReadPort virtualPort = new InMemoryVirtualWatchlistReadPort();
         NoopTransactionPort noopTx = new NoopTransactionPort();
         Clock clock = Clock.systemUTC();
         OpenCsvWatchlistParser csvParser = new OpenCsvWatchlistParser();
@@ -539,7 +596,6 @@ class WatchlistHttpApiTest {
                 authContext
         ).registerRoutes(app);
         TestFixtures.userController(
-                getDetails,
                 new ExportUserDataUseCase(userRepo, wlRepo, subRepo, mediaRepo, clock),
                 null,
                 null,
@@ -565,11 +621,9 @@ class WatchlistHttpApiTest {
         GetWatchlistItemsUseCase getWatchlistItems = TestFixtures.getWatchlistItems(
                 wlRepo, subRepo, mediaRepo, userRepo);
         new WatchlistBrowseController(
-                new ListAccessibleWatchlistsUseCase(wlRepo, subRepo, userRepo),
                 new ListPublicWatchlistsUseCase(wlRepo, userRepo),
                 getWatchlistItems,
                 new ExportWatchlistCsvUseCase(getWatchlistItems, new OpenCsvWatchlistWriter(clock)),
-                new GetFilterMetadataUseCase(mediaRepo),
                 authContext
         ).registerRoutes(app);
 
@@ -591,7 +645,7 @@ class WatchlistHttpApiTest {
             register(otherClient, base, "OtherUser", "password123");
 
             HttpResponse<String> importRes = sendMultipart(
-                    ownerClient, "POST", base + "/api/watchlists",
+                    ownerClient, "POST", base + "/api/watchlists/import",
                     Map.of("name", "Export Test List"), "file", "export.csv", exportCsvInput);
             assertThat(importRes.statusCode()).isEqualTo(201);
             String watchlistId = MAPPER.readTree(importRes.body()).get("id").asText();
@@ -611,8 +665,9 @@ class WatchlistHttpApiTest {
             assertThat(shawshankId).isNotNull();
 
             HttpResponse<String> markSeenRes = ownerClient.send(
-                    HttpRequest.newBuilder(URI.create(base + "/api/users/me/seen/" + shawshankId))
-                            .POST(HttpRequest.BodyPublishers.noBody())
+                    HttpRequest.newBuilder(URI.create(base + "/api/users/me/watch-status/" + shawshankId))
+                            .header("Content-Type", "application/json")
+                            .PUT(HttpRequest.BodyPublishers.ofString("{\"status\":\"SEEN\"}"))
                             .build(),
                     HttpResponse.BodyHandlers.ofString());
             assertThat(markSeenRes.statusCode()).isEqualTo(200);

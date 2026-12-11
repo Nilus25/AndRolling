@@ -1,7 +1,6 @@
 package com.imdbselector.infrastructure.adapter.in.http.dto;
 
 import com.imdbselector.application.usecase.catalog.MediaDetailsView;
-import com.imdbselector.domain.model.CatalogNoiseFilters;
 import com.imdbselector.domain.model.Franchise;
 import com.imdbselector.domain.model.MediaDetails;
 import com.imdbselector.domain.model.MediaItem;
@@ -215,7 +214,6 @@ public final class MediaDetailsDtos {
                     details.cast().stream().map(CastMemberResponse::from).toList(),
                     details.crew().stream().map(CrewMemberResponse::from).toList(),
                     details.studios().stream()
-                            .filter(studio -> !CatalogNoiseFilters.isIgnoredStudioName(studio.name()))
                             .map(StudioResponse::from)
                             .toList(),
                     RegionalAvailabilityResponse.from(details.availability()),

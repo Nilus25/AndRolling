@@ -20,7 +20,6 @@ import com.imdbselector.application.usecase.admin.UpdateUserRoleAdminUseCase;
 import com.imdbselector.application.usecase.catalog.SyncMediaCatalogUseCase.SyncReport;
 import com.imdbselector.application.usecase.telemetry.GetTelemetrySummaryUseCase;
 import com.imdbselector.application.usecase.watchlist.ImportWatchlistUseCase.ImportResult;
-import com.imdbselector.application.usecase.watchlist.SeedOfficialWatchlistsUseCase;
 import com.imdbselector.application.usecase.watchlist.SetWatchlistTagsUseCase.TagLinkInput;
 import com.imdbselector.application.usecase.watchlist.WatchlistSummary;
 import com.imdbselector.domain.model.Tag;
@@ -183,10 +182,7 @@ public final class AdminController {
                 log.info("Admin action: actor={} action=CREATE_OFFICIAL_WATCHLIST target={}",
                         actorId.value(), result.watchlist().id().value());
                 ctx.status(201).json(WatchlistDtos.WatchlistResponse.from(
-                        WatchlistSummary.from(
-                                result.watchlist(),
-                                false,
-                                SeedOfficialWatchlistsUseCase.OFFICIAL_CURATOR_USERNAME),
+                        WatchlistSummary.official(result.watchlist()),
                         result.report()));
             }
         });
@@ -213,10 +209,7 @@ public final class AdminController {
                 log.info("Admin action: actor={} action=UPDATE_OFFICIAL_WATCHLIST target={}",
                         actorId.value(), result.watchlist().id().value());
                 ctx.json(WatchlistDtos.WatchlistResponse.from(
-                        WatchlistSummary.from(
-                                result.watchlist(),
-                                false,
-                                SeedOfficialWatchlistsUseCase.OFFICIAL_CURATOR_USERNAME),
+                        WatchlistSummary.official(result.watchlist()),
                         result.report()));
             }
         });
@@ -231,8 +224,7 @@ public final class AdminController {
             Watchlist renamed = renameOfficialWatchlist.execute(actorId, watchlistId, req.name());
             log.info("Admin action: actor={} action=RENAME_OFFICIAL_WATCHLIST target={}",
                     actorId.value(), renamed.id().value());
-            ctx.json(WatchlistDtos.WatchlistResponse.from(
-                    WatchlistSummary.from(renamed, false, SeedOfficialWatchlistsUseCase.OFFICIAL_CURATOR_USERNAME)));
+            ctx.json(WatchlistDtos.WatchlistResponse.from(WatchlistSummary.official(renamed)));
         });
 
         app.put("/api/admin/official-watchlists/{watchlistId}/tags", ctx -> {
@@ -272,18 +264,6 @@ public final class AdminController {
             Tag created = addCuratedTag.execute(actorId, req.label(), curated);
             log.info("Admin action: actor={} action=CREATE_TAG slug={} curated={}",
                     actorId.value(), created.slug().value(), created.curated());
-            ctx.status(201).json(WatchlistDtos.WatchlistTagResponse.from(created));
-        });
-
-        app.post("/api/admin/tags/curated", ctx -> {
-            UserId actorId = authContext.requireAuthenticatedUser(ctx);
-            AdminDtos.AddCuratedTagRequest req = ctx.bodyAsClass(AdminDtos.AddCuratedTagRequest.class);
-            if (req == null) {
-                throw new IllegalArgumentException("Request body must not be null");
-            }
-            Tag created = addCuratedTag.execute(actorId, req.label());
-            log.info("Admin action: actor={} action=ADD_CURATED_TAG slug={}",
-                    actorId.value(), created.slug().value());
             ctx.status(201).json(WatchlistDtos.WatchlistTagResponse.from(created));
         });
 

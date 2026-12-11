@@ -65,12 +65,16 @@ function createMockApiClient(overrides: Partial<ApiClient> = {}): ApiClient {
     importAccountBackup: vi.fn(),
     previewImdbRatingsImport: vi.fn(),
     importImdbRatings: vi.fn(),
-    listWatchlists: vi.fn(),
+    previewLetterboxdImport: vi.fn(),
+    startLetterboxdImport: vi.fn(),
+    getActiveLetterboxdImportJob: vi.fn(),
+    getLetterboxdImportJob: vi.fn(),
     listPublicWatchlists: vi.fn(),
     previewWatchlistImport: vi.fn(),
     importWatchlist: vi.fn(),
     previewWatchlistCsv: vi.fn(),
     updateWatchlistCsv: vi.fn(),
+    updateWatchlist: vi.fn(),
     changeVisibility: vi.fn(),
     subscribeByCode: vi.fn(),
     subscribePublic: vi.fn(),
@@ -87,14 +91,11 @@ function createMockApiClient(overrides: Partial<ApiClient> = {}): ApiClient {
     setWatchlistTags: vi.fn(),
     previewWatchlistOperation: vi.fn(),
     applyWatchlistOperation: vi.fn(),
-    batchAddWatchlistItems: vi.fn(),
-    batchRemoveWatchlistItems: vi.fn(),
+    patchWatchlistItems: vi.fn(),
     getWatchlistItems: vi.fn(),
     exportWatchlistCsv: vi.fn(),
-    markSeen: vi.fn().mockResolvedValue(undefined),
-    unmarkSeen: vi.fn().mockResolvedValue(undefined),
-    startProgress: vi.fn().mockResolvedValue(undefined),
-    clearProgress: vi.fn().mockResolvedValue(undefined),
+    setWatchStatus: vi.fn().mockResolvedValue(undefined),
+    clearWatchStatus: vi.fn().mockResolvedValue(undefined),
     getMediaReviews: vi.fn(),
     createReview: vi.fn(),
     updateReview: vi.fn(),
@@ -110,7 +111,6 @@ function createMockApiClient(overrides: Partial<ApiClient> = {}): ApiClient {
     setAdminOfficialWatchlistTags: vi.fn(),
     listAdminCuratedTags: vi.fn(),
     createAdminTag: vi.fn(),
-    addAdminCuratedTag: vi.fn(),
     setAdminTagCurated: vi.fn(),
     listOfficialWatchlistsAdmin: vi.fn(),
     createOfficialWatchlist: vi.fn(),
@@ -164,7 +164,7 @@ describe('useWatchlistItems', () => {
       await result.current.toggleSeen('media-tt001', false);
     });
 
-    expect(apiClient.markSeen).toHaveBeenCalledWith('media-tt001');
+    expect(apiClient.setWatchStatus).toHaveBeenCalledWith('media-tt001', 'SEEN');
     expect(onMeUpdated).toHaveBeenCalledTimes(1);
 
     rerender({ userId: 'u-1', watchlistId: 'wl-1' });
@@ -275,8 +275,8 @@ describe('useWatchlistItems', () => {
       await result.current.toggleSeen('tt010', false);
     });
 
-    expect(apiClient.markSeen).not.toHaveBeenCalled();
-    expect(apiClient.unmarkSeen).not.toHaveBeenCalled();
+    expect(apiClient.setWatchStatus).not.toHaveBeenCalled();
+    expect(apiClient.clearWatchStatus).not.toHaveBeenCalled();
     expect(onMeUpdated).not.toHaveBeenCalled();
     expect(setItemSpy).not.toHaveBeenCalled();
 

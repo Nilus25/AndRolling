@@ -20,9 +20,6 @@ public final class AdminDtos {
     public record RenameWatchlistRequest(String name) {
     }
 
-    public record AddCuratedTagRequest(String label) {
-    }
-
     public record CreateAdminTagRequest(String label, Boolean curated) {
     }
 

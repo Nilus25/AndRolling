@@ -367,10 +367,10 @@ export function useWatchlistItems({
       onError(null);
       try {
         if (targetSeen) {
-          await apiClient.markSeen(mediaId);
+          await apiClient.setWatchStatus(mediaId, 'SEEN');
           updateCachedUserState(mediaId, { seen: true, inProgress: false });
         } else {
-          await apiClient.unmarkSeen(mediaId);
+          await apiClient.clearWatchStatus(mediaId);
           updateCachedUserState(mediaId, { seen: false });
         }
         await onMeUpdated();
@@ -401,9 +401,9 @@ export function useWatchlistItems({
       onError(null);
       try {
         if (targetInProgress) {
-          await apiClient.startProgress(mediaId);
+          await apiClient.setWatchStatus(mediaId, 'IN_PROGRESS');
         } else {
-          await apiClient.clearProgress(mediaId);
+          await apiClient.clearWatchStatus(mediaId);
         }
         updateCachedUserState(mediaId, { inProgress: targetInProgress });
         await onMeUpdated();

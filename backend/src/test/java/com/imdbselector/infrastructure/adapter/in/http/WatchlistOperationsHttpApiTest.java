@@ -13,6 +13,7 @@ import com.imdbselector.application.usecase.user.GetUserDetailsUseCase;
 import com.imdbselector.application.usecase.watchlist.BatchAddWatchlistItemsUseCase;
 import com.imdbselector.application.usecase.watchlist.BatchRemoveWatchlistItemsUseCase;
 import com.imdbselector.application.usecase.watchlist.ExecuteWatchlistOperationUseCase;
+import com.imdbselector.application.usecase.watchlist.PatchWatchlistItemsUseCase;
 import com.imdbselector.application.usecase.watchlist.PreviewWatchlistOperationUseCase;
 import com.imdbselector.domain.model.MediaItem;
 import com.imdbselector.domain.model.User;
@@ -100,8 +101,10 @@ class WatchlistOperationsHttpApiTest {
                 new ExecuteWatchlistOperationUseCase(
                         wlRepo, subRepo, virtualPort, null, mediaRepo, userRepo, reviewRepo, null,
                         tx, clock, RegionCode.of("ES"), ScoreSourcePreference.OMDB),
-                new BatchAddWatchlistItemsUseCase(wlRepo, mediaRepo, tx, clock),
-                new BatchRemoveWatchlistItemsUseCase(wlRepo, tx, clock),
+                new PatchWatchlistItemsUseCase(
+                        new BatchAddWatchlistItemsUseCase(wlRepo, mediaRepo, tx, clock),
+                        new BatchRemoveWatchlistItemsUseCase(wlRepo, tx, clock),
+                        tx),
                 authContext,
                 ScoreSourcePreference.OMDB
         ).registerRoutes(app);
@@ -173,26 +176,26 @@ class WatchlistOperationsHttpApiTest {
             assertThat(applyExistingJson.get("addedMediaIds").get(0).asText()).isEqualTo(m3.id().value().toString());
             assertThat(applyExistingJson.get("skippedDuplicateCount").asInt()).isEqualTo(1);
 
-            HttpResponse<String> batchRemoveRes = postJson(
+            HttpResponse<String> batchRemoveRes = patchJson(
                     aliceClient,
-                    base + "/api/watchlists/" + aliceList.id().value() + "/items/batch-remove",
-                    "{\"mediaIds\":[\"" + m3.id().value() + "\"]}"
+                    base + "/api/watchlists/" + aliceList.id().value() + "/items",
+                    "{\"remove\":[\"" + m3.id().value() + "\"]}"
             );
             assertThat(batchRemoveRes.statusCode()).isEqualTo(200);
             assertThat(MAPPER.readTree(batchRemoveRes.body()).get("totalItems").asInt()).isEqualTo(2);
 
-            HttpResponse<String> batchAddRes = postJson(
+            HttpResponse<String> batchAddRes = patchJson(
                     aliceClient,
-                    base + "/api/watchlists/" + aliceList.id().value() + "/items/batch-add",
-                    "{\"mediaIds\":[\"" + m3.id().value() + "\"]}"
+                    base + "/api/watchlists/" + aliceList.id().value() + "/items",
+                    "{\"add\":[\"" + m3.id().value() + "\"]}"
             );
             assertThat(batchAddRes.statusCode()).isEqualTo(200);
             assertThat(MAPPER.readTree(batchAddRes.body()).get("totalItems").asInt()).isEqualTo(3);
 
-            HttpResponse<String> forbiddenTarget = postJson(
+            HttpResponse<String> forbiddenTarget = patchJson(
                     aliceClient,
-                    base + "/api/watchlists/" + official.id().value() + "/items/batch-add",
-                    "{\"mediaIds\":[\"" + m1.id().value() + "\"]}"
+                    base + "/api/watchlists/" + official.id().value() + "/items",
+                    "{\"add\":[\"" + m1.id().value() + "\"]}"
             );
             assertThat(forbiddenTarget.statusCode()).isEqualTo(403);
         } finally {
@@ -213,6 +216,14 @@ class WatchlistOperationsHttpApiTest {
         HttpRequest req = HttpRequest.newBuilder(URI.create(url))
                 .header("Content-Type", "application/json")
                 .POST(HttpRequest.BodyPublishers.ofString(json))
+                .build();
+        return client.send(req, HttpResponse.BodyHandlers.ofString());
+    }
+
+    private static HttpResponse<String> patchJson(HttpClient client, String url, String json) throws Exception {
+        HttpRequest req = HttpRequest.newBuilder(URI.create(url))
+                .header("Content-Type", "application/json")
+                .method("PATCH", HttpRequest.BodyPublishers.ofString(json))
                 .build();
         return client.send(req, HttpResponse.BodyHandlers.ofString());
     }

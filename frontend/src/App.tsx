@@ -1504,7 +1504,7 @@ export function App() {
             pushUndo({
               label: t('undo.mixerAdded', { count: addedIds.length, name: targetName }),
               undo: async () => {
-                await api.batchRemoveWatchlistItems(targetId, addedIds);
+                await api.patchWatchlistItems(targetId, { remove: addedIds });
                 clearMediaDetailsCache();
                 clearCatalogBrowseCache();
                 setCatalogWatchlistOverrides({});
@@ -1512,7 +1512,7 @@ export function App() {
                 reloadActiveWatchlistIfAffected([targetId]);
               },
               redo: async () => {
-                await api.batchAddWatchlistItems(targetId, addedIds);
+                await api.patchWatchlistItems(targetId, { add: addedIds });
                 clearMediaDetailsCache();
                 clearCatalogBrowseCache();
                 setCatalogWatchlistOverrides({});

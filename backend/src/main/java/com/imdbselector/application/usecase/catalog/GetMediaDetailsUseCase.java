@@ -4,7 +4,9 @@ import com.imdbselector.application.port.out.CatalogEnrichmentReadPort;
 import com.imdbselector.application.port.out.CatalogSearchReadPort;
 import com.imdbselector.application.port.out.ReviewRepository;
 import com.imdbselector.application.port.out.UserRepository;
+import com.imdbselector.domain.model.CatalogNoiseFilters;
 import com.imdbselector.domain.model.MediaDetails;
+import com.imdbselector.domain.model.Studio;
 import com.imdbselector.domain.model.Review;
 import com.imdbselector.domain.model.UserMediaRating;
 import com.imdbselector.domain.valueobject.MediaId;
@@ -57,7 +59,19 @@ public final class GetMediaDetailsUseCase {
         if (found.isEmpty()) {
             return Optional.empty();
         }
-        MediaDetails details = found.get();
+        MediaDetails rawDetails = found.get();
+        List<Studio> visibleStudios = rawDetails.studios().stream()
+                .filter(studio -> !CatalogNoiseFilters.isIgnoredStudioName(studio.name()))
+                .toList();
+        MediaDetails details = new MediaDetails(
+                rawDetails.item(),
+                rawDetails.franchise(),
+                rawDetails.cast(),
+                rawDetails.crew(),
+                visibleStudios,
+                rawDetails.availability(),
+                rawDetails.tags()
+        );
 
         if (actorId == null) {
             return Optional.of(new MediaDetailsView(details, null));

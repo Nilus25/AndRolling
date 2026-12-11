@@ -1,0 +1,209 @@
+import type {
+  AccountImportReportResponse,
+  AdminOverviewResponse,
+  AdminUserResponse,
+  BatchWatchlistItemsResponse,
+  CatalogBrowseResponse,
+  CatalogSearchResponse,
+  CatalogSyncReportResponse,
+  CatalogTypeFilter,
+  FilterMetadata,
+  FilterState,
+  ImdbRatingsImportReportResponse,
+  LetterboxdImportJobStatusResponse,
+  LetterboxdImportOptionsPayload,
+  LetterboxdImportPreviewResponse,
+  MediaDetailsResponse,
+  MediaReviewsResponse,
+  PagedWatchlistItemsResponse,
+  PublicWatchlistSearchResponse,
+  QueryFlavor,
+  ReviewResponse,
+  SelectionResponse,
+  SortBy,
+  SortDirection,
+  TelemetryRange,
+  TelemetrySummaryResponse,
+  UpsertReviewRequest,
+  UserDetailsResponse,
+  UserResponse,
+  UserRole,
+  UserSubscription,
+  WatchProviderOption,
+  WatchStatus,
+  WatchlistImportPreviewResponse,
+  WatchlistLibraryResponse,
+  WatchlistOperationApplyResponse,
+  WatchlistOperationPreviewResponse,
+  WatchlistOperationRequest,
+  WatchlistResponse,
+  WatchlistTagLinkResponse,
+  WatchlistTagResponse,
+  WatchlistUpdateApplyOptions,
+  WatchlistUpdatePreviewResponse,
+  WatchlistVisibility,
+} from '../types/api';
+
+export interface WatchlistPatchPayload {
+  name?: string;
+  visibility?: WatchlistVisibility;
+  tagSlugs?: string[];
+  tagLinks?: WatchlistTagLinkResponse[];
+}
+
+export interface ApiClient {
+  getFilterMetadata(signal?: AbortSignal): Promise<FilterMetadata>;
+  getWatchProviders(region?: string, signal?: AbortSignal): Promise<WatchProviderOption[]>;
+  register(username: string, password: string): Promise<UserDetailsResponse>;
+  login(username: string, password: string): Promise<UserDetailsResponse>;
+  logout(): Promise<void>;
+  me(signal?: AbortSignal): Promise<UserDetailsResponse>;
+  updatePreferences(queryFlavor?: QueryFlavor, watchRegion?: string | null): Promise<UserResponse>;
+  updateSubscriptions(subscriptions: UserSubscription[]): Promise<UserResponse>;
+  changePassword(currentPassword: string, newPassword: string): Promise<void>;
+  fetchUserExport(signal?: AbortSignal): Promise<{ blob: Blob; filename: string }>;
+  previewAccountImport(file: File, overwriteConflicts?: boolean): Promise<AccountImportReportResponse>;
+  importAccountBackup(file: File, overwriteConflicts?: boolean): Promise<AccountImportReportResponse>;
+  previewImdbRatingsImport(file: File, overwriteConflicts?: boolean): Promise<ImdbRatingsImportReportResponse>;
+  importImdbRatings(file: File, overwriteConflicts?: boolean): Promise<ImdbRatingsImportReportResponse>;
+  previewLetterboxdImport(
+    file: File,
+    options?: Partial<LetterboxdImportOptionsPayload>,
+  ): Promise<LetterboxdImportPreviewResponse>;
+  startLetterboxdImport(
+    file: File,
+    options: LetterboxdImportOptionsPayload,
+  ): Promise<LetterboxdImportJobStatusResponse>;
+  getActiveLetterboxdImportJob(signal?: AbortSignal): Promise<LetterboxdImportJobStatusResponse | null>;
+  getLetterboxdImportJob(jobId: string, signal?: AbortSignal): Promise<LetterboxdImportJobStatusResponse>;
+  setWatchStatus(mediaId: string, status: WatchStatus): Promise<UserResponse>;
+  clearWatchStatus(mediaId: string): Promise<UserResponse>;
+  getMediaDetails(mediaId: string, region?: string, signal?: AbortSignal): Promise<MediaDetailsResponse>;
+  browseCatalog(
+    options?: { type?: CatalogTypeFilter; offset?: number; limit?: number; filter?: FilterState },
+    signal?: AbortSignal,
+  ): Promise<CatalogBrowseResponse>;
+  searchCatalog(
+    query: string,
+    limit?: number,
+    signal?: AbortSignal,
+    options?: { type?: CatalogTypeFilter; includeTmdb?: boolean; offset?: number; filter?: FilterState },
+  ): Promise<CatalogSearchResponse>;
+  resolveTmdbMedia(
+    tmdbId: number,
+    mediaType: string,
+    region?: string,
+    signal?: AbortSignal,
+  ): Promise<MediaDetailsResponse>;
+  syncMediaWatchlists(mediaId: string, watchlistIds: string[]): Promise<{ watchlistIds: string[] }>;
+  createEmptyWatchlist(name: string): Promise<WatchlistResponse>;
+  addWatchlistItem(watchlistId: string, mediaId: string): Promise<{ added: boolean }>;
+  removeWatchlistItem(watchlistId: string, mediaId: string): Promise<void>;
+  getMediaReviews(mediaId: string, signal?: AbortSignal): Promise<MediaReviewsResponse>;
+  createReview(mediaId: string, payload: UpsertReviewRequest): Promise<ReviewResponse>;
+  updateReview(reviewId: string, payload: UpsertReviewRequest): Promise<ReviewResponse>;
+  deleteReview(reviewId: string): Promise<void>;
+  deleteUserRating(mediaId: string): Promise<void>;
+  listPublicWatchlists(signal?: AbortSignal, officialOnly?: boolean): Promise<WatchlistResponse[]>;
+  previewWatchlistImport(
+    file: File,
+    options?: { applyPersonalData?: boolean; overwriteConflicts?: boolean },
+  ): Promise<WatchlistImportPreviewResponse>;
+  importWatchlist(
+    name: string,
+    file: File,
+    options?: { applyPersonalData?: boolean; overwriteConflicts?: boolean },
+  ): Promise<WatchlistResponse>;
+  previewWatchlistCsv(watchlistId: string, file: File): Promise<WatchlistUpdatePreviewResponse>;
+  updateWatchlistCsv(
+    watchlistId: string,
+    file: File,
+    options?: WatchlistUpdateApplyOptions,
+  ): Promise<WatchlistResponse>;
+  updateWatchlist(watchlistId: string, patch: WatchlistPatchPayload): Promise<WatchlistResponse>;
+  changeVisibility(watchlistId: string, visibility: WatchlistVisibility): Promise<WatchlistResponse>;
+  subscribeByCode(shareCode: string): Promise<void>;
+  subscribePublic(watchlistId: string): Promise<void>;
+  unsubscribe(watchlistId: string): Promise<void>;
+  deleteWatchlist(watchlistId: string): Promise<void>;
+  getWatchlistLibrary(signal?: AbortSignal): Promise<WatchlistLibraryResponse>;
+  searchPublicWatchlists(
+    q: string,
+    tag?: string,
+    limit?: number,
+    offset?: number,
+    signal?: AbortSignal,
+  ): Promise<PublicWatchlistSearchResponse>;
+  searchWatchlistTags(query: string, limit?: number, signal?: AbortSignal): Promise<WatchlistTagResponse[]>;
+  renameWatchlist(watchlistId: string, name: string): Promise<WatchlistResponse>;
+  restoreWatchlist(watchlistId: string): Promise<WatchlistResponse>;
+  cloneWatchlist(watchlistId: string): Promise<WatchlistResponse>;
+  pinWatchlist(watchlistId: string): Promise<void>;
+  unpinWatchlist(watchlistId: string): Promise<void>;
+  setWatchlistTags(
+    watchlistId: string,
+    tagSlugs: string[],
+    tagLinks?: WatchlistTagLinkResponse[],
+  ): Promise<WatchlistResponse>;
+  previewWatchlistOperation(
+    payload: WatchlistOperationRequest,
+    signal?: AbortSignal,
+  ): Promise<WatchlistOperationPreviewResponse>;
+  applyWatchlistOperation(
+    payload: WatchlistOperationRequest,
+  ): Promise<WatchlistOperationApplyResponse>;
+  patchWatchlistItems(
+    watchlistId: string,
+    payload: { add?: string[]; remove?: string[] },
+  ): Promise<BatchWatchlistItemsResponse>;
+  getWatchlistItems(
+    watchlistId: string,
+    filter: FilterState,
+    sortBy?: SortBy,
+    sortDir?: SortDirection,
+    page?: number,
+    size?: number,
+    quickSearch?: string,
+    signal?: AbortSignal,
+  ): Promise<PagedWatchlistItemsResponse>;
+  exportWatchlistCsv(
+    watchlistId: string,
+    filter: FilterState,
+    sortBy?: SortBy,
+    sortDir?: SortDirection,
+    quickSearch?: string,
+    signal?: AbortSignal,
+  ): Promise<{ blob: Blob; filename: string }>;
+  selectRandom(watchlistId: string, filter: FilterState): Promise<SelectionResponse>;
+  getAdminOverview(signal?: AbortSignal): Promise<AdminOverviewResponse>;
+  listAdminUsers(signal?: AbortSignal): Promise<AdminUserResponse[]>;
+  updateAdminUserRole(userId: string, role: UserRole): Promise<void>;
+  resetAdminUserPassword(userId: string, newPassword: string): Promise<void>;
+  deleteAdminUser(userId: string): Promise<void>;
+  listOfficialWatchlistsAdmin(signal?: AbortSignal): Promise<WatchlistResponse[]>;
+  createOfficialWatchlist(name: string, file: File): Promise<WatchlistResponse>;
+  previewOfficialWatchlistCsv(watchlistId: string, file: File): Promise<WatchlistUpdatePreviewResponse>;
+  updateOfficialWatchlistCsv(
+    watchlistId: string,
+    file: File,
+    options?: Pick<WatchlistUpdateApplyOptions, 'excludeAddedIds' | 'keepRemovedIds'>,
+  ): Promise<WatchlistResponse>;
+  renameOfficialWatchlist(watchlistId: string, name: string): Promise<WatchlistResponse>;
+  setAdminOfficialWatchlistTags(
+    watchlistId: string,
+    tagSlugs: string[],
+    tagLinks?: WatchlistTagLinkResponse[],
+  ): Promise<WatchlistResponse>;
+  listAdminCuratedTags(signal?: AbortSignal): Promise<WatchlistTagResponse[]>;
+  createAdminTag(label: string, curated: boolean): Promise<WatchlistTagResponse>;
+  setAdminTagCurated(slug: string, curated: boolean): Promise<WatchlistTagResponse>;
+  deleteOfficialWatchlist(watchlistId: string): Promise<void>;
+  reseedOfficialWatchlists(): Promise<WatchlistResponse[]>;
+  triggerCatalogSync(): Promise<CatalogSyncReportResponse>;
+  getAdminTelemetrySummary(
+    range: TelemetryRange,
+    route?: string,
+    device?: string,
+    signal?: AbortSignal,
+  ): Promise<TelemetrySummaryResponse>;
+}
