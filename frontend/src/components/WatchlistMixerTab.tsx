@@ -12,7 +12,7 @@ import {
   Star,
   X,
 } from 'lucide-react';
-import { api, toFilterSliceRequest, type ApiClient } from '../api/client';
+import { api, toFilterCriteriaRequest, type ApiClient } from '../api/client';
 import { useI18n } from '../i18n';
 import type {
   FilterMetadata,
@@ -226,7 +226,7 @@ export function WatchlistMixerTab({
       mode,
       sourceA,
       sourceB: requiresSecondSource ? sourceB : null,
-      filter: mode === 'FILTER_SLICE' && filter ? toFilterSliceRequest(filter, quickSearch) : null,
+      filter: mode === 'FILTER_SLICE' && filter ? toFilterCriteriaRequest(filter, quickSearch) : null,
       targetWatchlistId: targetKind === 'existing' ? targetWatchlistId || null : null,
       newWatchlistName: targetKind === 'new' ? newWatchlistName.trim() || null : null,
       excludedMediaIds: [],

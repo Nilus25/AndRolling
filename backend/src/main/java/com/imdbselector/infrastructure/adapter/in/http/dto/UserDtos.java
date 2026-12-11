@@ -53,6 +53,9 @@ public final class UserDtos {
     public record UpdateSubscriptionsRequest(List<SubscriptionDto> subscriptions) {
     }
 
+    public record WatchStatusRequest(String status) {
+    }
+
     public record UserResponse(
             UUID id,
             String name,

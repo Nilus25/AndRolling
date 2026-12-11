@@ -1,3 +1,4 @@
+import { apiUrl } from '../api/config';
 import { telemetry } from './index';
 import { initWebVitals } from './webVitals';
 
@@ -5,7 +6,7 @@ initWebVitals(telemetry);
 
 const locale = window.location.pathname.startsWith('/ca/') ? 'ca' : 'en';
 
-void fetch('/api/auth/me', { credentials: 'include' })
+void fetch(apiUrl('/api/auth/me'), { credentials: 'include' })
   .then((res) => {
     if (!res.ok) {
       return;

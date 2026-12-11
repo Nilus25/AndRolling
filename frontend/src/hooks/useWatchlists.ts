@@ -58,29 +58,12 @@ export function useWatchlists({
 
   const refreshWatchlists = useCallback(
     async (signal?: AbortSignal) => {
-      const [accessible, pub, lib] = await Promise.all([
-        apiClient.listWatchlists(signal),
-        apiClient.listPublicWatchlists(signal),
-        typeof apiClient.getWatchlistLibrary === 'function'
-          ? apiClient.getWatchlistLibrary(signal).catch(() => null)
-          : Promise.resolve(null),
-      ]);
+      const lib = await apiClient.getWatchlistLibrary(signal);
       if (signal?.aborted) return;
-      const pinnedOfficialIds = new Set(
-        (lib?.official ?? []).filter((o) => o.pinned).map((o) => o.id),
-      );
-      setWatchlists(accessible);
-      setPublicWatchlists(
-        pinnedOfficialIds.size === 0
-          ? pub
-          : pub.map((w) =>
-              w.official && pinnedOfficialIds.has(w.id) ? { ...w, pinned: true } : w,
-            ),
-      );
-      if (lib) {
-        setLibrary(lib);
-        setVirtualLists(lib.virtualLists);
-      }
+      setWatchlists([...lib.mine, ...lib.subscribed]);
+      setPublicWatchlists(lib.official);
+      setLibrary(lib);
+      setVirtualLists(lib.virtualLists);
     },
     [apiClient],
   );

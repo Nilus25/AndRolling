@@ -292,10 +292,7 @@ export interface WatchlistTagLinkResponse {
   childSlug: string;
 }
 
-export interface SetWatchlistTagsResponse {
-  tags: WatchlistTagResponse[];
-  tagLinks: WatchlistTagLinkResponse[];
-}
+export type WatchStatus = 'SEEN' | 'IN_PROGRESS';
 
 export interface WatchlistResponse {
   id: string;
@@ -603,7 +600,7 @@ export type WatchlistOperationMode =
   | 'DIFFERENCE'
   | 'FILTER_SLICE';
 
-export interface FilterSliceRequest {
+export interface FilterCriteriaRequest {
   minRating: number | null;
   maxRating: number | null;
   minYear: number | null;
@@ -631,11 +628,13 @@ export interface FilterSliceRequest {
   subscriptions: UserSubscription[];
 }
 
+export type FilterSliceRequest = FilterCriteriaRequest;
+
 export interface WatchlistOperationRequest {
   mode: WatchlistOperationMode;
   sourceA: string;
   sourceB?: string | null;
-  filter?: FilterSliceRequest | null;
+  filter?: FilterCriteriaRequest | null;
   targetWatchlistId?: string | null;
   newWatchlistName?: string | null;
   excludedMediaIds?: string[];

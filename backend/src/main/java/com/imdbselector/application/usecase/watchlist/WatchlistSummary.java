@@ -54,6 +54,14 @@ public record WatchlistSummary(
         this(id, name, itemCount, updatedAt, owned, ownerName, visibility, shareCode, official, pinned, tags, List.of());
     }
 
+    public static WatchlistSummary owned(Watchlist watchlist) {
+        return from(watchlist, true, "You");
+    }
+
+    public static WatchlistSummary official(Watchlist watchlist) {
+        return from(watchlist, false, SeedOfficialWatchlistsUseCase.OFFICIAL_CURATOR_USERNAME);
+    }
+
     public static WatchlistSummary from(Watchlist watchlist, boolean owned, String ownerName) {
         return from(watchlist, owned, ownerName, false, List.of(), List.of());
     }

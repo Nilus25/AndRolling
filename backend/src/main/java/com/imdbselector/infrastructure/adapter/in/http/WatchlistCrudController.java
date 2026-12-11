@@ -116,8 +116,23 @@ public final class WatchlistCrudController {
             });
         }
 
-        app.post("/api/watchlists", ctx -> {
+        if (createEmptyWatchlist != null) {
+            app.post("/api/watchlists", ctx -> {
+                UserId userId = authContext.requireAuthenticatedUser(ctx);
+                ctx.header("Cache-Control", "no-store");
+                WatchlistDtos.CreateWatchlistRequest request =
+                        ctx.bodyAsClass(WatchlistDtos.CreateWatchlistRequest.class);
+                if (request == null) {
+                    throw new IllegalArgumentException("Request body must not be null");
+                }
+                WatchlistSummary created = createEmptyWatchlist.execute(userId, request.name());
+                ctx.status(201).json(WatchlistDtos.WatchlistResponse.from(created));
+            });
+        }
+
+        app.post("/api/watchlists/import", ctx -> {
             UserId userId = authContext.requireAuthenticatedUser(ctx);
+            ctx.header("Cache-Control", "no-store");
             String name = ctx.formParam("name");
             boolean applyPersonalData = parseBooleanOrDefault(ctx.formParam("applyPersonalData"), true);
             boolean overwriteConflicts = parseBooleanOrDefault(ctx.formParam("overwriteConflicts"), false);
@@ -126,7 +141,7 @@ public final class WatchlistCrudController {
                 ImportResult result = importWatchlist.executeWithReport(
                         userId, name, is, applyPersonalData, overwriteConflicts);
                 ctx.status(201).json(WatchlistDtos.WatchlistResponse.from(
-                        WatchlistSummary.from(result.watchlist(), true, "You"), result.report()));
+                        WatchlistSummary.owned(result.watchlist()), result.report()));
             }
         });
 
@@ -154,7 +169,7 @@ public final class WatchlistCrudController {
                         userId, watchlistId, is, excludeAddedIds, keepRemovedIds, markSeenIds,
                         applyPersonalData, overwriteConflicts);
                 ctx.json(WatchlistDtos.WatchlistResponse.from(
-                        WatchlistSummary.from(result.watchlist(), true, "You"), result.report()));
+                        WatchlistSummary.owned(result.watchlist()), result.report()));
             }
         });
 
@@ -164,20 +179,6 @@ public final class WatchlistCrudController {
             deleteWatchlist.execute(userId, watchlistId);
             ctx.status(204);
         });
-
-        if (createEmptyWatchlist != null) {
-            app.post("/api/watchlists/empty", ctx -> {
-                UserId userId = authContext.requireAuthenticatedUser(ctx);
-                ctx.header("Cache-Control", "no-store");
-                WatchlistDtos.CreateEmptyWatchlistRequest request =
-                        ctx.bodyAsClass(WatchlistDtos.CreateEmptyWatchlistRequest.class);
-                if (request == null) {
-                    throw new IllegalArgumentException("Request body must not be null");
-                }
-                WatchlistSummary created = createEmptyWatchlist.execute(userId, request.name());
-                ctx.status(201).json(WatchlistDtos.WatchlistResponse.from(created));
-            });
-        }
 
         if (addWatchlistItem != null) {
             app.post("/api/watchlists/{watchlistId}/items", ctx -> {

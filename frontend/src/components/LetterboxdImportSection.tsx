@@ -55,10 +55,9 @@ export function LetterboxdImportSection({
   const [showUnresolved, setShowUnresolved] = useState(false);
 
   useEffect(() => {
-    const fetchActive = apiClient.getActiveLetterboxdImportJob;
-    if (typeof fetchActive !== 'function') return;
     const controller = new AbortController();
-    void fetchActive(controller.signal)
+    void apiClient
+      .getActiveLetterboxdImportJob(controller.signal)
       .then((activeJob) => {
         if (activeJob && !controller.signal.aborted) {
           setJob(activeJob);
@@ -71,12 +70,12 @@ export function LetterboxdImportSection({
   const activeJobId = job && job.phase !== 'COMPLETED' && job.phase !== 'FAILED' ? job.jobId : null;
 
   useEffect(() => {
-    const fetchJob = apiClient.getLetterboxdImportJob;
-    if (!activeJobId || typeof fetchJob !== 'function') return;
+    if (!activeJobId) return;
     let cancelled = false;
     const controller = new AbortController();
     const timer = window.setInterval(() => {
-      void fetchJob(activeJobId, controller.signal)
+      void apiClient
+        .getLetterboxdImportJob(activeJobId, controller.signal)
         .then((next) => {
           if (cancelled) return;
           setJob(next);
@@ -101,7 +100,6 @@ export function LetterboxdImportSection({
   const isRunning = Boolean(activeJobId);
 
   const runPreview = async (file: File) => {
-    if (typeof apiClient.previewLetterboxdImport !== 'function') return;
     setError(null);
     setJob(null);
     setPreviewing(true);
@@ -134,7 +132,7 @@ export function LetterboxdImportSection({
   };
 
   const handleStartImport = async () => {
-    if (!zipFile || !preview || typeof apiClient.startLetterboxdImport !== 'function' || starting || isRunning) {
+    if (!zipFile || !preview || starting || isRunning) {
       return;
     }
     setError(null);

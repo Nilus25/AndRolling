@@ -1,14 +1,12 @@
 package com.imdbselector.infrastructure.adapter.in.http;
 
-import com.imdbselector.application.usecase.watchlist.BatchAddWatchlistItemsUseCase;
-import com.imdbselector.application.usecase.watchlist.BatchRemoveWatchlistItemsUseCase;
 import com.imdbselector.application.usecase.watchlist.BatchWatchlistItemsResult;
 import com.imdbselector.application.usecase.watchlist.ExecuteWatchlistOperationUseCase;
+import com.imdbselector.application.usecase.watchlist.PatchWatchlistItemsUseCase;
 import com.imdbselector.application.usecase.watchlist.PreviewWatchlistOperationUseCase;
 import com.imdbselector.application.usecase.watchlist.WatchlistOperationCommand;
 import com.imdbselector.application.usecase.watchlist.WatchlistOperationPreview;
 import com.imdbselector.application.usecase.watchlist.WatchlistOperationResult;
-import com.imdbselector.domain.valueobject.FilterCriteria;
 import com.imdbselector.domain.valueobject.MediaId;
 import com.imdbselector.domain.valueobject.OperationDestination;
 import com.imdbselector.domain.valueobject.ScoreSourcePreference;
@@ -30,23 +28,20 @@ import java.util.Set;
 public final class WatchlistOperationsController {
     private final PreviewWatchlistOperationUseCase previewOperation;
     private final ExecuteWatchlistOperationUseCase executeOperation;
-    private final BatchAddWatchlistItemsUseCase batchAddItems;
-    private final BatchRemoveWatchlistItemsUseCase batchRemoveItems;
+    private final PatchWatchlistItemsUseCase patchItems;
     private final AuthRequestContext authContext;
     private final ScoreSourcePreference scoreSourcePreference;
 
     public WatchlistOperationsController(
             PreviewWatchlistOperationUseCase previewOperation,
             ExecuteWatchlistOperationUseCase executeOperation,
-            BatchAddWatchlistItemsUseCase batchAddItems,
-            BatchRemoveWatchlistItemsUseCase batchRemoveItems,
+            PatchWatchlistItemsUseCase patchItems,
             AuthRequestContext authContext,
             ScoreSourcePreference scoreSourcePreference
     ) {
         this.previewOperation = Objects.requireNonNull(previewOperation);
         this.executeOperation = Objects.requireNonNull(executeOperation);
-        this.batchAddItems = Objects.requireNonNull(batchAddItems);
-        this.batchRemoveItems = Objects.requireNonNull(batchRemoveItems);
+        this.patchItems = Objects.requireNonNull(patchItems);
         this.authContext = Objects.requireNonNull(authContext);
         this.scoreSourcePreference = scoreSourcePreference == null ? ScoreSourcePreference.OMDB : scoreSourcePreference;
     }
@@ -73,25 +68,18 @@ public final class WatchlistOperationsController {
                     .json(WatchlistDtos.WatchlistOperationApplyResponse.from(result));
         });
 
-        app.post("/api/watchlists/{watchlistId}/items/batch-add", ctx -> {
+        app.patch("/api/watchlists/{watchlistId}/items", ctx -> {
             UserId userId = authContext.requireAuthenticatedUser(ctx);
             ctx.header("Cache-Control", "no-store");
             WatchlistId watchlistId = WatchlistId.fromString(ctx.pathParam("watchlistId"));
-            WatchlistDtos.BatchWatchlistItemsRequest req =
-                    ctx.bodyAsClass(WatchlistDtos.BatchWatchlistItemsRequest.class);
-            List<MediaId> mediaIds = parseMediaIdList(req == null ? null : req.mediaIds());
-            BatchWatchlistItemsResult result = batchAddItems.execute(userId, watchlistId, mediaIds);
-            ctx.json(WatchlistDtos.BatchWatchlistItemsResponse.from(result));
-        });
-
-        app.post("/api/watchlists/{watchlistId}/items/batch-remove", ctx -> {
-            UserId userId = authContext.requireAuthenticatedUser(ctx);
-            ctx.header("Cache-Control", "no-store");
-            WatchlistId watchlistId = WatchlistId.fromString(ctx.pathParam("watchlistId"));
-            WatchlistDtos.BatchWatchlistItemsRequest req =
-                    ctx.bodyAsClass(WatchlistDtos.BatchWatchlistItemsRequest.class);
-            List<MediaId> mediaIds = parseMediaIdList(req == null ? null : req.mediaIds());
-            BatchWatchlistItemsResult result = batchRemoveItems.execute(userId, watchlistId, mediaIds);
+            WatchlistDtos.PatchWatchlistItemsRequest req =
+                    ctx.bodyAsClass(WatchlistDtos.PatchWatchlistItemsRequest.class);
+            if (req == null) {
+                throw new IllegalArgumentException("Request body must not be null");
+            }
+            List<MediaId> addIds = parseMediaIdList(req.add());
+            List<MediaId> removeIds = parseMediaIdList(req.remove());
+            BatchWatchlistItemsResult result = patchItems.execute(userId, watchlistId, addIds, removeIds);
             ctx.json(WatchlistDtos.BatchWatchlistItemsResponse.from(result));
         });
     }
@@ -124,7 +112,8 @@ public final class WatchlistOperationsController {
                 }
                 yield new WatchlistOperationSpec.BinarySetOp(mode, sourceA, sourceB);
             }
-            case FILTER_SLICE -> new WatchlistOperationSpec.FilterSlice(sourceA, toFilterCriteria(req.filter()));
+            case FILTER_SLICE -> new WatchlistOperationSpec.FilterSlice(
+                    sourceA, FilterCriteriaParser.fromRequest(req.filter()));
         };
 
         boolean hasTargetId = req.targetWatchlistId() != null && !req.targetWatchlistId().isBlank();
@@ -142,39 +131,6 @@ public final class WatchlistOperationsController {
 
         Set<MediaId> excludedIds = parseMediaIdSet(req.excludedMediaIds());
         return new WatchlistOperationCommand(spec, destination, excludedIds);
-    }
-
-    private static FilterCriteria toFilterCriteria(WatchlistDtos.FilterSliceRequest req) {
-        if (req == null) {
-            return FilterCriteria.unfiltered();
-        }
-        return FilterCriteriaParser.fromTypedValues(
-                req.minRating(),
-                req.maxRating(),
-                req.minYear(),
-                req.maxYear(),
-                req.minRuntime(),
-                req.maxRuntime(),
-                req.minVotes(),
-                req.maxVotes(),
-                req.genres(),
-                req.mediaTypes(),
-                req.keywords(),
-                req.excludeSeen(),
-                req.startedOnly(),
-                req.query(),
-                req.quickSearch(),
-                req.originCountries(),
-                req.certifications(),
-                req.originalLanguages(),
-                req.minSeasons(),
-                req.maxSeasons(),
-                req.seriesStatuses(),
-                req.excludeSequels(),
-                req.onlyOnMySubscriptions(),
-                req.watchRegion(),
-                req.subscriptions()
-        );
     }
 
     private static List<MediaId> parseMediaIdList(List<String> rawIds) {

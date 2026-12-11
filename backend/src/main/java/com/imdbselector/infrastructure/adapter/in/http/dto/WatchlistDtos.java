@@ -30,13 +30,15 @@ public final class WatchlistDtos {
     public record SubscribeCodeRequest(String shareCode) {
     }
 
-    public record VisibilityRequest(String visibility) {
+    public record CreateWatchlistRequest(String name) {
     }
 
-    public record RenameWatchlistRequest(String name) {
-    }
-
-    public record CreateEmptyWatchlistRequest(String name) {
+    public record UpdateWatchlistRequest(
+            String name,
+            String visibility,
+            List<String> tagSlugs,
+            List<WatchlistTagLinkDto> tagLinks
+    ) {
     }
 
     public record AddWatchlistItemRequest(String mediaId) {
@@ -58,12 +60,6 @@ public final class WatchlistDtos {
         public static WatchlistTagResponse from(Tag tag) {
             return new WatchlistTagResponse(tag.slug().value(), tag.label(), tag.curated());
         }
-    }
-
-    public record SetWatchlistTagsResponse(
-            List<WatchlistTagResponse> tags,
-            List<WatchlistTagLinkDto> tagLinks
-    ) {
     }
 
     public record SkippedImportItemResponse(
@@ -336,40 +332,11 @@ public final class WatchlistDtos {
         }
     }
 
-    public record FilterSliceRequest(
-            BigDecimal minRating,
-            BigDecimal maxRating,
-            Integer minYear,
-            Integer maxYear,
-            Integer minRuntime,
-            Integer maxRuntime,
-            Integer minVotes,
-            Integer maxVotes,
-            List<String> genres,
-            List<String> mediaTypes,
-            List<String> keywords,
-            boolean excludeSeen,
-            boolean startedOnly,
-            String query,
-            String quickSearch,
-            List<String> originCountries,
-            List<String> certifications,
-            List<String> originalLanguages,
-            Integer minSeasons,
-            Integer maxSeasons,
-            List<String> seriesStatuses,
-            boolean excludeSequels,
-            boolean onlyOnMySubscriptions,
-            String watchRegion,
-            List<UserDtos.SubscriptionDto> subscriptions
-    ) {
-    }
-
     public record WatchlistOperationRequest(
             String mode,
             String sourceA,
             String sourceB,
-            FilterSliceRequest filter,
+            FilterCriteriaRequest filter,
             String targetWatchlistId,
             String newWatchlistName,
             List<String> excludedMediaIds
@@ -451,7 +418,7 @@ public final class WatchlistDtos {
         }
     }
 
-    public record BatchWatchlistItemsRequest(List<String> mediaIds) {
+    public record PatchWatchlistItemsRequest(List<String> add, List<String> remove) {
     }
 
     public record BatchWatchlistItemsResponse(

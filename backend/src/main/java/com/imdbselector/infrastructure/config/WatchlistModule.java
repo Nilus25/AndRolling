@@ -15,6 +15,7 @@ import com.imdbselector.application.usecase.watchlist.GetWatchlistLibraryUseCase
 import com.imdbselector.application.usecase.watchlist.ImportWatchlistUseCase;
 import com.imdbselector.application.usecase.watchlist.ListAccessibleWatchlistsUseCase;
 import com.imdbselector.application.usecase.watchlist.ListPublicWatchlistsUseCase;
+import com.imdbselector.application.usecase.watchlist.PatchWatchlistItemsUseCase;
 import com.imdbselector.application.usecase.watchlist.PinWatchlistUseCase;
 import com.imdbselector.application.usecase.watchlist.PreviewWatchlistImportUseCase;
 import com.imdbselector.application.usecase.watchlist.PreviewWatchlistOperationUseCase;
@@ -29,6 +30,7 @@ import com.imdbselector.application.usecase.watchlist.SetWatchlistTagsUseCase;
 import com.imdbselector.application.usecase.watchlist.SubscribeWatchlistUseCase;
 import com.imdbselector.application.usecase.watchlist.SyncMediaWatchlistMembershipUseCase;
 import com.imdbselector.application.usecase.watchlist.UnsubscribeWatchlistUseCase;
+import com.imdbselector.application.usecase.watchlist.UpdateWatchlistMetadataUseCase;
 import com.imdbselector.application.usecase.watchlist.UpdateWatchlistUseCase;
 import com.imdbselector.domain.model.CinemaRoulette;
 import com.imdbselector.infrastructure.adapter.in.http.AuthRequestContext;
@@ -71,6 +73,8 @@ record WatchlistModule(
         ExecuteWatchlistOperationUseCase executeWatchlistOperation,
         BatchAddWatchlistItemsUseCase batchAddWatchlistItems,
         BatchRemoveWatchlistItemsUseCase batchRemoveWatchlistItems,
+        PatchWatchlistItemsUseCase patchWatchlistItems,
+        UpdateWatchlistMetadataUseCase updateWatchlistMetadata,
         SelectRandomMediaUseCase selectRandomMedia,
         SeedOfficialWatchlistsUseCase seedOfficialWatchlists
 ) {
@@ -90,6 +94,18 @@ record WatchlistModule(
                 catalog.defaultWatchRegion(),
                 catalog.scoreSource());
 
+        RenameWatchlistUseCase renameWatchlist = new RenameWatchlistUseCase(
+                infra.watchlistRepo(), infra.pinRepo(), infra.tagRepo(), infra.userRepo(),
+                infra.txManager(), infra.clock());
+        ChangeWatchlistVisibilityUseCase changeVisibility = new ChangeWatchlistVisibilityUseCase(
+                infra.watchlistRepo(), infra.txManager(), infra.clock());
+        SetWatchlistTagsUseCase setTags = new SetWatchlistTagsUseCase(
+                infra.watchlistRepo(), infra.tagRepo(), infra.txManager());
+        BatchAddWatchlistItemsUseCase batchAddItems = new BatchAddWatchlistItemsUseCase(
+                infra.watchlistRepo(), infra.mediaRepo(), infra.txManager(), infra.clock());
+        BatchRemoveWatchlistItemsUseCase batchRemoveItems = new BatchRemoveWatchlistItemsUseCase(
+                infra.watchlistRepo(), infra.txManager(), infra.clock());
+
         return new WatchlistModule(
                 new ImportWatchlistUseCase(
                         infra.watchlistRepo(), infra.mediaRepo(), infra.csvParser(),
@@ -108,7 +124,7 @@ record WatchlistModule(
                 new AddWatchlistItemUseCase(infra.watchlistRepo(), infra.mediaRepo(), infra.txManager(), infra.clock()),
                 new RemoveWatchlistItemUseCase(infra.watchlistRepo(), infra.txManager(), infra.clock()),
                 new SyncMediaWatchlistMembershipUseCase(infra.watchlistRepo(), infra.mediaRepo(), infra.txManager(), infra.clock()),
-                new ChangeWatchlistVisibilityUseCase(infra.watchlistRepo(), infra.txManager(), infra.clock()),
+                changeVisibility,
                 new SubscribeWatchlistUseCase(infra.watchlistRepo(), infra.subscriptionRepo()),
                 new UnsubscribeWatchlistUseCase(infra.subscriptionRepo()),
                 new ListAccessibleWatchlistsUseCase(
@@ -120,9 +136,7 @@ record WatchlistModule(
                         infra.watchlistRepo(), infra.subscriptionRepo(), infra.pinRepo(),
                         infra.tagRepo(), infra.virtualReadAdapter(), infra.userRepo()),
                 new SearchPublicWatchlistsUseCase(infra.publicSearchAdapter()),
-                new RenameWatchlistUseCase(
-                        infra.watchlistRepo(), infra.pinRepo(), infra.tagRepo(), infra.userRepo(),
-                        infra.txManager(), infra.clock()),
+                renameWatchlist,
                 new RestoreWatchlistUseCase(
                         infra.watchlistRepo(), infra.pinRepo(), infra.tagRepo(), infra.userRepo(),
                         infra.txManager(), infra.clock()),
@@ -132,7 +146,7 @@ record WatchlistModule(
                 new PinWatchlistUseCase(
                         infra.watchlistRepo(), infra.subscriptionRepo(), infra.pinRepo(),
                         infra.txManager(), infra.clock()),
-                new SetWatchlistTagsUseCase(infra.watchlistRepo(), infra.tagRepo(), infra.txManager()),
+                setTags,
                 new PurgeDeletedWatchlistsUseCase(
                         infra.watchlistRepo(), infra.subscriptionRepo(), infra.pinRepo(), infra.tagRepo(),
                         infra.txManager(), infra.clock(),
@@ -161,8 +175,12 @@ record WatchlistModule(
                         infra.clock(),
                         catalog.defaultWatchRegion(),
                         catalog.scoreSource()),
-                new BatchAddWatchlistItemsUseCase(infra.watchlistRepo(), infra.mediaRepo(), infra.txManager(), infra.clock()),
-                new BatchRemoveWatchlistItemsUseCase(infra.watchlistRepo(), infra.txManager(), infra.clock()),
+                batchAddItems,
+                batchRemoveItems,
+                new PatchWatchlistItemsUseCase(batchAddItems, batchRemoveItems, infra.txManager()),
+                new UpdateWatchlistMetadataUseCase(
+                        infra.watchlistRepo(), infra.pinRepo(), infra.tagRepo(), infra.userRepo(),
+                        renameWatchlist, changeVisibility, setTags, infra.txManager()),
                 new SelectRandomMediaUseCase(
                         infra.watchlistRepo(),
                         infra.subscriptionRepo(),
@@ -208,25 +226,21 @@ record WatchlistModule(
                 settings.maxUploadBytes()
         ).registerRoutes(app);
         new WatchlistSharingController(
-                changeVisibility,
                 subscribeWatchlist,
                 unsubscribeWatchlist,
                 authContext
         ).registerRoutes(app);
         new WatchlistBrowseController(
-                listAccessible,
                 listPublic,
                 getWatchlistItems,
                 exportWatchlistCsv,
-                catalogModule.getFilterMetadata(),
-                catalogModule.listWatchProviders(),
                 authContext,
                 catalogModule.scoreSource()
         ).registerRoutes(app);
         new WatchlistLibraryController(
                 getLibrary,
                 searchPublic,
-                renameWatchlist,
+                updateWatchlistMetadata,
                 restoreWatchlist,
                 cloneWatchlist,
                 pinWatchlist,
@@ -236,8 +250,7 @@ record WatchlistModule(
         new WatchlistOperationsController(
                 previewWatchlistOperation,
                 executeWatchlistOperation,
-                batchAddWatchlistItems,
-                batchRemoveWatchlistItems,
+                patchWatchlistItems,
                 authContext,
                 catalogModule.scoreSource()
         ).registerRoutes(app);

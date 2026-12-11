@@ -4,7 +4,6 @@ import com.imdbselector.application.usecase.user.AccountImportReport;
 import com.imdbselector.application.usecase.user.ClearMediaProgressUseCase;
 import com.imdbselector.application.usecase.user.DeleteUserUseCase;
 import com.imdbselector.application.usecase.user.ExportUserDataUseCase;
-import com.imdbselector.application.usecase.user.GetUserDetailsUseCase;
 import com.imdbselector.application.usecase.user.ImdbRatingsImportReport;
 import com.imdbselector.application.usecase.user.ImportImdbRatingsUseCase;
 import com.imdbselector.application.usecase.user.ImportLetterboxdArchiveUseCase;
@@ -23,6 +22,7 @@ import com.imdbselector.application.usecase.user.UserExportData;
 import com.imdbselector.domain.exception.ResourceNotFoundException;
 import com.imdbselector.domain.model.User;
 import com.imdbselector.domain.valueobject.MediaId;
+import com.imdbselector.domain.valueobject.ProgressStatus;
 import com.imdbselector.domain.valueobject.QueryFlavor;
 import com.imdbselector.domain.valueobject.RegionCode;
 import com.imdbselector.domain.valueobject.UserId;
@@ -40,6 +40,7 @@ import java.time.LocalDate;
 import java.time.ZoneOffset;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
@@ -48,7 +49,6 @@ public final class UserController {
     public static final long DEFAULT_MAX_BACKUP_UPLOAD_BYTES = 10L * 1024 * 1024;
     public static final long DEFAULT_MAX_LETTERBOXD_ZIP_BYTES = 15L * 1024 * 1024;
 
-    private final GetUserDetailsUseCase getUserDetails;
     private final ExportUserDataUseCase exportUserData;
     private final ImportUserDataUseCase importUserData;
     private final ImportImdbRatingsUseCase importImdbRatings;
@@ -67,7 +67,6 @@ public final class UserController {
     private final long maxLetterboxdZipBytes;
 
     public UserController(
-            GetUserDetailsUseCase getUserDetails,
             ExportUserDataUseCase exportUserData,
             ImportUserDataUseCase importUserData,
             ImportImdbRatingsUseCase importImdbRatings,
@@ -85,7 +84,6 @@ public final class UserController {
             long maxBackupUploadBytes,
             long maxLetterboxdZipBytes
     ) {
-        this.getUserDetails = Objects.requireNonNull(getUserDetails);
         this.exportUserData = Objects.requireNonNull(exportUserData);
         this.importUserData = importUserData;
         this.importImdbRatings = importImdbRatings;
@@ -105,11 +103,6 @@ public final class UserController {
     }
 
     public void registerRoutes(Javalin app) {
-        app.get("/api/users/me", ctx -> {
-            UserId userId = authContext.requireAuthenticatedUser(ctx);
-            ctx.json(UserDtos.UserDetailsResponse.from(getUserDetails.execute(userId)));
-        });
-
         app.patch("/api/users/me/preferences", ctx -> {
             UserId userId = authContext.requireAuthenticatedUser(ctx);
             UserDtos.UpdatePreferencesRequest req = ctx.bodyAsClass(UserDtos.UpdatePreferencesRequest.class);
@@ -264,39 +257,45 @@ public final class UserController {
             ctx.status(204);
         });
 
-        app.post("/api/users/me/seen/{mediaId}", ctx -> {
+        app.put("/api/users/me/watch-status/{mediaId}", ctx -> {
             UserId userId = authContext.requireAuthenticatedUser(ctx);
             MediaId mediaId = MediaId.fromString(ctx.pathParam("mediaId"));
-            User updated = markMediaSeen.execute(userId, mediaId);
+            UserDtos.WatchStatusRequest req = ctx.bodyAsClass(UserDtos.WatchStatusRequest.class);
+            if (req == null || req.status() == null || req.status().isBlank()) {
+                throw new IllegalArgumentException("status is required");
+            }
+            ProgressStatus status = parseWatchStatus(req.status());
+            User updated = switch (status) {
+                case SEEN -> markMediaSeen.execute(userId, mediaId);
+                case IN_PROGRESS -> {
+                    if (startMediaProgress == null) {
+                        throw new IllegalStateException("StartMediaProgressUseCase is not configured");
+                    }
+                    yield startMediaProgress.execute(userId, mediaId);
+                }
+            };
+            ctx.header("Cache-Control", "no-store");
             ctx.json(UserDtos.UserResponse.from(updated));
         });
 
-        app.delete("/api/users/me/seen/{mediaId}", ctx -> {
+        app.delete("/api/users/me/watch-status/{mediaId}", ctx -> {
             UserId userId = authContext.requireAuthenticatedUser(ctx);
             MediaId mediaId = MediaId.fromString(ctx.pathParam("mediaId"));
             User updated = unmarkMediaSeen.execute(userId, mediaId);
+            if (clearMediaProgress != null) {
+                updated = clearMediaProgress.execute(userId, mediaId);
+            }
+            ctx.header("Cache-Control", "no-store");
             ctx.json(UserDtos.UserResponse.from(updated));
         });
+    }
 
-        app.put("/api/users/me/progress/{mediaId}", ctx -> {
-            UserId userId = authContext.requireAuthenticatedUser(ctx);
-            MediaId mediaId = MediaId.fromString(ctx.pathParam("mediaId"));
-            if (startMediaProgress != null) {
-                startMediaProgress.execute(userId, mediaId);
-            }
-            ctx.header("Cache-Control", "no-store");
-            ctx.status(204);
-        });
-
-        app.delete("/api/users/me/progress/{mediaId}", ctx -> {
-            UserId userId = authContext.requireAuthenticatedUser(ctx);
-            MediaId mediaId = MediaId.fromString(ctx.pathParam("mediaId"));
-            if (clearMediaProgress != null) {
-                clearMediaProgress.execute(userId, mediaId);
-            }
-            ctx.header("Cache-Control", "no-store");
-            ctx.status(204);
-        });
+    private static ProgressStatus parseWatchStatus(String raw) {
+        try {
+            return ProgressStatus.valueOf(raw.trim().toUpperCase(Locale.ROOT));
+        } catch (IllegalArgumentException ex) {
+            throw new IllegalArgumentException("Invalid watch status: " + raw);
+        }
     }
 
     private UserBackupDocument parseBackupDocument(Context ctx) {

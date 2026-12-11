@@ -156,7 +156,6 @@ record AuthAndUserModule(
                 authContext
         ).registerRoutes(app);
         new UserController(
-                getUserDetails,
                 exportUserData,
                 importUserData,
                 importImdbRatings,

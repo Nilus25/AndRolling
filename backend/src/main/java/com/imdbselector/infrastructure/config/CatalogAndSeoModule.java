@@ -13,6 +13,7 @@ import com.imdbselector.domain.valueobject.RegionCode;
 import com.imdbselector.domain.valueobject.ScoreSourcePreference;
 import com.imdbselector.infrastructure.adapter.in.http.AuthRequestContext;
 import com.imdbselector.infrastructure.adapter.in.http.MediaController;
+import com.imdbselector.infrastructure.adapter.in.http.MetadataController;
 import com.imdbselector.infrastructure.adapter.in.http.SeoController;
 import io.javalin.Javalin;
 
@@ -86,6 +87,7 @@ record CatalogAndSeoModule(
     }
 
     void registerRoutes(Javalin app, AuthRequestContext authContext, WatchlistModule watchlistModule) {
+        new MetadataController(getFilterMetadata, listWatchProviders).registerRoutes(app);
         new MediaController(
                 getMediaDetails,
                 browseMediaCatalog,

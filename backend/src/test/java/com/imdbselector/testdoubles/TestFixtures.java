@@ -12,7 +12,6 @@ import com.imdbselector.application.usecase.selection.SelectRandomMediaUseCase;
 import com.imdbselector.application.usecase.user.ClearMediaProgressUseCase;
 import com.imdbselector.application.usecase.user.DeleteUserUseCase;
 import com.imdbselector.application.usecase.user.ExportUserDataUseCase;
-import com.imdbselector.application.usecase.user.GetUserDetailsUseCase;
 import com.imdbselector.application.usecase.user.ImportImdbRatingsUseCase;
 import com.imdbselector.application.usecase.user.ImportUserDataUseCase;
 import com.imdbselector.application.usecase.user.MarkMediaSeenUseCase;
@@ -136,7 +135,6 @@ public final class TestFixtures {
     }
 
     public static UserController userController(
-            GetUserDetailsUseCase getUserDetails,
             ExportUserDataUseCase exportUserData,
             ImportUserDataUseCase importUserData,
             ImportImdbRatingsUseCase importImdbRatings,
@@ -152,7 +150,6 @@ public final class TestFixtures {
             Clock clock
     ) {
         return new UserController(
-                getUserDetails,
                 exportUserData,
                 importUserData,
                 importImdbRatings,

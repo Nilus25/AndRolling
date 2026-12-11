@@ -94,7 +94,6 @@ class HttpApiTest {
         ).registerRoutes(app);
 
         new UserController(
-                getDetails,
                 new ExportUserDataUseCase(
                         userRepo, watchlistRepo, subRepo, mediaRepo, reviewRepo, pinRepo, tagRepo, tagVoteRepo, Clock.systemUTC()),
                 new ImportUserDataUseCase(
@@ -126,7 +125,7 @@ class HttpApiTest {
             String base = "http://localhost:" + app.port();
 
             HttpResponse<String> unauth = client.send(
-                    HttpRequest.newBuilder(URI.create(base + "/api/users/me")).GET().build(),
+                    HttpRequest.newBuilder(URI.create(base + "/api/auth/me")).GET().build(),
                     HttpResponse.BodyHandlers.ofString());
             assertThat(unauth.statusCode()).isEqualTo(401);
             assertThat(unauth.headers().firstValue("Content-Security-Policy"))
@@ -150,8 +149,9 @@ class HttpApiTest {
             ));
 
             HttpResponse<String> unauthProgress = client.send(
-                    HttpRequest.newBuilder(URI.create(base + "/api/users/me/progress/" + seriesId.value()))
-                            .PUT(HttpRequest.BodyPublishers.noBody())
+                    HttpRequest.newBuilder(URI.create(base + "/api/users/me/watch-status/" + seriesId.value()))
+                            .header("Content-Type", "application/json")
+                            .PUT(HttpRequest.BodyPublishers.ofString("{\"status\":\"IN_PROGRESS\"}"))
                             .build(),
                     HttpResponse.BodyHandlers.ofString());
             assertThat(unauthProgress.statusCode()).isEqualTo(401);
@@ -182,7 +182,7 @@ class HttpApiTest {
             assertThat(duplicate.body()).contains("\"code\":\"CONFLICT\"");
 
             HttpResponse<String> me = client.send(
-                    HttpRequest.newBuilder(URI.create(base + "/api/users/me")).GET().build(),
+                    HttpRequest.newBuilder(URI.create(base + "/api/auth/me")).GET().build(),
                     HttpResponse.BodyHandlers.ofString());
             assertThat(me.statusCode()).isEqualTo(200);
             assertThat(me.body()).contains("\"name\":\"Nil\"");
@@ -192,27 +192,39 @@ class HttpApiTest {
             assertThat(me.headers().firstValue("Content-Security-Policy"))
                     .contains("default-src 'none'; img-src https://image.tmdb.org; frame-ancestors 'none'");
 
+            HttpResponse<String> invalidStatus = client.send(
+                    HttpRequest.newBuilder(URI.create(base + "/api/users/me/watch-status/" + movieId.value()))
+                            .header("Content-Type", "application/json")
+                            .PUT(HttpRequest.BodyPublishers.ofString("{\"status\":\"INVALID\"}"))
+                            .build(),
+                    HttpResponse.BodyHandlers.ofString());
+            assertThat(invalidStatus.statusCode()).isEqualTo(400);
+
             HttpResponse<String> nonEpisodic = client.send(
-                    HttpRequest.newBuilder(URI.create(base + "/api/users/me/progress/" + movieId.value()))
-                            .PUT(HttpRequest.BodyPublishers.noBody())
+                    HttpRequest.newBuilder(URI.create(base + "/api/users/me/watch-status/" + movieId.value()))
+                            .header("Content-Type", "application/json")
+                            .PUT(HttpRequest.BodyPublishers.ofString("{\"status\":\"IN_PROGRESS\"}"))
                             .build(),
                     HttpResponse.BodyHandlers.ofString());
             assertThat(nonEpisodic.statusCode()).isEqualTo(422);
 
             HttpResponse<String> started = client.send(
-                    HttpRequest.newBuilder(URI.create(base + "/api/users/me/progress/" + seriesId.value()))
-                            .PUT(HttpRequest.BodyPublishers.noBody())
+                    HttpRequest.newBuilder(URI.create(base + "/api/users/me/watch-status/" + seriesId.value()))
+                            .header("Content-Type", "application/json")
+                            .PUT(HttpRequest.BodyPublishers.ofString("{\"status\":\"IN_PROGRESS\"}"))
                             .build(),
                     HttpResponse.BodyHandlers.ofString());
-            assertThat(started.statusCode()).isEqualTo(204);
+            assertThat(started.statusCode()).isEqualTo(200);
+            assertThat(started.body()).contains("\"inProgressCount\":1");
             assertThat(started.headers().firstValue("Cache-Control")).contains("no-store");
 
             HttpResponse<String> cleared = client.send(
-                    HttpRequest.newBuilder(URI.create(base + "/api/users/me/progress/" + seriesId.value()))
+                    HttpRequest.newBuilder(URI.create(base + "/api/users/me/watch-status/" + seriesId.value()))
                             .DELETE()
                             .build(),
                     HttpResponse.BodyHandlers.ofString());
-            assertThat(cleared.statusCode()).isEqualTo(204);
+            assertThat(cleared.statusCode()).isEqualTo(200);
+            assertThat(cleared.body()).contains("\"inProgressCount\":0");
             assertThat(cleared.headers().firstValue("Cache-Control")).contains("no-store");
 
             HttpResponse<String> malformedJson = client.send(
@@ -234,18 +246,20 @@ class HttpApiTest {
             assertThat(prefRes.body()).contains("\"queryFlavor\":\"CINEPHILE\"");
 
             HttpResponse<String> markSeenRes = client.send(
-                    HttpRequest.newBuilder(URI.create(base + "/api/users/me/seen/" + movieId.value()))
-                            .POST(HttpRequest.BodyPublishers.noBody())
+                    HttpRequest.newBuilder(URI.create(base + "/api/users/me/watch-status/" + movieId.value()))
+                            .header("Content-Type", "application/json")
+                            .PUT(HttpRequest.BodyPublishers.ofString("{\"status\":\"SEEN\"}"))
                             .build(),
                     HttpResponse.BodyHandlers.ofString());
             assertThat(markSeenRes.statusCode()).isEqualTo(200);
 
             HttpResponse<String> restartSeriesRes = client.send(
-                    HttpRequest.newBuilder(URI.create(base + "/api/users/me/progress/" + seriesId.value()))
-                            .PUT(HttpRequest.BodyPublishers.noBody())
+                    HttpRequest.newBuilder(URI.create(base + "/api/users/me/watch-status/" + seriesId.value()))
+                            .header("Content-Type", "application/json")
+                            .PUT(HttpRequest.BodyPublishers.ofString("{\"status\":\"IN_PROGRESS\"}"))
                             .build(),
                     HttpResponse.BodyHandlers.ofString());
-            assertThat(restartSeriesRes.statusCode()).isEqualTo(204);
+            assertThat(restartSeriesRes.statusCode()).isEqualTo(200);
 
             HttpResponse<String> exportRes = client.send(
                     HttpRequest.newBuilder(URI.create(base + "/api/users/me/export")).GET().build(),
@@ -291,7 +305,7 @@ class HttpApiTest {
             assertThat(importRes.body()).contains("\"watchStatusToAdd\":2");
 
             HttpResponse<String> rebuiltMe = restoreClient.send(
-                    HttpRequest.newBuilder(URI.create(base + "/api/users/me")).GET().build(),
+                    HttpRequest.newBuilder(URI.create(base + "/api/auth/me")).GET().build(),
                     HttpResponse.BodyHandlers.ofString());
             assertThat(rebuiltMe.statusCode()).isEqualTo(200);
             assertThat(rebuiltMe.body()).contains("\"queryFlavor\":\"CINEPHILE\"");
@@ -324,7 +338,7 @@ class HttpApiTest {
             assertThat(okPwdChange.headers().firstValue("Cache-Control")).contains("no-store");
 
             HttpResponse<String> revokedAfterPwdChange = HttpClient.newHttpClient().send(
-                    HttpRequest.newBuilder(URI.create(base + "/api/users/me"))
+                    HttpRequest.newBuilder(URI.create(base + "/api/auth/me"))
                             .header("Authorization", "Bearer " + initialToken)
                             .GET()
                             .build(),
@@ -348,7 +362,7 @@ class HttpApiTest {
             assertThat(logoutRes.statusCode()).isEqualTo(204);
 
             HttpResponse<String> revokedAfterLogout = HttpClient.newHttpClient().send(
-                    HttpRequest.newBuilder(URI.create(base + "/api/users/me"))
+                    HttpRequest.newBuilder(URI.create(base + "/api/auth/me"))
                             .header("Authorization", "Bearer " + loginToken)
                             .GET()
                             .build(),

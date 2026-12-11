@@ -6,6 +6,7 @@ import com.imdbselector.domain.valueobject.FilterCriteria;
 import com.imdbselector.domain.valueobject.ScoreSourcePreference;
 import com.imdbselector.domain.valueobject.UserId;
 import com.imdbselector.domain.valueobject.WatchlistTarget;
+import com.imdbselector.infrastructure.adapter.in.http.dto.FilterCriteriaRequest;
 import com.imdbselector.infrastructure.adapter.in.http.dto.SelectionDtos;
 import io.javalin.Javalin;
 
@@ -34,40 +35,14 @@ public final class SelectionController {
         app.post("/api/watchlists/{watchlistId}/select", ctx -> {
             UserId userId = authContext.tryAuthenticatedUser(ctx).orElse(null);
             WatchlistTarget target = WatchlistTarget.parse(ctx.pathParam("watchlistId"));
-            SelectionDtos.SelectRequest req = ctx.body().isBlank()
-                    ? SelectionDtos.SelectRequest.empty()
-                    : ctx.bodyAsClass(SelectionDtos.SelectRequest.class);
+            FilterCriteriaRequest req = ctx.body().isBlank()
+                    ? FilterCriteriaRequest.empty()
+                    : ctx.bodyAsClass(FilterCriteriaRequest.class);
             if (req == null) {
-                req = SelectionDtos.SelectRequest.empty();
+                req = FilterCriteriaRequest.empty();
             }
 
-            FilterCriteria criteria = FilterCriteriaParser.fromTypedValues(
-                    req.minRating(),
-                    req.maxRating(),
-                    req.minYear(),
-                    req.maxYear(),
-                    req.minRuntime(),
-                    req.maxRuntime(),
-                    req.minVotes(),
-                    req.maxVotes(),
-                    req.genres(),
-                    req.mediaTypes(),
-                    req.keywords(),
-                    req.excludeSeen(),
-                    req.startedOnly(),
-                    req.query(),
-                    req.quickSearch(),
-                    req.originCountries(),
-                    req.certifications(),
-                    req.originalLanguages(),
-                    req.minSeasons(),
-                    req.maxSeasons(),
-                    req.seriesStatuses(),
-                    req.excludeSequels(),
-                    req.onlyOnMySubscriptions(),
-                    req.watchRegion(),
-                    req.subscriptions()
-            );
+            FilterCriteria criteria = FilterCriteriaParser.fromRequest(req);
             SelectionResult result = selectRandomMedia.executeWithReel(target, userId, criteria);
             ctx.json(SelectionDtos.SelectionResponse.from(result, scoreSourcePreference));
         });

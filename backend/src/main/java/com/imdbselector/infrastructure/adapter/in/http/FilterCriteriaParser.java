@@ -8,6 +8,7 @@ import com.imdbselector.domain.valueobject.Rating;
 import com.imdbselector.domain.valueobject.RegionCode;
 import com.imdbselector.domain.valueobject.ReleaseYear;
 import com.imdbselector.domain.valueobject.UserSubscription;
+import com.imdbselector.infrastructure.adapter.in.http.dto.FilterCriteriaRequest;
 import com.imdbselector.infrastructure.adapter.in.http.dto.UserDtos;
 import io.javalin.http.Context;
 
@@ -20,6 +21,39 @@ import java.util.stream.Collectors;
 
 final class FilterCriteriaParser {
     private FilterCriteriaParser() {
+    }
+
+    static FilterCriteria fromRequest(FilterCriteriaRequest req) {
+        if (req == null) {
+            return FilterCriteria.unfiltered();
+        }
+        return fromTypedValues(
+                req.minRating(),
+                req.maxRating(),
+                req.minYear(),
+                req.maxYear(),
+                req.minRuntime(),
+                req.maxRuntime(),
+                req.minVotes(),
+                req.maxVotes(),
+                req.genres(),
+                req.mediaTypes(),
+                req.keywords(),
+                req.excludeSeen(),
+                req.startedOnly(),
+                req.query(),
+                req.quickSearch(),
+                req.originCountries(),
+                req.certifications(),
+                req.originalLanguages(),
+                req.minSeasons(),
+                req.maxSeasons(),
+                req.seriesStatuses(),
+                req.excludeSequels(),
+                req.onlyOnMySubscriptions(),
+                req.watchRegion(),
+                req.subscriptions()
+        );
     }
 
     static FilterCriteria fromQueryParams(Context ctx) {

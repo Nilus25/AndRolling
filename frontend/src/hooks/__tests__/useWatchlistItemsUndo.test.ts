@@ -59,22 +59,20 @@ function createHarness(failMark: { value: boolean } = { value: false }): Harness
       };
     },
   );
-  const markSeen = vi.fn(async (mediaId: string) => {
+  const setWatchStatus = vi.fn(async (mediaId: string, status: 'SEEN' | 'IN_PROGRESS') => {
     if (failMark.value) throw new Error('boom');
-    seenOnServer.add(mediaId);
+    if (status === 'SEEN') {
+      seenOnServer.add(mediaId);
+    }
   });
-  const unmarkSeen = vi.fn(async (mediaId: string) => {
+  const clearWatchStatus = vi.fn(async (mediaId: string) => {
     if (failMark.value) throw new Error('boom');
     seenOnServer.delete(mediaId);
   });
-  const startProgress = vi.fn(async () => undefined);
-  const clearProgress = vi.fn(async () => undefined);
   const apiClient: ApiClient = {
     getWatchlistItems,
-    markSeen,
-    unmarkSeen,
-    startProgress,
-    clearProgress,
+    setWatchStatus,
+    clearWatchStatus,
   } as unknown as ApiClient;
   return {
     seenOnServer,
@@ -137,7 +135,7 @@ describe('F-14 undo with Unseen Only', () => {
       await result.current.stack.undo('keyboard');
     });
 
-    expect(harness.apiClient.unmarkSeen).toHaveBeenCalledWith('media-b');
+    expect(harness.apiClient.clearWatchStatus).toHaveBeenCalledWith('media-b');
     await waitFor(() =>
       expect(result.current.items.items.map((row) => row.item.id)).toEqual([
         'media-a',
@@ -153,7 +151,8 @@ describe('F-14 undo with Unseen Only', () => {
       await result.current.stack.redo('toast');
     });
 
-    expect(harness.apiClient.markSeen).toHaveBeenCalledTimes(2);
+    expect(harness.apiClient.setWatchStatus).toHaveBeenNthCalledWith(1, 'media-b', 'SEEN');
+    expect(harness.apiClient.setWatchStatus).toHaveBeenNthCalledWith(2, 'media-b', 'SEEN');
     expect(result.current.items.items.map((row) => row.item.id)).toEqual(['media-a', 'media-c']);
     expect(result.current.items.totalItems).toBe(2);
   });
@@ -211,7 +210,7 @@ describe('F-14 undo with Unseen Only', () => {
       await result.current.items.toggleSeen('media-a', false);
     });
 
-    expect(harness.apiClient.markSeen).not.toHaveBeenCalled();
+    expect(harness.apiClient.setWatchStatus).not.toHaveBeenCalled();
     expect(result.current.stack.canUndo).toBe(false);
     expect(result.current.stack.notice).toBeNull();
   });
@@ -244,32 +243,32 @@ describe('F-14 undo with Unseen Only', () => {
     await act(async () => {
       await result.current.items.toggleProgress('media-a', false);
     });
-    expect(harness.apiClient.startProgress).toHaveBeenCalledWith('media-a');
+    expect(harness.apiClient.setWatchStatus).toHaveBeenCalledWith('media-a', 'IN_PROGRESS');
     expect(result.current.items.items.find((r) => r.item.id === 'media-a')?.inProgress).toBe(true);
 
     await act(async () => {
       await result.current.stack.undo('toast');
     });
-    expect(harness.apiClient.clearProgress).toHaveBeenCalledWith('media-a');
+    expect(harness.apiClient.clearWatchStatus).toHaveBeenCalledWith('media-a');
     expect(result.current.items.items.find((r) => r.item.id === 'media-a')?.inProgress).toBe(false);
 
     await act(async () => {
       await result.current.stack.redo('toast');
     });
-    expect(harness.apiClient.startProgress).toHaveBeenCalledTimes(2);
+    expect(harness.apiClient.setWatchStatus).toHaveBeenNthCalledWith(2, 'media-a', 'IN_PROGRESS');
     expect(result.current.items.items.find((r) => r.item.id === 'media-a')?.inProgress).toBe(true);
 
     await act(async () => {
       await result.current.items.toggleSeen('media-a', false);
     });
-    expect(harness.apiClient.markSeen).toHaveBeenCalledWith('media-a');
+    expect(harness.apiClient.setWatchStatus).toHaveBeenNthCalledWith(3, 'media-a', 'SEEN');
     expect(result.current.items.items.find((r) => r.item.id === 'media-a')?.inProgress).toBe(false);
 
     await act(async () => {
       await result.current.stack.undo('toast');
     });
-    expect(harness.apiClient.unmarkSeen).toHaveBeenCalledWith('media-a');
-    expect(harness.apiClient.startProgress).toHaveBeenCalledTimes(3);
+    expect(harness.apiClient.clearWatchStatus).toHaveBeenNthCalledWith(2, 'media-a');
+    expect(harness.apiClient.setWatchStatus).toHaveBeenNthCalledWith(4, 'media-a', 'IN_PROGRESS');
     expect(result.current.items.items.find((r) => r.item.id === 'media-a')?.inProgress).toBe(true);
   });
 });
