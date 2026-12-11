@@ -25,14 +25,15 @@ public interface CsvWatchlistParserPort {
             ProgressStatus watchStatus,
             Rating userRating,
             LocalDate lastWatchedAt,
-            String note
+            String note,
+            MediaItem seedItem
     ) {
         public CsvWatchlistEntry(ImdbId imdbId, MediaType mediaType, String title) {
-            this(imdbId, null, mediaType, title, null, null, null, null, null);
+            this(imdbId, null, mediaType, title, null, null, null, null, null, null);
         }
 
         public CsvWatchlistEntry(ImdbId imdbId, Long tmdbId, MediaType mediaType, String title) {
-            this(imdbId, tmdbId, mediaType, title, null, null, null, null, null);
+            this(imdbId, tmdbId, mediaType, title, null, null, null, null, null, null);
         }
 
         public CsvWatchlistEntry(
@@ -44,7 +45,21 @@ public interface CsvWatchlistParserPort {
                 Rating userRating,
                 LocalDate lastWatchedAt
         ) {
-            this(imdbId, tmdbId, mediaType, title, null, watchStatus, userRating, lastWatchedAt, null);
+            this(imdbId, tmdbId, mediaType, title, null, watchStatus, userRating, lastWatchedAt, null, null);
+        }
+
+        public CsvWatchlistEntry(
+                ImdbId imdbId,
+                Long tmdbId,
+                MediaType mediaType,
+                String title,
+                Integer releaseYear,
+                ProgressStatus watchStatus,
+                Rating userRating,
+                LocalDate lastWatchedAt,
+                String note
+        ) {
+            this(imdbId, tmdbId, mediaType, title, releaseYear, watchStatus, userRating, lastWatchedAt, note, null);
         }
     }
 
@@ -61,24 +76,5 @@ public interface CsvWatchlistParserPort {
         }
     }
 
-    List<MediaItem> parse(InputStream csvStream);
-
-    default CsvParseResult parseEntries(InputStream csvStream) {
-        List<MediaItem> items = parse(csvStream);
-        List<CsvWatchlistEntry> entries = items.stream()
-                .filter(item -> item.imdbId() != null || item.tmdbId() != null)
-                .map(item -> new CsvWatchlistEntry(
-                        item.imdbId(),
-                        item.tmdbId(),
-                        item.mediaType(),
-                        item.title(),
-                        item.releaseYear() == null ? null : item.releaseYear().value(),
-                        null,
-                        null,
-                        null,
-                        null
-                ))
-                .toList();
-        return new CsvParseResult(entries, List.of());
-    }
+    CsvParseResult parseEntries(InputStream csvStream);
 }

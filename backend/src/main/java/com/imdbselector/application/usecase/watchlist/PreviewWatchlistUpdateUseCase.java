@@ -44,19 +44,15 @@ public final class PreviewWatchlistUpdateUseCase {
 
     public WatchlistDiff execute(UserId actorId, WatchlistId watchlistId, InputStream csvStream) {
         Watchlist watchlist = WatchlistAccess.findOwnedOrThrow(watchlistRepository, actorId, watchlistId);
-        List<MediaItem> incoming;
-        if (catalogLookup != null) {
-            CsvParseResult csvResult = csvParser.parseEntries(csvStream);
-            incoming = CatalogMediaResolution.resolveEntries(
-                    mediaItemRepository,
-                    catalogLookup,
-                    csvResult,
-                    CatalogMediaResolution.DEFAULT_EXTERNAL_LOOKUP_CAP
-            ).resolvedItems();
-        } else {
-            List<MediaItem> parsed = csvParser.parse(csvStream);
-            incoming = CatalogMediaResolution.resolveAndInsertMissing(mediaItemRepository, parsed);
-        }
+        CsvParseResult csvResult = csvParser.parseEntries(csvStream);
+        List<MediaItem> incoming = CatalogMediaResolution.resolveEntries(
+                mediaItemRepository,
+                catalogLookup,
+                null,
+                csvResult,
+                CatalogMediaResolution.DEFAULT_EXTERNAL_LOOKUP_CAP,
+                catalogLookup == null
+        ).resolvedItems();
         List<MediaItem> current = mediaItemRepository.findByIds(watchlist.mediaItemIds());
         return watchlist.diffAgainst(current, incoming);
     }

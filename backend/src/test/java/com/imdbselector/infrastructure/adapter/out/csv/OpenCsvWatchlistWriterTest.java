@@ -183,9 +183,9 @@ class OpenCsvWatchlistWriterTest {
         assertThat(OpenCsvWatchlistWriter.sanitizeCsvCell(null)).isEmpty();
 
         OpenCsvWatchlistParser parser = new OpenCsvWatchlistParser();
-        List<MediaItem> reparsed = parser.parse(new ByteArrayInputStream(csvBytes));
-        assertThat(reparsed).hasSize(4);
-        assertThat(reparsed.get(0).title()).isEqualTo("'=CMD|'/C calc'!A0");
+        CsvParseResult reparsed = parser.parseEntries(new ByteArrayInputStream(csvBytes));
+        assertThat(reparsed.validEntries()).hasSize(4);
+        assertThat(reparsed.validEntries().get(0).title()).isEqualTo("'=CMD|'/C calc'!A0");
     }
 
     private static MediaItem itemWithTitle(String id, String title) {

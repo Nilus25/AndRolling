@@ -7,8 +7,8 @@ import com.imdbselector.application.port.out.ReviewRepository;
 import com.imdbselector.application.port.out.UserRepository;
 import com.imdbselector.application.usecase.catalog.CatalogMediaResolution;
 import com.imdbselector.application.usecase.catalog.CatalogMediaResolution.LocalMatchPreview;
-import com.imdbselector.application.usecase.catalog.CsvPersonalDataApplier;
-import com.imdbselector.application.usecase.catalog.CsvPersonalDataApplier.PersonalDataSummary;
+import com.imdbselector.application.usecase.catalog.PersonalActivityImportService;
+import com.imdbselector.application.usecase.catalog.PersonalActivityImportService.PersonalDataSummary;
 import com.imdbselector.application.usecase.catalog.WatchlistImportReport.SkippedImportItem;
 import com.imdbselector.domain.exception.ResourceNotFoundException;
 import com.imdbselector.domain.model.User;
@@ -54,10 +54,10 @@ public final class PreviewWatchlistImportUseCase {
 
         CsvParseResult csvResult = csvParser.parseEntries(csvStream);
         LocalMatchPreview localMatches = CatalogMediaResolution.countLocalMatches(mediaItemRepository, csvResult);
-        boolean hasPersonal = CsvPersonalDataApplier.hasPersonalData(csvResult.validEntries());
+        boolean hasPersonal = PersonalActivityImportService.hasPersonalData(csvResult.validEntries());
         LocalDate today = LocalDate.now(clock.withZone(ZoneOffset.UTC));
 
-        PersonalDataSummary summary = CsvPersonalDataApplier.preview(
+        PersonalDataSummary summary = PersonalActivityImportService.preview(
                 actor,
                 reviewRepository,
                 csvResult.validEntries(),

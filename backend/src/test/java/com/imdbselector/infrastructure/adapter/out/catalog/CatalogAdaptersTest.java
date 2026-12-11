@@ -1,6 +1,8 @@
 package com.imdbselector.infrastructure.adapter.out.catalog;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.imdbselector.application.port.out.CatalogExternalSearchPort.SearchScope;
+import com.imdbselector.application.port.out.CatalogRatingEnrichmentPort.RatingEnrichment;
 import com.imdbselector.application.port.out.MediaCatalogLookupPort.CollectionDetails;
 import com.imdbselector.application.port.out.MediaCatalogLookupPort.LookupOutcome;
 import com.imdbselector.domain.model.MediaItem;
@@ -292,9 +294,9 @@ class CatalogAdaptersTest {
                 .source(MetadataSource.TMDB)
                 .build();
 
-        Optional<MediaItem> first = omdb.enrichFromOmdb(existing);
+        Optional<RatingEnrichment> first = omdb.enrichRatings(existing);
         assertTrue(first.isPresent());
-        MediaItem enriched = first.get();
+        MediaItem enriched = first.get().item();
         assertEquals(Rating.of("8.1"), enriched.imdbRating());
         assertEquals(1234, enriched.imdbVotes());
         assertEquals(92, enriched.rtCriticScore());
@@ -304,7 +306,7 @@ class CatalogAdaptersTest {
         assertEquals(MetadataSource.COMPOSITE, enriched.source());
         assertNotNull(enriched.omdbEnrichedAt());
 
-        Optional<MediaItem> second = omdb.enrichFromOmdb(existing);
+        Optional<RatingEnrichment> second = omdb.enrichRatings(existing);
         assertTrue(second.isEmpty());
         assertEquals(1, calls.get());
     }
@@ -330,10 +332,10 @@ class CatalogAdaptersTest {
 
         assertTrue(result.isPresent());
         CollectionDetails details = result.get();
-        assertEquals(10L, details.tmdbCollectionId());
+        assertEquals(10L, details.collectionId());
         assertEquals("Star Wars Collection", details.name());
         assertEquals(4, details.totalParts());
-        assertEquals(List.of(11L, 1891L, 998L, 999L), details.orderedMovieTmdbIds());
+        assertEquals(List.of(11L, 1891L, 998L, 999L), details.orderedMovieIds());
     }
 
     @Test
@@ -365,15 +367,15 @@ class CatalogAdaptersTest {
 
         TmdbCatalogClient client = new TmdbCatalogClient(httpClient, objectMapper, baseUrl + "/3", "test-token");
 
-        assertEquals(1, client.searchByText("Matrix", true, false, 10).size());
+        assertEquals(1, client.searchByText("Matrix", SearchScope.MOVIES, 10).size());
         assertEquals(1, movieCalls.get());
         assertEquals(0, tvCalls.get());
 
-        assertEquals(1, client.searchByText("Breaking", false, true, 10).size());
+        assertEquals(1, client.searchByText("Breaking", SearchScope.SERIES, 10).size());
         assertEquals(1, movieCalls.get());
         assertEquals(1, tvCalls.get());
 
-        assertEquals(2, client.searchByText("All", true, true, 10).size());
+        assertEquals(2, client.searchByText("All", SearchScope.ALL, 10).size());
         assertEquals(2, movieCalls.get());
         assertEquals(2, tvCalls.get());
     }

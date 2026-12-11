@@ -1,13 +1,14 @@
 package com.imdbselector.application.usecase.catalog;
 
 import com.imdbselector.application.port.out.CatalogEnrichmentRepositoryPort;
+import com.imdbselector.application.port.out.CatalogExternalSearchPort.CatalogSearchHit;
+import com.imdbselector.application.port.out.CatalogExternalSearchPort.SearchScope;
 import com.imdbselector.application.port.out.CsvWatchlistParserPort.CsvParseResult;
 import com.imdbselector.application.port.out.CsvWatchlistParserPort.CsvWatchlistEntry;
 import com.imdbselector.application.port.out.CsvWatchlistParserPort.SkipReason;
 import com.imdbselector.application.port.out.CsvWatchlistParserPort.SkippedCsvEntry;
 import com.imdbselector.application.port.out.MediaCatalogLookupPort;
 import com.imdbselector.application.port.out.MediaCatalogLookupPort.LookupOutcome;
-import com.imdbselector.application.port.out.MediaCatalogLookupPort.TmdbSearchHit;
 import com.imdbselector.application.port.out.MediaItemRepository;
 import com.imdbselector.application.usecase.catalog.WatchlistImportReport.SkippedImportItem;
 import com.imdbselector.domain.model.CatalogEnrichment;
@@ -34,7 +35,14 @@ public final class CatalogMediaResolution {
     private CatalogMediaResolution() {
     }
 
-    public record ResolutionResult(List<MediaItem> resolvedItems, WatchlistImportReport report) {
+    public record ResolutionResult(
+            List<MediaItem> resolvedItems,
+            Map<CsvWatchlistEntry, MediaItem> resolvedByEntry,
+            WatchlistImportReport report
+    ) {
+        public ResolutionResult(List<MediaItem> resolvedItems, WatchlistImportReport report) {
+            this(resolvedItems, Map.of(), report);
+        }
     }
 
     public record LocalMatchPreview(
@@ -128,7 +136,7 @@ public final class CatalogMediaResolution {
             CsvParseResult csvResult,
             int lookupCap
     ) {
-        return resolveEntries(mediaItemRepository, catalogLookup, null, csvResult, lookupCap);
+        return resolveEntries(mediaItemRepository, catalogLookup, null, csvResult, lookupCap, false);
     }
 
     public static ResolutionResult resolveEntries(
@@ -137,6 +145,17 @@ public final class CatalogMediaResolution {
             CatalogEnrichmentRepositoryPort enrichmentRepository,
             CsvParseResult csvResult,
             int lookupCap
+    ) {
+        return resolveEntries(mediaItemRepository, catalogLookup, enrichmentRepository, csvResult, lookupCap, false);
+    }
+
+    public static ResolutionResult resolveEntries(
+            MediaItemRepository mediaItemRepository,
+            MediaCatalogLookupPort catalogLookup,
+            CatalogEnrichmentRepositoryPort enrichmentRepository,
+            CsvParseResult csvResult,
+            int lookupCap,
+            boolean allowCsvSeedFallback
     ) {
         Objects.requireNonNull(mediaItemRepository, "mediaItemRepository must not be null");
         Objects.requireNonNull(csvResult, "csvResult must not be null");
@@ -148,7 +167,7 @@ public final class CatalogMediaResolution {
 
         List<CsvWatchlistEntry> validEntries = csvResult.validEntries();
         if (validEntries.isEmpty()) {
-            return new ResolutionResult(List.of(), new WatchlistImportReport(0, 0, List.copyOf(skipped)));
+            return new ResolutionResult(List.of(), Map.of(), new WatchlistImportReport(0, 0, List.copyOf(skipped)));
         }
 
         List<TitleRef> refs = validEntries.stream()
@@ -162,6 +181,7 @@ public final class CatalogMediaResolution {
         List<MediaItem> newlyCataloged = new ArrayList<>();
         Map<MediaId, CatalogEnrichment> pendingEnrichments = new LinkedHashMap<>();
         List<MediaItem> resolved = new ArrayList<>();
+        Map<CsvWatchlistEntry, MediaItem> resolvedByEntry = new LinkedHashMap<>();
         int linkedCount = 0;
         int externalLookupsAttempted = 0;
 
@@ -176,17 +196,31 @@ public final class CatalogMediaResolution {
                     cache, entry.imdbId(), entry.tmdbId(), entry.mediaType(), entry.title(), entry.releaseYear());
             if (localMatch != null) {
                 resolved.add(localMatch);
+                resolvedByEntry.put(entry, localMatch);
                 linkedCount++;
                 continue;
             }
             if (!key.isEmpty() && newlyCatalogedByKey.containsKey(key)) {
-                resolved.add(newlyCatalogedByKey.get(key));
+                MediaItem cachedNew = newlyCatalogedByKey.get(key);
+                resolved.add(cachedNew);
+                resolvedByEntry.put(entry, cachedNew);
                 continue;
             }
             if (!key.isEmpty() && failedLookups.containsKey(key)) {
                 continue;
             }
             if (catalogLookup == null) {
+                if (allowCsvSeedFallback && entry.seedItem() != null) {
+                    MediaItem seedItem = entry.seedItem();
+                    if (!key.isEmpty()) {
+                        newlyCatalogedByKey.put(key, seedItem);
+                    }
+                    cache.register(seedItem);
+                    newlyCataloged.add(seedItem);
+                    resolved.add(seedItem);
+                    resolvedByEntry.put(entry, seedItem);
+                    continue;
+                }
                 failedLookups.put(key, WatchlistImportReport.SkipReason.PROVIDER_UNAVAILABLE);
                 skipped.add(new SkippedImportItem(
                         identifierLabel,
@@ -243,6 +277,7 @@ public final class CatalogMediaResolution {
                         pendingEnrichments.putIfAbsent(item.id(), found.enrichment());
                     }
                     resolved.add(item);
+                    resolvedByEntry.put(entry, item);
                 }
                 case LookupOutcome.UnsupportedMediaType unsupported -> {
                     failedLookups.put(key, WatchlistImportReport.SkipReason.UNSUPPORTED_MEDIA_TYPE);
@@ -297,13 +332,20 @@ public final class CatalogMediaResolution {
                     resolved.set(i, canonical);
                 }
             }
+            for (Map.Entry<CsvWatchlistEntry, MediaItem> entry : resolvedByEntry.entrySet()) {
+                MediaItem item = entry.getValue();
+                MediaItem canonical = canonicalByRequestedId.get(item.id());
+                if (canonical != null && !canonical.id().equals(item.id())) {
+                    entry.setValue(canonical);
+                }
+            }
         }
         WatchlistImportReport report = new WatchlistImportReport(
                 linkedCount,
                 newlyCataloged.size(),
                 List.copyOf(skipped)
         );
-        return new ResolutionResult(resolved, report);
+        return new ResolutionResult(resolved, Map.copyOf(resolvedByEntry), report);
     }
 
     public static Map<MediaId, MediaItem> persistMissingAndResolveCanonical(
@@ -430,68 +472,20 @@ public final class CatalogMediaResolution {
         return new TitleRefResolutionResult(Map.copyOf(resolvedByKey), List.copyOf(unresolvedByKey.values()));
     }
 
-    public static List<MediaItem> resolveAndInsertMissing(
-            MediaItemRepository mediaItemRepository,
-            List<MediaItem> parsedItems
-    ) {
-        if (parsedItems == null || parsedItems.isEmpty()) {
-            return List.of();
-        }
-        List<ImdbId> imdbIds = parsedItems.stream()
-                .map(MediaItem::imdbId)
-                .filter(Objects::nonNull)
-                .distinct()
-                .toList();
-
-        Map<ImdbId, MediaItem> existingByImdbId = new LinkedHashMap<>();
-        if (!imdbIds.isEmpty()) {
-            for (MediaItem existing : mediaItemRepository.findByImdbIds(imdbIds)) {
-                if (existing.imdbId() != null) {
-                    existingByImdbId.putIfAbsent(existing.imdbId(), existing);
-                }
-            }
-        }
-
-        Map<ImdbId, MediaItem> newlyResolvedByImdbId = new LinkedHashMap<>();
-        List<MediaItem> missing = new ArrayList<>();
-        List<MediaItem> resolved = new ArrayList<>(parsedItems.size());
-
-        for (MediaItem candidate : parsedItems) {
-            ImdbId imdbId = candidate.imdbId();
-            if (imdbId != null && existingByImdbId.containsKey(imdbId)) {
-                resolved.add(existingByImdbId.get(imdbId));
-            } else if (imdbId != null && newlyResolvedByImdbId.containsKey(imdbId)) {
-                resolved.add(newlyResolvedByImdbId.get(imdbId));
-            } else {
-                if (imdbId != null) {
-                    newlyResolvedByImdbId.put(imdbId, candidate);
-                }
-                missing.add(candidate);
-                resolved.add(candidate);
-            }
-        }
-
-        if (!missing.isEmpty()) {
-            mediaItemRepository.insertMissing(missing);
-        }
-        return resolved;
-    }
-
     private static LookupOutcome tryTitleYearFallback(
             MediaCatalogLookupPort catalogLookup,
             String rawTitle,
             Integer releaseYear,
             MediaType expectedType
     ) {
-        boolean includeMovies = expectedType == null || !expectedType.isEpisodic();
-        boolean includeTv = expectedType == null || expectedType.isEpisodic();
-        List<TmdbSearchHit> hits = catalogLookup.searchByText(rawTitle.trim(), includeMovies, includeTv, 8);
+        SearchScope scope = SearchScope.forExpectedType(expectedType);
+        List<CatalogSearchHit> hits = catalogLookup.searchByText(rawTitle.trim(), scope, 8);
         if (hits == null || hits.isEmpty()) {
             return null;
         }
         String normalizedTarget = normalizeTitleForMatch(rawTitle);
-        for (TmdbSearchHit hit : hits) {
-            if (hit == null || hit.tmdbId() <= 0 || hit.mediaType() == null) {
+        for (CatalogSearchHit hit : hits) {
+            if (hit == null || hit.externalId() <= 0 || hit.mediaType() == null) {
                 continue;
             }
             if (expectedType != null && hit.mediaType().isEpisodic() != expectedType.isEpisodic()) {
@@ -505,10 +499,7 @@ public final class CatalogMediaResolution {
             if (releaseYear != null && hit.releaseYear() != null && Math.abs(hit.releaseYear() - releaseYear) > 1) {
                 continue;
             }
-            MediaType resolveType = expectedType != null && !expectedType.isEpisodic() && !hit.mediaType().isEpisodic()
-                    ? hit.mediaType()
-                    : hit.mediaType();
-            return catalogLookup.lookupByTmdbId(hit.tmdbId(), resolveType);
+            return catalogLookup.lookupByTmdbId(hit.externalId(), hit.mediaType());
         }
         return null;
     }

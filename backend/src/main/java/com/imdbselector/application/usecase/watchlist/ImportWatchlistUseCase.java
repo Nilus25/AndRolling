@@ -11,8 +11,8 @@ import com.imdbselector.application.port.out.UserRepository;
 import com.imdbselector.application.port.out.WatchlistRepository;
 import com.imdbselector.application.usecase.catalog.CatalogMediaResolution;
 import com.imdbselector.application.usecase.catalog.CatalogMediaResolution.ResolutionResult;
-import com.imdbselector.application.usecase.catalog.CsvPersonalDataApplier;
-import com.imdbselector.application.usecase.catalog.CsvPersonalDataApplier.PersonalDataSummary;
+import com.imdbselector.application.usecase.catalog.PersonalActivityImportService;
+import com.imdbselector.application.usecase.catalog.PersonalActivityImportService.PersonalDataSummary;
 import com.imdbselector.application.usecase.catalog.WatchlistImportReport;
 import com.imdbselector.domain.exception.DuplicateResourceException;
 import com.imdbselector.domain.model.MediaItem;
@@ -89,56 +89,44 @@ public final class ImportWatchlistUseCase {
             boolean overwriteConflicts
     ) {
         String trimmed = name == null ? "" : name.trim();
-        if (catalogLookup != null) {
-            CsvParseResult csvResult = csvParser.parseEntries(csvStream);
-            watchlistRepository.findByOwnerAndName(ownerId, trimmed).ifPresent(existing -> {
-                throw new DuplicateResourceException("You already have a watchlist named: " + trimmed);
-            });
-            ResolutionResult resolution = CatalogMediaResolution.resolveEntries(
-                    mediaItemRepository,
-                    catalogLookup,
-                    enrichmentRepository,
-                    csvResult,
-                    CatalogMediaResolution.DEFAULT_EXTERNAL_LOOKUP_CAP
-            );
-            return transactionPort.inTransaction(() -> {
-                watchlistRepository.findByOwnerAndName(ownerId, trimmed).ifPresent(existing -> {
-                    throw new DuplicateResourceException("You already have a watchlist named: " + trimmed);
-                });
-                Instant now = clock.instant();
-                LocalDate today = LocalDate.now(clock.withZone(ZoneOffset.UTC));
-                List<MediaId> ids = resolution.resolvedItems().stream().map(MediaItem::id).toList();
-                Watchlist saved = watchlistRepository.save(Watchlist.create(ownerId, trimmed, ids, now));
-                PersonalDataSummary summary = CsvPersonalDataApplier.apply(
-                        userRepository,
-                        reviewRepository,
-                        ownerId,
-                        csvResult.validEntries(),
-                        resolution.resolvedItems(),
-                        applyPersonalData,
-                        overwriteConflicts,
-                        false,
-                        now,
-                        today
-                );
-                WatchlistImportReport fullReport = resolution.report().withPersonalData(
-                        summary.seenAdded(),
-                        summary.ratingsAdded() + summary.ratingsUpdated(),
-                        summary.reviewsAdded()
-                );
-                return new ImportResult(saved, fullReport);
-            });
-        }
-
-        List<MediaItem> parsed = csvParser.parse(csvStream);
+        CsvParseResult csvResult = csvParser.parseEntries(csvStream);
+        watchlistRepository.findByOwnerAndName(ownerId, trimmed).ifPresent(existing -> {
+            throw new DuplicateResourceException("You already have a watchlist named: " + trimmed);
+        });
+        ResolutionResult resolution = CatalogMediaResolution.resolveEntries(
+                mediaItemRepository,
+                catalogLookup,
+                enrichmentRepository,
+                csvResult,
+                CatalogMediaResolution.DEFAULT_EXTERNAL_LOOKUP_CAP,
+                catalogLookup == null
+        );
         return transactionPort.inTransaction(() -> {
             watchlistRepository.findByOwnerAndName(ownerId, trimmed).ifPresent(existing -> {
                 throw new DuplicateResourceException("You already have a watchlist named: " + trimmed);
             });
-            List<MediaItem> resolved = CatalogMediaResolution.resolveAndInsertMissing(mediaItemRepository, parsed);
-            List<MediaId> ids = resolved.stream().map(MediaItem::id).toList();
-            Watchlist saved = watchlistRepository.save(Watchlist.create(ownerId, trimmed, ids, clock.instant()));
-            return new ImportResult(saved, new WatchlistImportReport(resolved.size(), 0, List.of()));
+            Instant now = clock.instant();
+            LocalDate today = LocalDate.now(clock.withZone(ZoneOffset.UTC));
+            List<MediaId> ids = resolution.resolvedItems().stream().map(MediaItem::id).toList();
+            Watchlist saved = watchlistRepository.save(Watchlist.create(ownerId, trimmed, ids, now));
+            PersonalDataSummary summary = PersonalActivityImportService.apply(
+                    userRepository,
+                    reviewRepository,
+                    ownerId,
+                    csvResult.validEntries(),
+                    resolution.resolvedByEntry(),
+                    applyPersonalData,
+                    overwriteConflicts,
+                    false,
+                    now,
+                    today
+            );
+            WatchlistImportReport fullReport = resolution.report().withPersonalData(
+                    summary.seenAdded(),
+                    summary.ratingsAdded() + summary.ratingsUpdated(),
+                    summary.reviewsAdded()
+            );
+            return new ImportResult(saved, fullReport);
         });
     }
 }

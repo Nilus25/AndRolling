@@ -41,7 +41,11 @@ class WatchlistSortingAndCsvMetadataTest {
                 2,tt9999999,2020-01-01,2020-01-01,,"Mystery Short","",https://www.imdb.com/title/tt9999999/,Short,,,,Drama,,,,,
                 """;
         OpenCsvWatchlistParser parser = new OpenCsvWatchlistParser();
-        List<MediaItem> parsed = parser.parse(new ByteArrayInputStream(csv.getBytes(StandardCharsets.UTF_8)));
+        List<MediaItem> parsed = parser.parseEntries(new ByteArrayInputStream(csv.getBytes(StandardCharsets.UTF_8)))
+                .validEntries().stream()
+                .map(com.imdbselector.application.port.out.CsvWatchlistParserPort.CsvWatchlistEntry::seedItem)
+                .filter(java.util.Objects::nonNull)
+                .toList();
 
         assertThat(parsed).hasSize(2);
         MediaItem classic = parsed.get(0);

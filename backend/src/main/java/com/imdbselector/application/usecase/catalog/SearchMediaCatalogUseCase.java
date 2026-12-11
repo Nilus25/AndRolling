@@ -1,12 +1,14 @@
 package com.imdbselector.application.usecase.catalog;
 
+import com.imdbselector.application.port.out.CatalogExternalSearchPort;
+import com.imdbselector.application.port.out.CatalogExternalSearchPort.CatalogSearchHit;
+import com.imdbselector.application.port.out.CatalogExternalSearchPort.SearchScope;
 import com.imdbselector.application.port.out.CatalogSearchReadPort;
 import com.imdbselector.application.port.out.CatalogSearchReadPort.CatalogFilterContext;
 import com.imdbselector.application.port.out.CatalogSearchReadPort.LocalSearchHit;
 import com.imdbselector.application.port.out.CatalogSearchReadPort.MediaTypeFilter;
-import com.imdbselector.application.port.out.MediaCatalogLookupPort;
-import com.imdbselector.application.port.out.MediaCatalogLookupPort.TmdbSearchHit;
 import com.imdbselector.application.port.out.UserRepository;
+import com.imdbselector.domain.query.CatalogScopedQueryParser;
 import com.imdbselector.domain.valueobject.FilterCriteria;
 import com.imdbselector.domain.valueobject.MediaId;
 import com.imdbselector.domain.valueobject.MediaType;
@@ -33,27 +35,27 @@ public final class SearchMediaCatalogUseCase {
     public static final int MAX_OFFSET = 5000;
 
     private final CatalogSearchReadPort catalogSearchReadPort;
-    private final MediaCatalogLookupPort mediaCatalogLookupPort;
+    private final CatalogExternalSearchPort externalSearchPort;
     private final UserRepository userRepository;
     private final RegionCode defaultWatchRegion;
     private final ScoreSourcePreference scoreSourcePreference;
 
     public SearchMediaCatalogUseCase(
             CatalogSearchReadPort catalogSearchReadPort,
-            MediaCatalogLookupPort mediaCatalogLookupPort
+            CatalogExternalSearchPort externalSearchPort
     ) {
-        this(catalogSearchReadPort, mediaCatalogLookupPort, null, RegionCode.of("ES"), ScoreSourcePreference.OMDB);
+        this(catalogSearchReadPort, externalSearchPort, null, RegionCode.of("ES"), ScoreSourcePreference.OMDB);
     }
 
     public SearchMediaCatalogUseCase(
             CatalogSearchReadPort catalogSearchReadPort,
-            MediaCatalogLookupPort mediaCatalogLookupPort,
+            CatalogExternalSearchPort externalSearchPort,
             UserRepository userRepository,
             RegionCode defaultWatchRegion,
             ScoreSourcePreference scoreSourcePreference
     ) {
         this.catalogSearchReadPort = Objects.requireNonNull(catalogSearchReadPort, "catalogSearchReadPort must not be null");
-        this.mediaCatalogLookupPort = Objects.requireNonNull(mediaCatalogLookupPort, "mediaCatalogLookupPort must not be null");
+        this.externalSearchPort = Objects.requireNonNull(externalSearchPort, "externalSearchPort must not be null");
         this.userRepository = userRepository;
         this.defaultWatchRegion = defaultWatchRegion == null ? RegionCode.of("ES") : defaultWatchRegion;
         this.scoreSourcePreference = scoreSourcePreference == null ? ScoreSourcePreference.OMDB : scoreSourcePreference;
@@ -103,19 +105,22 @@ public final class SearchMediaCatalogUseCase {
         CatalogSearchReadPort.LocalBrowsePage localPage =
                 catalogSearchReadPort.searchLocalCatalog(normalizedQuery, effectiveType, filterContext, offset, limit);
         List<LocalSearchHit> localHits = localPage.hits();
-        boolean scopedFieldQuery = CatalogSearchReadPort.isScopedFieldQuery(normalizedQuery);
+        boolean scopedFieldQuery = CatalogScopedQueryParser.isScopedFieldQuery(normalizedQuery);
         boolean includeTmdb = !scopedFieldQuery
                 && offset == 0
                 && actorId != null
                 && (includeTmdbExplicit || localHits.isEmpty());
-        boolean includeMovies = effectiveType != MediaTypeFilter.SERIES;
-        boolean includeTv = effectiveType != MediaTypeFilter.MOVIE;
-        List<TmdbSearchHit> tmdbHits = includeTmdb
-                ? mediaCatalogLookupPort.searchByText(normalizedQuery, includeMovies, includeTv, limit)
+        SearchScope scope = switch (effectiveType) {
+            case MOVIE -> SearchScope.MOVIES;
+            case SERIES -> SearchScope.SERIES;
+            case ALL -> SearchScope.ALL;
+        };
+        List<CatalogSearchHit> externalHits = includeTmdb
+                ? externalSearchPort.searchByText(normalizedQuery, scope, limit)
                 : List.of();
 
         List<CatalogSearchItem> capped;
-        if (!includeTmdb || tmdbHits.isEmpty()) {
+        if (!includeTmdb || externalHits.isEmpty()) {
             List<CatalogSearchItem> localItems = new ArrayList<>(Math.min(localHits.size(), limit));
             for (LocalSearchHit hit : localHits) {
                 if (localItems.size() >= limit) {
@@ -146,13 +151,13 @@ public final class SearchMediaCatalogUseCase {
                 }
             }
 
-            for (TmdbSearchHit hit : tmdbHits) {
-                if (hit.tmdbId() <= 0 || hit.mediaType() == null || !matchesTypeFilter(hit.mediaType(), effectiveType)) {
+            for (CatalogSearchHit hit : externalHits) {
+                if (hit.externalId() <= 0 || hit.mediaType() == null || !matchesTypeFilter(hit.mediaType(), effectiveType)) {
                     continue;
                 }
-                String key = dedupKey(hit.tmdbId(), hit.mediaType());
+                String key = dedupKey(hit.externalId(), hit.mediaType());
                 if (!merged.containsKey(key)) {
-                    CatalogSearchItem item = fromTmdb(hit);
+                    CatalogSearchItem item = fromExternal(hit);
                     int tier = titleMatchTier(item, lowerQuery, startsWordPattern, wordPattern);
                     merged.put(key, new RankedCandidate(item, tier));
                 }
@@ -173,7 +178,7 @@ public final class SearchMediaCatalogUseCase {
 
         capped = enrichUserContext(catalogSearchReadPort, actorId, capped);
 
-        boolean tmdbMerged = includeTmdb && !tmdbHits.isEmpty();
+        boolean tmdbMerged = includeTmdb && !externalHits.isEmpty();
         int localReturnedCount = 0;
         for (CatalogSearchItem item : capped) {
             if (item.inLocalCatalog()) {
@@ -274,6 +279,7 @@ public final class SearchMediaCatalogUseCase {
                 hit.mediaType(),
                 hit.title(),
                 hit.originalTitle(),
+                hit.director(),
                 hit.releaseYear(),
                 hit.runtimeMinutes(),
                 hit.posterPath(),
@@ -290,18 +296,19 @@ public final class SearchMediaCatalogUseCase {
         );
     }
 
-    private static CatalogSearchItem fromTmdb(TmdbSearchHit hit) {
+    private static CatalogSearchItem fromExternal(CatalogSearchHit hit) {
         return new CatalogSearchItem(
                 null,
-                hit.tmdbId(),
+                hit.externalId(),
                 hit.mediaType(),
                 hit.title(),
                 hit.originalTitle(),
+                null,
                 hit.releaseYear(),
                 null,
                 hit.posterPath(),
                 null,
-                hit.tmdbRating(),
+                hit.externalRating(),
                 null,
                 null,
                 null,
@@ -370,6 +377,7 @@ public final class SearchMediaCatalogUseCase {
             MediaType mediaType,
             String title,
             String originalTitle,
+            String director,
             Integer releaseYear,
             Integer runtimeMinutes,
             String posterPath,
@@ -384,6 +392,49 @@ public final class SearchMediaCatalogUseCase {
             boolean inLocalCatalog,
             List<WatchlistId> inOwnedWatchlistIds
     ) {
+        public CatalogSearchItem(
+                MediaId mediaId,
+                Long tmdbId,
+                MediaType mediaType,
+                String title,
+                String originalTitle,
+                Integer releaseYear,
+                Integer runtimeMinutes,
+                String posterPath,
+                BigDecimal imdbRating,
+                BigDecimal tmdbRating,
+                BigDecimal appRating,
+                Integer appRatingCount,
+                BigDecimal userRating,
+                BigDecimal popularity,
+                String overview,
+                List<String> genres,
+                boolean inLocalCatalog,
+                List<WatchlistId> inOwnedWatchlistIds
+        ) {
+            this(
+                    mediaId,
+                    tmdbId,
+                    mediaType,
+                    title,
+                    originalTitle,
+                    null,
+                    releaseYear,
+                    runtimeMinutes,
+                    posterPath,
+                    imdbRating,
+                    tmdbRating,
+                    appRating,
+                    appRatingCount,
+                    userRating,
+                    popularity,
+                    overview,
+                    genres,
+                    inLocalCatalog,
+                    inOwnedWatchlistIds
+            );
+        }
+
         public CatalogSearchItem(
                 MediaId mediaId,
                 Long tmdbId,
@@ -408,6 +459,7 @@ public final class SearchMediaCatalogUseCase {
                     mediaType,
                     title,
                     originalTitle,
+                    null,
                     releaseYear,
                     null,
                     posterPath,
@@ -435,6 +487,7 @@ public final class SearchMediaCatalogUseCase {
                     mediaType,
                     title,
                     originalTitle,
+                    director,
                     releaseYear,
                     runtimeMinutes,
                     posterPath,

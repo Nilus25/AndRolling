@@ -2,6 +2,8 @@ package com.imdbselector.application.usecase.catalog;
 
 import com.imdbselector.application.port.out.CatalogEnrichmentReadPort;
 import com.imdbselector.application.port.out.CatalogEnrichmentRepositoryPort;
+import com.imdbselector.application.port.out.CatalogExternalSearchPort.CatalogSearchHit;
+import com.imdbselector.application.port.out.CatalogExternalSearchPort.SearchScope;
 import com.imdbselector.application.port.out.CatalogSearchReadPort;
 import com.imdbselector.application.port.out.MediaCatalogLookupPort;
 import com.imdbselector.application.usecase.watchlist.AddWatchlistItemUseCase;
@@ -80,6 +82,7 @@ class F21SearchAndBuilderUseCasesTest {
                                 MediaType.MOVIE,
                                 "The Matrix",
                                 "The Matrix",
+                                "Lana Wachowski",
                                 1999,
                                 136,
                                 "/matrix.jpg",
@@ -112,10 +115,10 @@ class F21SearchAndBuilderUseCasesTest {
         AtomicInteger tmdbCalls = new AtomicInteger();
         MediaCatalogLookupPort lookupPort = new StubCatalogLookupPort() {
             @Override
-            public List<TmdbSearchHit> searchByText(String query, int limit) {
+            public List<CatalogSearchHit> searchByText(String query, SearchScope scope, int limit) {
                 tmdbCalls.incrementAndGet();
                 return List.of(
-                        new TmdbSearchHit(
+                        new CatalogSearchHit(
                                 603L,
                                 MediaType.MOVIE,
                                 "The Matrix (TMDB Dup)",
@@ -126,7 +129,7 @@ class F21SearchAndBuilderUseCasesTest {
                                 new BigDecimal("120.0"),
                                 "Dup"
                         ),
-                        new TmdbSearchHit(
+                        new CatalogSearchHit(
                                 604L,
                                 MediaType.MOVIE,
                                 "Matrix",
@@ -148,6 +151,7 @@ class F21SearchAndBuilderUseCasesTest {
         assertEquals(0, tmdbCalls.get());
         assertEquals(1, guestResponse.items().size());
         assertEquals(localMatrixId, guestResponse.items().getFirst().mediaId());
+        assertEquals("Lana Wachowski", guestResponse.items().getFirst().director());
         assertEquals(136, guestResponse.items().getFirst().runtimeMinutes());
         assertNull(guestResponse.items().getFirst().userRating());
 
@@ -243,9 +247,9 @@ class F21SearchAndBuilderUseCasesTest {
 
         MediaCatalogLookupPort tmdbLookup = new StubCatalogLookupPort() {
             @Override
-            public List<TmdbSearchHit> searchByText(String query, boolean includeMovies, boolean includeTv, int limit) {
+            public List<CatalogSearchHit> searchByText(String query, SearchScope scope, int limit) {
                 return List.of(
-                        new TmdbSearchHit(
+                        new CatalogSearchHit(
                                 123456L, MediaType.MOVIE, "Red", "Red", 2010,
                                 "/red.jpg", new BigDecimal("7.0"), new BigDecimal("40.0"), "Exact TMDB match"
                         )
@@ -331,16 +335,16 @@ class F21SearchAndBuilderUseCasesTest {
         AtomicInteger tvFlags = new AtomicInteger();
         MediaCatalogLookupPort lookupPort = new StubCatalogLookupPort() {
             @Override
-            public List<TmdbSearchHit> searchByText(String query, boolean includeMovies, boolean includeTv, int limit) {
+            public List<CatalogSearchHit> searchByText(String query, SearchScope scope, int limit) {
                 tmdbCalls.incrementAndGet();
-                if (includeMovies) {
+                if (scope.includesMovies()) {
                     movieFlags.incrementAndGet();
                 }
-                if (includeTv) {
+                if (scope.includesSeries()) {
                     tvFlags.incrementAndGet();
                 }
                 return List.of(
-                        new TmdbSearchHit(
+                        new CatalogSearchHit(
                                 999L, MediaType.MOVIE, "Dune", "Dune", 1984,
                                 null, new BigDecimal("6.3"), new BigDecimal("80.0"), "1984"
                         )
@@ -644,7 +648,7 @@ class F21SearchAndBuilderUseCasesTest {
         }
 
         @Override
-        public Optional<MediaItem> enrichFromOmdb(MediaItem existing) {
+        public Optional<RatingEnrichment> enrichRatings(MediaItem existing) {
             return Optional.empty();
         }
     }

@@ -2,8 +2,8 @@ package com.imdbselector.infrastructure.adapter.out.catalog;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.imdbselector.application.port.out.CatalogRatingEnrichmentPort.RatingEnrichment;
 import com.imdbselector.application.port.out.MediaCatalogLookupPort.LookupOutcome;
-import com.imdbselector.application.port.out.MediaCatalogLookupPort.OmdbEnrichment;
 import com.imdbselector.domain.model.CatalogEnrichment;
 import com.imdbselector.domain.model.MediaItem;
 import com.imdbselector.domain.valueobject.Genre;
@@ -78,11 +78,7 @@ public final class OmdbCatalogClient {
         return usedToday.get() < dailyBudget;
     }
 
-    public Optional<MediaItem> enrichFromOmdb(MediaItem existing) {
-        return enrichOmdb(existing).map(OmdbEnrichment::item);
-    }
-
-    public Optional<OmdbEnrichment> enrichOmdb(MediaItem existing) {
+    public Optional<RatingEnrichment> enrichRatings(MediaItem existing) {
         Objects.requireNonNull(existing, "existing must not be null");
         if (existing.imdbId() == null || !tryConsumeBudget()) {
             return Optional.empty();
@@ -137,7 +133,7 @@ public final class OmdbCatalogClient {
                     .source(mergedSource)
                     .omdbEnrichedAt(clock.instant())
                     .build();
-            return Optional.of(new OmdbEnrichment(enriched, awards));
+            return Optional.of(new RatingEnrichment(enriched, awards));
         } catch (InterruptedException ex) {
             Thread.currentThread().interrupt();
             return Optional.empty();

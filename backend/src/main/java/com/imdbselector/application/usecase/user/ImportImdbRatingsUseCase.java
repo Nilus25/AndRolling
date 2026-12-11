@@ -11,8 +11,8 @@ import com.imdbselector.application.port.out.UserRepository;
 import com.imdbselector.application.usecase.catalog.CatalogMediaResolution;
 import com.imdbselector.application.usecase.catalog.CatalogMediaResolution.LocalMatchPreview;
 import com.imdbselector.application.usecase.catalog.CatalogMediaResolution.ResolutionResult;
-import com.imdbselector.application.usecase.catalog.CsvPersonalDataApplier;
-import com.imdbselector.application.usecase.catalog.CsvPersonalDataApplier.PersonalDataSummary;
+import com.imdbselector.application.usecase.catalog.PersonalActivityImportService;
+import com.imdbselector.application.usecase.catalog.PersonalActivityImportService.PersonalDataSummary;
 import com.imdbselector.application.usecase.catalog.WatchlistImportReport.SkippedImportItem;
 import com.imdbselector.domain.exception.ResourceNotFoundException;
 import com.imdbselector.domain.model.User;
@@ -65,7 +65,7 @@ public final class ImportImdbRatingsUseCase {
         LocalMatchPreview localMatches = CatalogMediaResolution.countLocalMatches(mediaItemRepository, csvResult);
         LocalDate today = LocalDate.now(clock.withZone(ZoneOffset.UTC));
 
-        PersonalDataSummary summary = CsvPersonalDataApplier.preview(
+        PersonalDataSummary summary = PersonalActivityImportService.preview(
                 actor,
                 reviewRepository,
                 csvResult.validEntries(),
@@ -116,12 +116,12 @@ public final class ImportImdbRatingsUseCase {
             Instant now = clock.instant();
             LocalDate today = LocalDate.now(clock.withZone(ZoneOffset.UTC));
 
-            PersonalDataSummary summary = CsvPersonalDataApplier.apply(
+            PersonalDataSummary summary = PersonalActivityImportService.apply(
                     userRepository,
                     reviewRepository,
                     actorId,
                     csvResult.validEntries(),
-                    resolution.resolvedItems(),
+                    resolution.resolvedByEntry(),
                     true,
                     overwriteConflicts,
                     true,

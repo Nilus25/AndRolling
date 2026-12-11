@@ -312,6 +312,11 @@ export const CatalogSearchBar = memo(function CatalogSearchBar({
                             {item.userRating.toFixed(1)}
                           </span>
                         )}
+                        {item.director && (
+                          <span className="truncate" title={`${t('preview.director')}: ${item.director}`}>
+                            {item.director}
+                          </span>
+                        )}
                         {!item.inLocalCatalog && (
                           <span className="inline-flex items-center gap-0.5 rounded border border-[#00E5FF]/50 bg-[#00E5FF]/10 px-1.5 py-0 text-[10px] font-bold text-[#00E5FF]">
                             <Sparkles className="h-2.5 w-2.5" aria-hidden="true" />
@@ -367,7 +372,7 @@ export const CatalogSearchBar = memo(function CatalogSearchBar({
                               }}
                               className={`group/bm flex h-7 w-7 items-center justify-center rounded border transition disabled:opacity-50 ${
                                 inActiveList
-                                  ? 'border-[#00E5FF]/75 bg-[#14062B] text-[#00E5FF] hover:border-[#FF2E54] hover:bg-[#FF2E54]/20 hover:text-[#FF2E54]'
+                                  ? 'border-[#FF7A00] bg-[#FF7A00] text-[#090118] hover:border-[#FF2E54] hover:bg-[#FF2E54] hover:text-white'
                                   : 'border-purple-400/45 bg-[#14062B] text-purple-200 hover:border-[#00E5FF] hover:text-[#00E5FF]'
                               }`}
                             >

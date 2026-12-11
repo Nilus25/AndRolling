@@ -84,29 +84,22 @@ public final class UpdateOfficialWatchlistUseCase {
         Set<MediaId> safeExclude = excludeAddedIds == null ? Set.of() : excludeAddedIds;
         Set<MediaId> safeKeep = keepRemovedIds == null ? Set.of() : keepRemovedIds;
 
-        if (catalogLookup != null) {
-            CsvParseResult csvResult = csvParser.parseEntries(csvStream);
-            return transactionPort.inTransaction(() -> {
-                AdminAuthorization.requireAdmin(userRepository, actorId);
-                Watchlist watchlist = AdminAuthorization.requireOfficialWatchlist(watchlistRepository, watchlistId);
-                ResolutionResult resolution = CatalogMediaResolution.resolveEntries(
-                        mediaItemRepository,
-                        catalogLookup,
-                        csvResult,
-                        CatalogMediaResolution.DEFAULT_EXTERNAL_LOOKUP_CAP
-                );
-                Watchlist saved = applyUpdate(watchlist, resolution.resolvedItems(), safeExclude, safeKeep);
-                return new ImportResult(saved, resolution.report());
-            });
-        }
-
-        List<MediaItem> parsed = csvParser.parse(csvStream);
+        AdminAuthorization.requireAdmin(userRepository, actorId);
+        AdminAuthorization.requireOfficialWatchlist(watchlistRepository, watchlistId);
+        CsvParseResult csvResult = csvParser.parseEntries(csvStream);
+        ResolutionResult resolution = CatalogMediaResolution.resolveEntries(
+                mediaItemRepository,
+                catalogLookup,
+                null,
+                csvResult,
+                CatalogMediaResolution.DEFAULT_EXTERNAL_LOOKUP_CAP,
+                catalogLookup == null
+        );
         return transactionPort.inTransaction(() -> {
             AdminAuthorization.requireAdmin(userRepository, actorId);
             Watchlist watchlist = AdminAuthorization.requireOfficialWatchlist(watchlistRepository, watchlistId);
-            List<MediaItem> resolved = CatalogMediaResolution.resolveAndInsertMissing(mediaItemRepository, parsed);
-            Watchlist saved = applyUpdate(watchlist, resolved, safeExclude, safeKeep);
-            return new ImportResult(saved, new WatchlistImportReport(resolved.size(), 0, List.of()));
+            Watchlist saved = applyUpdate(watchlist, resolution.resolvedItems(), safeExclude, safeKeep);
+            return new ImportResult(saved, resolution.report());
         });
     }
 

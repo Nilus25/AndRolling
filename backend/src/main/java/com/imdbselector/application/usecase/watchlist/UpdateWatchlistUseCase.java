@@ -12,8 +12,8 @@ import com.imdbselector.application.port.out.UserRepository;
 import com.imdbselector.application.port.out.WatchlistRepository;
 import com.imdbselector.application.usecase.catalog.CatalogMediaResolution;
 import com.imdbselector.application.usecase.catalog.CatalogMediaResolution.ResolutionResult;
-import com.imdbselector.application.usecase.catalog.CsvPersonalDataApplier;
-import com.imdbselector.application.usecase.catalog.CsvPersonalDataApplier.PersonalDataSummary;
+import com.imdbselector.application.usecase.catalog.PersonalActivityImportService;
+import com.imdbselector.application.usecase.catalog.PersonalActivityImportService.PersonalDataSummary;
 import com.imdbselector.application.usecase.catalog.WatchlistImportReport;
 import com.imdbselector.application.usecase.watchlist.ImportWatchlistUseCase.ImportResult;
 import com.imdbselector.domain.exception.ResourceNotFoundException;
@@ -121,45 +121,36 @@ public final class UpdateWatchlistUseCase {
         Set<MediaId> safeKeep = keepRemovedIds == null ? Set.of() : keepRemovedIds;
         Set<MediaId> safeMarkSeen = markSeenIds == null ? Set.of() : markSeenIds;
 
-        if (catalogLookup != null) {
-            CsvParseResult csvResult = csvParser.parseEntries(csvStream);
-            WatchlistAccess.findOwnedOrThrow(watchlistRepository, actorId, watchlistId);
-            ResolutionResult resolution = CatalogMediaResolution.resolveEntries(
-                    mediaItemRepository,
-                    catalogLookup,
-                    enrichmentRepository,
-                    csvResult,
-                    CatalogMediaResolution.DEFAULT_EXTERNAL_LOOKUP_CAP
-            );
-            return transactionPort.inTransaction(() -> {
-                Watchlist watchlist = WatchlistAccess.findOwnedOrThrow(watchlistRepository, actorId, watchlistId);
-                UpdateOutcome outcome = applyUpdate(
-                        actorId,
-                        watchlist,
-                        resolution.resolvedItems(),
-                        csvResult.validEntries(),
-                        safeExclude,
-                        safeKeep,
-                        safeMarkSeen,
-                        applyPersonalData,
-                        overwriteConflicts
-                );
-                WatchlistImportReport fullReport = resolution.report().withPersonalData(
-                        outcome.summary().seenAdded(),
-                        outcome.summary().ratingsAdded() + outcome.summary().ratingsUpdated(),
-                        outcome.summary().reviewsAdded()
-                );
-                return new ImportResult(outcome.saved(), fullReport);
-            });
-        }
-
-        List<MediaItem> parsed = csvParser.parse(csvStream);
+        CsvParseResult csvResult = csvParser.parseEntries(csvStream);
+        WatchlistAccess.findOwnedOrThrow(watchlistRepository, actorId, watchlistId);
+        ResolutionResult resolution = CatalogMediaResolution.resolveEntries(
+                mediaItemRepository,
+                catalogLookup,
+                enrichmentRepository,
+                csvResult,
+                CatalogMediaResolution.DEFAULT_EXTERNAL_LOOKUP_CAP,
+                catalogLookup == null
+        );
         return transactionPort.inTransaction(() -> {
             Watchlist watchlist = WatchlistAccess.findOwnedOrThrow(watchlistRepository, actorId, watchlistId);
-            List<MediaItem> resolved = CatalogMediaResolution.resolveAndInsertMissing(mediaItemRepository, parsed);
             UpdateOutcome outcome = applyUpdate(
-                    actorId, watchlist, resolved, List.of(), safeExclude, safeKeep, safeMarkSeen, false, false);
-            return new ImportResult(outcome.saved(), new WatchlistImportReport(resolved.size(), 0, List.of()));
+                    actorId,
+                    watchlist,
+                    resolution.resolvedItems(),
+                    csvResult.validEntries(),
+                    resolution.resolvedByEntry(),
+                    safeExclude,
+                    safeKeep,
+                    safeMarkSeen,
+                    applyPersonalData,
+                    overwriteConflicts
+            );
+            WatchlistImportReport fullReport = resolution.report().withPersonalData(
+                    outcome.summary().seenAdded(),
+                    outcome.summary().ratingsAdded() + outcome.summary().ratingsUpdated(),
+                    outcome.summary().reviewsAdded()
+            );
+            return new ImportResult(outcome.saved(), fullReport);
         });
     }
 
@@ -168,6 +159,7 @@ public final class UpdateWatchlistUseCase {
             Watchlist watchlist,
             List<MediaItem> resolved,
             List<CsvWatchlistEntry> csvEntries,
+            java.util.Map<CsvWatchlistEntry, MediaItem> resolvedByEntry,
             Set<MediaId> safeExclude,
             Set<MediaId> safeKeep,
             Set<MediaId> safeMarkSeen,
@@ -193,12 +185,12 @@ public final class UpdateWatchlistUseCase {
                 }
             }
         }
-        PersonalDataSummary summary = CsvPersonalDataApplier.apply(
+        PersonalDataSummary summary = PersonalActivityImportService.apply(
                 userRepository,
                 reviewRepository,
                 actorId,
                 csvEntries,
-                resolved,
+                resolvedByEntry,
                 applyPersonalData,
                 overwriteConflicts,
                 false,

@@ -141,7 +141,17 @@ class AdminUseCasesTest {
                 .source(MetadataSource.CSV)
                 .build();
         CreateOfficialWatchlistUseCase createOfficial = new CreateOfficialWatchlistUseCase(
-                userRepo, watchlistRepo, mediaRepo, stream -> List.of(item), tx, CLOCK);
+                userRepo,
+                watchlistRepo,
+                mediaRepo,
+                stream -> new com.imdbselector.application.port.out.CsvWatchlistParserPort.CsvParseResult(
+                        List.of(new com.imdbselector.application.port.out.CsvWatchlistParserPort.CsvWatchlistEntry(
+                                item.imdbId(), item.tmdbId(), item.mediaType(), item.title(),
+                                item.releaseYear() == null ? null : item.releaseYear().value(),
+                                null, null, null, null, item)),
+                        List.of()),
+                tx,
+                CLOCK);
         RenameOfficialWatchlistUseCase renameOfficial = new RenameOfficialWatchlistUseCase(userRepo, watchlistRepo, tx, CLOCK);
         DeleteOfficialWatchlistUseCase deleteOfficial = new DeleteOfficialWatchlistUseCase(
                 userRepo, watchlistRepo, subRepo, tx);

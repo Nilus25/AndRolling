@@ -7,9 +7,7 @@ import com.imdbselector.domain.exception.ResourceNotFoundException;
 import com.imdbselector.domain.model.MediaItem;
 import com.imdbselector.domain.model.Review;
 import com.imdbselector.domain.model.User;
-import com.imdbselector.domain.valueobject.ImdbId;
 import com.imdbselector.domain.valueobject.MediaId;
-import com.imdbselector.domain.valueobject.MediaType;
 import com.imdbselector.domain.valueobject.ProgressStatus;
 import com.imdbselector.domain.valueobject.Rating;
 import com.imdbselector.domain.valueobject.ReviewId;
@@ -27,11 +25,11 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
-public final class CsvPersonalDataApplier {
+public final class PersonalActivityImportService {
     private static final int REVIEW_PAGE_SIZE = 500;
     private static final int MAX_EXISTING_REVIEWS_SCAN = 20_000;
 
-    private CsvPersonalDataApplier() {
+    private PersonalActivityImportService() {
     }
 
     public record PersonalDataSummary(
@@ -43,6 +41,16 @@ public final class CsvPersonalDataApplier {
     ) {
         public static PersonalDataSummary empty() {
             return new PersonalDataSummary(0, 0, 0, 0, 0);
+        }
+    }
+
+    public record ReviewDedupeKey(MediaId mediaId, LocalDate watchedAt, String rating, String reviewText) {
+        public static ReviewDedupeKey from(MediaId mediaId, LocalDate watchedAt, Rating rating, String text) {
+            String normalizedRating = rating == null
+                    ? ""
+                    : rating.value().setScale(1, RoundingMode.HALF_UP).toPlainString();
+            String normalizedText = text == null ? "" : text.trim();
+            return new ReviewDedupeKey(mediaId, watchedAt, normalizedRating, normalizedText);
         }
     }
 
@@ -67,7 +75,8 @@ public final class CsvPersonalDataApplier {
             boolean createReviewWhenOnlyRating,
             LocalDate today
     ) {
-        if (!applyPersonalData || actor == null || entries == null || entries.isEmpty()) {
+        if (!applyPersonalData || actor == null || entries == null || entries.isEmpty()
+                || matchedByEntry == null || matchedByEntry.isEmpty()) {
             return PersonalDataSummary.empty();
         }
         Plan plan = buildPlan(
@@ -88,7 +97,7 @@ public final class CsvPersonalDataApplier {
             ReviewRepository reviewRepository,
             UserId actorId,
             List<CsvWatchlistEntry> entries,
-            List<MediaItem> resolvedItems,
+            Map<CsvWatchlistEntry, MediaItem> matchedByEntry,
             boolean applyPersonalData,
             boolean overwriteConflicts,
             boolean createReviewWhenOnlyRating,
@@ -96,13 +105,12 @@ public final class CsvPersonalDataApplier {
             LocalDate today
     ) {
         if (!applyPersonalData || userRepository == null || entries == null || entries.isEmpty()
-                || resolvedItems == null || resolvedItems.isEmpty() || !hasPersonalData(entries)) {
+                || matchedByEntry == null || matchedByEntry.isEmpty() || !hasPersonalData(entries)) {
             return PersonalDataSummary.empty();
         }
 
         User actor = userRepository.findById(actorId)
                 .orElseThrow(() -> new ResourceNotFoundException("User not found: " + actorId.value()));
-        Map<CsvWatchlistEntry, MediaItem> matchedByEntry = mapEntriesToResolved(entries, resolvedItems);
         Plan plan = buildPlan(
                 actor,
                 reviewRepository,
@@ -137,6 +145,22 @@ public final class CsvPersonalDataApplier {
             }
         }
         return plan.summary();
+    }
+
+    public static List<Review> fetchAllReviews(ReviewRepository reviewRepository, UserId userId) {
+        List<Review> all = new ArrayList<>();
+        int offset = 0;
+        while (all.size() < MAX_EXISTING_REVIEWS_SCAN) {
+            int remaining = MAX_EXISTING_REVIEWS_SCAN - all.size();
+            int limit = Math.min(REVIEW_PAGE_SIZE, remaining);
+            List<Review> page = reviewRepository.findReviewsByUser(userId, limit, offset);
+            all.addAll(page);
+            if (page.size() < limit) {
+                break;
+            }
+            offset += page.size();
+        }
+        return all;
     }
 
     private static Plan buildPlan(
@@ -257,117 +281,6 @@ public final class CsvPersonalDataApplier {
         return new Plan(summary, toSeen, toInProgress, List.copyOf(ratingWrites.values()), reviewsToInsert);
     }
 
-    private static Map<CsvWatchlistEntry, MediaItem> mapEntriesToResolved(
-            List<CsvWatchlistEntry> entries,
-            List<MediaItem> resolvedItems
-    ) {
-        Map<ImdbId, MediaItem> byImdb = new HashMap<>();
-        Map<CatalogMediaResolution.TmdbKey, MediaItem> byTmdb = new HashMap<>();
-        Map<Long, MediaItem> byTmdbOnly = new HashMap<>();
-        Map<String, MediaItem> byTitleAndYear = new HashMap<>();
-        Map<String, MediaItem> byTitleOnly = new HashMap<>();
-
-        for (MediaItem item : resolvedItems) {
-            if (item.imdbId() != null) {
-                byImdb.putIfAbsent(item.imdbId(), item);
-            }
-            if (item.tmdbId() != null) {
-                if (item.mediaType() != null) {
-                    byTmdb.putIfAbsent(new CatalogMediaResolution.TmdbKey(item.tmdbId(), item.mediaType()), item);
-                }
-                byTmdbOnly.putIfAbsent(item.tmdbId(), item);
-            }
-            registerTitleKey(byTitleAndYear, byTitleOnly, item.title(), item);
-            registerTitleKey(byTitleAndYear, byTitleOnly, item.originalTitle(), item);
-        }
-
-        Map<CsvWatchlistEntry, MediaItem> matched = new LinkedHashMap<>();
-        for (CsvWatchlistEntry entry : entries) {
-            MediaItem item = resolveMatchedItem(entry, byImdb, byTmdb, byTmdbOnly, byTitleAndYear, byTitleOnly);
-            if (item != null) {
-                matched.put(entry, item);
-            }
-        }
-        return matched;
-    }
-
-    private static void registerTitleKey(
-            Map<String, MediaItem> byTitleAndYear,
-            Map<String, MediaItem> byTitleOnly,
-            String rawTitle,
-            MediaItem item
-    ) {
-        String normalizedTitle = CatalogMediaResolution.normalizeTitleForMatch(rawTitle);
-        if (normalizedTitle.isEmpty()) {
-            return;
-        }
-        byTitleOnly.putIfAbsent(normalizedTitle, item);
-        if (item.releaseYear() != null) {
-            byTitleAndYear.putIfAbsent(normalizedTitle + "|" + item.releaseYear().value(), item);
-        }
-    }
-
-    private static MediaItem resolveMatchedItem(
-            CsvWatchlistEntry entry,
-            Map<ImdbId, MediaItem> byImdb,
-            Map<CatalogMediaResolution.TmdbKey, MediaItem> byTmdb,
-            Map<Long, MediaItem> byTmdbOnly,
-            Map<String, MediaItem> byTitleAndYear,
-            Map<String, MediaItem> byTitleOnly
-    ) {
-        if (entry.imdbId() != null && byImdb.containsKey(entry.imdbId())) {
-            return byImdb.get(entry.imdbId());
-        }
-        if (entry.tmdbId() != null) {
-            MediaType type = entry.mediaType();
-            if (type != null) {
-                MediaItem exact = byTmdb.get(new CatalogMediaResolution.TmdbKey(entry.tmdbId(), type));
-                if (exact != null) {
-                    return exact;
-                }
-            }
-            MediaItem fallback = byTmdbOnly.get(entry.tmdbId());
-            if (fallback != null) {
-                return fallback;
-            }
-        }
-        String normalizedTitle = CatalogMediaResolution.normalizeTitleForMatch(entry.title());
-        if (normalizedTitle.isEmpty()) {
-            return null;
-        }
-        if (entry.releaseYear() != null) {
-            MediaItem exactYear = byTitleAndYear.get(normalizedTitle + "|" + entry.releaseYear());
-            if (exactYear != null) {
-                return exactYear;
-            }
-            MediaItem prevYear = byTitleAndYear.get(normalizedTitle + "|" + (entry.releaseYear() - 1));
-            if (prevYear != null) {
-                return prevYear;
-            }
-            MediaItem nextYear = byTitleAndYear.get(normalizedTitle + "|" + (entry.releaseYear() + 1));
-            if (nextYear != null) {
-                return nextYear;
-            }
-        }
-        return byTitleOnly.get(normalizedTitle);
-    }
-
-    private static List<Review> fetchAllReviews(ReviewRepository reviewRepository, UserId userId) {
-        List<Review> all = new ArrayList<>();
-        int offset = 0;
-        while (all.size() < MAX_EXISTING_REVIEWS_SCAN) {
-            int remaining = MAX_EXISTING_REVIEWS_SCAN - all.size();
-            int limit = Math.min(REVIEW_PAGE_SIZE, remaining);
-            List<Review> page = reviewRepository.findReviewsByUser(userId, limit, offset);
-            all.addAll(page);
-            if (page.size() < limit) {
-                break;
-            }
-            offset += page.size();
-        }
-        return all;
-    }
-
     private static String trimToReviewMax(String raw) {
         if (raw == null) {
             return null;
@@ -384,22 +297,15 @@ public final class CsvPersonalDataApplier {
     private record RatingWrite(MediaId mediaId, Rating rating) {
     }
 
-    private record ReviewDedupeKey(MediaId mediaId, LocalDate watchedAt, String rating, String reviewText) {
-        private static ReviewDedupeKey from(MediaId mediaId, LocalDate watchedAt, Rating rating, String text) {
-            String normalizedRating = rating == null
-                    ? ""
-                    : rating.value().setScale(1, RoundingMode.HALF_UP).toPlainString();
-            String normalizedText = text == null ? "" : text.trim();
-            return new ReviewDedupeKey(mediaId, watchedAt, normalizedRating, normalizedText);
-        }
-    }
-
     private record Plan(
             PersonalDataSummary summary,
             List<MediaItem> toSeen,
-            List<MediaItem> toInProgress,
+            List<MediaItem> toMarkInProgress,
             List<RatingWrite> ratingWrites,
             List<Review> reviewsToInsert
     ) {
+        private List<MediaItem> toInProgress() {
+            return toMarkInProgress;
+        }
     }
 }

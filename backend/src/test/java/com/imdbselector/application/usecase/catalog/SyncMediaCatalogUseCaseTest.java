@@ -110,8 +110,8 @@ class SyncMediaCatalogUseCaseTest {
             }
 
             @Override
-            public Optional<MediaItem> enrichFromOmdb(MediaItem existing) {
-                return Optional.of(MediaItem.builder(existing.id(), existing.title(), existing.mediaType())
+            public Optional<RatingEnrichment> enrichRatings(MediaItem existing) {
+                return Optional.of(new RatingEnrichment(MediaItem.builder(existing.id(), existing.title(), existing.mediaType())
                         .imdbId(existing.imdbId())
                         .tmdbId(existing.tmdbId())
                         .originalTitle(existing.originalTitle())
@@ -131,7 +131,7 @@ class SyncMediaCatalogUseCaseTest {
                         .genres(existing.genres())
                         .source(MetadataSource.COMPOSITE)
                         .omdbEnrichedAt(Instant.parse("2026-06-01T12:00:00Z"))
-                        .build());
+                        .build(), null));
             }
         };
 
@@ -228,7 +228,7 @@ class SyncMediaCatalogUseCaseTest {
             }
 
             @Override
-            public Optional<MediaItem> enrichFromOmdb(MediaItem existing) {
+            public Optional<RatingEnrichment> enrichRatings(MediaItem existing) {
                 return Optional.empty();
             }
         };
@@ -297,7 +297,7 @@ class SyncMediaCatalogUseCaseTest {
             }
 
             @Override
-            public Optional<MediaItem> enrichFromOmdb(MediaItem existing) {
+            public Optional<RatingEnrichment> enrichRatings(MediaItem existing) {
                 return Optional.empty();
             }
         };
@@ -436,7 +436,7 @@ class SyncMediaCatalogUseCaseTest {
             }
 
             @Override
-            public Optional<MediaItem> enrichFromOmdb(MediaItem existing) {
+            public Optional<RatingEnrichment> enrichRatings(MediaItem existing) {
                 return Optional.empty();
             }
         };

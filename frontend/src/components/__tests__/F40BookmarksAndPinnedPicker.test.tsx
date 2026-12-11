@@ -619,8 +619,48 @@ describe('F-40: Always-Visible Bookmark ("Save to watchlists") & Pinned-First Pi
     fireEvent.focus(searchInput);
     fireEvent.change(searchInput, { target: { value: 'blade' } });
     const barActiveBtn = await screen.findByRole('button', { name: 'Remove from My Sci-Fi' });
+    expect(barActiveBtn).toHaveClass('border-[#FF7A00]', 'bg-[#FF7A00]', 'text-[#090118]');
+    expect(barActiveBtn).not.toHaveClass('border-[#00E5FF]/75', 'text-[#00E5FF]');
     expect(barActiveBtn.querySelector('svg.lucide-bookmark-check')).not.toBeNull();
     expect(barActiveBtn.querySelector('svg.lucide-bookmark-minus')).not.toBeNull();
+
+    const browseModalApi = {
+      browseCatalog: vi.fn().mockResolvedValue({
+        typeFilter: 'all',
+        offset: 0,
+        limit: 24,
+        hasMore: false,
+        nextOffset: null,
+        items: [{ ...SAMPLE_SEARCH_ITEM, director: 'Denis Villeneuve', inOwnedWatchlistIds: ['wl-1'] }],
+      }),
+      searchCatalog: vi.fn(),
+      getWatchlistItems: vi.fn().mockResolvedValue({
+        items: [{ item: SAMPLE_ITEM, seen: false, inProgress: false, inOwnedWatchlistIds: ['wl-1'] }],
+        totalItems: 1,
+        hasMore: false,
+      }),
+    } as unknown as ApiClient;
+
+    render(
+      <I18nProvider>
+        <CatalogSearchModal
+          isGuest={false}
+          resolvingKey={null}
+          watchlists={[ownedList]}
+          selectedWatchlistId={ownedList.id}
+          selectedOwnedWatchlist={ownedList}
+          onToggleInActiveWatchlist={vi.fn().mockResolvedValue(SAMPLE_SEARCH_ITEM)}
+          onSelectResult={vi.fn()}
+          onClose={vi.fn()}
+          apiClient={browseModalApi}
+        />
+      </I18nProvider>,
+    );
+
+    const catalogActiveBtns = await screen.findAllByRole('button', { name: 'Remove from My Sci-Fi' });
+    const modalCatalogActiveBtn = catalogActiveBtns[catalogActiveBtns.length - 1];
+    expect(modalCatalogActiveBtn).toHaveClass('border-[#FF7A00]', 'bg-[#FF7A00]', 'text-[#090118]');
+    expect(modalCatalogActiveBtn).not.toHaveClass('border-[#00E5FF]/75', 'text-[#00E5FF]');
   });
 
   it('uses batch inOwnedWatchlistIds in CatalogSearchModal Browse watchlist tab without extra membership lookup', async () => {
