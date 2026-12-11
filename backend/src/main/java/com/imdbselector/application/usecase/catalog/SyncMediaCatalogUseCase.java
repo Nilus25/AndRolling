@@ -383,32 +383,29 @@ public final class SyncMediaCatalogUseCase {
         Long resolvedTmdbId = includeTmdbId && fetched.tmdbId() != null
                 ? fetched.tmdbId()
                 : existing.tmdbId();
-        return new MediaItem(
-                existing.id(),
-                existing.imdbId() != null ? existing.imdbId() : fetched.imdbId(),
-                resolvedTmdbId,
-                fetched.title(),
-                fetched.originalTitle() != null ? fetched.originalTitle() : existing.originalTitle(),
-                fetched.director() != null && !fetched.director().isBlank() ? fetched.director() : existing.director(),
-                fetched.releaseYear() != null ? fetched.releaseYear() : existing.releaseYear(),
-                fetched.imdbRating() != null ? fetched.imdbRating() : existing.imdbRating(),
-                fetched.imdbVotes() != null ? fetched.imdbVotes() : existing.imdbVotes(),
-                fetched.tmdbRating() != null ? fetched.tmdbRating() : existing.tmdbRating(),
-                fetched.tmdbVotes() != null ? fetched.tmdbVotes() : existing.tmdbVotes(),
-                fetched.rtCriticScore() != null ? fetched.rtCriticScore() : existing.rtCriticScore(),
-                fetched.metacriticScore() != null ? fetched.metacriticScore() : existing.metacriticScore(),
-                fetched.runtimeMinutes() != null ? fetched.runtimeMinutes() : existing.runtimeMinutes(),
-                fetched.mediaType(),
-                fetched.posterPath() != null ? fetched.posterPath() : existing.posterPath(),
-                fetched.originalLanguage() != null ? fetched.originalLanguage() : existing.originalLanguage(),
-                fetched.originCountry() != null ? fetched.originCountry() : existing.originCountry(),
-                fetched.rated() != null ? fetched.rated() : existing.rated(),
-                fetched.overview() != null ? fetched.overview() : existing.overview(),
-                existing.imdbUrl() != null ? existing.imdbUrl() : fetched.imdbUrl(),
-                fetched.genres().isEmpty() ? existing.genres() : fetched.genres(),
-                MetadataSource.COMPOSITE,
-                fetched.omdbEnrichedAt() != null ? fetched.omdbEnrichedAt() : existing.omdbEnrichedAt()
-        );
+        return MediaItem.builder(existing.id(), fetched.title(), fetched.mediaType())
+                .imdbId(existing.imdbId() != null ? existing.imdbId() : fetched.imdbId())
+                .tmdbId(resolvedTmdbId)
+                .originalTitle(fetched.originalTitle() != null ? fetched.originalTitle() : existing.originalTitle())
+                .director(fetched.director() != null && !fetched.director().isBlank() ? fetched.director() : existing.director())
+                .releaseYear(fetched.releaseYear() != null ? fetched.releaseYear() : existing.releaseYear())
+                .imdbRating(fetched.imdbRating() != null ? fetched.imdbRating() : existing.imdbRating())
+                .imdbVotes(fetched.imdbVotes() != null ? fetched.imdbVotes() : existing.imdbVotes())
+                .tmdbRating(fetched.tmdbRating() != null ? fetched.tmdbRating() : existing.tmdbRating())
+                .tmdbVotes(fetched.tmdbVotes() != null ? fetched.tmdbVotes() : existing.tmdbVotes())
+                .rtCriticScore(fetched.rtCriticScore() != null ? fetched.rtCriticScore() : existing.rtCriticScore())
+                .metacriticScore(fetched.metacriticScore() != null ? fetched.metacriticScore() : existing.metacriticScore())
+                .runtimeMinutes(fetched.runtimeMinutes() != null ? fetched.runtimeMinutes() : existing.runtimeMinutes())
+                .posterPath(fetched.posterPath() != null ? fetched.posterPath() : existing.posterPath())
+                .originalLanguage(fetched.originalLanguage() != null ? fetched.originalLanguage() : existing.originalLanguage())
+                .originCountry(fetched.originCountry() != null ? fetched.originCountry() : existing.originCountry())
+                .rated(fetched.rated() != null ? fetched.rated() : existing.rated())
+                .overview(fetched.overview() != null ? fetched.overview() : existing.overview())
+                .imdbUrl(existing.imdbUrl() != null ? existing.imdbUrl() : fetched.imdbUrl())
+                .genres(fetched.genres().isEmpty() ? existing.genres() : fetched.genres())
+                .source(MetadataSource.COMPOSITE)
+                .omdbEnrichedAt(fetched.omdbEnrichedAt() != null ? fetched.omdbEnrichedAt() : existing.omdbEnrichedAt())
+                .build();
     }
 
     private record TmdbMediaKey(long tmdbId, MediaType mediaType) {

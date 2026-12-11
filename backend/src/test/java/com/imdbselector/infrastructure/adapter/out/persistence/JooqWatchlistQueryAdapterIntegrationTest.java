@@ -39,6 +39,7 @@ import com.imdbselector.domain.valueobject.StudioKind;
 import com.imdbselector.domain.valueobject.TagSlug;
 import com.imdbselector.domain.valueobject.UserId;
 import com.imdbselector.domain.valueobject.UserSubscription;
+import com.imdbselector.domain.valueobject.VirtualWatchlistKind;
 import com.imdbselector.domain.valueobject.WatchlistId;
 import com.imdbselector.domain.valueobject.WatchlistTarget;
 import com.imdbselector.domain.valueobject.WatchlistVisibility;
@@ -85,113 +86,98 @@ class JooqWatchlistQueryAdapterIntegrationTest extends PostgresTestBase {
         UserId userId = user.id();
         userRepo.save(user);
 
-        MediaItem item1 = new MediaItem(
-                MediaId.random(),
-                new ImdbId("tt0000101"),
-                101L,
-                "Blade Runner",
-                "Blade Runner",
-                "Ridley Scott",
-                new ReleaseYear(1982),
-                new Rating(new BigDecimal("8.1")),
-                800000,
-                new Rating(new BigDecimal("7.9")),
-                13000,
-                89,
-                84,
-                117,
-                MediaType.MOVIE,
-                "/p1.jpg",
-                "en",
-                "US, HK",
-                "R",
-                "Replicant hunter.",
-                "https://www.imdb.com/title/tt0000101/",
-                Set.of(Genre.SCI_FI, Genre.DRAMA),
-                MetadataSource.TMDB,
-                FIXED_NOW
-        );
+        MediaItem item1 = MediaItem.builder(MediaId.random(), "Blade Runner", MediaType.MOVIE)
+                .imdbId(new ImdbId("tt0000101"))
+                .tmdbId(101L)
+                .originalTitle("Blade Runner")
+                .director("Ridley Scott")
+                .releaseYear(new ReleaseYear(1982))
+                .imdbRating(new Rating(new BigDecimal("8.1")))
+                .imdbVotes(800000)
+                .tmdbRating(new Rating(new BigDecimal("7.9")))
+                .tmdbVotes(13000)
+                .rtCriticScore(89)
+                .metacriticScore(84)
+                .runtimeMinutes(117)
+                .posterPath("/p1.jpg")
+                .originalLanguage("en")
+                .originCountry("US, HK")
+                .rated("R")
+                .overview("Replicant hunter.")
+                .imdbUrl("https://www.imdb.com/title/tt0000101/")
+                .genres(Set.of(Genre.SCI_FI, Genre.DRAMA))
+                .source(MetadataSource.TMDB)
+                .omdbEnrichedAt(FIXED_NOW)
+                .build();
 
-        MediaItem item2 = new MediaItem(
-                MediaId.random(),
-                new ImdbId("tt0000102"),
-                102L,
-                "Blade Runner 2049",
-                null,
-                "Denis Villeneuve",
-                new ReleaseYear(2017),
-                new Rating(new BigDecimal("8.0")),
-                680000,
-                new Rating(new BigDecimal("7.6")),
-                13500,
-                88,
-                81,
-                164,
-                MediaType.MOVIE,
-                "/p2.jpg",
-                "en",
-                "US",
-                "R",
-                "Young blade runner.",
-                "https://www.imdb.com/title/tt0000102/",
-                Set.of(Genre.SCI_FI, Genre.DRAMA),
-                MetadataSource.TMDB,
-                FIXED_NOW
-        );
+        MediaItem item2 = MediaItem.builder(MediaId.random(), "Blade Runner 2049", MediaType.MOVIE)
+                .imdbId(new ImdbId("tt0000102"))
+                .tmdbId(102L)
+                .director("Denis Villeneuve")
+                .releaseYear(new ReleaseYear(2017))
+                .imdbRating(new Rating(new BigDecimal("8.0")))
+                .imdbVotes(680000)
+                .tmdbRating(new Rating(new BigDecimal("7.6")))
+                .tmdbVotes(13500)
+                .rtCriticScore(88)
+                .metacriticScore(81)
+                .runtimeMinutes(164)
+                .posterPath("/p2.jpg")
+                .originalLanguage("en")
+                .originCountry("US")
+                .rated("R")
+                .overview("Young blade runner.")
+                .imdbUrl("https://www.imdb.com/title/tt0000102/")
+                .genres(Set.of(Genre.SCI_FI, Genre.DRAMA))
+                .source(MetadataSource.TMDB)
+                .omdbEnrichedAt(FIXED_NOW)
+                .build();
 
-        MediaItem item3 = new MediaItem(
-                MediaId.random(),
-                new ImdbId("tt0000103"),
-                103L,
-                "Severance",
-                null,
-                "Ben Stiller",
-                new ReleaseYear(2022),
-                new Rating(new BigDecimal("8.7")),
-                350000,
-                new Rating(new BigDecimal("8.4")),
-                1900,
-                97,
-                83,
-                50,
-                MediaType.TV_SERIES,
-                "/p3.jpg",
-                "en",
-                "US",
-                "TV-MA",
-                "Work-life balance.",
-                "https://www.imdb.com/title/tt0000103/",
-                Set.of(Genre.DRAMA, Genre.MYSTERY),
-                MetadataSource.TMDB,
-                FIXED_NOW
-        );
+        MediaItem item3 = MediaItem.builder(MediaId.random(), "Severance", MediaType.TV_SERIES)
+                .imdbId(new ImdbId("tt0000103"))
+                .tmdbId(103L)
+                .director("Ben Stiller")
+                .releaseYear(new ReleaseYear(2022))
+                .imdbRating(new Rating(new BigDecimal("8.7")))
+                .imdbVotes(350000)
+                .tmdbRating(new Rating(new BigDecimal("8.4")))
+                .tmdbVotes(1900)
+                .rtCriticScore(97)
+                .metacriticScore(83)
+                .runtimeMinutes(50)
+                .posterPath("/p3.jpg")
+                .originalLanguage("en")
+                .originCountry("US")
+                .rated("TV-MA")
+                .overview("Work-life balance.")
+                .imdbUrl("https://www.imdb.com/title/tt0000103/")
+                .genres(Set.of(Genre.DRAMA, Genre.MYSTERY))
+                .source(MetadataSource.TMDB)
+                .omdbEnrichedAt(FIXED_NOW)
+                .build();
 
-        MediaItem item4 = new MediaItem(
-                MediaId.random(),
-                new ImdbId("tt0000104"),
-                104L,
-                "100% Parasite",
-                "Gisaengchung",
-                "Bong Joon Ho",
-                new ReleaseYear(2019),
-                new Rating(new BigDecimal("8.5")),
-                950000,
-                new Rating(new BigDecimal("8.5")),
-                18000,
-                99,
-                96,
-                132,
-                MediaType.MOVIE,
-                "/p4.jpg",
-                "ko",
-                "KR",
-                null,
-                "Greed and class discrimination.",
-                "https://www.imdb.com/title/tt0000104/",
-                Set.of(Genre.THRILLER, Genre.DRAMA),
-                MetadataSource.TMDB,
-                FIXED_NOW
-        );
+        MediaItem item4 = MediaItem.builder(MediaId.random(), "100% Parasite", MediaType.MOVIE)
+                .imdbId(new ImdbId("tt0000104"))
+                .tmdbId(104L)
+                .originalTitle("Gisaengchung")
+                .director("Bong Joon Ho")
+                .releaseYear(new ReleaseYear(2019))
+                .imdbRating(new Rating(new BigDecimal("8.5")))
+                .imdbVotes(950000)
+                .tmdbRating(new Rating(new BigDecimal("8.5")))
+                .tmdbVotes(18000)
+                .rtCriticScore(99)
+                .metacriticScore(96)
+                .runtimeMinutes(132)
+                .posterPath("/p4.jpg")
+                .originalLanguage("ko")
+                .originCountry("KR")
+                .overview("Greed and class discrimination.")
+                .imdbUrl("https://www.imdb.com/title/tt0000104/")
+                .genres(Set.of(Genre.THRILLER, Genre.DRAMA))
+                .source(MetadataSource.TMDB)
+                .omdbEnrichedAt(FIXED_NOW)
+                .build();
 
         mediaRepo.upsertAuthoritative(List.of(item1, item2, item3, item4));
 
@@ -298,7 +284,9 @@ class JooqWatchlistQueryAdapterIntegrationTest extends PostgresTestBase {
                 null,
                 List.of(item1.id(), item2.id(), item3.id(), item4.id()),
                 FIXED_NOW,
-                FIXED_NOW
+                FIXED_NOW,
+                false,
+                null
         );
         watchlistRepo.save(watchlist);
 
@@ -331,6 +319,8 @@ class JooqWatchlistQueryAdapterIntegrationTest extends PostgresTestBase {
                 reviewRepo,
                 virtualRead,
                 filterLookup,
+                null,
+                null,
                 RegionCode.of("ES"),
                 ScoreSourcePreference.OMDB
         );
@@ -343,6 +333,7 @@ class JooqWatchlistQueryAdapterIntegrationTest extends PostgresTestBase {
                 virtualRead,
                 filterLookup,
                 queryAdapter,
+                null,
                 RegionCode.of("ES"),
                 ScoreSourcePreference.OMDB
         );
@@ -429,7 +420,9 @@ class JooqWatchlistQueryAdapterIntegrationTest extends PostgresTestBase {
                 null,
                 List.of(item1.id(), item2.id()),
                 FIXED_NOW,
-                FIXED_NOW
+                FIXED_NOW,
+                false,
+                null
         );
         watchlistRepo.save(publicWatchlist);
         PagedWatchlistItems guestPage = sqlUseCase.executePaged(
@@ -465,6 +458,44 @@ class JooqWatchlistQueryAdapterIntegrationTest extends PostgresTestBase {
         assertThat(removed).containsExactlyInAnyOrder(item3.id(), item4.id());
         assertThat(watchlistRepo.findById(publicWatchlist.id()).orElseThrow().mediaItemIds())
                 .containsExactlyInAnyOrder(item1.id(), item2.id());
+
+        FilterCriteria subQueryCriteria = FilterCriteria.builder()
+                .query("sub:true")
+                .build();
+        assertParity(inMemoryUseCase, sqlUseCase, userId, watchlist.id(), subQueryCriteria, SortBy.DEFAULT, SortDirection.DESC);
+        PagedWatchlistItems subQueryPage = sqlUseCase.executePaged(
+                userId, watchlist.id(), subQueryCriteria, SortBy.DEFAULT, SortDirection.DESC, 0, 10);
+        assertThat(subQueryPage.items()).singleElement().satisfies(view -> {
+            assertThat(view.item().id()).isEqualTo(item2.id());
+            assertThat(view.matchedOffers()).isNotEmpty();
+        });
+
+        Watchlist sequelOnlyList = watchlistRepo.save(new Watchlist(
+                WatchlistId.random(),
+                userId,
+                "Sequel Only List",
+                WatchlistVisibility.PRIVATE,
+                null,
+                List.of(item2.id()),
+                FIXED_NOW,
+                FIXED_NOW,
+                false,
+                null
+        ));
+        FilterCriteria excludeSequelsCriteria = FilterCriteria.builder()
+                .excludeSequels(true)
+                .build();
+        assertParity(inMemoryUseCase, sqlUseCase, userId, sequelOnlyList.id(), excludeSequelsCriteria, SortBy.DEFAULT, SortDirection.DESC);
+        assertThat(sqlUseCase.executePaged(userId, sequelOnlyList.id(), excludeSequelsCriteria, SortBy.DEFAULT, SortDirection.DESC, 0, 10)
+                .items()).singleElement().satisfies(view -> assertThat(view.item().id()).isEqualTo(item2.id()));
+
+        userRepo.addSeenMedia(userId, item4.id(), FIXED_NOW.plusSeconds(60));
+        PagedWatchlistItems expectedVirtual = inMemoryUseCase.executePaged(
+                userId, new WatchlistTarget.Virtual(VirtualWatchlistKind.SEEN), FilterCriteria.unfiltered(), SortBy.DEFAULT, SortDirection.DESC, 0, 100);
+        PagedWatchlistItems actualVirtual = sqlUseCase.executePaged(
+                userId, new WatchlistTarget.Virtual(VirtualWatchlistKind.SEEN), FilterCriteria.unfiltered(), SortBy.DEFAULT, SortDirection.DESC, 0, 100);
+        assertThat(actualVirtual.items().stream().map(v -> v.item().id()).toList())
+                .containsExactlyElementsOf(expectedVirtual.items().stream().map(v -> v.item().id()).toList());
     }
 
     private static void assertParity(

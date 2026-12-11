@@ -142,20 +142,15 @@ class CatalogDomainModelsTest {
     }
 
     @Test
-    void mediaItemLegacyConstructorsDefaultEnrichmentFieldsAndCanonicalNormalizes() {
+    void mediaItemBuilderDefaultsEnrichmentFieldsAndCanonicalNormalizes() {
         MediaId id = MediaId.random();
-        MediaItem legacy = new MediaItem(
-                id,
-                new ImdbId("tt1160419"),
-                "Dune",
-                "Denis Villeneuve",
-                new ReleaseYear(2021),
-                new Rating(new BigDecimal("8.0")),
-                MediaType.MOVIE,
-                null,
-                Set.of(),
-                MetadataSource.TMDB
-        );
+        MediaItem legacy = MediaItem.builder(id, "Dune", MediaType.MOVIE)
+                .imdbId(new ImdbId("tt1160419"))
+                .director("Denis Villeneuve")
+                .releaseYear(new ReleaseYear(2021))
+                .imdbRating(new Rating(new BigDecimal("8.0")))
+                .source(MetadataSource.TMDB)
+                .build();
         assertThat(legacy.backdropPath()).isNull();
         assertThat(legacy.seriesRun()).isNull();
         assertThat(legacy.franchise()).isNull();

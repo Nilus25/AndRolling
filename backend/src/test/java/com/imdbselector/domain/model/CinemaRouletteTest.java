@@ -20,15 +20,23 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class CinemaRouletteTest {
 
-    private final MediaItem seen = new MediaItem(
-            MediaId.random(), new ImdbId("tt0111161"), "The Shawshank Redemption", "Frank Darabont",
-            new ReleaseYear(1994), Rating.of(9.3), MediaType.MOVIE, null,
-            Set.of(Genre.DRAMA), MetadataSource.CSV);
+    private final MediaItem seen = MediaItem.builder(MediaId.random(), "The Shawshank Redemption", MediaType.MOVIE)
+            .imdbId(new ImdbId("tt0111161"))
+            .director("Frank Darabont")
+            .releaseYear(new ReleaseYear(1994))
+            .imdbRating(Rating.of(9.3))
+            .genres(Set.of(Genre.DRAMA))
+            .source(MetadataSource.CSV)
+            .build();
 
-    private final MediaItem unseen = new MediaItem(
-            MediaId.random(), new ImdbId("tt0068646"), "The Godfather", "Francis Ford Coppola",
-            new ReleaseYear(1972), Rating.of(9.2), MediaType.MOVIE, null,
-            Set.of(Genre.CRIME, Genre.DRAMA), MetadataSource.CSV);
+    private final MediaItem unseen = MediaItem.builder(MediaId.random(), "The Godfather", MediaType.MOVIE)
+            .imdbId(new ImdbId("tt0068646"))
+            .director("Francis Ford Coppola")
+            .releaseYear(new ReleaseYear(1972))
+            .imdbRating(Rating.of(9.2))
+            .genres(Set.of(Genre.CRIME, Genre.DRAMA))
+            .source(MetadataSource.CSV)
+            .build();
 
     @Test
     void notSeenModeExcludesSeenItems() {

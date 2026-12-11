@@ -69,26 +69,29 @@ class ImportLetterboxdArchiveUseCaseTest {
         userRepo.save(alice);
         userRepo.save(bob);
 
-        MediaItem matrixLocal = new MediaItem(
-                MediaId.random(), new ImdbId("tt0133093"), 603L, "The Matrix", "The Matrix",
-                "Wachowski", new ReleaseYear(1999), Rating.of("8.7"), 2_000_000,
-                Rating.of("8.2"), 25_000, null, null, 136, MediaType.MOVIE,
-                null, "en", "US", "R", null, null, Set.of(Genre.SCI_FI), MetadataSource.TMDB, null
-        );
+        MediaItem matrixLocal = MediaItem.builder(MediaId.random(), "The Matrix", MediaType.MOVIE)
+                .imdbId(new ImdbId("tt0133093")).tmdbId(603L).originalTitle("The Matrix")
+                .director("Wachowski").releaseYear(new ReleaseYear(1999))
+                .imdbRating(Rating.of("8.7")).imdbVotes(2_000_000)
+                .tmdbRating(Rating.of("8.2")).tmdbVotes(25_000).runtimeMinutes(136)
+                .originalLanguage("en").originCountry("US").rated("R")
+                .genres(Set.of(Genre.SCI_FI)).source(MetadataSource.TMDB).build();
         mediaRepo.upsertAuthoritative(List.of(matrixLocal));
 
-        MediaItem queensGambit = new MediaItem(
-                MediaId.random(), new ImdbId("tt10048342"), 87739L, "The Queen's Gambit", "The Queen's Gambit",
-                "Scott Frank", new ReleaseYear(2020), Rating.of("8.5"), 600_000,
-                Rating.of("8.5"), 5_000, null, null, 60, MediaType.TV_MINI_SERIES,
-                null, "en", "US", "TV-MA", null, null, Set.of(Genre.DRAMA), MetadataSource.TMDB, null
-        );
-        MediaItem philosophersStone = new MediaItem(
-                MediaId.random(), new ImdbId("tt0241527"), 671L, "Harry Potter and the Sorcerer's Stone",
-                "Harry Potter and the Philosopher's Stone", "Chris Columbus", new ReleaseYear(2001),
-                Rating.of("7.7"), 850_000, Rating.of("7.9"), 27_000, null, null, 152, MediaType.MOVIE,
-                null, "en", "US", "PG", null, null, Set.of(Genre.FANTASY), MetadataSource.TMDB, null
-        );
+        MediaItem queensGambit = MediaItem.builder(MediaId.random(), "The Queen's Gambit", MediaType.TV_MINI_SERIES)
+                .imdbId(new ImdbId("tt10048342")).tmdbId(87739L).originalTitle("The Queen's Gambit")
+                .director("Scott Frank").releaseYear(new ReleaseYear(2020))
+                .imdbRating(Rating.of("8.5")).imdbVotes(600_000)
+                .tmdbRating(Rating.of("8.5")).tmdbVotes(5_000).runtimeMinutes(60)
+                .originalLanguage("en").originCountry("US").rated("TV-MA")
+                .genres(Set.of(Genre.DRAMA)).source(MetadataSource.TMDB).build();
+        MediaItem philosophersStone = MediaItem.builder(MediaId.random(), "Harry Potter and the Sorcerer's Stone", MediaType.MOVIE)
+                .imdbId(new ImdbId("tt0241527")).tmdbId(671L).originalTitle("Harry Potter and the Philosopher's Stone")
+                .director("Chris Columbus").releaseYear(new ReleaseYear(2001))
+                .imdbRating(Rating.of("7.7")).imdbVotes(850_000)
+                .tmdbRating(Rating.of("7.9")).tmdbVotes(27_000).runtimeMinutes(152)
+                .originalLanguage("en").originCountry("US").rated("PG")
+                .genres(Set.of(Genre.FANTASY)).source(MetadataSource.TMDB).build();
 
         AtomicInteger omdbCalls = new AtomicInteger(0);
         MediaCatalogLookupPort catalogLookup = new MediaCatalogLookupPort() {
@@ -289,12 +292,13 @@ class ImportLetterboxdArchiveUseCaseTest {
         User alice = User.register("alice", "hash", T0);
         userRepo.save(alice);
 
-        MediaItem canonicalExisting = new MediaItem(
-                MediaId.random(), new ImdbId("tt9990001"), null, "Canonical DB Title", "Canonical DB Title",
-                "Director One", new ReleaseYear(2010), Rating.of("7.5"), 10_000,
-                Rating.of("7.5"), 1_000, null, null, 110, MediaType.MOVIE,
-                null, "en", "US", "PG-13", null, null, Set.of(Genre.DRAMA), MetadataSource.TMDB, null
-        );
+        MediaItem canonicalExisting = MediaItem.builder(MediaId.random(), "Canonical DB Title", MediaType.MOVIE)
+                .imdbId(new ImdbId("tt9990001")).originalTitle("Canonical DB Title")
+                .director("Director One").releaseYear(new ReleaseYear(2010))
+                .imdbRating(Rating.of("7.5")).imdbVotes(10_000)
+                .tmdbRating(Rating.of("7.5")).tmdbVotes(1_000).runtimeMinutes(110)
+                .originalLanguage("en").originCountry("US").rated("PG-13")
+                .genres(Set.of(Genre.DRAMA)).source(MetadataSource.TMDB).build();
         mediaRepo.upsertAuthoritative(List.of(canonicalExisting));
 
         List<MediaId> persistedEnrichmentTargets = Collections.synchronizedList(new ArrayList<>());
@@ -331,23 +335,23 @@ class ImportLetterboxdArchiveUseCaseTest {
             @Override
             public LookupOutcome lookupByTmdbId(long tmdbId, MediaType mediaType) {
                 if (tmdbId == 9990001L) {
-                    MediaItem phantomDuplicate = new MediaItem(
-                            phantomExistingDuplicateId, new ImdbId("tt9990001"), 9990001L,
-                            "Letterboxd Alias One", "Letterboxd Alias One",
-                            "Director One", new ReleaseYear(2010), Rating.of("7.5"), 10_000,
-                            Rating.of("7.5"), 1_000, null, null, 110, MediaType.MOVIE,
-                            null, "en", "US", "PG-13", null, null, Set.of(Genre.DRAMA), MetadataSource.TMDB, null
-                    );
+                    MediaItem phantomDuplicate = MediaItem.builder(phantomExistingDuplicateId, "Letterboxd Alias One", MediaType.MOVIE)
+                            .imdbId(new ImdbId("tt9990001")).tmdbId(9990001L).originalTitle("Letterboxd Alias One")
+                            .director("Director One").releaseYear(new ReleaseYear(2010))
+                            .imdbRating(Rating.of("7.5")).imdbVotes(10_000)
+                            .tmdbRating(Rating.of("7.5")).tmdbVotes(1_000).runtimeMinutes(110)
+                            .originalLanguage("en").originCountry("US").rated("PG-13")
+                            .genres(Set.of(Genre.DRAMA)).source(MetadataSource.TMDB).build();
                     return new LookupOutcome.Found(phantomDuplicate, CatalogEnrichment.empty().withAwardsText("Award One"));
                 }
                 if (tmdbId == 8880001L) {
-                    MediaItem freshCopy = new MediaItem(
-                            MediaId.random(), null, 8880001L,
-                            "In-Batch Collision Film", "In-Batch Collision Film",
-                            "Director Two", new ReleaseYear(2018), Rating.of("8.0"), 5_000,
-                            Rating.of("8.0"), 500, null, null, 95, MediaType.MOVIE,
-                            null, "en", "US", "R", null, null, Set.of(Genre.THRILLER), MetadataSource.TMDB, null
-                    );
+                    MediaItem freshCopy = MediaItem.builder(MediaId.random(), "In-Batch Collision Film", MediaType.MOVIE)
+                            .tmdbId(8880001L).originalTitle("In-Batch Collision Film")
+                            .director("Director Two").releaseYear(new ReleaseYear(2018))
+                            .imdbRating(Rating.of("8.0")).imdbVotes(5_000)
+                            .tmdbRating(Rating.of("8.0")).tmdbVotes(500).runtimeMinutes(95)
+                            .originalLanguage("en").originCountry("US").rated("R")
+                            .genres(Set.of(Genre.THRILLER)).source(MetadataSource.TMDB).build();
                     return new LookupOutcome.Found(freshCopy, CatalogEnrichment.empty().withAwardsText("Award Two"));
                 }
                 return new LookupOutcome.NotFound();

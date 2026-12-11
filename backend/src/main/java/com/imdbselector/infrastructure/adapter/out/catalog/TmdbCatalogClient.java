@@ -634,32 +634,24 @@ public final class TmdbCatalogClient {
         String overview = trimToLength(textOrNull(node, "overview"), MediaItem.MAX_OVERVIEW_LENGTH);
         String imdbUrl = imdbId != null ? "https://www.imdb.com/title/" + imdbId.value() + "/" : null;
 
-        return new MediaItem(
-                MediaId.random(),
-                imdbId,
-                tmdbId,
-                trimToLength(title, MediaItem.MAX_TITLE_LENGTH),
-                trimToLength(originalTitle, MediaItem.MAX_TITLE_LENGTH),
-                trimToLength(director, MediaItem.MAX_DIRECTOR_LENGTH),
-                releaseYear,
-                null,
-                null,
-                tmdbRating,
-                tmdbVotes,
-                null,
-                null,
-                runtimeMinutes,
-                mediaType,
-                posterPath,
-                originalLanguage,
-                originCountry,
-                rated,
-                overview,
-                imdbUrl,
-                genres,
-                MetadataSource.TMDB,
-                null
-        );
+        return MediaItem.builder(MediaId.random(), trimToLength(title, MediaItem.MAX_TITLE_LENGTH), mediaType)
+                .imdbId(imdbId)
+                .tmdbId(tmdbId)
+                .originalTitle(trimToLength(originalTitle, MediaItem.MAX_TITLE_LENGTH))
+                .director(trimToLength(director, MediaItem.MAX_DIRECTOR_LENGTH))
+                .releaseYear(releaseYear)
+                .tmdbRating(tmdbRating)
+                .tmdbVotes(tmdbVotes)
+                .runtimeMinutes(runtimeMinutes)
+                .posterPath(posterPath)
+                .originalLanguage(originalLanguage)
+                .originCountry(originCountry)
+                .rated(rated)
+                .overview(overview)
+                .imdbUrl(imdbUrl)
+                .genres(genres)
+                .source(MetadataSource.TMDB)
+                .build();
     }
 
     private HttpResponse<String> getJson(String pathAndQuery) throws IOException, InterruptedException {

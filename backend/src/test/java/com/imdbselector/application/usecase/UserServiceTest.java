@@ -22,6 +22,7 @@ import com.imdbselector.testdoubles.InMemoryUserRepository;
 import com.imdbselector.testdoubles.InMemoryWatchlistRepository;
 import com.imdbselector.testdoubles.InMemoryWatchlistSubscriptionRepository;
 import com.imdbselector.testdoubles.NoopTransactionPort;
+import com.imdbselector.testdoubles.TestFixtures;
 import org.junit.jupiter.api.Test;
 
 import java.time.Clock;
@@ -37,8 +38,7 @@ class UserServiceTest {
     @Test
     void surfacesUnseenLastGeneratedPromptUntilMarkedAsSeen() {
         InMemoryMediaItemRepository mediaRepo = new InMemoryMediaItemRepository();
-        MediaItem item = new MediaItem(MediaId.random(), new ImdbId("tt0111161"), "Shawshank", "Darabont",
-                null, null, MediaType.MOVIE, null, Set.of(Genre.DRAMA), MetadataSource.CSV);
+        MediaItem item = TestFixtures.movie("tt0111161", "Shawshank", "Darabont", Genre.DRAMA);
         mediaRepo.upsertAuthoritative(List.of(item));
 
         InMemoryUserRepository userRepo = new InMemoryUserRepository();
@@ -80,12 +80,9 @@ class UserServiceTest {
     @Test
     void tracksInProgressOnlyForEpisodicMediaAndPromotesToSeen() {
         InMemoryMediaItemRepository mediaRepo = new InMemoryMediaItemRepository();
-        MediaItem series = new MediaItem(MediaId.random(), new ImdbId("tt0903747"), "Breaking Bad", "Gilligan",
-                null, null, MediaType.TV_SERIES, null, Set.of(Genre.DRAMA), MetadataSource.CSV);
-        MediaItem miniSeries = new MediaItem(MediaId.random(), new ImdbId("tt7366338"), "Chernobyl", "Mazin",
-                null, null, MediaType.TV_MINI_SERIES, null, Set.of(Genre.DRAMA), MetadataSource.CSV);
-        MediaItem movie = new MediaItem(MediaId.random(), new ImdbId("tt0111161"), "Shawshank", "Darabont",
-                null, null, MediaType.MOVIE, null, Set.of(Genre.DRAMA), MetadataSource.CSV);
+        MediaItem series = TestFixtures.media("tt0903747", "Breaking Bad", "Gilligan", null, null, MediaType.TV_SERIES, Genre.DRAMA);
+        MediaItem miniSeries = TestFixtures.media("tt7366338", "Chernobyl", "Mazin", null, null, MediaType.TV_MINI_SERIES, Genre.DRAMA);
+        MediaItem movie = TestFixtures.movie("tt0111161", "Shawshank", "Darabont", Genre.DRAMA);
         mediaRepo.upsertAuthoritative(List.of(series, miniSeries, movie));
 
         InMemoryUserRepository userRepo = new InMemoryUserRepository();

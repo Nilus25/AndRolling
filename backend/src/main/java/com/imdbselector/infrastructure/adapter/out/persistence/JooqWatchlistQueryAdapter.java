@@ -2,6 +2,7 @@ package com.imdbselector.infrastructure.adapter.out.persistence;
 
 import com.imdbselector.application.port.out.MediaFilterLookupPort;
 import com.imdbselector.application.port.out.WatchlistQueryReadPort;
+import com.imdbselector.application.usecase.watchlist.FilterSignalRequirements;
 import com.imdbselector.application.usecase.watchlist.PagedWatchlistItems;
 import com.imdbselector.application.usecase.watchlist.WatchlistItemView;
 import com.imdbselector.domain.model.MediaItem;
@@ -14,10 +15,12 @@ import com.imdbselector.domain.valueobject.MediaType;
 import com.imdbselector.domain.valueobject.ProgressStatus;
 import com.imdbselector.domain.valueobject.RegionCode;
 import com.imdbselector.domain.valueobject.ScoreSourcePreference;
+import com.imdbselector.domain.valueobject.SignalFacet;
 import com.imdbselector.domain.valueobject.SortBy;
 import com.imdbselector.domain.valueobject.SortDirection;
 import com.imdbselector.domain.valueobject.UserId;
 import com.imdbselector.domain.valueobject.UserSubscription;
+import com.imdbselector.domain.valueobject.VirtualWatchlistKind;
 import com.imdbselector.domain.valueobject.WatchlistTarget;
 import org.jooq.CommonTableExpression;
 import org.jooq.Condition;
@@ -35,6 +38,7 @@ import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.util.ArrayList;
+import java.util.EnumSet;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -262,9 +266,11 @@ public final class JooqWatchlistQueryAdapter implements WatchlistQueryReadPort {
         }
 
         Map<MediaId, MediaFilterSignals> offerSignals = Map.of();
+        boolean needsSubscriptionOffers = FilterSignalRequirements.from(effectiveCriteria)
+                .requiresFacet(SignalFacet.SUBSCRIPTION_OFFERS);
         if (!pageItems.isEmpty()
                 && mediaFilterLookupPort != null
-                && effectiveCriteria.onlyOnMySubscriptions()
+                && needsSubscriptionOffers
                 && effectiveSubscriptions != null
                 && !effectiveSubscriptions.isEmpty()) {
             Set<MediaId> pageMediaIds = new HashSet<>(pageItems.size());
@@ -273,11 +279,9 @@ public final class JooqWatchlistQueryAdapter implements WatchlistQueryReadPort {
             }
             offerSignals = mediaFilterLookupPort.loadSignals(
                     pageMediaIds,
+                    actorId,
                     effectiveWatchRegion,
-                    false,
-                    false,
-                    false,
-                    false,
+                    EnumSet.of(SignalFacet.SUBSCRIPTION_OFFERS),
                     effectiveSubscriptions
             );
         }
@@ -421,10 +425,6 @@ public final class JooqWatchlistQueryAdapter implements WatchlistQueryReadPort {
         };
     }
 
-    static Condition unratedCondition() {
-        return JooqFilterConditionBuilder.unratedCondition();
-    }
-
     private static List<OrderField<?>> buildOrderFields(
             WatchlistTarget target,
             SortBy sortBy,
@@ -478,32 +478,64 @@ public final class JooqWatchlistQueryAdapter implements WatchlistQueryReadPort {
                         );
                 yield directionalNullsLast(watchedAtSubquery, asc);
             }
-            case APP_RATING -> {
-                Field<BigDecimal> appRating = DSL.when(
-                        MEDIA_ITEMS.APP_RATING_COUNT.gt(0).and(MEDIA_ITEMS.APP_RATING_SUM.isNotNull()),
-                        DSL.round(
-                                MEDIA_ITEMS.APP_RATING_SUM.cast(BigDecimal.class)
-                                        .div(MEDIA_ITEMS.APP_RATING_COUNT.cast(BigDecimal.class)),
-                                2
-                        )
-                ).otherwise((BigDecimal) null);
-                yield directionalNullsLast(appRating, asc);
-            }
-            case ADDED_AT -> {
-                Field<OffsetDateTime> addedAtSubquery = target instanceof WatchlistTarget.Persisted persisted
-                        ? DSL.field(
-                                DSL.select(WATCHLIST_ITEMS.ADDED_AT)
-                                        .from(WATCHLIST_ITEMS)
-                                        .where(WATCHLIST_ITEMS.WATCHLIST_ID.eq(persisted.id().value()))
-                                        .and(WATCHLIST_ITEMS.MEDIA_ID.eq(MEDIA_ITEMS.ID))
-                                        .limit(1)
-                        )
-                        : DSL.inline((OffsetDateTime) null, OffsetDateTime.class);
-                yield directionalNullsLast(addedAtSubquery, asc);
-            }
+            case APP_RATING -> directionalNullsLast(MediaCreditRoles.appRatingField(), asc);
+            case ADDED_AT -> directionalNullsLast(addedAtOrderField(target, actorId), asc);
         };
 
         return List.of(primary, titleTieBreaker, MEDIA_ITEMS.ID.asc());
+    }
+
+    private static Field<OffsetDateTime> addedAtOrderField(WatchlistTarget target, UserId actorId) {
+        return switch (target) {
+            case WatchlistTarget.Persisted persisted -> DSL.field(
+                    DSL.select(WATCHLIST_ITEMS.ADDED_AT)
+                            .from(WATCHLIST_ITEMS)
+                            .where(WATCHLIST_ITEMS.WATCHLIST_ID.eq(persisted.id().value()))
+                            .and(WATCHLIST_ITEMS.MEDIA_ID.eq(MEDIA_ITEMS.ID))
+                            .limit(1)
+            );
+            case WatchlistTarget.Virtual virtual -> {
+                if (actorId == null) {
+                    yield DSL.inline((OffsetDateTime) null, OffsetDateTime.class);
+                }
+                yield switch (virtual.kind()) {
+                    case SEEN, IN_PROGRESS -> DSL.field(
+                            DSL.select(USER_SEEN_MEDIA.SEEN_AT)
+                                    .from(USER_SEEN_MEDIA)
+                                    .where(USER_SEEN_MEDIA.USER_ID.eq(actorId.value()))
+                                    .and(USER_SEEN_MEDIA.MEDIA_ID.eq(MEDIA_ITEMS.ID))
+                                    .and(USER_SEEN_MEDIA.STATUS.eq(
+                                            virtual.kind() == VirtualWatchlistKind.SEEN
+                                                    ? ProgressStatus.SEEN.name()
+                                                    : ProgressStatus.IN_PROGRESS.name()))
+                                    .limit(1)
+                    );
+                    case REVIEWED -> {
+                        Field<OffsetDateTime> ratingAt = DSL.field(
+                                DSL.select(USER_MEDIA_RATINGS.UPDATED_AT)
+                                        .from(USER_MEDIA_RATINGS)
+                                        .where(USER_MEDIA_RATINGS.USER_ID.eq(actorId.value()))
+                                        .and(USER_MEDIA_RATINGS.MEDIA_ID.eq(MEDIA_ITEMS.ID))
+                                        .limit(1)
+                        );
+                        Field<OffsetDateTime> reviewAt = DSL.field(
+                                DSL.select(DSL.max(USER_REVIEWS.UPDATED_AT))
+                                        .from(USER_REVIEWS)
+                                        .where(USER_REVIEWS.USER_ID.eq(actorId.value()))
+                                        .and(USER_REVIEWS.MEDIA_ID.eq(MEDIA_ITEMS.ID))
+                        );
+                        yield DSL.coalesce(
+                                DSL.greatest(
+                                        DSL.coalesce(ratingAt, reviewAt),
+                                        DSL.coalesce(reviewAt, ratingAt)
+                                ),
+                                ratingAt,
+                                reviewAt
+                        );
+                    }
+                };
+            }
+        };
     }
 
     private static <T> SortField<T> directionalNullsLast(Field<T> field, boolean asc) {

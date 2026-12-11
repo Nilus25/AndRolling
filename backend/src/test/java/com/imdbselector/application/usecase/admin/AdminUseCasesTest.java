@@ -80,10 +80,11 @@ class AdminUseCasesTest {
             }
         };
 
-        admin = new User(
-                UserId.random(), "boss", "hash:secret123", Set.of(), null, null,
-                NOW, QueryFlavor.NETFLIX_AND_CHILL, 0, UserRole.ADMIN
-        );
+        admin = User.builder(UserId.random(), "boss")
+                .passwordHash("hash:secret123")
+                .createdAt(NOW)
+                .role(UserRole.ADMIN)
+                .build();
         regularUser = User.register("viewer", "hash:viewer123", NOW);
         userRepo.save(admin);
         userRepo.save(regularUser);
@@ -128,12 +129,17 @@ class AdminUseCasesTest {
         assertThat(updated.passwordHash()).isEqualTo("hash:newsecret123");
         assertThat(updated.tokenVersion()).isEqualTo(1);
 
-        MediaItem item = new MediaItem(
-                MediaId.random(), new ImdbId("tt0111161"), "The Shawshank Redemption", null, "Frank Darabont",
-                new ReleaseYear(1994), new Rating(new BigDecimal("9.3")), 142, 2900000,
-                MediaType.MOVIE, "https://www.imdb.com/title/tt0111161/",
-                Set.of(Genre.fromLabel("Drama")), MetadataSource.CSV
-        );
+        MediaItem item = MediaItem.builder(MediaId.random(), "The Shawshank Redemption", MediaType.MOVIE)
+                .imdbId(new ImdbId("tt0111161"))
+                .director("Frank Darabont")
+                .releaseYear(new ReleaseYear(1994))
+                .imdbRating(new Rating(new BigDecimal("9.3")))
+                .runtimeMinutes(142)
+                .imdbVotes(2900000)
+                .imdbUrl("https://www.imdb.com/title/tt0111161/")
+                .genres(Set.of(Genre.fromLabel("Drama")))
+                .source(MetadataSource.CSV)
+                .build();
         CreateOfficialWatchlistUseCase createOfficial = new CreateOfficialWatchlistUseCase(
                 userRepo, watchlistRepo, mediaRepo, stream -> List.of(item), tx, CLOCK);
         RenameOfficialWatchlistUseCase renameOfficial = new RenameOfficialWatchlistUseCase(userRepo, watchlistRepo, tx, CLOCK);

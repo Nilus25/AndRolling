@@ -19,8 +19,6 @@ import java.time.ZoneOffset;
 import java.util.Objects;
 
 public final class CreateReviewUseCase {
-    private static final LocalDate MIN_WATCHED_DATE = LocalDate.of(1888, 1, 1);
-
     private final ReviewRepository reviewRepository;
     private final UserRepository userRepository;
     private final MediaItemRepository mediaItemRepository;
@@ -54,9 +52,7 @@ public final class CreateReviewUseCase {
         Rating rating = rawRating == null ? null : Rating.ofOneDecimal(rawRating);
         ReviewText reviewText = ReviewText.ofNullable(rawReviewText);
         LocalDate today = LocalDate.now(clock.withZone(ZoneOffset.UTC));
-        if (watchedAt != null) {
-            validateWatchedAt(watchedAt, today);
-        }
+        Review.validateWatchedAt(watchedAt, today);
 
         if (rating == null && reviewText == null) {
             throw new IllegalArgumentException("Provide at least a rating or a review");
@@ -79,11 +75,5 @@ public final class CreateReviewUseCase {
             }
             return saved;
         });
-    }
-
-    static void validateWatchedAt(LocalDate watchedAt, LocalDate today) {
-        if (watchedAt.isBefore(MIN_WATCHED_DATE) || watchedAt.isAfter(today.plusDays(1))) {
-            throw new IllegalArgumentException("watchedAt must be between " + MIN_WATCHED_DATE + " and " + today.plusDays(1));
-        }
     }
 }

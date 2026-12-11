@@ -46,109 +46,42 @@ class MediaIdTest {
     @Test
     void enforcesMediaItemBoundsAndComputesEffectiveRatingAndVotes() {
         MediaId tmdbOnlyId = new MediaId(UUID.randomUUID());
-        MediaItem tmdbOnly = new MediaItem(
-                tmdbOnlyId,
-                null,
-                550L,
-                "Fight Club",
-                null,
-                "David Fincher",
-                new ReleaseYear(1999),
-                null,
-                null,
-                Rating.of("8.4"),
-                28_000,
-                80,
-                67,
-                139,
-                MediaType.MOVIE,
-                "/pB8BM7pdSp6B6Ih7QZ4DrQ3PmJK.jpg",
-                "en",
-                "An insomniac office worker...",
-                null,
-                Set.of(Genre.DRAMA),
-                MetadataSource.TMDB,
-                null
-        );
+        MediaItem tmdbOnly = MediaItem.builder(tmdbOnlyId, "Fight Club", MediaType.MOVIE)
+                .tmdbId(550L)
+                .director("David Fincher")
+                .releaseYear(new ReleaseYear(1999))
+                .tmdbRating(Rating.of("8.4"))
+                .tmdbVotes(28_000)
+                .rtCriticScore(80)
+                .metacriticScore(67)
+                .runtimeMinutes(139)
+                .posterPath("/pB8BM7pdSp6B6Ih7QZ4DrQ3PmJK.jpg")
+                .originalLanguage("en")
+                .overview("An insomniac office worker...")
+                .genres(Set.of(Genre.DRAMA))
+                .source(MetadataSource.TMDB)
+                .build();
 
         assertThat(tmdbOnly.imdbId()).isNull();
         assertThat(tmdbOnly.imdbUrl()).isNull();
         assertThat(tmdbOnly.rating()).isEqualTo(Rating.of("8.4"));
         assertThat(tmdbOnly.numVotes()).isEqualTo(28_000);
 
-        assertThatThrownBy(() -> new MediaItem(
-                MediaId.random(),
-                null,
-                -1L,
-                "Invalid",
-                null,
-                "",
-                null,
-                null,
-                null,
-                null,
-                null,
-                null,
-                null,
-                null,
-                MediaType.MOVIE,
-                null,
-                null,
-                null,
-                null,
-                Set.of(),
-                MetadataSource.TMDB,
-                null
-        )).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> MediaItem.builder(MediaId.random(), "Invalid", MediaType.MOVIE)
+                .tmdbId(-1L)
+                .source(MetadataSource.TMDB)
+                .build()).isInstanceOf(IllegalArgumentException.class);
 
-        assertThatThrownBy(() -> new MediaItem(
-                MediaId.random(),
-                null,
-                10L,
-                "Bad Score",
-                null,
-                "",
-                null,
-                null,
-                null,
-                null,
-                null,
-                101,
-                null,
-                null,
-                MediaType.MOVIE,
-                null,
-                null,
-                null,
-                null,
-                Set.of(),
-                MetadataSource.COMPOSITE,
-                null
-        )).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> MediaItem.builder(MediaId.random(), "Bad Score", MediaType.MOVIE)
+                .tmdbId(10L)
+                .rtCriticScore(101)
+                .source(MetadataSource.COMPOSITE)
+                .build()).isInstanceOf(IllegalArgumentException.class);
 
-        assertThatThrownBy(() -> new MediaItem(
-                MediaId.random(),
-                null,
-                10L,
-                "Bad Runtime",
-                null,
-                "",
-                null,
-                null,
-                null,
-                null,
-                null,
-                null,
-                null,
-                5_001,
-                MediaType.MOVIE,
-                null,
-                null,
-                null,
-                null,
-                Set.of(),
-                MetadataSource.TMDB,
-                null
-        )).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> MediaItem.builder(MediaId.random(), "Bad Runtime", MediaType.MOVIE)
+                .tmdbId(10L)
+                .runtimeMinutes(5_001)
+                .source(MetadataSource.TMDB)
+                .build()).isInstanceOf(IllegalArgumentException.class);
     }
 }

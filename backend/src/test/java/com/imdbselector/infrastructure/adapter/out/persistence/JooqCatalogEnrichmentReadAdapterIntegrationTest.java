@@ -57,32 +57,27 @@ class JooqCatalogEnrichmentReadAdapterIntegrationTest extends PostgresTestBase {
         JooqCatalogEnrichmentReadAdapter readAdapter = new JooqCatalogEnrichmentReadAdapter(dsl, mediaRepo);
 
         MediaId mediaId = MediaId.random();
-        MediaItem seedItem = new MediaItem(
-                mediaId,
-                new ImdbId("tt1160419"),
-                438631L,
-                "Dune",
-                "Dune",
-                "Denis Villeneuve",
-                new ReleaseYear(2021),
-                new Rating(new BigDecimal("8.0")),
-                900_000,
-                new Rating(new BigDecimal("7.8")),
-                12_000,
-                83,
-                74,
-                155,
-                MediaType.MOVIE,
-                "/poster.jpg",
-                "en",
-                "US",
-                "PG-13",
-                "A mythic journey.",
-                null,
-                Set.of(),
-                MetadataSource.TMDB,
-                FIXED_NOW
-        );
+        MediaItem seedItem = MediaItem.builder(mediaId, "Dune", MediaType.MOVIE)
+                .imdbId(new ImdbId("tt1160419"))
+                .tmdbId(438631L)
+                .originalTitle("Dune")
+                .director("Denis Villeneuve")
+                .releaseYear(new ReleaseYear(2021))
+                .imdbRating(new Rating(new BigDecimal("8.0")))
+                .imdbVotes(900_000)
+                .tmdbRating(new Rating(new BigDecimal("7.8")))
+                .tmdbVotes(12_000)
+                .rtCriticScore(83)
+                .metacriticScore(74)
+                .runtimeMinutes(155)
+                .posterPath("/poster.jpg")
+                .originalLanguage("en")
+                .originCountry("US")
+                .rated("PG-13")
+                .overview("A mythic journey.")
+                .source(MetadataSource.TMDB)
+                .omdbEnrichedAt(FIXED_NOW)
+                .build();
         mediaRepo.insertMissing(List.of(seedItem));
 
         Instant expiresAt = FIXED_NOW.plus(180, ChronoUnit.DAYS);

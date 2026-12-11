@@ -19,10 +19,11 @@ import com.imdbselector.domain.valueobject.MediaFilterSignals;
 import com.imdbselector.domain.valueobject.MediaId;
 import com.imdbselector.domain.valueobject.RegionCode;
 import com.imdbselector.domain.valueobject.ScoreSourcePreference;
+import com.imdbselector.domain.valueobject.SignalFacet;
 import com.imdbselector.domain.valueobject.UserId;
 import com.imdbselector.domain.valueobject.UserSubscription;
 import com.imdbselector.domain.valueobject.WatchlistId;
-import com.imdbselector.domain.valueobject.WatchlistOperationMode;
+import com.imdbselector.domain.valueobject.WatchlistOperationSpec;
 import com.imdbselector.domain.valueobject.WatchlistTarget;
 
 import java.util.List;
@@ -83,25 +84,31 @@ final class WatchlistOperationSourceResolver {
         }
         Objects.requireNonNull(command, "command must not be null");
 
-        if (command.mode() == WatchlistOperationMode.FILTER_SLICE) {
-            List<MediaId> matched = resolveFilteredSource(actorId, command.sourceA(), command.filterCriteria());
-            boolean overflow = matched.size() > MAX_RESULT_ITEMS;
-            List<MediaId> capped = overflow ? matched.subList(0, MAX_RESULT_ITEMS) : matched;
-            return new ResolvedOperation(capped.size(), 0, capped, overflow);
-        }
-
-        List<MediaId> itemsA = resolveRawSource(actorId, command.sourceA());
-        List<MediaId> itemsB = command.mode().requiresSecondSource()
-                ? resolveRawSource(actorId, command.sourceB())
-                : List.of();
-        List<MediaId> candidates = WatchlistSetOperations.compute(command.mode(), itemsA, itemsB);
-        return new ResolvedOperation(itemsA.size(), itemsB.size(), candidates, false);
+        return switch (command.spec()) {
+            case WatchlistOperationSpec.FilterSlice slice -> {
+                List<MediaId> matched = resolveFilteredSource(actorId, slice.source(), slice.criteria());
+                boolean overflow = matched.size() > MAX_RESULT_ITEMS;
+                List<MediaId> capped = overflow ? matched.subList(0, MAX_RESULT_ITEMS) : matched;
+                yield new ResolvedOperation(capped.size(), 0, capped, overflow);
+            }
+            case WatchlistOperationSpec.Copy copy -> {
+                List<MediaId> itemsA = resolveRawSource(actorId, copy.source());
+                List<MediaId> candidates = WatchlistSetOperations.compute(copy.mode(), itemsA, List.of());
+                yield new ResolvedOperation(itemsA.size(), 0, candidates, false);
+            }
+            case WatchlistOperationSpec.BinarySetOp binary -> {
+                List<MediaId> itemsA = resolveRawSource(actorId, binary.sourceA());
+                List<MediaId> itemsB = resolveRawSource(actorId, binary.sourceB());
+                List<MediaId> candidates = WatchlistSetOperations.compute(binary.operator(), itemsA, itemsB);
+                yield new ResolvedOperation(itemsA.size(), itemsB.size(), candidates, false);
+            }
+        };
     }
 
     Watchlist authorizeExistingTarget(UserId actorId, WatchlistId targetWatchlistId) {
         Watchlist target = WatchlistAccess.findOwnedOrThrow(watchlistRepository, actorId, targetWatchlistId);
         if (target.official()) {
-            throw new ForbiddenException("Official watchlists cannot be modified via user endpoints");
+            throw new ForbiddenException("Official watchlists cannot be modified");
         }
         return target;
     }
@@ -124,7 +131,7 @@ final class WatchlistOperationSourceResolver {
         FilterCriteria effectiveCriteria = criteria == null ? FilterCriteria.unfiltered() : criteria;
         boolean needUserLookup = effectiveCriteria.watchRegion() == null
                 || (effectiveCriteria.subscriptions().isEmpty()
-                && FilterSignalRequirements.from(effectiveCriteria).needSubscriptionOffers())
+                && FilterSignalRequirements.from(effectiveCriteria).requiresFacet(SignalFacet.SUBSCRIPTION_OFFERS))
                 || watchlistQueryReadPort == null;
         Optional<User> actor = needUserLookup ? userRepository.findById(actorId) : Optional.empty();
         RegionCode effectiveRegion = effectiveCriteria.watchRegion() != null
@@ -164,7 +171,6 @@ final class WatchlistOperationSourceResolver {
                 signalsByMediaId
         );
         return filtered.stream()
-                .filter(item -> !effectiveCriteria.excludeSeen() || !seenIds.contains(item.id()))
                 .map(MediaItem::id)
                 .toList();
     }

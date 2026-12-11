@@ -171,11 +171,12 @@ public final class SeedOfficialWatchlistsUseCase {
                                 parsed.ids(),
                                 existing.createdAt(),
                                 now,
-                                true
+                                true,
+                                null
                         );
                         watchlistRepository.save(promoted);
                     } else if (!existing.mediaItemIds().equals(parsed.ids())) {
-                        existing.replaceItems(parsed.ids(), now);
+                        existing.replaceOfficialItems(parsed.ids(), now);
                         watchlistRepository.save(existing);
                     }
                 }
@@ -185,17 +186,9 @@ public final class SeedOfficialWatchlistsUseCase {
     }
 
     private static User createCuratorUser(Instant createdAt) {
-        return new User(
-                UserId.random(),
-                OFFICIAL_CURATOR_USERNAME,
-                null,
-                Set.of(),
-                null,
-                null,
-                createdAt,
-                QueryFlavor.NETFLIX_AND_CHILL,
-                0
-        );
+        return User.builder(UserId.random(), OFFICIAL_CURATOR_USERNAME)
+                .createdAt(createdAt)
+                .build();
     }
 
     private record ParsedOfficialCsv(String name, List<MediaItem> items) {

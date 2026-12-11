@@ -10,10 +10,13 @@ import com.imdbselector.application.usecase.watchlist.WatchlistOperationPreview;
 import com.imdbselector.application.usecase.watchlist.WatchlistOperationResult;
 import com.imdbselector.domain.valueobject.FilterCriteria;
 import com.imdbselector.domain.valueobject.MediaId;
+import com.imdbselector.domain.valueobject.OperationDestination;
 import com.imdbselector.domain.valueobject.ScoreSourcePreference;
 import com.imdbselector.domain.valueobject.UserId;
 import com.imdbselector.domain.valueobject.WatchlistId;
+import com.imdbselector.domain.valueobject.WatchlistName;
 import com.imdbselector.domain.valueobject.WatchlistOperationMode;
+import com.imdbselector.domain.valueobject.WatchlistOperationSpec;
 import com.imdbselector.domain.valueobject.WatchlistTarget;
 import com.imdbselector.infrastructure.adapter.in.http.dto.WatchlistDtos;
 import io.javalin.Javalin;
@@ -113,20 +116,32 @@ public final class WatchlistOperationsController {
         WatchlistTarget sourceB = (req.sourceB() == null || req.sourceB().isBlank())
                 ? null
                 : WatchlistTarget.parse(req.sourceB());
-        WatchlistId targetWatchlistId = (req.targetWatchlistId() == null || req.targetWatchlistId().isBlank())
-                ? null
-                : WatchlistId.fromString(req.targetWatchlistId().trim());
-        FilterCriteria criteria = toFilterCriteria(req.filter());
+        WatchlistOperationSpec spec = switch (mode) {
+            case COPY -> new WatchlistOperationSpec.Copy(sourceA);
+            case UNION, INTERSECTION, DIFFERENCE -> {
+                if (sourceB == null) {
+                    throw new IllegalArgumentException(mode + " requires sourceB");
+                }
+                yield new WatchlistOperationSpec.BinarySetOp(mode, sourceA, sourceB);
+            }
+            case FILTER_SLICE -> new WatchlistOperationSpec.FilterSlice(sourceA, toFilterCriteria(req.filter()));
+        };
+
+        boolean hasTargetId = req.targetWatchlistId() != null && !req.targetWatchlistId().isBlank();
+        boolean hasNewName = req.newWatchlistName() != null && !req.newWatchlistName().isBlank();
+        if (hasTargetId && hasNewName) {
+            throw new IllegalArgumentException("Specify either targetWatchlistId or newWatchlistName, not both");
+        }
+        OperationDestination destination = null;
+        if (hasTargetId) {
+            destination = new OperationDestination.ExistingWatchlist(
+                    WatchlistId.fromString(req.targetWatchlistId().trim()));
+        } else if (hasNewName) {
+            destination = new OperationDestination.NewWatchlist(WatchlistName.of(req.newWatchlistName()));
+        }
+
         Set<MediaId> excludedIds = parseMediaIdSet(req.excludedMediaIds());
-        return new WatchlistOperationCommand(
-                mode,
-                sourceA,
-                sourceB,
-                criteria,
-                targetWatchlistId,
-                req.newWatchlistName(),
-                excludedIds
-        );
+        return new WatchlistOperationCommand(spec, destination, excludedIds);
     }
 
     private static FilterCriteria toFilterCriteria(WatchlistDtos.FilterSliceRequest req) {

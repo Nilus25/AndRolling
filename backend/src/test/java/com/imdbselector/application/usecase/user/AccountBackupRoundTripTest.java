@@ -18,6 +18,7 @@ import com.imdbselector.domain.valueobject.ImdbId;
 import com.imdbselector.domain.valueobject.MediaId;
 import com.imdbselector.domain.valueobject.MediaType;
 import com.imdbselector.domain.valueobject.MetadataSource;
+import com.imdbselector.domain.valueobject.OperationDestination;
 import com.imdbselector.domain.valueobject.QueryFlavor;
 import com.imdbselector.domain.valueobject.Rating;
 import com.imdbselector.domain.valueobject.RegionCode;
@@ -29,7 +30,9 @@ import com.imdbselector.domain.valueobject.TitleRef;
 import com.imdbselector.domain.valueobject.UserSubscription;
 import com.imdbselector.domain.valueobject.UserTagVote;
 import com.imdbselector.domain.valueobject.WatchlistId;
+import com.imdbselector.domain.valueobject.WatchlistName;
 import com.imdbselector.domain.valueobject.WatchlistOperationMode;
+import com.imdbselector.domain.valueobject.WatchlistOperationSpec;
 import com.imdbselector.domain.valueobject.WatchlistPin;
 import com.imdbselector.domain.valueobject.WatchlistTarget;
 import com.imdbselector.domain.valueobject.WatchlistVisibility;
@@ -78,24 +81,26 @@ class AccountBackupRoundTripTest {
         InMemoryUserTagVoteRepository tagVoteRepo = new InMemoryUserTagVoteRepository();
         NoopTransactionPort noopTx = new NoopTransactionPort();
 
-        MediaItem matrix = new MediaItem(
-                MediaId.random(), new ImdbId("tt0133093"), 603L, "The Matrix", "The Matrix",
-                "Wachowski", new ReleaseYear(1999), Rating.of("8.7"), 2_000_000,
-                Rating.of("8.2"), 25_000, null, null, 136, MediaType.MOVIE,
-                null, "en", "US", "R", null, null, Set.of(Genre.SCI_FI), MetadataSource.TMDB, null
-        );
-        MediaItem sever = new MediaItem(
-                MediaId.random(), null, 95396L, "Severance", "Severance",
-                "Dan Erickson", new ReleaseYear(2022), null, null,
-                Rating.of("8.4"), 5_000, null, null, 50, MediaType.TV_SERIES,
-                null, "en", "US", "TV-MA", null, null, Set.of(Genre.DRAMA), MetadataSource.TMDB, null
-        );
-        MediaItem dune = new MediaItem(
-                MediaId.random(), new ImdbId("tt1160419"), 438631L, "Dune", "Dune",
-                "Denis Villeneuve", new ReleaseYear(2021), Rating.of("8.0"), 900_000,
-                Rating.of("7.8"), 14_000, null, null, 155, MediaType.MOVIE,
-                null, "en", "US", "PG-13", null, null, Set.of(Genre.SCI_FI), MetadataSource.TMDB, null
-        );
+        MediaItem matrix = MediaItem.builder(MediaId.random(), "The Matrix", MediaType.MOVIE)
+                .imdbId(new ImdbId("tt0133093")).tmdbId(603L).originalTitle("The Matrix")
+                .director("Wachowski").releaseYear(new ReleaseYear(1999))
+                .imdbRating(Rating.of("8.7")).imdbVotes(2_000_000)
+                .tmdbRating(Rating.of("8.2")).tmdbVotes(25_000).runtimeMinutes(136)
+                .originalLanguage("en").originCountry("US").rated("R")
+                .genres(Set.of(Genre.SCI_FI)).source(MetadataSource.TMDB).build();
+        MediaItem sever = MediaItem.builder(MediaId.random(), "Severance", MediaType.TV_SERIES)
+                .tmdbId(95396L).originalTitle("Severance")
+                .director("Dan Erickson").releaseYear(new ReleaseYear(2022))
+                .tmdbRating(Rating.of("8.4")).tmdbVotes(5_000).runtimeMinutes(50)
+                .originalLanguage("en").originCountry("US").rated("TV-MA")
+                .genres(Set.of(Genre.DRAMA)).source(MetadataSource.TMDB).build();
+        MediaItem dune = MediaItem.builder(MediaId.random(), "Dune", MediaType.MOVIE)
+                .imdbId(new ImdbId("tt1160419")).tmdbId(438631L).originalTitle("Dune")
+                .director("Denis Villeneuve").releaseYear(new ReleaseYear(2021))
+                .imdbRating(Rating.of("8.0")).imdbVotes(900_000)
+                .tmdbRating(Rating.of("7.8")).tmdbVotes(14_000).runtimeMinutes(155)
+                .originalLanguage("en").originCountry("US").rated("PG-13")
+                .genres(Set.of(Genre.SCI_FI)).source(MetadataSource.TMDB).build();
         mediaRepo.upsertAuthoritative(List.of(matrix, sever, dune));
 
         User alice = User.register("alice", "hash", T0);
@@ -266,9 +271,10 @@ class AccountBackupRoundTripTest {
             pinRepo.pin(new WatchlistPin(user.id(), existing.id(), T0));
         }
 
-        MediaItem m = new MediaItem(
-                MediaId.random(), new ImdbId("tt0133093"), "Matrix", "Wachowski",
-                new ReleaseYear(1999), Rating.of("8.7"), MediaType.MOVIE, null, Set.of(Genre.SCI_FI), MetadataSource.CSV);
+        MediaItem m = MediaItem.builder(MediaId.random(), "Matrix", MediaType.MOVIE)
+                .imdbId(new ImdbId("tt0133093")).director("Wachowski")
+                .releaseYear(new ReleaseYear(1999)).imdbRating(Rating.of("8.7"))
+                .genres(Set.of(Genre.SCI_FI)).source(MetadataSource.CSV).build();
         mediaRepo.upsertAuthoritative(List.of(m));
 
         UserBackupDocument doc = new UserBackupDocument(
@@ -314,18 +320,20 @@ class AccountBackupRoundTripTest {
         User user = User.register("mixer_user", "hash", T0);
         userRepo.save(user);
 
-        MediaItem m1 = new MediaItem(
-                MediaId.random(), new ImdbId("tt0133093"), 603L, "The Matrix", "The Matrix",
-                "Wachowski", new ReleaseYear(1999), Rating.of("8.7"), 2_000_000,
-                Rating.of("8.2"), 25_000, null, null, 136, MediaType.MOVIE,
-                null, "en", "US", "R", null, null, Set.of(Genre.SCI_FI), MetadataSource.TMDB, null
-        );
-        MediaItem m2 = new MediaItem(
-                MediaId.random(), new ImdbId("tt1160419"), 438631L, "Dune", "Dune",
-                "Denis Villeneuve", new ReleaseYear(2021), Rating.of("8.0"), 900_000,
-                Rating.of("7.8"), 14_000, null, null, 155, MediaType.MOVIE,
-                null, "en", "US", "PG-13", null, null, Set.of(Genre.SCI_FI), MetadataSource.TMDB, null
-        );
+        MediaItem m1 = MediaItem.builder(MediaId.random(), "The Matrix", MediaType.MOVIE)
+                .imdbId(new ImdbId("tt0133093")).tmdbId(603L).originalTitle("The Matrix")
+                .director("Wachowski").releaseYear(new ReleaseYear(1999))
+                .imdbRating(Rating.of("8.7")).imdbVotes(2_000_000)
+                .tmdbRating(Rating.of("8.2")).tmdbVotes(25_000).runtimeMinutes(136)
+                .originalLanguage("en").originCountry("US").rated("R")
+                .genres(Set.of(Genre.SCI_FI)).source(MetadataSource.TMDB).build();
+        MediaItem m2 = MediaItem.builder(MediaId.random(), "Dune", MediaType.MOVIE)
+                .imdbId(new ImdbId("tt1160419")).tmdbId(438631L).originalTitle("Dune")
+                .director("Denis Villeneuve").releaseYear(new ReleaseYear(2021))
+                .imdbRating(Rating.of("8.0")).imdbVotes(900_000)
+                .tmdbRating(Rating.of("7.8")).tmdbVotes(14_000).runtimeMinutes(155)
+                .originalLanguage("en").originCountry("US").rated("PG-13")
+                .genres(Set.of(Genre.SCI_FI)).source(MetadataSource.TMDB).build();
         mediaRepo.upsertAuthoritative(List.of(m1, m2));
 
         Watchlist sourceA = Watchlist.create(user.id(), "Source A", List.of(m1.id()), T0);
@@ -340,12 +348,12 @@ class AccountBackupRoundTripTest {
         WatchlistOperationResult unionResult = exec.execute(
                 user.id(),
                 new WatchlistOperationCommand(
-                        WatchlistOperationMode.UNION,
-                        new WatchlistTarget.Persisted(sourceA.id()),
-                        new WatchlistTarget.Persisted(sourceB.id()),
-                        null,
-                        null,
-                        "Mixed Sci-Fi",
+                        new WatchlistOperationSpec.BinarySetOp(
+                                WatchlistOperationMode.UNION,
+                                new WatchlistTarget.Persisted(sourceA.id()),
+                                new WatchlistTarget.Persisted(sourceB.id())
+                        ),
+                        new OperationDestination.NewWatchlist(WatchlistName.of("Mixed Sci-Fi")),
                         Set.of()
                 )
         );

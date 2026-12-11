@@ -20,6 +20,7 @@ import com.imdbselector.domain.valueobject.MediaId;
 import com.imdbselector.domain.valueobject.Rating;
 import com.imdbselector.domain.valueobject.RegionCode;
 import com.imdbselector.domain.valueobject.ScoreSourcePreference;
+import com.imdbselector.domain.valueobject.SignalFacet;
 import com.imdbselector.domain.valueobject.SortBy;
 import com.imdbselector.domain.valueobject.SortDirection;
 import com.imdbselector.domain.valueobject.UserId;
@@ -27,7 +28,9 @@ import com.imdbselector.domain.valueobject.UserSubscription;
 import com.imdbselector.domain.valueobject.WatchlistId;
 import com.imdbselector.domain.valueobject.WatchlistTarget;
 
+import java.time.Instant;
 import java.time.LocalDate;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -48,110 +51,6 @@ public final class GetWatchlistItemsUseCase {
     private final CatalogSearchReadPort catalogSearchReadPort;
     private final RegionCode defaultWatchRegion;
     private final ScoreSourcePreference scoreSourcePreference;
-
-    public GetWatchlistItemsUseCase(
-            WatchlistRepository watchlistRepository,
-            WatchlistSubscriptionRepository subscriptionRepository,
-            MediaItemRepository mediaItemRepository,
-            UserRepository userRepository
-    ) {
-        this(watchlistRepository, subscriptionRepository, mediaItemRepository, userRepository, null, null, ScoreSourcePreference.OMDB);
-    }
-
-    public GetWatchlistItemsUseCase(
-            WatchlistRepository watchlistRepository,
-            WatchlistSubscriptionRepository subscriptionRepository,
-            MediaItemRepository mediaItemRepository,
-            UserRepository userRepository,
-            ScoreSourcePreference scoreSourcePreference
-    ) {
-        this(watchlistRepository, subscriptionRepository, mediaItemRepository, userRepository, null, null, scoreSourcePreference);
-    }
-
-    public GetWatchlistItemsUseCase(
-            WatchlistRepository watchlistRepository,
-            WatchlistSubscriptionRepository subscriptionRepository,
-            MediaItemRepository mediaItemRepository,
-            UserRepository userRepository,
-            ReviewRepository reviewRepository,
-            ScoreSourcePreference scoreSourcePreference
-    ) {
-        this(watchlistRepository, subscriptionRepository, mediaItemRepository, userRepository, reviewRepository, null, scoreSourcePreference);
-    }
-
-    public GetWatchlistItemsUseCase(
-            WatchlistRepository watchlistRepository,
-            WatchlistSubscriptionRepository subscriptionRepository,
-            MediaItemRepository mediaItemRepository,
-            UserRepository userRepository,
-            ReviewRepository reviewRepository,
-            VirtualWatchlistReadPort virtualWatchlistReadPort,
-            ScoreSourcePreference scoreSourcePreference
-    ) {
-        this(
-                watchlistRepository,
-                subscriptionRepository,
-                mediaItemRepository,
-                userRepository,
-                reviewRepository,
-                virtualWatchlistReadPort,
-                null,
-                RegionCode.of("ES"),
-                scoreSourcePreference
-        );
-    }
-
-    public GetWatchlistItemsUseCase(
-            WatchlistRepository watchlistRepository,
-            WatchlistSubscriptionRepository subscriptionRepository,
-            MediaItemRepository mediaItemRepository,
-            UserRepository userRepository,
-            ReviewRepository reviewRepository,
-            VirtualWatchlistReadPort virtualWatchlistReadPort,
-            MediaFilterLookupPort mediaFilterLookupPort,
-            RegionCode defaultWatchRegion,
-            ScoreSourcePreference scoreSourcePreference
-    ) {
-        this(
-                watchlistRepository,
-                subscriptionRepository,
-                mediaItemRepository,
-                userRepository,
-                reviewRepository,
-                virtualWatchlistReadPort,
-                mediaFilterLookupPort,
-                null,
-                defaultWatchRegion,
-                scoreSourcePreference
-        );
-    }
-
-    public GetWatchlistItemsUseCase(
-            WatchlistRepository watchlistRepository,
-            WatchlistSubscriptionRepository subscriptionRepository,
-            MediaItemRepository mediaItemRepository,
-            UserRepository userRepository,
-            ReviewRepository reviewRepository,
-            VirtualWatchlistReadPort virtualWatchlistReadPort,
-            MediaFilterLookupPort mediaFilterLookupPort,
-            WatchlistQueryReadPort watchlistQueryReadPort,
-            RegionCode defaultWatchRegion,
-            ScoreSourcePreference scoreSourcePreference
-    ) {
-        this(
-                watchlistRepository,
-                subscriptionRepository,
-                mediaItemRepository,
-                userRepository,
-                reviewRepository,
-                virtualWatchlistReadPort,
-                mediaFilterLookupPort,
-                watchlistQueryReadPort,
-                null,
-                defaultWatchRegion,
-                scoreSourcePreference
-        );
-    }
 
     public GetWatchlistItemsUseCase(
             WatchlistRepository watchlistRepository,
@@ -217,6 +116,7 @@ public final class GetWatchlistItemsUseCase {
                     throw new IllegalStateException("VirtualWatchlistReadPort is not configured");
                 }
                 targetMediaIds = virtualWatchlistReadPort.findMediaIds(actorId, virtual.kind());
+                addedAtByMediaId = synthesizeVirtualRecencyOrder(targetMediaIds);
             }
         }
         List<MediaItem> items = mediaItemRepository.findByIds(targetMediaIds);
@@ -244,9 +144,8 @@ public final class GetWatchlistItemsUseCase {
                 scoreSourcePreference,
                 signalsByMediaId);
 
-        final Map<MediaId, java.time.Instant> addedAtLookup = addedAtByMediaId;
+        final Map<MediaId, Instant> addedAtLookup = addedAtByMediaId;
         List<WatchlistItemView> views = filtered.stream()
-                .filter(item -> effectiveCriteria == null || !effectiveCriteria.excludeSeen() || !seenIds.contains(item.id()))
                 .map(item -> {
                     Rating userRating = userRatings.get(item.id());
                     List<MatchedStreamingOffer> offers = signalsByMediaId
@@ -268,6 +167,18 @@ public final class GetWatchlistItemsUseCase {
                 ? SortBy.DEFAULT
                 : sortBy;
         return WatchlistItemSorter.sort(views, effectiveSort, sortDirection, scoreSourcePreference);
+    }
+
+    private static Map<MediaId, Instant> synthesizeVirtualRecencyOrder(List<MediaId> orderedIds) {
+        if (orderedIds == null || orderedIds.isEmpty()) {
+            return Map.of();
+        }
+        Map<MediaId, Instant> result = new LinkedHashMap<>(orderedIds.size());
+        int total = orderedIds.size();
+        for (int i = 0; i < total; i++) {
+            result.putIfAbsent(orderedIds.get(i), Instant.ofEpochMilli(total - i));
+        }
+        return result;
     }
 
     public PagedWatchlistItems executePaged(
@@ -381,7 +292,7 @@ public final class GetWatchlistItemsUseCase {
         boolean needUserLookup = actorId != null
                 && (effectiveCriteria.watchRegion() == null
                 || (effectiveCriteria.subscriptions().isEmpty()
-                && FilterSignalRequirements.from(effectiveCriteria).needSubscriptionOffers()));
+                && FilterSignalRequirements.from(effectiveCriteria).requiresFacet(SignalFacet.SUBSCRIPTION_OFFERS)));
         java.util.Optional<User> actor = needUserLookup
                 ? userRepository.findById(actorId)
                 : java.util.Optional.empty();

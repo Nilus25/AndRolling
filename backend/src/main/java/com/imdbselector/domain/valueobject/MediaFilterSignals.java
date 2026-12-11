@@ -32,35 +32,6 @@ public record MediaFilterSignals(
             false
     );
 
-    public MediaFilterSignals(
-            Set<String> creditedPeopleLower,
-            Set<String> directorsLower,
-            Set<String> actorsLower,
-            Set<String> writersLower,
-            Set<String> composersLower,
-            Set<String> cinematographersLower,
-            Set<String> creatorsLower,
-            Set<String> studiosLower,
-            Set<String> tagsLower,
-            Set<String> providerNamesLower,
-            List<MatchedStreamingOffer> regionOffers
-    ) {
-        this(
-                creditedPeopleLower,
-                directorsLower,
-                actorsLower,
-                writersLower,
-                composersLower,
-                cinematographersLower,
-                creatorsLower,
-                studiosLower,
-                tagsLower,
-                providerNamesLower,
-                regionOffers,
-                false
-        );
-    }
-
     public MediaFilterSignals {
         creditedPeopleLower = creditedPeopleLower == null ? Set.of() : Set.copyOf(creditedPeopleLower);
         directorsLower = directorsLower == null ? Set.of() : Set.copyOf(directorsLower);

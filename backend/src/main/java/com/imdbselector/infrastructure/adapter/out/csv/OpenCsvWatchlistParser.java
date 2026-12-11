@@ -210,32 +210,19 @@ public final class OpenCsvWatchlistParser implements CsvWatchlistParserPort {
                 String url = firstPresent(row, "URL", "url");
                 Set<Genre> genres = parseGenres(firstPresent(row, "Genres", "Genre"));
 
-                items.add(new MediaItem(
-                        MediaId.random(),
-                        imdbId,
-                        tmdbId,
-                        rawTitle,
-                        originalTitle,
-                        director,
-                        year,
-                        rating,
-                        numVotes,
-                        null,
-                        null,
-                        null,
-                        null,
-                        runtimeMinutes,
-                        mediaTypeOpt.get(),
-                        null,
-                        null,
-                        null,
-                        null,
-                        null,
-                        url,
-                        genres,
-                        imdbId != null ? MetadataSource.CSV : MetadataSource.TMDB,
-                        null
-                ));
+                items.add(MediaItem.builder(MediaId.random(), rawTitle, mediaTypeOpt.get())
+                        .imdbId(imdbId)
+                        .tmdbId(tmdbId)
+                        .originalTitle(originalTitle)
+                        .director(director)
+                        .releaseYear(year)
+                        .imdbRating(rating)
+                        .imdbVotes(numVotes)
+                        .runtimeMinutes(runtimeMinutes)
+                        .imdbUrl(url)
+                        .genres(genres)
+                        .source(imdbId != null ? MetadataSource.CSV : MetadataSource.TMDB)
+                        .build());
             }
         } catch (IllegalArgumentException e) {
             throw new InvalidCsvException("Failed to parse watchlist CSV: " + e.getMessage());

@@ -47,12 +47,6 @@ import static com.imdbselector.infrastructure.jooq.Tables.WATCHLIST_ITEMS;
 
 public final class JooqCatalogSearchReadAdapter implements CatalogSearchReadPort {
     private static final Pattern FIELD_QUERY_PATTERN = Pattern.compile("^([a-zA-Z_]+):\\s*(.+)$");
-    private static final List<String> ACTOR_ROLES = List.of("ACTOR", "CAST");
-    private static final List<String> DIRECTOR_ROLES = List.of("DIRECTOR");
-    private static final List<String> WRITER_ROLES = List.of("WRITER");
-    private static final List<String> COMPOSER_ROLES = List.of("COMPOSER", "ORIGINAL_MUSIC_COMPOSER");
-    private static final List<String> CINEMATOGRAPHER_ROLES = List.of("CINEMATOGRAPHER", "DIRECTOR_OF_PHOTOGRAPHY");
-    private static final List<String> CREATOR_ROLES = List.of("CREATOR");
 
     private enum FieldSearchSort {
         POPULARITY,
@@ -478,28 +472,28 @@ public final class JooqCatalogSearchReadAdapter implements CatalogSearchReadPort
                     FieldSearchSort.POPULARITY
             );
             case "actor", "cast" -> new FieldSearchQuery(
-                    personRoleCondition(containsPattern, ACTOR_ROLES),
+                    personRoleCondition(containsPattern, MediaCreditRoles.ACTOR_ROLES),
                     FieldSearchSort.POPULARITY
             );
             case "director" -> new FieldSearchQuery(
                     MEDIA_ITEMS.DIRECTOR.likeIgnoreCase(containsPattern, '\\')
-                            .or(personRoleCondition(containsPattern, DIRECTOR_ROLES)),
+                            .or(personRoleCondition(containsPattern, MediaCreditRoles.DIRECTOR_ROLES)),
                     FieldSearchSort.POPULARITY
             );
             case "writer" -> new FieldSearchQuery(
-                    personRoleCondition(containsPattern, WRITER_ROLES),
+                    personRoleCondition(containsPattern, MediaCreditRoles.WRITER_ROLES),
                     FieldSearchSort.POPULARITY
             );
             case "composer" -> new FieldSearchQuery(
-                    personRoleCondition(containsPattern, COMPOSER_ROLES),
+                    personRoleCondition(containsPattern, MediaCreditRoles.COMPOSER_ROLES),
                     FieldSearchSort.POPULARITY
             );
             case "cinematographer" -> new FieldSearchQuery(
-                    personRoleCondition(containsPattern, CINEMATOGRAPHER_ROLES),
+                    personRoleCondition(containsPattern, MediaCreditRoles.CINEMATOGRAPHER_ROLES),
                     FieldSearchSort.POPULARITY
             );
             case "creator" -> new FieldSearchQuery(
-                    personRoleCondition(containsPattern, CREATOR_ROLES),
+                    personRoleCondition(containsPattern, MediaCreditRoles.CREATOR_ROLES),
                     FieldSearchSort.POPULARITY
             );
             case "studio", "network" -> new FieldSearchQuery(

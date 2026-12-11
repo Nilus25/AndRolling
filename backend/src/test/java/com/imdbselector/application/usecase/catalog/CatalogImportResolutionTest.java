@@ -51,21 +51,16 @@ class CatalogImportResolutionTest {
     @Test
     void prevalidates_csv_checks_db_first_and_enforces_lookup_cap() {
         InMemoryMediaItemRepository repo = new InMemoryMediaItemRepository();
-        MediaItem existing = new MediaItem(
-                MediaId.random(),
-                new ImdbId("tt0111161"),
-                "The Shawshank Redemption",
-                null,
-                "Frank Darabont",
-                new ReleaseYear(1994),
-                Rating.of("9.3"),
-                142,
-                2_900_000,
-                MediaType.MOVIE,
-                null,
-                Set.of(Genre.DRAMA),
-                MetadataSource.CSV
-        );
+        MediaItem existing = MediaItem.builder(MediaId.random(), "The Shawshank Redemption", MediaType.MOVIE)
+                .imdbId(new ImdbId("tt0111161"))
+                .director("Frank Darabont")
+                .releaseYear(new ReleaseYear(1994))
+                .imdbRating(Rating.of("9.3"))
+                .runtimeMinutes(142)
+                .imdbVotes(2_900_000)
+                .genres(Set.of(Genre.DRAMA))
+                .source(MetadataSource.CSV)
+                .build();
         repo.insertMissing(List.of(existing));
 
         StringBuilder csv = new StringBuilder("Const,Title,Title Type\n");
@@ -88,30 +83,18 @@ class CatalogImportResolutionTest {
                 if (call == 1) {
                     return new LookupOutcome.NotFound();
                 }
-                return new LookupOutcome.Found(new MediaItem(
-                        MediaId.random(),
-                        imdbId,
-                        1000L + call,
-                        "Catalog Title " + call,
-                        null,
-                        "Director",
-                        new ReleaseYear(2020),
-                        null,
-                        null,
-                        Rating.of("7.5"),
-                        500,
-                        null,
-                        null,
-                        100,
-                        MediaType.MOVIE,
-                        null,
-                        "en",
-                        null,
-                        null,
-                        Set.of(Genre.DRAMA),
-                        MetadataSource.TMDB,
-                        null
-                ));
+                return new LookupOutcome.Found(MediaItem.builder(MediaId.random(), "Catalog Title " + call, MediaType.MOVIE)
+                        .imdbId(imdbId)
+                        .tmdbId(1000L + call)
+                        .director("Director")
+                        .releaseYear(new ReleaseYear(2020))
+                        .tmdbRating(Rating.of("7.5"))
+                        .tmdbVotes(500)
+                        .runtimeMinutes(100)
+                        .originalLanguage("en")
+                        .genres(Set.of(Genre.DRAMA))
+                        .source(MetadataSource.TMDB)
+                        .build());
             }
 
             @Override
@@ -143,30 +126,19 @@ class CatalogImportResolutionTest {
     void csv_writer_handles_tmdb_only_item_without_imdb_id() {
         OpenCsvWatchlistWriter writer = new OpenCsvWatchlistWriter(
                 Clock.fixed(Instant.parse("2026-06-01T12:00:00Z"), ZoneOffset.UTC));
-        MediaItem tmdbOnly = new MediaItem(
-                MediaId.random(),
-                null,
-                77777L,
-                "Tmdb Only Movie",
-                null,
-                "Director",
-                new ReleaseYear(2024),
-                null,
-                null,
-                Rating.of("7.8"),
-                320,
-                null,
-                null,
-                98,
-                MediaType.MOVIE,
-                "/poster.jpg",
-                "ca",
-                "Overview",
-                null,
-                Set.of(Genre.DRAMA),
-                MetadataSource.TMDB,
-                null
-        );
+        MediaItem tmdbOnly = MediaItem.builder(MediaId.random(), "Tmdb Only Movie", MediaType.MOVIE)
+                .tmdbId(77777L)
+                .director("Director")
+                .releaseYear(new ReleaseYear(2024))
+                .tmdbRating(Rating.of("7.8"))
+                .tmdbVotes(320)
+                .runtimeMinutes(98)
+                .posterPath("/poster.jpg")
+                .originalLanguage("ca")
+                .overview("Overview")
+                .genres(Set.of(Genre.DRAMA))
+                .source(MetadataSource.TMDB)
+                .build();
 
         String csv = new String(writer.write(List.of(tmdbOnly)), StandardCharsets.UTF_8);
         assertTrue(csv.contains("Tmdb Only Movie"));
@@ -210,30 +182,18 @@ class CatalogImportResolutionTest {
             public LookupOutcome lookupByImdbId(ImdbId imdbId) {
                 assertFalse(insideTx.get(), "External lookup must run outside TransactionPort");
                 lookupCallsOutsideTx.incrementAndGet();
-                return new LookupOutcome.Found(new MediaItem(
-                        MediaId.random(),
-                        imdbId,
-                        9991L,
-                        "Resolved Title",
-                        null,
-                        "Director",
-                        new ReleaseYear(2024),
-                        null,
-                        null,
-                        Rating.of("8.0"),
-                        1000,
-                        null,
-                        null,
-                        100,
-                        MediaType.MOVIE,
-                        null,
-                        "en",
-                        null,
-                        null,
-                        Set.of(Genre.DRAMA),
-                        MetadataSource.TMDB,
-                        null
-                ));
+                return new LookupOutcome.Found(MediaItem.builder(MediaId.random(), "Resolved Title", MediaType.MOVIE)
+                        .imdbId(imdbId)
+                        .tmdbId(9991L)
+                        .director("Director")
+                        .releaseYear(new ReleaseYear(2024))
+                        .tmdbRating(Rating.of("8.0"))
+                        .tmdbVotes(1000)
+                        .runtimeMinutes(100)
+                        .originalLanguage("en")
+                        .genres(Set.of(Genre.DRAMA))
+                        .source(MetadataSource.TMDB)
+                        .build());
             }
 
             @Override

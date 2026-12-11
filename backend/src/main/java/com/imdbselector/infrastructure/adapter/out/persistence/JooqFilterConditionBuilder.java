@@ -1,5 +1,6 @@
 package com.imdbselector.infrastructure.adapter.out.persistence;
 
+import com.imdbselector.domain.model.MediaItem;
 import com.imdbselector.domain.valueobject.ProgressStatus;
 import com.imdbselector.domain.valueobject.FilterCriteria;
 import com.imdbselector.domain.valueobject.Genre;
@@ -25,11 +26,6 @@ import static com.imdbselector.infrastructure.jooq.Tables.USER_MEDIA_RATINGS;
 import static com.imdbselector.infrastructure.jooq.Tables.USER_SEEN_MEDIA;
 
 final class JooqFilterConditionBuilder {
-    private static final List<String> COMMON_CERTIFICATIONS = List.of(
-            "G", "PG", "PG-13", "R", "NC-17",
-            "TV-Y", "TV-Y7", "TV-G", "TV-PG", "TV-14", "TV-MA"
-    );
-
     private JooqFilterConditionBuilder() {
     }
 
@@ -248,10 +244,7 @@ final class JooqFilterConditionBuilder {
     }
 
     static Condition unratedCondition() {
-        return MEDIA_ITEMS.RATED.isNull()
-                .or(DSL.trim(MEDIA_ITEMS.RATED).eq(""))
-                .or(MEDIA_ITEMS.RATED.equalIgnoreCase("unrated"))
-                .or(MEDIA_ITEMS.RATED.equalIgnoreCase("n/a"));
+        return MediaCreditRoles.unratedCondition();
     }
 
     private static Condition buildCertificationsCondition(Set<String> certifications) {
@@ -262,7 +255,7 @@ final class JooqFilterConditionBuilder {
                 certConds.add(isUnrated);
             } else if ("Other".equalsIgnoreCase(target)) {
                 certConds.add(isUnrated.not()
-                        .and(DSL.upper(DSL.trim(MEDIA_ITEMS.RATED)).notIn(COMMON_CERTIFICATIONS)));
+                        .and(DSL.upper(DSL.trim(MEDIA_ITEMS.RATED)).notIn(MediaItem.COMMON_CERTIFICATIONS)));
             } else {
                 certConds.add(isUnrated.not().and(MEDIA_ITEMS.RATED.equalIgnoreCase(target)));
             }

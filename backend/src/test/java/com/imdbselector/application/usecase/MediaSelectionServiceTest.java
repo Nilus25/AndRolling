@@ -19,6 +19,7 @@ import com.imdbselector.testdoubles.InMemoryUserRepository;
 import com.imdbselector.testdoubles.InMemoryWatchlistRepository;
 import com.imdbselector.testdoubles.InMemoryWatchlistSubscriptionRepository;
 import com.imdbselector.testdoubles.NoopTransactionPort;
+import com.imdbselector.testdoubles.TestFixtures;
 import org.junit.jupiter.api.Test;
 
 import java.time.Clock;
@@ -34,10 +35,10 @@ class MediaSelectionServiceTest {
 
     @Test
     void selectsUnseenItemAndPersistsLastGeneratedOnUser() {
-        MediaItem item1 = new MediaItem(MediaId.random(), new ImdbId("tt0111161"), "Shawshank", "Darabont",
-                new ReleaseYear(1994), Rating.of(9.3), MediaType.MOVIE, null, Set.of(Genre.DRAMA), MetadataSource.CSV);
-        MediaItem item2 = new MediaItem(MediaId.random(), new ImdbId("tt0068646"), "Godfather", "Coppola",
-                new ReleaseYear(1972), Rating.of(9.2), MediaType.MOVIE, null, Set.of(Genre.DRAMA), MetadataSource.CSV);
+        MediaItem item1 = TestFixtures.media("tt0111161", "Shawshank", "Darabont",
+                new ReleaseYear(1994), Rating.of(9.3), MediaType.MOVIE, Genre.DRAMA);
+        MediaItem item2 = TestFixtures.media("tt0068646", "Godfather", "Coppola",
+                new ReleaseYear(1972), Rating.of(9.2), MediaType.MOVIE, Genre.DRAMA);
 
         User user = User.create("Nil");
         user.markAsSeen(item1.id());
@@ -49,12 +50,12 @@ class MediaSelectionServiceTest {
         InMemoryWatchlistSubscriptionRepository subRepo = new InMemoryWatchlistSubscriptionRepository();
 
         Instant fixedNow = Instant.parse("2026-11-26T12:00:00Z");
-        SelectRandomMediaUseCase useCase = new SelectRandomMediaUseCase(
+        SelectRandomMediaUseCase useCase = TestFixtures.selectRandomMedia(
                 wlRepo, subRepo, mediaRepo, userRepo, new NoopTransactionPort(),
                 new CinemaRoulette(new Random(1)),
                 Clock.fixed(fixedNow, ZoneOffset.UTC));
 
-        FilterCriteria criteria = new FilterCriteria(null, null, null, null, Set.of(), Set.of(), List.of(), true);
+        FilterCriteria criteria = FilterCriteria.builder().excludeSeen(true).build();
         MediaItem picked = useCase.execute(watchlist.id(), user.id(), criteria);
 
         assertThat(picked).isEqualTo(item2);
@@ -66,14 +67,14 @@ class MediaSelectionServiceTest {
     @Test
     void returnsDistinctRandomReelCandidatesFromEligiblePool() {
         List<MediaItem> pool = List.of(
-                new MediaItem(MediaId.random(), new ImdbId("tt0000001"), "One", "D1", null, null, MediaType.MOVIE, null, Set.of(Genre.DRAMA), MetadataSource.CSV),
-                new MediaItem(MediaId.random(), new ImdbId("tt0000002"), "Two", "D2", null, null, MediaType.MOVIE, null, Set.of(Genre.DRAMA), MetadataSource.CSV),
-                new MediaItem(MediaId.random(), new ImdbId("tt0000003"), "Three", "D3", null, null, MediaType.MOVIE, null, Set.of(Genre.DRAMA), MetadataSource.CSV),
-                new MediaItem(MediaId.random(), new ImdbId("tt0000004"), "Four", "D4", null, null, MediaType.MOVIE, null, Set.of(Genre.DRAMA), MetadataSource.CSV)
+                TestFixtures.movie("tt0000001", "One", "D1", Genre.DRAMA),
+                TestFixtures.movie("tt0000002", "Two", "D2", Genre.DRAMA),
+                TestFixtures.movie("tt0000003", "Three", "D3", Genre.DRAMA),
+                TestFixtures.movie("tt0000004", "Four", "D4", Genre.DRAMA)
         );
         User user = User.create("Nil");
         Watchlist watchlist = Watchlist.create(user.id(), "All", pool.stream().map(MediaItem::id).toList());
-        SelectRandomMediaUseCase useCase = new SelectRandomMediaUseCase(
+        SelectRandomMediaUseCase useCase = TestFixtures.selectRandomMedia(
                 new InMemoryWatchlistRepository(watchlist),
                 new InMemoryWatchlistSubscriptionRepository(),
                 new InMemoryMediaItemRepository(pool),

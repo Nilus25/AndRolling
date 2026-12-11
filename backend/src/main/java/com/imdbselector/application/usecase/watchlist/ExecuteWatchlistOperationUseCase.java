@@ -13,10 +13,10 @@ import com.imdbselector.domain.exception.DuplicateResourceException;
 import com.imdbselector.domain.exception.UnauthorizedException;
 import com.imdbselector.domain.model.Watchlist;
 import com.imdbselector.domain.valueobject.MediaId;
+import com.imdbselector.domain.valueobject.OperationDestination;
 import com.imdbselector.domain.valueobject.RegionCode;
 import com.imdbselector.domain.valueobject.ScoreSourcePreference;
 import com.imdbselector.domain.valueobject.UserId;
-import com.imdbselector.domain.valueobject.WatchlistName;
 
 import java.time.Clock;
 import java.time.Instant;
@@ -72,20 +72,12 @@ public final class ExecuteWatchlistOperationUseCase {
             throw new UnauthorizedException("Authentication required to apply watchlist operations");
         }
         Objects.requireNonNull(command, "command must not be null");
+        if (command.destination() == null) {
+            throw new IllegalArgumentException("Either targetWatchlistId or newWatchlistName is required");
+        }
         if (command.excludedMediaIds().size() > MAX_EXCLUDED_IDS) {
             throw new IllegalArgumentException("Too many excluded media IDs (max " + MAX_EXCLUDED_IDS + ")");
         }
-
-        boolean hasTargetId = command.targetWatchlistId() != null;
-        boolean hasNewName = command.newWatchlistName() != null && !command.newWatchlistName().isBlank();
-        if (hasTargetId && hasNewName) {
-            throw new IllegalArgumentException("Specify either targetWatchlistId or newWatchlistName, not both");
-        }
-        if (!hasTargetId && !hasNewName) {
-            throw new IllegalArgumentException("Either targetWatchlistId or newWatchlistName is required");
-        }
-
-        WatchlistName validatedNewName = hasTargetId ? null : WatchlistName.of(command.newWatchlistName());
 
         return transactionPort.inTransaction(() -> {
             WatchlistOperationSourceResolver.ResolvedOperation resolved = sourceResolver.resolve(actorId, command);
@@ -109,30 +101,33 @@ public final class ExecuteWatchlistOperationUseCase {
             Instant now = clock.instant();
             String ownerName = userRepository.findNamesByIds(Set.of(actorId)).getOrDefault(actorId, "You");
 
-            if (hasTargetId) {
-                sourceResolver.authorizeExistingTarget(actorId, command.targetWatchlistId());
-                List<MediaId> addedIds = watchlistRepository.addItems(command.targetWatchlistId(), selectedIds, now);
-                int skippedDuplicates = Math.max(0, selectedIds.size() - addedIds.size());
-                Watchlist updated = WatchlistAccess.findOwnedOrThrow(
-                        watchlistRepository, actorId, command.targetWatchlistId());
-                WatchlistSummary summary = WatchlistSummary.from(updated, true, ownerName);
-                return new WatchlistOperationResult(summary, false, addedIds, skippedDuplicates, excludedCount);
-            }
-
-            List<Watchlist> existingOwned = watchlistRepository.findByOwner(actorId);
-            if (existingOwned.size() >= MAX_ACTIVE_LISTS_PER_USER) {
-                throw new DuplicateResourceException(
-                        "Maximum number of watchlists (" + MAX_ACTIVE_LISTS_PER_USER + ") reached");
-            }
-            if (watchlistRepository.findByOwnerAndName(actorId, validatedNewName.value()).isPresent()) {
-                throw new DuplicateResourceException(
-                        "You already have a watchlist named '" + validatedNewName.value() + "'");
-            }
-
-            Watchlist created = Watchlist.create(actorId, validatedNewName.value(), selectedIds, now);
-            Watchlist saved = watchlistRepository.save(created);
-            WatchlistSummary summary = WatchlistSummary.from(saved, true, ownerName);
-            return new WatchlistOperationResult(summary, true, saved.mediaItemIds(), 0, excludedCount);
+            return switch (command.destination()) {
+                case OperationDestination.ExistingWatchlist existing -> {
+                    sourceResolver.authorizeExistingTarget(actorId, existing.watchlistId());
+                    List<MediaId> addedIds = watchlistRepository.addItems(existing.watchlistId(), selectedIds, now);
+                    int skippedDuplicates = Math.max(0, selectedIds.size() - addedIds.size());
+                    Watchlist updated = WatchlistAccess.findOwnedOrThrow(
+                            watchlistRepository, actorId, existing.watchlistId());
+                    WatchlistSummary summary = WatchlistSummary.from(updated, true, ownerName);
+                    yield new WatchlistOperationResult(summary, false, addedIds, skippedDuplicates, excludedCount);
+                }
+                case OperationDestination.NewWatchlist newList -> {
+                    List<Watchlist> existingOwned = watchlistRepository.findByOwner(actorId);
+                    if (existingOwned.size() >= MAX_ACTIVE_LISTS_PER_USER) {
+                        throw new DuplicateResourceException(
+                                "Maximum number of watchlists (" + MAX_ACTIVE_LISTS_PER_USER + ") reached");
+                    }
+                    String targetName = newList.name().value();
+                    if (watchlistRepository.findByOwnerAndName(actorId, targetName).isPresent()) {
+                        throw new DuplicateResourceException(
+                                "You already have a watchlist named '" + targetName + "'");
+                    }
+                    Watchlist created = Watchlist.create(actorId, targetName, selectedIds, now);
+                    Watchlist saved = watchlistRepository.save(created);
+                    WatchlistSummary summary = WatchlistSummary.from(saved, true, ownerName);
+                    yield new WatchlistOperationResult(summary, true, saved.mediaItemIds(), 0, excludedCount);
+                }
+            };
         });
     }
 }

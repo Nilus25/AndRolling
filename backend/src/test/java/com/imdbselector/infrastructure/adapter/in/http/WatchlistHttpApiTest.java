@@ -39,6 +39,7 @@ import com.imdbselector.testdoubles.InMemoryUserRepository;
 import com.imdbselector.testdoubles.InMemoryWatchlistRepository;
 import com.imdbselector.testdoubles.InMemoryWatchlistSubscriptionRepository;
 import com.imdbselector.testdoubles.NoopTransactionPort;
+import com.imdbselector.testdoubles.TestFixtures;
 import com.opencsv.CSVReader;
 import io.javalin.Javalin;
 import org.junit.jupiter.api.Test;
@@ -108,20 +109,26 @@ class WatchlistHttpApiTest {
                 getDetails,
                 authContext
         ).registerRoutes(app);
-        new UserController(
+        TestFixtures.userController(
                 getDetails,
                 new ExportUserDataUseCase(userRepo, wlRepo, subRepo, mediaRepo, clock),
+                null,
+                null,
                 new UpdateQueryFlavorUseCase(userRepo, noopTx),
                 new DeleteUserUseCase(userRepo, wlRepo, subRepo, noopTx),
                 new MarkMediaSeenUseCase(userRepo, mediaRepo, noopTx, clock),
                 new UnmarkMediaSeenUseCase(userRepo, noopTx),
+                null,
+                null,
+                null,
+                null,
                 authContext,
                 clock
         ).registerRoutes(app);
         new WatchlistCrudController(
-                new ImportWatchlistUseCase(wlRepo, mediaRepo, csvParser, noopTx, clock),
+                TestFixtures.importWatchlist(wlRepo, mediaRepo, csvParser, noopTx, clock),
                 new PreviewWatchlistUpdateUseCase(wlRepo, mediaRepo, csvParser),
-                new UpdateWatchlistUseCase(wlRepo, mediaRepo, userRepo, csvParser, noopTx, clock),
+                TestFixtures.updateWatchlist(wlRepo, mediaRepo, userRepo, csvParser, noopTx, clock),
                 new DeleteWatchlistUseCase(wlRepo, subRepo, noopTx),
                 authContext,
                 SecuritySettings.DEFAULT_MAX_UPLOAD_BYTES
@@ -132,7 +139,7 @@ class WatchlistHttpApiTest {
                 new UnsubscribeWatchlistUseCase(subRepo),
                 authContext
         ).registerRoutes(app);
-        GetWatchlistItemsUseCase getWatchlistItems = new GetWatchlistItemsUseCase(
+        GetWatchlistItemsUseCase getWatchlistItems = TestFixtures.getWatchlistItems(
                 wlRepo, subRepo, mediaRepo, userRepo);
         new WatchlistBrowseController(
                 new ListAccessibleWatchlistsUseCase(wlRepo, subRepo, userRepo),
@@ -320,20 +327,26 @@ class WatchlistHttpApiTest {
                 getDetails,
                 authContext
         ).registerRoutes(app);
-        new UserController(
+        TestFixtures.userController(
                 getDetails,
                 new ExportUserDataUseCase(userRepo, wlRepo, subRepo, mediaRepo, clock),
+                null,
+                null,
                 new UpdateQueryFlavorUseCase(userRepo, noopTx),
                 new DeleteUserUseCase(userRepo, wlRepo, subRepo, noopTx),
                 new MarkMediaSeenUseCase(userRepo, mediaRepo, noopTx, clock),
                 new UnmarkMediaSeenUseCase(userRepo, noopTx),
+                null,
+                null,
+                null,
+                null,
                 authContext,
                 clock
         ).registerRoutes(app);
         new WatchlistCrudController(
-                new ImportWatchlistUseCase(wlRepo, mediaRepo, csvParser, noopTx, clock),
+                TestFixtures.importWatchlist(wlRepo, mediaRepo, csvParser, noopTx, clock),
                 new PreviewWatchlistUpdateUseCase(wlRepo, mediaRepo, csvParser),
-                new UpdateWatchlistUseCase(wlRepo, mediaRepo, userRepo, csvParser, noopTx, clock),
+                TestFixtures.updateWatchlist(wlRepo, mediaRepo, userRepo, csvParser, noopTx, clock),
                 new DeleteWatchlistUseCase(wlRepo, subRepo, noopTx),
                 authContext,
                 SecuritySettings.DEFAULT_MAX_UPLOAD_BYTES
@@ -344,7 +357,7 @@ class WatchlistHttpApiTest {
                 new UnsubscribeWatchlistUseCase(subRepo),
                 authContext
         ).registerRoutes(app);
-        GetWatchlistItemsUseCase getWatchlistItems = new GetWatchlistItemsUseCase(
+        GetWatchlistItemsUseCase getWatchlistItems = TestFixtures.getWatchlistItems(
                 wlRepo, subRepo, mediaRepo, userRepo);
         new WatchlistBrowseController(
                 new ListAccessibleWatchlistsUseCase(wlRepo, subRepo, userRepo),
@@ -521,25 +534,31 @@ class WatchlistHttpApiTest {
                 getDetails,
                 authContext
         ).registerRoutes(app);
-        new UserController(
+        TestFixtures.userController(
                 getDetails,
                 new ExportUserDataUseCase(userRepo, wlRepo, subRepo, mediaRepo, clock),
+                null,
+                null,
                 new UpdateQueryFlavorUseCase(userRepo, noopTx),
                 new DeleteUserUseCase(userRepo, wlRepo, subRepo, noopTx),
                 new MarkMediaSeenUseCase(userRepo, mediaRepo, noopTx, clock),
                 new UnmarkMediaSeenUseCase(userRepo, noopTx),
+                null,
+                null,
+                null,
+                null,
                 authContext,
                 clock
         ).registerRoutes(app);
         new WatchlistCrudController(
-                new ImportWatchlistUseCase(wlRepo, mediaRepo, csvParser, noopTx, clock),
+                TestFixtures.importWatchlist(wlRepo, mediaRepo, csvParser, noopTx, clock),
                 new PreviewWatchlistUpdateUseCase(wlRepo, mediaRepo, csvParser),
-                new UpdateWatchlistUseCase(wlRepo, mediaRepo, userRepo, csvParser, noopTx, clock),
+                TestFixtures.updateWatchlist(wlRepo, mediaRepo, userRepo, csvParser, noopTx, clock),
                 new DeleteWatchlistUseCase(wlRepo, subRepo, noopTx),
                 authContext,
                 SecuritySettings.DEFAULT_MAX_UPLOAD_BYTES
         ).registerRoutes(app);
-        GetWatchlistItemsUseCase getWatchlistItems = new GetWatchlistItemsUseCase(
+        GetWatchlistItemsUseCase getWatchlistItems = TestFixtures.getWatchlistItems(
                 wlRepo, subRepo, mediaRepo, userRepo);
         new WatchlistBrowseController(
                 new ListAccessibleWatchlistsUseCase(wlRepo, subRepo, userRepo),

@@ -30,18 +30,10 @@ public final class AdminAuthorization {
 
     static User findOrCreateCurator(UserRepository userRepository, Instant now) {
         return userRepository.findByName(SeedOfficialWatchlistsUseCase.OFFICIAL_CURATOR_USERNAME)
-                .orElseGet(() -> userRepository.save(new User(
+                .orElseGet(() -> userRepository.save(User.builder(
                         UserId.random(),
-                        SeedOfficialWatchlistsUseCase.OFFICIAL_CURATOR_USERNAME,
-                        null,
-                        Set.of(),
-                        null,
-                        null,
-                        now,
-                        QueryFlavor.NETFLIX_AND_CHILL,
-                        0,
-                        UserRole.USER
-                )));
+                        SeedOfficialWatchlistsUseCase.OFFICIAL_CURATOR_USERNAME
+                ).createdAt(now).build()));
     }
 
     static boolean isSystemCurator(User user) {

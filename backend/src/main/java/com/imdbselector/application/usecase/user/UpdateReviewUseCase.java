@@ -50,9 +50,7 @@ public final class UpdateReviewUseCase {
             throw new IllegalArgumentException("Provide at least a rating or a review");
         }
         LocalDate today = LocalDate.now(clock.withZone(ZoneOffset.UTC));
-        if (watchedAt != null) {
-            CreateReviewUseCase.validateWatchedAt(watchedAt, today);
-        }
+        Review.validateWatchedAt(watchedAt, today);
 
         return transactionPort.inTransaction(() -> {
             Review existing = reviewRepository.findReviewByIdAndUser(reviewId, userId)

@@ -21,6 +21,7 @@ import com.imdbselector.testdoubles.InMemoryUserRepository;
 import com.imdbselector.testdoubles.InMemoryWatchlistRepository;
 import com.imdbselector.testdoubles.InMemoryWatchlistSubscriptionRepository;
 import com.imdbselector.testdoubles.NoopTransactionPort;
+import com.imdbselector.testdoubles.TestFixtures;
 import org.junit.jupiter.api.Test;
 
 import java.time.Clock;
@@ -77,12 +78,9 @@ class AccountAndExportTest {
         userRepo.save(nil);
         userRepo.save(friend);
 
-        MediaItem m1 = new MediaItem(MediaId.random(), new ImdbId("tt0111161"), "Shawshank", "Darabont",
-                null, null, MediaType.MOVIE, null, Set.of(Genre.DRAMA), MetadataSource.CSV);
-        MediaItem m2 = new MediaItem(MediaId.random(), new ImdbId("tt0468569"), "The Dark Knight", "Nolan",
-                null, null, MediaType.MOVIE, null, Set.of(Genre.ACTION), MetadataSource.CSV);
-        MediaItem m3 = new MediaItem(MediaId.random(), new ImdbId("tt1375666"), "Inception", "Nolan",
-                null, null, MediaType.MOVIE, null, Set.of(Genre.SCI_FI), MetadataSource.CSV);
+        MediaItem m1 = TestFixtures.movie("tt0111161", "Shawshank", "Darabont", Genre.DRAMA);
+        MediaItem m2 = TestFixtures.movie("tt0468569", "The Dark Knight", "Nolan", Genre.ACTION);
+        MediaItem m3 = TestFixtures.movie("tt1375666", "Inception", "Nolan", Genre.SCI_FI);
         mediaRepo.upsertAuthoritative(List.of(m1, m2, m3));
 
         nil.markAsSeen(m1.id());

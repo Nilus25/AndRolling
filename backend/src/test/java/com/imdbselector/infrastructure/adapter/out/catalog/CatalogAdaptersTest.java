@@ -277,30 +277,20 @@ class CatalogAdaptersTest {
         OmdbCatalogClient omdb = new OmdbCatalogClient(
                 httpClient, objectMapper, clock, baseUrl + "/omdb", "secret-key", true, 1);
 
-        MediaItem existing = new MediaItem(
-                MediaId.random(),
-                new ImdbId("tt1234567"),
-                42L,
-                "Short Film",
-                null,
-                "Director",
-                new ReleaseYear(2020),
-                null,
-                null,
-                Rating.of("7.5"),
-                100,
-                null,
-                null,
-                15,
-                MediaType.MOVIE,
-                "/poster.jpg",
-                "ca",
-                "Overview",
-                null,
-                Set.of(Genre.DRAMA),
-                MetadataSource.TMDB,
-                null
-        );
+        MediaItem existing = MediaItem.builder(MediaId.random(), "Short Film", MediaType.MOVIE)
+                .imdbId(new ImdbId("tt1234567"))
+                .tmdbId(42L)
+                .director("Director")
+                .releaseYear(new ReleaseYear(2020))
+                .tmdbRating(Rating.of("7.5"))
+                .tmdbVotes(100)
+                .runtimeMinutes(15)
+                .posterPath("/poster.jpg")
+                .originalLanguage("ca")
+                .overview("Overview")
+                .genres(Set.of(Genre.DRAMA))
+                .source(MetadataSource.TMDB)
+                .build();
 
         Optional<MediaItem> first = omdb.enrichFromOmdb(existing);
         assertTrue(first.isPresent());

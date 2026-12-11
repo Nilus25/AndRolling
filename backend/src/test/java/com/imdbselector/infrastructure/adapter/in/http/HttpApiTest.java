@@ -101,6 +101,7 @@ class HttpApiTest {
                         userRepo, watchlistRepo, subRepo, pinRepo, tagRepo, reviewRepo, tagVoteRepo, mediaRepo, null, noopTx, Clock.systemUTC()),
                 new ImportImdbRatingsUseCase(
                         userRepo, mediaRepo, reviewRepo, new OpenCsvWatchlistParser(), null, null, noopTx, Clock.systemUTC()),
+                null,
                 new UpdateQueryFlavorUseCase(userRepo, noopTx),
                 new DeleteUserUseCase(userRepo, watchlistRepo, subRepo, noopTx),
                 new MarkMediaSeenUseCase(userRepo, mediaRepo, noopTx, Clock.systemUTC()),
@@ -111,7 +112,8 @@ class HttpApiTest {
                 new UpdateUserSubscriptionsUseCase(userRepo),
                 authContext,
                 Clock.systemUTC(),
-                5L * 1024 * 1024
+                5L * 1024 * 1024,
+                UserController.DEFAULT_MAX_LETTERBOXD_ZIP_BYTES
         ).registerRoutes(app);
 
         app.get("/api/boom", ctx -> {
@@ -133,8 +135,18 @@ class HttpApiTest {
             MediaId seriesId = MediaId.random();
             MediaId movieId = MediaId.random();
             mediaRepo.upsertAuthoritative(java.util.List.of(
-                    new MediaItem(seriesId, new ImdbId("tt0903747"), "Breaking Bad", "Gilligan", null, null, MediaType.TV_SERIES, null, java.util.Set.of(Genre.DRAMA), MetadataSource.CSV),
-                    new MediaItem(movieId, new ImdbId("tt0111161"), "Shawshank", "Darabont", null, null, MediaType.MOVIE, null, java.util.Set.of(Genre.DRAMA), MetadataSource.CSV)
+                    MediaItem.builder(seriesId, "Breaking Bad", MediaType.TV_SERIES)
+                            .imdbId(new ImdbId("tt0903747"))
+                            .director("Gilligan")
+                            .genres(java.util.Set.of(Genre.DRAMA))
+                            .source(MetadataSource.CSV)
+                            .build(),
+                    MediaItem.builder(movieId, "Shawshank", MediaType.MOVIE)
+                            .imdbId(new ImdbId("tt0111161"))
+                            .director("Darabont")
+                            .genres(java.util.Set.of(Genre.DRAMA))
+                            .source(MetadataSource.CSV)
+                            .build()
             ));
 
             HttpResponse<String> unauthProgress = client.send(

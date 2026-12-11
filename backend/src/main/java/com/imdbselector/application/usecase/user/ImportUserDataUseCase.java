@@ -303,7 +303,8 @@ public final class ImportUserDataUseCase {
                         action.finalItems(),
                         now,
                         now,
-                        false
+                        false,
+                        null
                 );
                 saved = watchlistRepository.save(created);
             } else {
@@ -556,9 +557,7 @@ public final class ImportUserDataUseCase {
             if (rating == null && text == null) {
                 continue;
             }
-            if (entry.watchedAt() != null) {
-                CreateReviewUseCase.validateWatchedAt(entry.watchedAt(), today);
-            }
+            Review.validateWatchedAt(entry.watchedAt(), today);
             MediaItem item = resolvedByKey.get(CatalogMediaResolution.keyFor(entry.media()));
             if (item == null) {
                 continue;

@@ -114,32 +114,29 @@ public final class OmdbCatalogClient {
                     ? MetadataSource.COMPOSITE
                     : MetadataSource.OMDB;
 
-            MediaItem enriched = new MediaItem(
-                    existing.id(),
-                    existing.imdbId(),
-                    existing.tmdbId(),
-                    existing.title(),
-                    existing.originalTitle(),
-                    existing.director(),
-                    existing.releaseYear(),
-                    imdbRating != null ? imdbRating : existing.imdbRating(),
-                    imdbVotes != null ? imdbVotes : existing.imdbVotes(),
-                    existing.tmdbRating(),
-                    existing.tmdbVotes(),
-                    rtScore != null ? rtScore : existing.rtCriticScore(),
-                    metacriticScore != null ? metacriticScore : existing.metacriticScore(),
-                    existing.runtimeMinutes(),
-                    updatedType,
-                    existing.posterPath(),
-                    existing.originalLanguage(),
-                    existing.originCountry(),
-                    rated != null ? rated : existing.rated(),
-                    existing.overview(),
-                    existing.imdbUrl(),
-                    mergedGenres,
-                    mergedSource,
-                    clock.instant()
-            );
+            MediaItem enriched = MediaItem.builder(existing.id(), existing.title(), updatedType)
+                    .imdbId(existing.imdbId())
+                    .tmdbId(existing.tmdbId())
+                    .originalTitle(existing.originalTitle())
+                    .director(existing.director())
+                    .releaseYear(existing.releaseYear())
+                    .imdbRating(imdbRating != null ? imdbRating : existing.imdbRating())
+                    .imdbVotes(imdbVotes != null ? imdbVotes : existing.imdbVotes())
+                    .tmdbRating(existing.tmdbRating())
+                    .tmdbVotes(existing.tmdbVotes())
+                    .rtCriticScore(rtScore != null ? rtScore : existing.rtCriticScore())
+                    .metacriticScore(metacriticScore != null ? metacriticScore : existing.metacriticScore())
+                    .runtimeMinutes(existing.runtimeMinutes())
+                    .posterPath(existing.posterPath())
+                    .originalLanguage(existing.originalLanguage())
+                    .originCountry(existing.originCountry())
+                    .rated(rated != null ? rated : existing.rated())
+                    .overview(existing.overview())
+                    .imdbUrl(existing.imdbUrl())
+                    .genres(mergedGenres)
+                    .source(mergedSource)
+                    .omdbEnrichedAt(clock.instant())
+                    .build();
             return Optional.of(new OmdbEnrichment(enriched, awards));
         } catch (InterruptedException ex) {
             Thread.currentThread().interrupt();
@@ -196,32 +193,22 @@ public final class OmdbCatalogClient {
                 overview = null;
             }
 
-            MediaItem item = new MediaItem(
-                    MediaId.random(),
-                    imdbId,
-                    null,
-                    trimToLength(title, MediaItem.MAX_TITLE_LENGTH),
-                    null,
-                    trimToLength(director, MediaItem.MAX_DIRECTOR_LENGTH),
-                    releaseYear,
-                    imdbRating,
-                    imdbVotes,
-                    null,
-                    null,
-                    rtScore,
-                    metacriticScore,
-                    runtimeMinutes,
-                    mediaType,
-                    null,
-                    null,
-                    null,
-                    rated,
-                    trimToLength(overview, MediaItem.MAX_OVERVIEW_LENGTH),
-                    "https://www.imdb.com/title/" + imdbId.value() + "/",
-                    genres,
-                    MetadataSource.OMDB,
-                    clock.instant()
-            );
+            MediaItem item = MediaItem.builder(MediaId.random(), trimToLength(title, MediaItem.MAX_TITLE_LENGTH), mediaType)
+                    .imdbId(imdbId)
+                    .director(trimToLength(director, MediaItem.MAX_DIRECTOR_LENGTH))
+                    .releaseYear(releaseYear)
+                    .imdbRating(imdbRating)
+                    .imdbVotes(imdbVotes)
+                    .rtCriticScore(rtScore)
+                    .metacriticScore(metacriticScore)
+                    .runtimeMinutes(runtimeMinutes)
+                    .rated(rated)
+                    .overview(trimToLength(overview, MediaItem.MAX_OVERVIEW_LENGTH))
+                    .imdbUrl("https://www.imdb.com/title/" + imdbId.value() + "/")
+                    .genres(genres)
+                    .source(MetadataSource.OMDB)
+                    .omdbEnrichedAt(clock.instant())
+                    .build();
             return new LookupOutcome.Found(item);
         } catch (InterruptedException ex) {
             Thread.currentThread().interrupt();

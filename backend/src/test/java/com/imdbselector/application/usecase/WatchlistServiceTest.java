@@ -24,6 +24,7 @@ import com.imdbselector.testdoubles.InMemoryUserRepository;
 import com.imdbselector.testdoubles.InMemoryWatchlistRepository;
 import com.imdbselector.testdoubles.InMemoryWatchlistSubscriptionRepository;
 import com.imdbselector.testdoubles.NoopTransactionPort;
+import com.imdbselector.testdoubles.TestFixtures;
 import org.junit.jupiter.api.Test;
 
 import java.io.ByteArrayInputStream;
@@ -63,12 +64,12 @@ class WatchlistServiceTest {
         Clock clock = Clock.fixed(Instant.parse("2026-11-26T12:00:00Z"), ZoneOffset.UTC);
         OpenCsvWatchlistParser csvParser = new OpenCsvWatchlistParser();
         NoopTransactionPort noopTx = new NoopTransactionPort();
-        ImportWatchlistUseCase importWatchlist = new ImportWatchlistUseCase(wlRepo, mediaRepo, csvParser, noopTx, clock);
+        ImportWatchlistUseCase importWatchlist = TestFixtures.importWatchlist(wlRepo, mediaRepo, csvParser, noopTx, clock);
         PreviewWatchlistUpdateUseCase previewUpdate = new PreviewWatchlistUpdateUseCase(wlRepo, mediaRepo, csvParser);
-        UpdateWatchlistUseCase updateWatchlist = new UpdateWatchlistUseCase(wlRepo, mediaRepo, userRepo, csvParser, noopTx, clock);
+        UpdateWatchlistUseCase updateWatchlist = TestFixtures.updateWatchlist(wlRepo, mediaRepo, userRepo, csvParser, noopTx, clock);
         ChangeWatchlistVisibilityUseCase changeVisibility = new ChangeWatchlistVisibilityUseCase(wlRepo, noopTx, clock);
         SubscribeWatchlistUseCase subscribeWatchlist = new SubscribeWatchlistUseCase(wlRepo, subRepo);
-        GetWatchlistItemsUseCase getWatchlistItems = new GetWatchlistItemsUseCase(wlRepo, subRepo, mediaRepo, userRepo);
+        GetWatchlistItemsUseCase getWatchlistItems = TestFixtures.getWatchlistItems(wlRepo, subRepo, mediaRepo, userRepo);
         ListAccessibleWatchlistsUseCase listAccessible = new ListAccessibleWatchlistsUseCase(wlRepo, subRepo, userRepo);
 
         Watchlist created = importWatchlist.execute(owner.id(), "Classics", new ByteArrayInputStream(CSV_V1.getBytes(StandardCharsets.UTF_8)));
