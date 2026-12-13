@@ -2,8 +2,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { CatalogSearchModal } from '../CatalogSearchModal';
 import { I18nProvider } from '../../i18n';
-import type { ApiClient } from '../../api/client';
-import { clearCatalogBrowseCache } from '../../hooks/useCatalogSearch';
+import { api, type ApiClient } from '../../api/client';
+import { clearCatalogBrowseCache, prefetchCatalogBrowse } from '../../hooks/useCatalogSearch';
 import type {
   CatalogSearchItemResponse,
   FilterState,
@@ -34,6 +34,7 @@ const tmdbOnlyHit: CatalogSearchItemResponse = {
 
 describe('CatalogSearchModal', () => {
   beforeEach(() => {
+    vi.restoreAllMocks();
     clearCatalogBrowseCache();
   });
 
@@ -565,5 +566,58 @@ describe('CatalogSearchModal', () => {
 
     fireEvent.click(backBtn);
     expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it('hydrates immediately on first open when catalog browse was already prefetched', async () => {
+    const browseSpy = vi.spyOn(api, 'browseCatalog').mockResolvedValue({
+      type: 'all',
+      offset: 0,
+      limit: 24,
+      hasMore: false,
+      nextOffset: null,
+      items: [
+        {
+          mediaId: 'media-prefetched',
+          tmdbId: 335984,
+          mediaType: 'Movie',
+          title: 'Prefetched Blade Runner',
+          originalTitle: 'Prefetched Blade Runner',
+          director: 'Denis Villeneuve',
+          releaseYear: 2017,
+          runtimeMinutes: 164,
+          posterPath: '/br2049.jpg',
+          rating: 8.0,
+          tmdbRating: 7.6,
+          imdbRating: 8.0,
+          appRating: null,
+          appRatingCount: 0,
+          popularity: 95,
+          overview: 'Already in browseCache before modal mount.',
+          genres: ['Sci-Fi'],
+          inLocalCatalog: true,
+          inOwnedWatchlistIds: [],
+        },
+      ],
+    });
+
+    await prefetchCatalogBrowse('all', 24);
+    expect(browseSpy).toHaveBeenCalledTimes(1);
+
+    render(
+      <I18nProvider>
+        <CatalogSearchModal
+          isGuest={true}
+          resolvingKey={null}
+          filter={EMPTY_FILTER}
+          onFilterChange={vi.fn()}
+          onFilterReset={vi.fn()}
+          onSelectResult={vi.fn()}
+          onClose={vi.fn()}
+        />
+      </I18nProvider>,
+    );
+
+    expect(await screen.findByText('Prefetched Blade Runner')).toBeInTheDocument();
+    expect(browseSpy).toHaveBeenCalledTimes(1);
   });
 });
