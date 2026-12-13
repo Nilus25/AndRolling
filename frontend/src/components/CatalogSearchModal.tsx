@@ -4,7 +4,8 @@ import { ArrowLeft, BookmarkPlus, Check, ChevronDown, Clock, Eye, Film, ListVide
 import { BookmarkActionIcon } from './ui/BookmarkActionIcon';
 import { api, type ApiClient } from '../api/client';
 import { useCatalogSearch } from '../hooks/useCatalogSearch';
-import { useI18n, type TranslationKey } from '../i18n';
+import { useScrollCue } from '../hooks/useScrollCue';
+import { useI18n } from '../i18n';
 import type {
   CatalogSearchItemResponse,
   CatalogTypeFilter,
@@ -17,38 +18,27 @@ import type {
   WatchlistItemResponse,
   WatchlistResponse,
 } from '../types/api';
-import { EMPTY_FILTER } from '../utils/constants';
+import {
+  EMPTY_FILTER,
+  EMPTY_STRING_ARRAY,
+  EMPTY_VIRTUAL_LISTS,
+  EMPTY_WATCHLISTS,
+} from '../utils/constants';
 import { formatRuntime } from '../utils/formatters';
 import { handleMiddleClickNewTab, preventMiddleClickScroll } from '../utils/titleLink';
 import { buildTmdbImageUrl } from '../utils/tmdb';
-import { getSearchItemKey } from './CatalogSearchBar';
-import { countActiveFilters, FilterControls } from './FilterPanel';
+import { getSearchItemKey } from '../utils/catalogSearchKeys';
+import { countActiveFilters } from '../utils/filterCount';
+import { FilterCriteriaModal } from './FilterCriteriaModal';
 import { Modal } from './ui/Modal';
+import { ScrollCue } from './ui/ScrollCue';
+import { SortDropdown } from './ui/SortDropdown';
 import { WatchlistTreeSelector } from './WatchlistTreeSelector';
 
 const UNFILTERED_WATCHLIST_STATE: FilterState = {
   ...EMPTY_FILTER,
   excludeSequels: false,
 };
-
-const WATCHLIST_SORT_OPTIONS: {
-  value: SortBy;
-  labelKey: TranslationKey;
-  defaultDir: SortDirection;
-  authOnly?: boolean;
-}[] = [
-  { value: 'ADDED_AT', labelKey: 'browser.sortAddedAtDesc', defaultDir: 'DESC' },
-  { value: 'RATING', labelKey: 'browser.sortRatingDesc', defaultDir: 'DESC' },
-  { value: 'APP_RATING', labelKey: 'browser.sortAppRatingDesc', defaultDir: 'DESC' },
-  { value: 'MY_RATING', labelKey: 'browser.sortMyRatingDesc', defaultDir: 'DESC', authOnly: true },
-  { value: 'WATCHED_AT', labelKey: 'browser.sortWatchedAtDesc', defaultDir: 'DESC', authOnly: true },
-  { value: 'YEAR', labelKey: 'browser.sortYearDesc', defaultDir: 'DESC' },
-  { value: 'RUNTIME', labelKey: 'browser.sortRuntimeAsc', defaultDir: 'ASC' },
-  { value: 'VOTES', labelKey: 'browser.sortVotesDesc', defaultDir: 'DESC' },
-  { value: 'TITLE', labelKey: 'browser.sortTitleAsc', defaultDir: 'ASC' },
-  { value: 'UNSEEN', labelKey: 'browser.sortUnseenFirst', defaultDir: 'DESC', authOnly: true },
-  { value: 'STARTED', labelKey: 'browser.sortStartedFirst', defaultDir: 'DESC', authOnly: true },
-];
 
 function mapWatchlistRowToCatalogItem(
   row: WatchlistItemResponse,
@@ -73,10 +63,10 @@ function mapWatchlistRowToCatalogItem(
     userRating: item.userRating ?? null,
     popularity: item.numVotes ?? null,
     overview: item.overview ?? null,
-    genres: item.genres ?? [],
+    genres: item.genres ?? EMPTY_STRING_ARRAY,
     inLocalCatalog: true,
     inOwnedWatchlistIds:
-      row.inOwnedWatchlistIds ?? (ownedWatchlistId ? [ownedWatchlistId] : []),
+      row.inOwnedWatchlistIds ?? (ownedWatchlistId ? [ownedWatchlistId] : EMPTY_STRING_ARRAY),
   };
 }
 
@@ -140,9 +130,9 @@ export const CatalogSearchModal = memo(function CatalogSearchModal({
   isGuest,
   resolvingKey,
   closeDisabled = false,
-  watchlists = [],
-  publicWatchlists = [],
-  virtualLists = [],
+  watchlists = EMPTY_WATCHLISTS,
+  publicWatchlists = EMPTY_WATCHLISTS,
+  virtualLists = EMPTY_VIRTUAL_LISTS,
   selectedWatchlistId = null,
   selectedOwnedWatchlist = null,
   watchlistOverrides,
@@ -238,9 +228,6 @@ export const CatalogSearchModal = memo(function CatalogSearchModal({
   const [debouncedWatchlistQuery, setDebouncedWatchlistQuery] = useState('');
   const [watchlistSortBy, setWatchlistSortBy] = useState<SortBy>('ADDED_AT');
   const [watchlistSortDir, setWatchlistSortDir] = useState<SortDirection>('DESC');
-  const [sortMenuOpen, setSortMenuOpen] = useState(false);
-  const sortMenuRef = useRef<HTMLDivElement | null>(null);
-  const sortOptionRefs = useRef<(HTMLButtonElement | null)[]>([]);
 
   const [watchlistItems, setWatchlistItems] = useState<CatalogSearchItemResponse[]>([]);
   const [watchlistPage, setWatchlistPage] = useState(0);
@@ -263,26 +250,6 @@ export const CatalogSearchModal = memo(function CatalogSearchModal({
     }, 250);
     return () => window.clearTimeout(timer);
   }, [watchlistQuery]);
-
-  useEffect(() => {
-    if (!sortMenuOpen) return;
-    const handleOutside = (e: MouseEvent) => {
-      if (sortMenuRef.current && !sortMenuRef.current.contains(e.target as Node)) {
-        setSortMenuOpen(false);
-      }
-    };
-    const handleKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        setSortMenuOpen(false);
-      }
-    };
-    document.addEventListener('mousedown', handleOutside);
-    document.addEventListener('keydown', handleKey);
-    return () => {
-      document.removeEventListener('mousedown', handleOutside);
-      document.removeEventListener('keydown', handleKey);
-    };
-  }, [sortMenuOpen]);
 
   const effectiveWatchlistFilter = useMemo<FilterState>(() => {
     const base: FilterState = applyFilters && filter ? filter : UNFILTERED_WATCHLIST_STATE;
@@ -453,8 +420,6 @@ export const CatalogSearchModal = memo(function CatalogSearchModal({
   ]);
 
   const scrollRef = useRef<HTMLDivElement | null>(null);
-  const scrollRafRef = useRef<number | null>(null);
-  const [atBottom, setAtBottom] = useState(true);
   const [columnCount, setColumnCount] = useState<number>(() => computeColumnCount(0));
 
   useEffect(() => {
@@ -569,45 +534,33 @@ export const CatalogSearchModal = memo(function CatalogSearchModal({
     }
   }, [displayedHasMore, displayedLoading, displayedLoadingMore, loadMoreActive, rowCount, virtualRows]);
 
-  const updateScrollState = useCallback(() => {
-    const el = scrollRef.current;
-    if (!el) return;
-    const distanceToBottom = el.scrollHeight - el.scrollTop - el.clientHeight;
-    const nextAtBottom = distanceToBottom <= 8;
-    setAtBottom((prev) => (prev === nextAtBottom ? prev : nextAtBottom));
-    if (displayedHasMore && !displayedLoadingMore && distanceToBottom < 160) {
+  const handleScrollNearEnd = useCallback(() => {
+    if (displayedHasMore && !displayedLoadingMore) {
       loadMoreActive();
     }
   }, [displayedHasMore, displayedLoadingMore, loadMoreActive]);
 
-  const scheduleScrollStateUpdate = useCallback(() => {
-    if (scrollRafRef.current !== null) return;
-    scrollRafRef.current = requestAnimationFrame(() => {
-      scrollRafRef.current = null;
-      updateScrollState();
-    });
-  }, [updateScrollState]);
-
-  useEffect(() => {
-    return () => {
-      if (scrollRafRef.current !== null) {
-        cancelAnimationFrame(scrollRafRef.current);
-        scrollRafRef.current = null;
-      }
-    };
-  }, []);
+  const {
+    atBottom,
+    updateScrollCue: updateScrollState,
+    scheduleScrollCueUpdate: scheduleScrollStateUpdate,
+  } = useScrollCue({
+    containerRef: scrollRef,
+    nearEndThresholdPx: 160,
+    onNearEnd: handleScrollNearEnd,
+  });
 
   useLayoutEffect(() => {
     updateScrollState();
   }, [displayedItems.length, displayedHasMore, updateScrollState]);
 
+  const handleWatchlistSortChange = useCallback((nextSortBy: SortBy, nextSortDir: SortDirection) => {
+    setWatchlistSortBy(nextSortBy);
+    setWatchlistSortDir(nextSortDir);
+  }, []);
+
   const isWatchlistMode = activeTab === 'watchlist';
   const showScrollCue = displayedHasMore || !atBottom;
-  const sortOptions = isGuest
-    ? WATCHLIST_SORT_OPTIONS.filter((opt) => !opt.authOnly)
-    : WATCHLIST_SORT_OPTIONS;
-  const activeSortOption = sortOptions.find((o) => o.value === watchlistSortBy);
-  const activeSortLabel = activeSortOption ? t(activeSortOption.labelKey) : t('browser.sortDefault');
 
   return (
     <>
@@ -876,64 +829,14 @@ export const CatalogSearchModal = memo(function CatalogSearchModal({
             )}
           </div>
 
-          <div ref={sortMenuRef} className="relative shrink-0">
-            <button
-              type="button"
-              aria-haspopup="listbox"
-              aria-expanded={sortMenuOpen}
-              aria-label={`${t('browser.sortLabel')}: ${activeSortLabel}`}
-              onClick={() => setSortMenuOpen((prev) => !prev)}
-              className="inline-flex items-center gap-1.5 rounded border border-[#FF7A00]/60 bg-[#14062B] px-3 py-1.5 text-xs font-bold text-[#FF9E44] transition hover:border-[#FF7A00] hover:text-white"
-            >
-              <span>{t('browser.sortLabel')}: {activeSortLabel}</span>
-              <ChevronDown className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-            </button>
-
-            {sortMenuOpen && (
-              <div
-                role="listbox"
-                aria-label="Sort watchlist items"
-                className="absolute left-0 top-full z-20 mt-1.5 w-48 rounded border-2 border-[#FF7A00] bg-[#090118] p-1 shadow-[0_8px_24px_rgba(0,0,0,0.75)]"
-              >
-                {sortOptions.map((opt, idx) => {
-                  const selected = watchlistSortBy === opt.value;
-                  return (
-                    <button
-                      key={opt.value}
-                      ref={(el) => {
-                        sortOptionRefs.current[idx] = el;
-                      }}
-                      type="button"
-                      role="option"
-                      aria-selected={selected}
-                      onKeyDown={(e) => {
-                        if (e.key === 'ArrowDown') {
-                          e.preventDefault();
-                          sortOptionRefs.current[(idx + 1) % sortOptions.length]?.focus();
-                        } else if (e.key === 'ArrowUp') {
-                          e.preventDefault();
-                          sortOptionRefs.current[(idx - 1 + sortOptions.length) % sortOptions.length]?.focus();
-                        }
-                      }}
-                      onClick={() => {
-                        setWatchlistSortBy(opt.value);
-                        setWatchlistSortDir(opt.defaultDir);
-                        setSortMenuOpen(false);
-                      }}
-                      className={`flex w-full items-center justify-between rounded px-2.5 py-1.5 text-left text-xs font-bold transition ${
-                        selected
-                          ? 'bg-[#FF7A00] text-[#090118]'
-                          : 'text-orange-100 hover:bg-[#1E0B3B] hover:text-[#39FF14]'
-                      }`}
-                    >
-                      <span>{t(opt.labelKey)}</span>
-                      {selected && <Check className="h-3.5 w-3.5" aria-hidden="true" />}
-                    </button>
-                  );
-                })}
-              </div>
-            )}
-          </div>
+          <SortDropdown
+            sortBy={watchlistSortBy}
+            sortDir={watchlistSortDir}
+            isGuest={isGuest}
+            onChangeSort={handleWatchlistSortChange}
+            showActiveLabel={true}
+            menuAlign="left"
+          />
         </div>
       )}
 
@@ -1012,7 +915,7 @@ export const CatalogSearchModal = memo(function CatalogSearchModal({
                     Boolean(selectedOwnedWatchlist) &&
                     effectiveWatchlistIds.includes(selectedOwnedWatchlist!.id);
                   const isSeen = Boolean(item.mediaId && seenSet?.has(item.mediaId));
-                  const visibleGenres = (item.genres ?? []).slice(0, 3);
+                  const visibleGenres = (item.genres ?? EMPTY_STRING_ARRAY).slice(0, 3);
 
                   return (
                     <div
@@ -1287,93 +1190,46 @@ export const CatalogSearchModal = memo(function CatalogSearchModal({
           )}
         </div>
 
+        <ScrollCue
+          visible={showScrollCue && displayedItems.length > 0}
+          fadeClassName="pointer-events-none absolute inset-x-0 bottom-5 h-10 bg-gradient-to-t from-[#120426] via-[#120426]/75 to-transparent"
+          showIcon={false}
+        />
         {showScrollCue && displayedItems.length > 0 && (
-          <>
-            <div
+          <div
+            aria-label={t('catalogSearch.scrollForMore')}
+            className="flex items-center justify-center pt-1"
+          >
+            <ChevronDown
+              className={`h-5 w-5 animate-bounce ${
+                isWatchlistMode ? 'text-[#FF9E44]' : 'text-[#00E5FF]'
+              }`}
               aria-hidden="true"
-              className="pointer-events-none absolute inset-x-0 bottom-5 h-10 bg-gradient-to-t from-[#120426] via-[#120426]/75 to-transparent"
             />
-            <div
-              aria-label={t('catalogSearch.scrollForMore')}
-              className="flex items-center justify-center pt-1"
-            >
-              <ChevronDown
-                className={`h-5 w-5 animate-bounce ${
-                  isWatchlistMode ? 'text-[#FF9E44]' : 'text-[#00E5FF]'
-                }`}
-                aria-hidden="true"
-              />
-            </div>
-          </>
+          </div>
         )}
       </div>
     </Modal>
 
     {filterModalOpen && filter && onFilterChange && onFilterReset && (
-      <Modal
+      <FilterCriteriaModal
         titleId="catalog-filter-modal-title"
-        onClose={() => setFilterModalOpen(false)}
+        title={t('catalogSearch.filtersModalTitle')}
+        metadata={metadata}
+        filter={filter}
+        flavor={flavor}
+        isGuest={isGuest}
+        effectiveWatchRegion={effectiveWatchRegion}
+        subscriptionCount={subscriptionCount}
         closeDisabled={closeDisabled}
-        panelClassName="neo-panel-purple w-full max-w-3xl border-[#D946EF]/70 !p-0 overflow-hidden"
-        wrapperClassName="w-full max-w-3xl"
-      >
-        <div className="flex items-center justify-between gap-3 border-b border-purple-500/35 px-3.5 py-3 sm:px-5">
-          <div className="flex items-center gap-2.5">
-            <button
-              type="button"
-              onClick={() => setFilterModalOpen(false)}
-              aria-label={t('common.back')}
-              className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-purple-400/35 bg-[#090118]/90 text-purple-100 transition active:scale-95 hover:border-[#00E5FF] hover:text-[#00E5FF] sm:hidden"
-            >
-              <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-            </button>
-            <SlidersHorizontal className="hidden h-4 w-4 text-[#D946EF] sm:block" aria-hidden="true" />
-            <h3 id="catalog-filter-modal-title" className="text-base font-extrabold text-white">
-              {t('catalogSearch.filtersModalTitle')}
-            </h3>
-          </div>
-          <div className="flex items-center gap-2">
-            {activeFilterCount > 0 && (
-              <button
-                type="button"
-                onClick={onFilterReset}
-                className="rounded border border-[#FF2E54]/60 bg-[#FF2E54]/10 px-2.5 py-1 text-xs font-bold text-[#FF6B8A] transition hover:bg-[#FF2E54] hover:text-white"
-              >
-                {t('filter.reset')}
-              </button>
-            )}
-            <button
-              type="button"
-              onClick={() => setFilterModalOpen(false)}
-              aria-label="Close"
-              className="hidden sm:inline-flex rounded-md border border-purple-400/30 p-1.5 text-purple-200 transition hover:border-[#FF2E54] hover:text-[#FF2E54]"
-            >
-              <X className="h-4 w-4" aria-hidden="true" />
-            </button>
-          </div>
-        </div>
-        <div className="scrollbar-none min-h-0 flex-1 overflow-y-auto p-3.5 sm:max-h-[70dvh] sm:p-5">
-          <FilterControls
-            metadata={metadata}
-            filter={filter}
-            flavor={flavor}
-            isGuest={isGuest}
-            effectiveWatchRegion={effectiveWatchRegion}
-            subscriptionCount={subscriptionCount}
-            onOpenWatchSettings={onOpenWatchSettings}
-            onChange={onFilterChange}
-          />
-        </div>
-        <div className="flex items-center justify-end border-t border-purple-500/30 bg-[#090118]/75 px-3.5 py-2.5 sm:px-5">
-          <button
-            type="button"
-            onClick={() => setFilterModalOpen(false)}
-            className="rounded border-2 border-[#39FF14] bg-[#39FF14]/15 px-4 py-1.5 text-xs font-extrabold text-[#39FF14] transition hover:bg-[#39FF14] hover:text-[#090118]"
-          >
-            {t('common.done')}
-          </button>
-        </div>
-      </Modal>
+        maxWidthClass="max-w-3xl"
+        showReset={activeFilterCount > 0}
+        showMobileBackArrow={true}
+        onOpenWatchSettings={onOpenWatchSettings}
+        onChange={onFilterChange}
+        onReset={onFilterReset}
+        onClose={() => setFilterModalOpen(false)}
+      />
     )}
     </>
   );

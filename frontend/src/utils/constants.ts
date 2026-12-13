@@ -1,4 +1,15 @@
-import type { FilterState } from '../types/api';
+import type {
+  CrewMemberResponse,
+  FilterState,
+  ReviewResponse,
+  StreamingOfferResponse,
+  StudioResponse,
+  UserSubscription,
+  VirtualWatchlistResponse,
+  WatchlistResponse,
+  WatchlistTagLinkResponse,
+  WatchlistTagResponse,
+} from '../types/api';
 
 export const DEFAULT_PAGE_SIZE = 100;
 export const SEARCH_DEBOUNCE_MS = 250;
@@ -42,3 +53,14 @@ export const EMPTY_FILTER: FilterState = {
   excludeSequels: true,
   onlyOnMySubscriptions: false,
 };
+
+export const EMPTY_STRING_ARRAY: string[] = [];
+export const EMPTY_WATCHLISTS: WatchlistResponse[] = [];
+export const EMPTY_VIRTUAL_LISTS: VirtualWatchlistResponse[] = [];
+export const EMPTY_SUBSCRIPTIONS: UserSubscription[] = [];
+export const EMPTY_TAGS: WatchlistTagResponse[] = [];
+export const EMPTY_TAG_LINKS: WatchlistTagLinkResponse[] = [];
+export const EMPTY_OFFERS: StreamingOfferResponse[] = [];
+export const EMPTY_STUDIOS: StudioResponse[] = [];
+export const EMPTY_CREW: CrewMemberResponse[] = [];
+export const EMPTY_REVIEWS: ReviewResponse[] = [];

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { ArrowLeft, Check, ChevronDown, Download, Globe, KeyRound, Projector, Search, Sparkles, Tv, Upload, X } from 'lucide-react';
 import { api, type ApiClient } from '../api/client';
 import type {
@@ -23,10 +23,12 @@ import {
 } from '../utils/watchPreferences';
 import { useI18n } from '../i18n';
 import type { PwaState } from '../hooks/usePwa';
+import { useScrollCue } from '../hooks/useScrollCue';
 import { ErrorBanner } from './ui/ErrorBanner';
 import { InstallAppAction } from './ui/InstallAppAction';
 import { LocaleSwitcher } from './ui/LocaleSwitcher';
 import { Modal } from './ui/Modal';
+import { ScrollCue } from './ui/ScrollCue';
 
 interface AccountModalProps {
   username: string;
@@ -221,46 +223,19 @@ export function AccountModal({
   const [exportError, setExportError] = useState<string | null>(null);
   const [exportSuccess, setExportSuccess] = useState(false);
 
-  const [showScrollCue, setShowScrollCue] = useState(false);
   const scrollRef = useRef<HTMLDivElement | null>(null);
-  const [showProvidersScrollCue, setShowProvidersScrollCue] = useState(false);
   const providersScrollRef = useRef<HTMLDivElement | null>(null);
-
-  const hasOverflowBelow = (el: HTMLDivElement | null): boolean => {
-    if (!el) return false;
-    const canScroll = el.scrollHeight > el.clientHeight + 2;
-    const atBottom = el.scrollTop + el.clientHeight >= el.scrollHeight - 8;
-    return canScroll && !atBottom;
-  };
-
-  const updateScrollCue = useCallback(() => {
-    setShowScrollCue(hasOverflowBelow(scrollRef.current));
-  }, []);
-
-  const updateProvidersScrollCue = useCallback(() => {
-    setShowProvidersScrollCue(hasOverflowBelow(providersScrollRef.current));
-  }, []);
-
-  useEffect(() => {
-    updateScrollCue();
-    const el = scrollRef.current;
-    if (!el || typeof ResizeObserver === 'undefined') return;
-    const observer = new ResizeObserver(() => {
-      updateScrollCue();
-    });
-    observer.observe(el);
-    return () => observer.disconnect();
-  }, [updateScrollCue]);
+  const { canScrollDown: showScrollCue, updateScrollCue } = useScrollCue({
+    containerRef: scrollRef,
+    minOverflowPx: 2,
+  });
+  const { canScrollDown: showProvidersScrollCue, updateScrollCue: updateProvidersScrollCue } = useScrollCue({
+    containerRef: providersScrollRef,
+    minOverflowPx: 2,
+  });
 
   useEffect(() => {
     updateProvidersScrollCue();
-    const el = providersScrollRef.current;
-    if (!el || typeof ResizeObserver === 'undefined') return;
-    const observer = new ResizeObserver(() => {
-      updateProvidersScrollCue();
-    });
-    observer.observe(el);
-    return () => observer.disconnect();
   }, [updateProvidersScrollCue, filteredProviders.length, browseRegion]);
 
   const handleSelectFlavor = async (next: QueryFlavor) => {
@@ -672,14 +647,11 @@ export function AccountModal({
                   </div>
                 )}
                 </div>
-                {showProvidersScrollCue && (
-                  <div
-                    aria-hidden="true"
-                    className="pointer-events-none absolute inset-x-0 bottom-0 flex h-8 items-end justify-center bg-gradient-to-t from-[#090118] via-[#090118]/80 to-transparent pb-0.5"
-                  >
-                    <ChevronDown className="h-3.5 w-3.5 animate-bounce text-[#00E5FF]" />
-                  </div>
-                )}
+                <ScrollCue
+                  visible={showProvidersScrollCue}
+                  fadeClassName="pointer-events-none absolute inset-x-0 bottom-0 flex h-8 items-end justify-center bg-gradient-to-t from-[#090118] via-[#090118]/80 to-transparent pb-0.5"
+                  iconClassName="h-3.5 w-3.5 animate-bounce text-[#00E5FF]"
+                />
               </div>
             )}
           </div>
@@ -817,14 +789,11 @@ export function AccountModal({
           </div>
         )}
         </div>
-        {showScrollCue && (
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-x-0 bottom-0 flex h-12 items-end justify-center bg-gradient-to-t from-[#0D0620] via-[#0D0620]/80 to-transparent pb-1"
-          >
-            <ChevronDown className="h-4 w-4 animate-bounce text-[#00E5FF]" />
-          </div>
-        )}
+        <ScrollCue
+          visible={showScrollCue}
+          fadeClassName="pointer-events-none absolute inset-x-0 bottom-0 flex h-12 items-end justify-center bg-gradient-to-t from-[#0D0620] via-[#0D0620]/80 to-transparent pb-1"
+          iconClassName="h-4 w-4 animate-bounce text-[#00E5FF]"
+        />
       </div>
     </Modal>
   );

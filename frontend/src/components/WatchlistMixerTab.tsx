@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import { api, toFilterCriteriaRequest, type ApiClient } from '../api/client';
 import { useI18n } from '../i18n';
+import { useScrollCue } from '../hooks/useScrollCue';
 import type {
   FilterMetadata,
   FilterState,
@@ -29,8 +30,9 @@ import type {
 } from '../types/api';
 import { VIRTUAL_OVERSCAN } from '../utils/constants';
 import { getErrorMessage, isAbortError } from '../utils/errors';
-import { countActiveFilters, FilterControls } from './FilterPanel';
-import { Modal } from './ui/Modal';
+import { countActiveFilters } from '../utils/filterCount';
+import { FilterCriteriaModal } from './FilterCriteriaModal';
+import { ScrollCue } from './ui/ScrollCue';
 
 export interface WatchlistMixerPreset {
   mode: WatchlistOperationMode;
@@ -173,12 +175,13 @@ export function WatchlistMixerTab({
   const [applying, setApplying] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
   const [filtersModalOpen, setFiltersModalOpen] = useState<boolean>(false);
-  const [atBottom, setAtBottom] = useState<boolean>(false);
-
   const previewAbortRef = useRef<AbortController | null>(null);
   const scrollParentRef = useRef<HTMLDivElement | null>(null);
-  const scrollCueRafRef = useRef<number | null>(null);
   const autoPreviewRanRef = useRef<boolean>(false);
+  const { atBottom, updateScrollCue, scheduleScrollCueUpdate } = useScrollCue({
+    containerRef: scrollParentRef,
+    minOverflowPx: 6,
+  });
 
   const requiresSecondSource =
     mode === 'UNION' || mode === 'INTERSECTION' || mode === 'DIFFERENCE';
@@ -191,9 +194,6 @@ export function WatchlistMixerTab({
     return () => {
       previewAbortRef.current?.abort();
       onFiltersModalOpenChange?.(false);
-      if (scrollCueRafRef.current !== null) {
-        cancelAnimationFrame(scrollCueRafRef.current);
-      }
     };
   }, [onFiltersModalOpenChange]);
 
@@ -380,6 +380,7 @@ export function WatchlistMixerTab({
     [],
   );
 
+  // oxlint-disable-next-line react/incompatible-library
   const rowVirtualizer = useVirtualizer({
     count: filteredPreviewItems.length,
     getScrollElement: () => scrollParentRef.current,
@@ -388,25 +389,9 @@ export function WatchlistMixerTab({
     observeElementRect,
   });
 
-  const updateScrollCue = useCallback(() => {
-    const el = scrollParentRef.current;
-    if (!el) return;
-    const isScrollable = el.scrollHeight - el.clientHeight > 6;
-    const reachedBottom = !isScrollable || el.scrollHeight - el.scrollTop - el.clientHeight <= 8;
-    setAtBottom(reachedBottom);
-  }, []);
-
   useEffect(() => {
     updateScrollCue();
   }, [filteredPreviewItems.length, previewTab, updateScrollCue]);
-
-  const handleScroll = useCallback(() => {
-    if (scrollCueRafRef.current !== null) return;
-    scrollCueRafRef.current = requestAnimationFrame(() => {
-      scrollCueRafRef.current = null;
-      updateScrollCue();
-    });
-  }, [updateScrollCue]);
 
   const canApply =
     Boolean(preview) &&
@@ -797,7 +782,7 @@ export function WatchlistMixerTab({
             <div className="relative">
               <div
                 ref={scrollParentRef}
-                onScroll={handleScroll}
+                onScroll={scheduleScrollCueUpdate}
                 className="scrollbar-none h-56 overflow-y-auto pr-0.5"
               >
                 <div
@@ -836,17 +821,11 @@ export function WatchlistMixerTab({
                 </div>
               </div>
 
-              {showScrollCue && (
-                <>
-                  <div
-                    aria-hidden="true"
-                    className="pointer-events-none absolute inset-x-0 bottom-0 h-8 bg-gradient-to-t from-[#090118] via-[#090118]/75 to-transparent"
-                  />
-                  <div className="pointer-events-none absolute bottom-1 left-1/2 -translate-x-1/2">
-                    <ChevronDown className="h-3.5 w-3.5 animate-bounce text-[#00E5FF]" aria-hidden="true" />
-                  </div>
-                </>
-              )}
+              <ScrollCue
+                visible={showScrollCue}
+                fadeClassName="pointer-events-none absolute inset-x-0 bottom-0 flex h-8 items-end justify-center bg-gradient-to-t from-[#090118] via-[#090118]/75 to-transparent pb-1"
+                iconClassName="h-3.5 w-3.5 animate-bounce text-[#00E5FF]"
+              />
             </div>
           )}
 
@@ -869,66 +848,23 @@ export function WatchlistMixerTab({
       )}
 
       {filtersModalOpen && filter && onFilterChange && (
-        <Modal
+        <FilterCriteriaModal
           titleId="mixer-filters-modal-title"
+          title={t('mixer.filtersModalTitle')}
+          metadata={filterMetadata}
+          filter={filter}
+          flavor={queryFlavor}
+          isGuest={false}
+          effectiveWatchRegion={effectiveWatchRegion}
+          subscriptionCount={subscriptionCount}
+          maxWidthClass="max-w-2xl"
+          showReset={Boolean(onFilterReset)}
+          onOpenWatchSettings={onOpenWatchSettings}
+          onChange={onFilterChange}
+          onReset={onFilterReset}
           onClose={() => setFiltersModalOpen(false)}
-          wrapperClassName="w-full max-w-2xl"
-          panelClassName="neo-panel-purple flex max-h-[85dvh] w-full flex-col overflow-hidden text-white"
-        >
-          <div className="flex items-center justify-between gap-2 border-b border-purple-500/30 px-4 py-3">
-            <div className="flex items-center gap-2">
-              <SlidersHorizontal className="h-4 w-4 text-[#D946EF]" aria-hidden="true" />
-              <h3 id="mixer-filters-modal-title" className="text-sm font-extrabold text-white">
-                {t('mixer.filtersModalTitle')}
-              </h3>
-            </div>
-            <div className="flex items-center gap-2">
-              {onFilterReset && (
-                <button
-                  type="button"
-                  onClick={onFilterReset}
-                  className="rounded border border-[#FF2E54]/60 px-2.5 py-1 text-xs font-bold text-[#FF6B8A] hover:bg-[#FF2E54] hover:text-white"
-                >
-                  {t('filter.reset')}
-                </button>
-              )}
-              <button
-                type="button"
-                onClick={() => setFiltersModalOpen(false)}
-                aria-label={t('common.close')}
-                className="rounded border border-purple-400/30 p-1 text-purple-200 hover:border-[#FF2E54] hover:text-[#FF2E54]"
-              >
-                <X className="h-4 w-4" aria-hidden="true" />
-              </button>
-            </div>
-          </div>
-
-          <div className="scrollbar-none min-h-0 flex-1 overflow-y-auto p-4">
-            <FilterControls
-              metadata={filterMetadata}
-              filter={filter}
-              flavor={queryFlavor}
-              isGuest={false}
-              effectiveWatchRegion={effectiveWatchRegion}
-              subscriptionCount={subscriptionCount}
-              onOpenWatchSettings={onOpenWatchSettings}
-              onChange={onFilterChange}
-            />
-          </div>
-
-          <div className="flex justify-end border-t border-purple-500/30 bg-[#090118]/75 px-4 py-2.5">
-            <button
-              type="button"
-              onClick={() => {
-                setFiltersModalOpen(false);
-                void runPreview();
-              }}
-              className="rounded border-2 border-[#39FF14] bg-[#39FF14]/15 px-4 py-1.5 text-xs font-extrabold text-[#39FF14] hover:bg-[#39FF14] hover:text-[#090118]"
-            >
-              {t('common.done')}
-            </button>
-          </div>
-        </Modal>
+          onDone={() => void runPreview()}
+        />
       )}
     </div>
   );

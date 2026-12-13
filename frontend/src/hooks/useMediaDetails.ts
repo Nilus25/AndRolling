@@ -214,14 +214,11 @@ export function useMediaDetails(mediaId: string | null, region?: string) {
     }
     const existing = getValidCacheEntry(key);
     if (existing) {
-      setState({ key, data: existing, error: false });
       return;
     }
 
     const controller = new AbortController();
     let cancelled = false;
-
-    setState({ key, data: null, error: false });
 
     const inflight = inflightRequests.get(key);
     if (inflight) {

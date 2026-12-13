@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import { api, type ApiClient } from '../api/client';
 import { telemetry } from '../telemetry';
 import type { FilterState, MatchedStreamingOfferResponse, MediaItemResponse } from '../types/api';
@@ -120,19 +120,35 @@ export function useRoulette({
     setReelSpinning(false);
   }, []);
 
-  return {
-    picking,
-    reelSpinning,
-    reelSpinKey,
-    reelWinner,
-    reelCandidates,
-    picked,
-    pickedMatchedOffers,
-    setPicked,
-    spinHistory,
-    spin,
-    handleSpinComplete,
-    selectFromHistory,
-    resetRoulette,
-  };
+  return useMemo(
+    () => ({
+      picking,
+      reelSpinning,
+      reelSpinKey,
+      reelWinner,
+      reelCandidates,
+      picked,
+      pickedMatchedOffers,
+      setPicked,
+      spinHistory,
+      spin,
+      handleSpinComplete,
+      selectFromHistory,
+      resetRoulette,
+    }),
+    [
+      picking,
+      reelSpinning,
+      reelSpinKey,
+      reelWinner,
+      reelCandidates,
+      picked,
+      pickedMatchedOffers,
+      spinHistory,
+      spin,
+      handleSpinComplete,
+      selectFromHistory,
+      resetRoulette,
+    ],
+  );
 }

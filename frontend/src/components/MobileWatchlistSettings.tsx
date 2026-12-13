@@ -67,7 +67,13 @@ export function MobileWatchlistSettings({
   apiClient = api,
 }: MobileWatchlistSettingsProps) {
   const { t, translateWatchlistName, formatNumber } = useI18n();
+  const listKey = `${list.id}\u0000${list.name}`;
+  const [prevListKey, setPrevListKey] = useState(listKey);
   const [renameDraft, setRenameDraft] = useState(list.name);
+  if (prevListKey !== listKey) {
+    setPrevListKey(listKey);
+    setRenameDraft(list.name);
+  }
   const [savingRename, setSavingRename] = useState(false);
   const [savingTags, setSavingTags] = useState(false);
   const onBackRef = useRef(onBack);
@@ -84,10 +90,6 @@ export function MobileWatchlistSettings({
       }),
     [],
   );
-
-  useEffect(() => {
-    setRenameDraft(list.name);
-  }, [list.id, list.name]);
 
   const isPinned = Boolean(list.pinned);
   const trimmedRename = renameDraft.trim();

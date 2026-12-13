@@ -24,6 +24,7 @@ import {
 import { useI18n } from '../i18n';
 import type { FilterMetadata, QueryFlavor } from '../types/api';
 import {
+  assertNever,
   chipsToPlainEnglishPreview,
   chipsToQuery,
   cleanAdjacentOperators,
@@ -33,8 +34,10 @@ import {
   formatTerm,
   getFlavorDescriptor,
   getQueryAutocompleteSuggestions,
+  getQueryChipBadgeClass,
   insertClauseAtSelection,
   insertTokenAtSelection,
+  isBooleanFlagChip,
   parseQueryChips,
   toggleBooleanChip,
   toggleOperatorChip,
@@ -122,42 +125,6 @@ const LOGIC_TOOLTIPS: Record<'en' | 'ca', Record<string, string>> = {
   },
 };
 
-function chipClassName(chip: QueryChip): string {
-  switch (chip.kind) {
-    case 'operator':
-    case 'paren':
-      return 'border-[#00E5FF]/60 bg-[#00E5FF]/15 text-[#00E5FF]';
-    case 'not':
-      return 'border-[#FF2E54]/70 bg-[#FF2E54]/20 text-[#FF6B8A]';
-    case 'seen':
-      return 'border-[#39FF14]/60 bg-[#39FF14]/15 text-[#39FF14]';
-    case 'started':
-      return 'border-[#9B6BFF]/70 bg-[#9B6BFF]/20 text-[#C8B2FF]';
-    case 'rated':
-      return 'border-[#D946EF]/70 bg-[#D946EF]/20 text-[#F5D0FE]';
-    case 'sequel':
-      return 'border-[#39FF14]/60 bg-[#39FF14]/15 text-[#39FF14]';
-    case 'subscriptions':
-      return 'border-[#00E5FF]/60 bg-[#00E5FF]/15 text-[#00E5FF]';
-    case 'comparison': {
-      const lower = chip.raw.toLowerCase();
-      if (lower.startsWith('rating') || lower.startsWith('imdb')) {
-        return 'border-[#FFE600]/65 bg-[#FFE600]/15 text-[#FFE600]';
-      }
-      if (lower.startsWith('runtime') || lower.startsWith('duration') || lower.startsWith('mins')) {
-        return 'border-[#00E5FF]/65 bg-[#00E5FF]/15 text-[#00E5FF]';
-      }
-      return 'border-cyan-300/40 bg-[#0D213F] text-cyan-100';
-    }
-    case 'genre':
-    case 'mediaType':
-    case 'text':
-      return 'border-cyan-300/40 bg-[#0D213F] text-cyan-50';
-    default:
-      return 'border-[#FF2E54]/60 bg-[#FF2E54]/15 text-rose-200';
-  }
-}
-
 interface ChipDraft {
   index: number;
   kind: QueryChip['kind'];
@@ -168,40 +135,55 @@ interface ChipDraft {
 }
 
 function buildChipDraft(chip: QueryChip, index: number): ChipDraft | null {
-  if (chip.kind === 'comparison') {
-    const match = chip.raw.match(/^([a-zA-Z0-9_-]+)\s*(<=|>=|!=|<>|==|<|>|=)\s*(.+)$/);
-    if (!match) return null;
-    return {
-      index,
-      kind: chip.kind,
-      field: match[1],
-      comparator: match[2] === '=' ? '==' : match[2] === '<>' ? '!=' : match[2],
-      value: match[3],
-      hasColonPrefix: false,
-    };
-  }
-  if (chip.kind === 'text' || chip.kind === 'genre' || chip.kind === 'mediaType') {
-    const colonIdx = chip.raw.indexOf(':');
-    if (colonIdx > 0) {
+  switch (chip.kind) {
+    case 'comparison': {
+      const normalizedComparator =
+        chip.comparator === '=' ? '==' : chip.comparator === '<>' ? '!=' : chip.comparator;
       return {
         index,
         kind: chip.kind,
-        field: chip.raw.slice(0, colonIdx),
-        comparator: ':',
-        value: unquote(chip.raw.slice(colonIdx + 1)),
-        hasColonPrefix: true,
+        field: chip.field,
+        comparator: normalizedComparator,
+        value: chip.value,
+        hasColonPrefix: false,
       };
     }
-    return {
-      index,
-      kind: chip.kind,
-      field: '',
-      comparator: '',
-      value: unquote(chip.raw),
-      hasColonPrefix: false,
-    };
+    case 'text':
+    case 'genre':
+    case 'mediaType': {
+      const colonIdx = chip.raw.indexOf(':');
+      if (colonIdx > 0) {
+        return {
+          index,
+          kind: chip.kind,
+          field: chip.raw.slice(0, colonIdx),
+          comparator: ':',
+          value: unquote(chip.raw.slice(colonIdx + 1)),
+          hasColonPrefix: true,
+        };
+      }
+      return {
+        index,
+        kind: chip.kind,
+        field: '',
+        comparator: '',
+        value: unquote(chip.raw),
+        hasColonPrefix: false,
+      };
+    }
+    case 'operator':
+    case 'not':
+    case 'paren':
+    case 'seen':
+    case 'started':
+    case 'rated':
+    case 'sequel':
+    case 'subscriptions':
+    case 'unknown':
+      return null;
+    default:
+      return assertNever(chip);
   }
-  return null;
 }
 
 function ErrorHighlightSnippet({
@@ -495,13 +477,7 @@ export const QueryConstructor = memo(function QueryConstructor({
       onChange(chipsToQuery(toggleOperatorChip(chips, index), flavor));
       return;
     }
-    if (
-      chip.kind === 'seen' ||
-      chip.kind === 'started' ||
-      chip.kind === 'rated' ||
-      chip.kind === 'sequel' ||
-      chip.kind === 'subscriptions'
-    ) {
+    if (isBooleanFlagChip(chip)) {
       setEditingChip(null);
       onChange(chipsToQuery(toggleBooleanChip(chips, index), flavor));
       return;
@@ -551,30 +527,30 @@ export const QueryConstructor = memo(function QueryConstructor({
   };
 
   const getChipActionTooltip = (chip: QueryChip): string | undefined => {
-    if (chip.kind === 'operator') {
-      return t('query.chipClickToToggleOp', {
-        andLabel: flavorDesc.andLabel,
-        orLabel: flavorDesc.orLabel,
-      });
+    switch (chip.kind) {
+      case 'operator':
+        return t('query.chipClickToToggleOp', {
+          andLabel: flavorDesc.andLabel,
+          orLabel: flavorDesc.orLabel,
+        });
+      case 'seen':
+      case 'started':
+      case 'rated':
+      case 'sequel':
+      case 'subscriptions':
+        return t('query.chipClickToToggleFlag');
+      case 'comparison':
+      case 'text':
+      case 'genre':
+      case 'mediaType':
+        return t('query.chipClickToEdit');
+      case 'not':
+      case 'paren':
+      case 'unknown':
+        return undefined;
+      default:
+        return assertNever(chip);
     }
-    if (
-      chip.kind === 'seen' ||
-      chip.kind === 'started' ||
-      chip.kind === 'rated' ||
-      chip.kind === 'sequel' ||
-      chip.kind === 'subscriptions'
-    ) {
-      return t('query.chipClickToToggleFlag');
-    }
-    if (
-      chip.kind === 'comparison' ||
-      chip.kind === 'text' ||
-      chip.kind === 'genre' ||
-      chip.kind === 'mediaType'
-    ) {
-      return t('query.chipClickToEdit');
-    }
-    return undefined;
   };
 
   return (
@@ -1043,7 +1019,7 @@ export const QueryConstructor = memo(function QueryConstructor({
                         setDragIndex(null);
                         setDragOverIndex(null);
                       }}
-                      className={`inline-flex cursor-grab items-center gap-1 rounded border px-2 py-0.5 font-mono text-xs font-extrabold transition focus:outline-none focus:ring-2 focus:ring-[#00E5FF] active:cursor-grabbing ${chipClassName(
+                      className={`inline-flex cursor-grab items-center gap-1 rounded border px-2 py-0.5 font-mono text-xs font-extrabold transition focus:outline-none focus:ring-2 focus:ring-[#00E5FF] active:cursor-grabbing ${getQueryChipBadgeClass(
                         chip,
                       )} ${dragOverIndex === idx ? 'scale-105 ring-2 ring-[#00E5FF]' : ''} ${
                         hasError ? 'ring-2 ring-[#FF2E54]' : ''

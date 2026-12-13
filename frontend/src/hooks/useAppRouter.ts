@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { CatalogTypeFilter } from '../types/api';
 import {
   buildBrowsePath,
@@ -356,10 +356,13 @@ export function useAppRouter({ disabled = false, onPopNav }: UseAppRouterOptions
     return () => window.removeEventListener('popstate', onPopState);
   }, []);
 
-  return {
-    initialSnapshot,
-    pushNav,
-    replaceNav,
-    navigateBackOrFallback,
-  };
+  return useMemo(
+    () => ({
+      initialSnapshot,
+      pushNav,
+      replaceNav,
+      navigateBackOrFallback,
+    }),
+    [initialSnapshot, pushNav, replaceNav, navigateBackOrFallback],
+  );
 }

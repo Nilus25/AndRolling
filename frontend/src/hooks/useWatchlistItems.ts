@@ -89,8 +89,24 @@ export function useWatchlistItems({
   const [unseenCount, setUnseenCount] = useState(0);
   const [avgRating, setAvgRating] = useState<number | null>(null);
   const [topGenre, setTopGenre] = useState<string | null>(null);
-  const [loadingItems, setLoadingItems] = useState(false);
+  const [manualLoading, setManualLoading] = useState(false);
+  const [settledKey, setSettledKey] = useState<string | null>(null);
   const [loadingMore, setLoadingMore] = useState(false);
+
+  const canFetch = Boolean((userId || isGuest) && selectedWatchlistId);
+  const [prevCanFetch, setPrevCanFetch] = useState(canFetch);
+  if (prevCanFetch !== canFetch) {
+    setPrevCanFetch(canFetch);
+    if (!canFetch) {
+      setItems([]);
+      setPage(0);
+      setTotalItems(0);
+      setHasMore(false);
+      setUnseenCount(0);
+      setAvgRating(null);
+      setTopGenre(null);
+    }
+  }
 
   const fetchEpochRef = useRef(0);
   const activeAbortRef = useRef<AbortController | null>(null);
@@ -139,6 +155,34 @@ export function useWatchlistItems({
   const debouncedQueryValidation = useMemo(
     () => validateQuerySyntax(effectiveDebouncedFilter.query, metadata),
     [effectiveDebouncedFilter.query, metadata],
+  );
+
+  const isInvalidQuery =
+    effectiveDebouncedFilter.query.trim().length > 0 && !debouncedQueryValidation.valid;
+  const fetchKey = useMemo(
+    () =>
+      canFetch && !isInvalidQuery
+        ? JSON.stringify([
+            userId,
+            isGuest,
+            selectedWatchlistId,
+            effectiveDebouncedFilter,
+            effectiveSortBy,
+            sortDir,
+            debouncedQuickSearch,
+          ])
+        : null,
+    [
+      canFetch,
+      debouncedQuickSearch,
+      effectiveDebouncedFilter,
+      effectiveSortBy,
+      isGuest,
+      isInvalidQuery,
+      selectedWatchlistId,
+      sortDir,
+      userId,
+    ],
   );
 
   const hydrateFilterForUser = useCallback((uid: string) => {
@@ -198,7 +242,7 @@ export function useWatchlistItems({
       setUnseenCount(0);
       setAvgRating(null);
       setTopGenre(null);
-      setLoadingItems(false);
+      setManualLoading(false);
       return;
     }
 
@@ -209,7 +253,7 @@ export function useWatchlistItems({
     const controller = new AbortController();
     activeAbortRef.current = controller;
     const epoch = ++fetchEpochRef.current;
-    setLoadingItems(true);
+    setManualLoading(true);
 
     try {
       const data = await apiClient.getWatchlistItems(
@@ -230,13 +274,19 @@ export function useWatchlistItems({
       setUnseenCount(data.unseenCount);
       setAvgRating(data.avgRating);
       setTopGenre(data.topGenre);
+      if (fetchKey) {
+        setSettledKey(fetchKey);
+      }
       onError(null);
     } catch (err: unknown) {
       if (controller.signal.aborted || epoch !== fetchEpochRef.current) return;
       handleFetchError(err);
+      if (fetchKey) {
+        setSettledKey(fetchKey);
+      }
     } finally {
       if (!controller.signal.aborted && epoch === fetchEpochRef.current) {
-        setLoadingItems(false);
+        setManualLoading(false);
       }
     }
   }, [
@@ -245,6 +295,7 @@ export function useWatchlistItems({
     debouncedQuickSearch,
     effectiveDebouncedFilter,
     effectiveSortBy,
+    fetchKey,
     handleFetchError,
     isGuest,
     onError,
@@ -258,11 +309,67 @@ export function useWatchlistItems({
   }, [loadItems]);
 
   useEffect(() => {
-    void loadItems();
+    activeAbortRef.current?.abort();
+    if (!canFetch || isInvalidQuery || !selectedWatchlistId) {
+      return () => {
+        activeAbortRef.current?.abort();
+      };
+    }
+    const controller = new AbortController();
+    activeAbortRef.current = controller;
+    const epoch = ++fetchEpochRef.current;
+
+    void apiClient
+      .getWatchlistItems(
+        selectedWatchlistId,
+        effectiveDebouncedFilter,
+        effectiveSortBy,
+        sortDir,
+        0,
+        DEFAULT_PAGE_SIZE,
+        debouncedQuickSearch,
+        controller.signal,
+      )
+      .then((data) => {
+        if (controller.signal.aborted || epoch !== fetchEpochRef.current) return;
+        setItems(data.items);
+        setPage(data.page);
+        setTotalItems(data.totalItems);
+        setHasMore(data.hasMore);
+        setUnseenCount(data.unseenCount);
+        setAvgRating(data.avgRating);
+        setTopGenre(data.topGenre);
+        if (fetchKey) {
+          setSettledKey(fetchKey);
+        }
+        onError(null);
+      })
+      .catch((err: unknown) => {
+        if (controller.signal.aborted || epoch !== fetchEpochRef.current) return;
+        handleFetchError(err);
+        if (fetchKey) {
+          setSettledKey(fetchKey);
+        }
+      });
+
     return () => {
       activeAbortRef.current?.abort();
     };
-  }, [loadItems]);
+  }, [
+    apiClient,
+    canFetch,
+    debouncedQuickSearch,
+    effectiveDebouncedFilter,
+    effectiveSortBy,
+    fetchKey,
+    handleFetchError,
+    isInvalidQuery,
+    onError,
+    selectedWatchlistId,
+    sortDir,
+  ]);
+
+  const loadingItems = manualLoading || (Boolean(fetchKey) && settledKey !== fetchKey);
 
   const loadMoreItems = useCallback(async () => {
     if ((!userId && !isGuest) || !selectedWatchlistId || !hasMore || loadingItems || loadingMore) {
@@ -549,14 +656,10 @@ export function useWatchlistItems({
 
   const listResetKey = `${selectedWatchlistId ?? ''}|${effectiveSortBy}|${sortDir}|${debouncedQuickSearch}`;
 
-  return {
-    filter: effectiveFilter,
-    setFilter,
-    resetFilter: useCallback(() => setFilter(EMPTY_FILTER), []),
-    hydrateFilterForUser,
-    sortBy: effectiveSortBy,
-    sortDir,
-    changeSort: useCallback((nextSortBy: SortBy, nextSortDir: SortDirection) => {
+  const resetFilter = useCallback(() => setFilter(EMPTY_FILTER), []);
+
+  const changeSort = useCallback(
+    (nextSortBy: SortBy, nextSortDir: SortDirection) => {
       setSortBy(
         isGuest &&
           (nextSortBy === 'UNSEEN' ||
@@ -567,24 +670,62 @@ export function useWatchlistItems({
           : nextSortBy,
       );
       setSortDir(nextSortDir);
-    }, [isGuest]),
-    quickSearch,
-    setQuickSearch,
-    items,
-    totalItems,
-    hasMore,
-    unseenCount,
-    avgRating,
-    topGenre,
-    loadingItems,
-    loadingMore,
-    queryValidation: immediateQueryValidation,
-    listResetKey,
-    loadItems,
-    loadMoreItems,
-    toggleSeen,
-    toggleProgress,
-    updateItemReviewSummary,
-    resetItemsAndFilters,
-  };
+    },
+    [isGuest],
+  );
+
+  return useMemo(
+    () => ({
+      filter: effectiveFilter,
+      setFilter,
+      resetFilter,
+      hydrateFilterForUser,
+      sortBy: effectiveSortBy,
+      sortDir,
+      changeSort,
+      quickSearch,
+      setQuickSearch,
+      items,
+      totalItems,
+      hasMore,
+      unseenCount,
+      avgRating,
+      topGenre,
+      loadingItems,
+      loadingMore,
+      queryValidation: immediateQueryValidation,
+      listResetKey,
+      loadItems,
+      loadMoreItems,
+      toggleSeen,
+      toggleProgress,
+      updateItemReviewSummary,
+      resetItemsAndFilters,
+    }),
+    [
+      effectiveFilter,
+      resetFilter,
+      hydrateFilterForUser,
+      effectiveSortBy,
+      sortDir,
+      changeSort,
+      quickSearch,
+      items,
+      totalItems,
+      hasMore,
+      unseenCount,
+      avgRating,
+      topGenre,
+      loadingItems,
+      loadingMore,
+      immediateQueryValidation,
+      listResetKey,
+      loadItems,
+      loadMoreItems,
+      toggleSeen,
+      toggleProgress,
+      updateItemReviewSummary,
+      resetItemsAndFilters,
+    ],
+  );
 }

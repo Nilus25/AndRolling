@@ -10,6 +10,7 @@ import { useI18n } from '../i18n';
 import { telemetry } from '../telemetry';
 import type { CatalogSearchItemResponse, WatchlistResponse } from '../types/api';
 import { formatRuntime } from '../utils/formatters';
+import { getSearchItemKey } from '../utils/catalogSearchKeys';
 import { handleMiddleClickNewTab, preventMiddleClickScroll } from '../utils/titleLink';
 import { buildTmdbImageUrl } from '../utils/tmdb';
 import type { ApiClient } from '../api/client';
@@ -32,11 +33,6 @@ interface CatalogSearchBarProps {
   onOpenModal: (initialQuery: string) => void;
   clearQueryNonce?: number;
   apiClient?: ApiClient;
-}
-
-export function getSearchItemKey(item: CatalogSearchItemResponse): string {
-  if (item.mediaId) return `local:${item.mediaId}`;
-  return `tmdb:${item.mediaType}:${item.tmdbId ?? item.title}`;
 }
 
 export const CatalogSearchBar = memo(function CatalogSearchBar({

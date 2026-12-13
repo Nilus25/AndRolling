@@ -2,12 +2,18 @@ import type { FilterMetadata, QueryFlavor } from '../../types/api';
 import { formatOperatorLabel } from './flavors';
 import { buildLookupSets, formatTerm, normalizeKey, tokenizeRawDetailed, unquote } from './lexer';
 import {
+  BOOLEAN_FLAG_BY_KIND,
+  BOOLEAN_FLAG_LOOKUP,
+  isNegatedBooleanFlag,
+  parseComparisonRaw,
+  stripTermPrefix,
+} from './registry';
+import {
   MEDIA_TYPE_FIELD_NAMES,
   NUMERIC_FIELDS,
   PREFIX_FIELD_REGEX,
   TEXT_FIELDS,
   normalizeFieldKey,
-  type ChipKind,
   type QueryChip,
   type RawToken,
 } from './types';
@@ -89,6 +95,7 @@ export function parseQueryChips(query: string, metadata: FilterMetadata | null):
         id: `c-${i}`,
         kind: 'operator',
         raw: tok.type,
+        op: tok.type,
         span: { start: tok.position, end: tok.end },
       });
       i++;
@@ -109,6 +116,7 @@ export function parseQueryChips(query: string, metadata: FilterMetadata | null):
         id: `c-${i}`,
         kind: 'paren',
         raw: tok.raw,
+        side: tok.type === 'LPAREN' ? '(' : ')',
         span: { start: tok.position, end: tok.end },
       });
       i++;
@@ -122,6 +130,9 @@ export function parseQueryChips(query: string, metadata: FilterMetadata | null):
           id: `c-${i}`,
           kind: 'comparison',
           raw: `${tok.text} ${next.raw} ${valTok.raw}`,
+          field: tok.text,
+          comparator: next.raw,
+          value: valTok.raw,
           span: { start: tok.position, end: valTok.end },
         });
         i += 3;
@@ -132,6 +143,8 @@ export function parseQueryChips(query: string, metadata: FilterMetadata | null):
           id: `c-${i}`,
           kind: 'text',
           raw: `${tok.text}:${valTok.raw}`,
+          field: tok.text,
+          value: unquote(valTok.raw),
           span: { start: tok.position, end: valTok.end },
         });
         i += 3;
@@ -145,162 +158,46 @@ export function parseQueryChips(query: string, metadata: FilterMetadata | null):
             id: `c-${i}`,
             kind: isGenre ? 'genre' : 'mediaType',
             raw: `${tok.text}:${consumed.rawValue}`,
+            value: unquote(consumed.rawValue),
             span: { start: tok.position, end: consumed.endOffset },
           });
           i = consumed.nextIndex;
           continue;
         }
       }
-      if (fieldKey === 'seen') {
-        const flagToken = tokens[i + 2];
-        const flagLower = flagToken?.text.toLowerCase();
-        if (
-          next?.type === 'COMP' &&
-          (next.text === '=' || next.text === '==' || next.text === '!=') &&
-          flagToken?.type === 'WORD' &&
-          (flagLower === 'true' || flagLower === 'false')
-        ) {
-          chips.push({
-            id: `c-${i}`,
-            kind: 'seen',
-            raw: `seen ${next.raw} ${flagLower}`,
-            span: { start: tok.position, end: flagToken.end },
-          });
-          i += 3;
-        } else {
-          chips.push({
-            id: `c-${i}`,
-            kind: 'seen',
-            raw: 'seen',
-            span: { start: tok.position, end: tok.end },
-          });
-          i++;
-        }
-        continue;
-      }
-      if (fieldKey === 'unseen') {
-        chips.push({
-          id: `c-${i}`,
-          kind: 'seen',
-          raw: 'unseen',
-          span: { start: tok.position, end: tok.end },
-        });
-        i++;
-        continue;
-      }
-      if (fieldKey === 'started') {
-        const flagToken = tokens[i + 2];
-        const flagLower = flagToken?.text.toLowerCase();
-        if (
-          next?.type === 'COMP' &&
-          (next.text === '=' || next.text === '==' || next.text === '!=') &&
-          flagToken?.type === 'WORD' &&
-          (flagLower === 'true' || flagLower === 'false')
-        ) {
-          chips.push({
-            id: `c-${i}`,
-            kind: 'started',
-            raw: `started ${next.raw} ${flagLower}`,
-            span: { start: tok.position, end: flagToken.end },
-          });
-          i += 3;
-        } else {
-          chips.push({
-            id: `c-${i}`,
-            kind: 'started',
-            raw: 'started',
-            span: { start: tok.position, end: tok.end },
-          });
-          i++;
-        }
-        continue;
-      }
-      if (fieldKey === 'rated') {
-        const flagToken = tokens[i + 2];
-        const flagLower = flagToken?.text.toLowerCase();
-        if (
-          next?.type === 'COMP' &&
-          (next.text === '=' || next.text === '==' || next.text === '!=') &&
-          flagToken?.type === 'WORD' &&
-          (flagLower === 'true' || flagLower === 'false')
-        ) {
-          chips.push({
-            id: `c-${i}`,
-            kind: 'rated',
-            raw: `rated ${next.raw} ${flagLower}`,
-            span: { start: tok.position, end: flagToken.end },
-          });
-          i += 3;
-        } else {
-          chips.push({
-            id: `c-${i}`,
-            kind: 'rated',
-            raw: 'rated',
-            span: { start: tok.position, end: tok.end },
-          });
-          i++;
-        }
-        continue;
-      }
 
-      if (fieldKey === 'sequel' || fieldKey === 'sequels') {
+      const flagEntry = BOOLEAN_FLAG_LOOKUP.get(fieldKey);
+      if (flagEntry) {
         const flagToken = tokens[i + 2];
         const flagLower = flagToken?.text.toLowerCase();
         if (
+          flagEntry.allowsComparator &&
           next?.type === 'COMP' &&
           (next.text === '=' || next.text === '==' || next.text === '!=') &&
           flagToken?.type === 'WORD' &&
           (flagLower === 'true' || flagLower === 'false')
         ) {
+          const head = flagEntry.def.preserveAliasOnBareMatch ? fieldKey : flagEntry.def.kind;
+          const raw = `${head} ${next.raw} ${flagLower}`;
           chips.push({
             id: `c-${i}`,
-            kind: 'sequel',
-            raw: `${fieldKey} ${next.raw} ${flagLower}`,
+            kind: flagEntry.def.kind,
+            raw,
+            negated: isNegatedBooleanFlag(raw),
             span: { start: tok.position, end: flagToken.end },
           });
           i += 3;
         } else {
+          const raw = flagEntry.def.preserveAliasOnBareMatch
+            ? fieldKey
+            : flagEntry.negatedByDefault
+              ? flagEntry.def.bareNegativeRaw
+              : flagEntry.def.barePositiveRaw;
           chips.push({
             id: `c-${i}`,
-            kind: 'sequel',
-            raw: fieldKey,
-            span: { start: tok.position, end: tok.end },
-          });
-          i++;
-        }
-        continue;
-      }
-      if (fieldKey === 'no_sequels' || fieldKey === 'nosequels' || fieldKey === 'standalone') {
-        chips.push({
-          id: `c-${i}`,
-          kind: 'sequel',
-          raw: fieldKey,
-          span: { start: tok.position, end: tok.end },
-        });
-        i++;
-        continue;
-      }
-      if (fieldKey === 'subscriptions' || fieldKey === 'subscription' || fieldKey === 'my_subscriptions') {
-        const flagToken = tokens[i + 2];
-        const flagLower = flagToken?.text.toLowerCase();
-        if (
-          next?.type === 'COMP' &&
-          (next.text === '=' || next.text === '==' || next.text === '!=') &&
-          flagToken?.type === 'WORD' &&
-          (flagLower === 'true' || flagLower === 'false')
-        ) {
-          chips.push({
-            id: `c-${i}`,
-            kind: 'subscriptions',
-            raw: `${fieldKey} ${next.raw} ${flagLower}`,
-            span: { start: tok.position, end: flagToken.end },
-          });
-          i += 3;
-        } else {
-          chips.push({
-            id: `c-${i}`,
-            kind: 'subscriptions',
-            raw: fieldKey,
+            kind: flagEntry.def.kind,
+            raw,
+            negated: flagEntry.negatedByDefault,
             span: { start: tok.position, end: tok.end },
           });
           i++;
@@ -311,7 +208,7 @@ export function parseQueryChips(query: string, metadata: FilterMetadata | null):
       const startIdx = i;
       const maxWords = 4;
       let matchedLen = 1;
-      let matchedKind: ChipKind | null = null;
+      let matchedKind: 'genre' | 'mediaType' | null = null;
       for (let len = 2; len <= maxWords && i + len - 1 < tokens.length; len++) {
         const slice = tokens.slice(i, i + len);
         if (slice.some((t) => t.type !== 'WORD')) break;
@@ -334,39 +231,68 @@ export function parseQueryChips(query: string, metadata: FilterMetadata | null):
           id: `c-${startIdx}`,
           kind: matchedKind,
           raw: formatTerm(phrase),
+          value: phrase,
           span: { start: tok.position, end: lastTok.end },
         });
         i += matchedLen;
         continue;
       }
       const singleKey = normalizeKey(tok.text);
-      const kind: ChipKind = typeKeys.has(singleKey)
-        ? 'mediaType'
-        : genreKeys.has(singleKey)
-          ? 'genre'
-          : 'text';
-      chips.push({
-        id: `c-${startIdx}`,
-        kind,
-        raw: formatTerm(tok.text),
-        span: { start: tok.position, end: tok.end },
-      });
+      if (typeKeys.has(singleKey)) {
+        chips.push({
+          id: `c-${startIdx}`,
+          kind: 'mediaType',
+          raw: formatTerm(tok.text),
+          value: tok.text,
+          span: { start: tok.position, end: tok.end },
+        });
+      } else if (genreKeys.has(singleKey)) {
+        chips.push({
+          id: `c-${startIdx}`,
+          kind: 'genre',
+          raw: formatTerm(tok.text),
+          value: tok.text,
+          span: { start: tok.position, end: tok.end },
+        });
+      } else {
+        chips.push({
+          id: `c-${startIdx}`,
+          kind: 'text',
+          raw: formatTerm(tok.text),
+          value: tok.text,
+          span: { start: tok.position, end: tok.end },
+        });
+      }
       i++;
       continue;
     }
     if (tok.type === 'STRING') {
       const key = normalizeKey(tok.text);
-      const kind: ChipKind = typeKeys.has(key)
-        ? 'mediaType'
-        : genreKeys.has(key)
-          ? 'genre'
-          : 'text';
-      chips.push({
-        id: `c-${i}`,
-        kind,
-        raw: tok.raw,
-        span: { start: tok.position, end: tok.end },
-      });
+      if (typeKeys.has(key)) {
+        chips.push({
+          id: `c-${i}`,
+          kind: 'mediaType',
+          raw: tok.raw,
+          value: tok.text,
+          span: { start: tok.position, end: tok.end },
+        });
+      } else if (genreKeys.has(key)) {
+        chips.push({
+          id: `c-${i}`,
+          kind: 'genre',
+          raw: tok.raw,
+          value: tok.text,
+          span: { start: tok.position, end: tok.end },
+        });
+      } else {
+        chips.push({
+          id: `c-${i}`,
+          kind: 'text',
+          raw: tok.raw,
+          value: tok.text,
+          span: { start: tok.position, end: tok.end },
+        });
+      }
       i++;
       continue;
     }
@@ -471,7 +397,7 @@ export function appendClauseToQuery(
   const chips = parseQueryChips(currentQuery, metadata);
   const next = [...chips];
   if (isValueEndingChip(next[next.length - 1])) {
-    next.push({ id: nextChipId('op'), kind: 'operator', raw: joinOp });
+    next.push({ id: nextChipId('op'), kind: 'operator', op: joinOp, raw: joinOp });
   }
   next.push({ id: nextChipId('cl'), kind: 'unknown', raw: clauseRaw });
   return chipsToQuery(next, flavor);
@@ -510,46 +436,75 @@ export function toggleTermInQuery(
 export function toggleOperatorChip(chips: QueryChip[], index: number): QueryChip[] {
   const target = chips[index];
   if (!target || target.kind !== 'operator') return chips;
-  const nextRaw = target.raw === 'AND' ? 'OR' : 'AND';
-  return chips.map((chip, idx) => (idx === index ? { ...chip, raw: nextRaw } : chip));
-}
-
-function isNegatedBooleanRaw(raw: string): boolean {
-  const compact = raw.toLowerCase().replace(/\s+/g, '');
-  return (
-    compact === 'unseen' ||
-    compact === 'no_sequels' ||
-    compact === 'nosequels' ||
-    compact === 'standalone' ||
-    compact.includes('=false') ||
-    compact.includes('!=true')
+  const nextOp: 'AND' | 'OR' = target.raw === 'AND' ? 'OR' : 'AND';
+  return chips.map((chip, idx) =>
+    idx === index && chip.kind === 'operator' ? { ...chip, op: nextOp, raw: nextOp } : chip,
   );
 }
 
 export function toggleBooleanChip(chips: QueryChip[], index: number): QueryChip[] {
   const target = chips[index];
   if (!target) return chips;
-  const negated = isNegatedBooleanRaw(target.raw);
-  let nextRaw: string | null = null;
-  if (target.kind === 'seen') {
-    nextRaw = negated ? 'seen' : 'unseen';
-  } else if (target.kind === 'sequel') {
-    nextRaw = negated ? 'sequels' : 'no_sequels';
-  } else if (target.kind === 'started') {
-    nextRaw = negated ? 'started' : 'started = false';
-  } else if (target.kind === 'rated') {
-    nextRaw = negated ? 'rated' : 'rated = false';
-  } else if (target.kind === 'subscriptions') {
-    nextRaw = negated ? 'subscriptions' : 'subscriptions = false';
+  if (
+    target.kind !== 'seen' &&
+    target.kind !== 'sequel' &&
+    target.kind !== 'started' &&
+    target.kind !== 'rated' &&
+    target.kind !== 'subscriptions'
+  ) {
+    return chips;
   }
-  if (!nextRaw) return chips;
-  return chips.map((chip, idx) => (idx === index ? { ...chip, raw: nextRaw } : chip));
+  const negated = isNegatedBooleanFlag(target.raw);
+  const def = BOOLEAN_FLAG_BY_KIND[target.kind];
+  const nextRaw = negated ? def.barePositiveRaw : def.bareNegativeRaw;
+  return chips.map((chip, idx) =>
+    idx === index && chip.kind === target.kind
+      ? { ...chip, negated: !negated, raw: nextRaw }
+      : chip,
+  );
+}
+
+function updateChipWithRaw(chip: QueryChip, cleaned: string): QueryChip {
+  switch (chip.kind) {
+    case 'comparison': {
+      const parsed = parseComparisonRaw(cleaned);
+      return parsed ? { ...chip, ...parsed, raw: cleaned } : { ...chip, raw: cleaned };
+    }
+    case 'text': {
+      const colonIdx = cleaned.indexOf(':');
+      return colonIdx > 0
+        ? {
+            ...chip,
+            field: cleaned.slice(0, colonIdx),
+            value: unquote(cleaned.slice(colonIdx + 1)),
+            raw: cleaned,
+          }
+        : { ...chip, field: undefined, value: unquote(cleaned), raw: cleaned };
+    }
+    case 'genre':
+    case 'mediaType':
+      return { ...chip, value: stripTermPrefix(cleaned), raw: cleaned };
+    case 'seen':
+    case 'started':
+    case 'rated':
+    case 'sequel':
+    case 'subscriptions':
+      return { ...chip, negated: isNegatedBooleanFlag(cleaned), raw: cleaned };
+    case 'operator':
+      return {
+        ...chip,
+        op: cleaned.toUpperCase() === 'OR' ? 'OR' : 'AND',
+        raw: cleaned,
+      };
+    default:
+      return { ...chip, raw: cleaned };
+  }
 }
 
 export function updateChipRaw(chips: QueryChip[], index: number, nextRaw: string): QueryChip[] {
   const cleaned = nextRaw.trim();
   if (!cleaned || index < 0 || index >= chips.length) return chips;
-  return chips.map((chip, idx) => (idx === index ? { ...chip, raw: cleaned } : chip));
+  return chips.map((chip, idx) => (idx === index ? updateChipWithRaw(chip, cleaned) : chip));
 }
 
 export function getActiveTermsFromQuery(query: string, metadata: FilterMetadata | null): Set<string> {

@@ -4,7 +4,6 @@ import {
   Award,
   BookmarkPlus,
   Check,
-  ChevronDown,
   ChevronLeft,
   ChevronRight,
   Clock,
@@ -24,9 +23,19 @@ import {
 import { BookmarkActionIcon } from './ui/BookmarkActionIcon';
 import { isIgnoredStudioName } from '../constants/catalogFilters';
 import { WatchlistMembershipPicker } from './WatchlistMembershipPicker';
-import { resolveScoreSourcePrefix, resolveScoreTooltipKey } from './TitleMetaPreview';
+import { resolveScoreSourcePrefix, resolveScoreTooltipKey } from '../utils/titleMeta';
 import { prefetchMediaDetails, useMediaDetails } from '../hooks/useMediaDetails';
+import { useScrollCue } from '../hooks/useScrollCue';
 import { useSwipeTabs } from '../hooks/useSwipeTabs';
+import {
+  EMPTY_CREW,
+  EMPTY_OFFERS,
+  EMPTY_STRING_ARRAY,
+  EMPTY_STUDIOS,
+  EMPTY_SUBSCRIPTIONS,
+  EMPTY_WATCHLISTS,
+} from '../utils/constants';
+import { ScrollCue } from './ui/ScrollCue';
 import { SUPPORTED_WATCH_REGIONS } from '../utils/watchPreferences';
 import { useI18n } from '../i18n';
 import type { TranslationKey } from '../i18n';
@@ -159,14 +168,14 @@ export function TitleViewerModal({
   inProgress,
   isGuest,
   watchRegion,
-  subscriptions = [],
+  subscriptions = EMPTY_SUBSCRIPTIONS,
   onClose,
   onToggleSeen,
   onToggleProgress,
   onOpenReview,
   onSelectTag,
   onSearchCatalogField,
-  ownedWatchlists = [],
+  ownedWatchlists = EMPTY_WATCHLISTS,
   selectedOwnedWatchlist = null,
   onToggleInActiveWatchlist,
   onSaveWatchlistMembership,
@@ -198,8 +207,8 @@ export function TitleViewerModal({
     appRating: number | null;
     appRatingCount: number | null;
   } | null>(null);
-  const prevItemReviewRef = useRef({
-    id: item.id,
+  const [prevItemId, setPrevItemId] = useState(item.id);
+  const [prevItemSummary, setPrevItemSummary] = useState({
     userRating: item.userRating,
     lastWatchedAt: item.lastWatchedAt,
     appRating: item.appRating,
@@ -210,12 +219,75 @@ export function TitleViewerModal({
   const initialMountRef = useRef(true);
   const [panelElement, setPanelElement] = useState<HTMLDivElement | null>(null);
   const scrollContainerRef = useRef<HTMLDivElement | null>(null);
-  const scrollRafRef = useRef<number | null>(null);
-  const [showScrollCue, setShowScrollCue] = useState(false);
-  const [containingWatchlistIds, setContainingWatchlistIds] = useState<string[]>([]);
+  const {
+    canScrollDown: showScrollCue,
+    updateScrollCue,
+    scheduleScrollCueUpdate,
+  } = useScrollCue({
+    containerRef: scrollContainerRef,
+    observeResize: false,
+  });
+  const [containingOverride, setContainingOverride] = useState<{
+    itemId: string;
+    ids: string[];
+  } | null>(null);
   const [watchlistPickerOpen, setWatchlistPickerOpen] = useState(false);
-  const [draftWatchlistIds, setDraftWatchlistIds] = useState<string[]>([]);
+  const [draftWatchlistIds, setDraftWatchlistIds] = useState<string[]>(EMPTY_STRING_ARRAY);
   const [savingWatchlists, setSavingWatchlists] = useState(false);
+
+  if (item.id !== prevItemId) {
+    setPrevItemId(item.id);
+    setPrevItemSummary({
+      userRating: item.userRating,
+      lastWatchedAt: item.lastWatchedAt,
+      appRating: item.appRating,
+      appRatingCount: item.appRatingCount,
+    });
+    setBackdropFailed(false);
+    setPosterFailed(false);
+    setWatchlistPickerOpen(false);
+    setContainingOverride(null);
+    setDraftWatchlistIds(EMPTY_STRING_ARRAY);
+    setReviewOverride(null);
+  } else if (
+    prevItemSummary.userRating !== item.userRating ||
+    prevItemSummary.lastWatchedAt !== item.lastWatchedAt ||
+    prevItemSummary.appRating !== item.appRating ||
+    prevItemSummary.appRatingCount !== item.appRatingCount
+  ) {
+    setPrevItemSummary({
+      userRating: item.userRating,
+      lastWatchedAt: item.lastWatchedAt,
+      appRating: item.appRating,
+      appRatingCount: item.appRatingCount,
+    });
+    setReviewOverride({
+      itemId: item.id,
+      userRating: item.userRating ?? null,
+      lastWatchedAt: item.lastWatchedAt ?? null,
+      appRating: item.appRating ?? null,
+      appRatingCount: item.appRatingCount ?? null,
+    });
+  }
+
+  const containingWatchlistIds =
+    containingOverride?.itemId === item.id
+      ? containingOverride.ids
+      : (details?.userState?.containingWatchlistIds ?? EMPTY_STRING_ARRAY);
+
+  const setContainingWatchlistIds = useCallback(
+    (updater: string[] | ((prev: string[]) => string[])) => {
+      setContainingOverride((prev) => {
+        const base =
+          prev?.itemId === item.id
+            ? prev.ids
+            : (details?.userState?.containingWatchlistIds ?? EMPTY_STRING_ARRAY);
+        const nextIds = typeof updater === 'function' ? updater(base) : updater;
+        return { itemId: item.id, ids: nextIds };
+      });
+    },
+    [details?.userState?.containingWatchlistIds, item.id],
+  );
   const [coneGeometry, setConeGeometry] = useState<{
     vw: number;
     vh: number;
@@ -232,44 +304,13 @@ export function TitleViewerModal({
 
   useEffect(() => subscribeProjectorEnabled(setProjectorEnabled), []);
 
-  const updateScrollCue = useCallback(() => {
-    const el = scrollContainerRef.current;
-    if (!el) {
-      return;
-    }
-    const scrollable = el.scrollHeight > el.clientHeight + 8;
-    const atBottom = el.scrollTop + el.clientHeight >= el.scrollHeight - 8;
-    setShowScrollCue((prev) => {
-      const next = scrollable && !atBottom;
-      return prev === next ? prev : next;
-    });
-  }, []);
-
-  const scheduleScrollCueUpdate = useCallback(() => {
-    if (scrollRafRef.current !== null) {
-      return;
-    }
-    scrollRafRef.current = requestAnimationFrame(() => {
-      scrollRafRef.current = null;
-      updateScrollCue();
-    });
-  }, [updateScrollCue]);
-
-  useEffect(() => {
-    return () => {
-      if (scrollRafRef.current !== null) {
-        cancelAnimationFrame(scrollRafRef.current);
-        scrollRafRef.current = null;
-      }
-    };
-  }, []);
-
   useLayoutEffect(() => {
     const el = scrollContainerRef.current;
     if (el) {
       el.scrollTop = 0;
     }
-    updateScrollCue();
+    const rafId = requestAnimationFrame(updateScrollCue);
+    return () => cancelAnimationFrame(rafId);
   }, [item.id, details, updateScrollCue]);
 
   const updateGeometry = useCallback(() => {
@@ -303,19 +344,21 @@ export function TitleViewerModal({
     if (!panelElement) {
       return;
     }
-    updateGeometry();
+    const rafId = requestAnimationFrame(updateGeometry);
     const observer =
       typeof ResizeObserver !== 'undefined' ? new ResizeObserver(updateGeometry) : null;
     observer?.observe(panelElement);
     window.addEventListener('resize', updateGeometry);
     return () => {
+      cancelAnimationFrame(rafId);
       observer?.disconnect();
       window.removeEventListener('resize', updateGeometry);
     };
   }, [panelElement, updateGeometry]);
 
   useLayoutEffect(() => {
-    updateGeometry();
+    const rafId = requestAnimationFrame(updateGeometry);
+    return () => cancelAnimationFrame(rafId);
   }, [projectorEnabled, updateGeometry]);
 
   const toggleProjector = useCallback(() => {
@@ -327,67 +370,23 @@ export function TitleViewerModal({
   }, []);
 
   useEffect(() => {
-    setBackdropFailed(false);
-    setPosterFailed(false);
-    setWatchlistPickerOpen(false);
-    setContainingWatchlistIds([]);
-    setDraftWatchlistIds([]);
-    setReviewOverride(null);
-    prevItemReviewRef.current = {
-      id: item.id,
-      userRating: item.userRating,
-      lastWatchedAt: item.lastWatchedAt,
-      appRating: item.appRating,
-      appRatingCount: item.appRatingCount,
-    };
-  }, [item.id]);
-
-  useEffect(() => {
-    const prev = prevItemReviewRef.current;
-    if (prev.id !== item.id) {
-      return;
-    }
-    if (
-      prev.userRating !== item.userRating ||
-      prev.lastWatchedAt !== item.lastWatchedAt ||
-      prev.appRating !== item.appRating ||
-      prev.appRatingCount !== item.appRatingCount
-    ) {
-      prevItemReviewRef.current = {
-        id: item.id,
-        userRating: item.userRating,
-        lastWatchedAt: item.lastWatchedAt,
-        appRating: item.appRating,
-        appRatingCount: item.appRatingCount,
-      };
-      setReviewOverride({
-        itemId: item.id,
-        userRating: item.userRating ?? null,
-        lastWatchedAt: item.lastWatchedAt ?? null,
-        appRating: item.appRating ?? null,
-        appRatingCount: item.appRatingCount ?? null,
-      });
-    }
-  }, [item.id, item.userRating, item.lastWatchedAt, item.appRating, item.appRatingCount]);
-
-  useEffect(() => {
-    const serverIds = details?.userState?.containingWatchlistIds;
-    if (serverIds) {
-      setContainingWatchlistIds(serverIds);
-      setDraftWatchlistIds(serverIds);
-    }
-  }, [details?.userState?.containingWatchlistIds]);
-
-  useEffect(() => {
     if (initialMountRef.current) {
       initialMountRef.current = false;
       return;
     }
-    setShuttering(true);
-    const timer = window.setTimeout(() => {
-      setShuttering(false);
-    }, 150);
-    return () => window.clearTimeout(timer);
+    let timerId: number | null = null;
+    const rafId = requestAnimationFrame(() => {
+      setShuttering(true);
+      timerId = window.setTimeout(() => {
+        setShuttering(false);
+      }, 150);
+    });
+    return () => {
+      cancelAnimationFrame(rafId);
+      if (timerId !== null) {
+        window.clearTimeout(timerId);
+      }
+    };
   }, [item.id]);
 
   const prefetchKey = prefetchIds?.join(',') ?? '';
@@ -410,7 +409,9 @@ export function TitleViewerModal({
   }, [prefetchKey, activeRegion]);
 
   const navStateRef = useRef({ hasPrev, hasNext, onPrev, onNext });
-  navStateRef.current = { hasPrev, hasNext, onPrev, onNext };
+  useEffect(() => {
+    navStateRef.current = { hasPrev, hasNext, onPrev, onNext };
+  }, [hasPrev, hasNext, onPrev, onNext]);
   const hasNavHandlers = Boolean(onPrev || onNext);
 
   useEffect(() => {
@@ -483,7 +484,7 @@ export function TitleViewerModal({
 
   const offers = details?.availability?.offers;
   const { streamOffers, freeOffers, rentBuyOffers } = useMemo(() => {
-    const list = offers ?? [];
+    const list = offers ?? EMPTY_OFFERS;
     return {
       streamOffers: list.filter((o) => o.offerType === 'SUBSCRIPTION'),
       freeOffers: list.filter((o) => o.offerType === 'FREE' || o.offerType === 'WITH_ADS'),
@@ -493,7 +494,7 @@ export function TitleViewerModal({
 
   const studios = details?.studios;
   const { productionStudios, networkStudios } = useMemo(() => {
-    const visible = (studios ?? []).filter((s) => !isIgnoredStudioName(s.name));
+    const visible = (studios ?? EMPTY_STUDIOS).filter((s) => !isIgnoredStudioName(s.name));
     return {
       productionStudios: visible.filter((s) => s.kind !== 'NETWORK'),
       networkStudios: visible.filter((s) => s.kind === 'NETWORK'),
@@ -503,7 +504,7 @@ export function TitleViewerModal({
   const crew = details?.crew;
   const crewByRole = useMemo(
     () =>
-      (crew ?? []).reduce<Record<string, CrewMemberResponse[]>>((acc, member) => {
+      (crew ?? EMPTY_CREW).reduce<Record<string, CrewMemberResponse[]>>((acc, member) => {
         const list = acc[member.job] ?? [];
         list.push(member);
         acc[member.job] = list;
@@ -1529,14 +1530,11 @@ export function TitleViewerModal({
           )}
         </div>
         </div>
-        {showScrollCue && (
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-x-0 bottom-0 z-20 flex h-9 items-end justify-center bg-gradient-to-t from-[#090118] via-[#090118]/85 to-transparent pb-1.5"
-          >
-            <ChevronDown className="h-4 w-4 animate-bounce text-[#9B6BFF]" />
-          </div>
-        )}
+        <ScrollCue
+          visible={showScrollCue}
+          fadeClassName="pointer-events-none absolute inset-x-0 bottom-0 z-20 flex h-9 items-end justify-center bg-gradient-to-t from-[#090118] via-[#090118]/85 to-transparent pb-1.5"
+          iconClassName="h-4 w-4 animate-bounce text-[#9B6BFF]"
+        />
       </div>
     </Modal>
   );

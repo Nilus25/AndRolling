@@ -5,7 +5,7 @@ import { telemetry } from '../telemetry';
 import type { ApiClient } from '../api/client';
 import type { MediaItemResponse, MediaReviewsResponse, ReviewResponse } from '../types/api';
 import { TitleMetaPreview, TitleOriginalSubtitle } from './TitleMetaPreview';
-import { acquireModalBackdropLock } from './ui/Modal';
+import { acquireModalBackdropLock } from '../utils/modalLock';
 import { ConfirmDialog } from './ui/ConfirmDialog';
 
 const MAX_REVIEW_CHARS = 10000;
@@ -128,8 +128,10 @@ function parseOneDecimalRating(raw: string): { valid: boolean; value: number | n
 
 export function ReviewModal({ item, apiClient, onClose, onUpdated }: ReviewModalProps) {
   const { t } = useI18n();
+  const itemId = item?.id ?? null;
+  const [prevItemId, setPrevItemId] = useState<string | null>(itemId);
+  const [settledItemId, setSettledItemId] = useState<string | null>(null);
   const [data, setData] = useState<MediaReviewsResponse | null>(null);
-  const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -139,34 +141,39 @@ export function ReviewModal({ item, apiClient, onClose, onUpdated }: ReviewModal
   const [watchedAtInput, setWatchedAtInput] = useState('');
   const [deleteReviewId, setDeleteReviewId] = useState<string | null>(null);
 
-  useEffect(() => {
-    if (!item) return;
-    const controller = new AbortController();
-    setLoading(true);
+  if (prevItemId !== itemId) {
+    setPrevItemId(itemId);
+    setData(null);
     setError(null);
     setEditingReviewId(null);
     setRatingInput('');
     setReviewTextInput('');
     setWatchedAtInput('');
+    setDeleteReviewId(null);
+  }
+
+  useEffect(() => {
+    if (!item) return;
+    const controller = new AbortController();
 
     apiClient
       .getMediaReviews(item.id, controller.signal)
       .then((res) => {
+        if (controller.signal.aborted) return;
         setData(res);
+        setSettledItemId(item.id);
       })
       .catch((err: unknown) => {
         if (!controller.signal.aborted) {
           setError(err instanceof Error ? err.message : 'Failed to load reviews');
-        }
-      })
-      .finally(() => {
-        if (!controller.signal.aborted) {
-          setLoading(false);
+          setSettledItemId(item.id);
         }
       });
 
     return () => controller.abort();
   }, [apiClient, item]);
+
+  const loading = Boolean(itemId) && settledItemId !== itemId;
 
   useEffect(() => {
     if (!item) return;

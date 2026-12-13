@@ -1,6 +1,7 @@
 import type { Locale } from '../../i18n/types';
 import type { FilterMetadata } from '../../types/api';
 import { buildLookupSets, normalizeKey, tokenizeRawDetailed } from './lexer';
+import { BOOLEAN_FLAG_LOOKUP } from './registry';
 import {
   MAX_QUERY_DEPTH,
   MAX_QUERY_LENGTH,
@@ -303,18 +304,14 @@ export function validateQuerySyntaxDetailed(
         }
         return null;
       }
-      if (
-        fieldKey === 'seen' ||
-        fieldKey === 'started' ||
-        fieldKey === 'rated' ||
-        fieldKey === 'sequel' ||
-        fieldKey === 'sequels' ||
-        fieldKey === 'subscriptions' ||
-        fieldKey === 'subscription' ||
-        fieldKey === 'my_subscriptions'
-      ) {
+      const flagEntry = BOOLEAN_FLAG_LOOKUP.get(fieldKey);
+      if (flagEntry) {
         adv();
-        if (cur().type === 'COMP' && (cur().text === '=' || cur().text === '==' || cur().text === '!=')) {
+        if (
+          flagEntry.allowsComparator &&
+          cur().type === 'COMP' &&
+          (cur().text === '=' || cur().text === '==' || cur().text === '!=')
+        ) {
           const opTok = cur();
           adv();
           const v = cur().text.toLowerCase();
@@ -324,15 +321,6 @@ export function validateQuerySyntaxDetailed(
           }
           adv();
         }
-        return null;
-      }
-      if (
-        fieldKey === 'unseen' ||
-        fieldKey === 'no_sequels' ||
-        fieldKey === 'nosequels' ||
-        fieldKey === 'standalone'
-      ) {
-        adv();
         return null;
       }
 
