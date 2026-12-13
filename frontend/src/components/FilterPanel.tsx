@@ -2,7 +2,8 @@ import { memo, useCallback, useEffect, useMemo, useRef, useState, type ReactNode
 import { ArrowLeft, ChevronDown, ChevronUp, EyeOff, Film, Play, RotateCcw, Search, SlidersHorizontal, Tv, X } from 'lucide-react';
 import { useI18n } from '../i18n';
 import type { FilterMetadata, FilterState, QueryFlavor } from '../types/api';
-import { MIN_RELEASE_YEAR } from '../utils/constants';
+import { EMPTY_STRING_ARRAY, MIN_RELEASE_YEAR } from '../utils/constants';
+import { countActiveFilters } from '../utils/filterCount';
 import { formatCountryName, formatLanguageName } from '../utils/formatters';
 import {
   formatOperatorLabel,
@@ -29,37 +30,6 @@ interface FilterPanelProps extends FilterControlsProps {
   defaultOpen?: boolean;
   candidateCount?: number;
   onReset: () => void;
-}
-
-export function countActiveFilters(filter: FilterState, isGuest = false): number {
-  const originCountries = filter.originCountries ?? [];
-  const certifications = filter.certifications ?? [];
-  const originalLanguages = filter.originalLanguages ?? [];
-  const seriesStatuses = filter.seriesStatuses ?? [];
-  const onlyOnMySubscriptions = filter.onlyOnMySubscriptions ?? false;
-
-  return (
-    (filter.minRating ? 1 : 0) +
-    (filter.maxRating ? 1 : 0) +
-    (filter.minYear ? 1 : 0) +
-    (filter.maxYear ? 1 : 0) +
-    (filter.minRuntime ? 1 : 0) +
-    (filter.maxRuntime ? 1 : 0) +
-    (filter.minVotes ? 1 : 0) +
-    (filter.maxVotes ? 1 : 0) +
-    (filter.minSeasons ? 1 : 0) +
-    (filter.maxSeasons ? 1 : 0) +
-    (filter.keywords?.trim() ? 1 : 0) +
-    (filter.query?.trim() ? 1 : 0) +
-    (!isGuest && filter.startedOnly ? 1 : 0) +
-    (onlyOnMySubscriptions ? 1 : 0) +
-    filter.genres.length +
-    filter.mediaTypes.length +
-    originCountries.length +
-    certifications.length +
-    originalLanguages.length +
-    seriesStatuses.length
-  );
 }
 
 function FadedScrollChips({ children, itemCount }: { children: ReactNode; itemCount: number }) {
@@ -136,10 +106,10 @@ export const FilterControls = memo(function FilterControls({
   const { locale, t, translateGenre, translateMediaType } = useI18n();
   const [catalogOpen, setCatalogOpen] = useState(false);
 
-  const originCountries = filter.originCountries ?? [];
-  const certifications = filter.certifications ?? [];
-  const originalLanguages = filter.originalLanguages ?? [];
-  const seriesStatuses = filter.seriesStatuses ?? [];
+  const originCountries = filter.originCountries ?? EMPTY_STRING_ARRAY;
+  const certifications = filter.certifications ?? EMPTY_STRING_ARRAY;
+  const originalLanguages = filter.originalLanguages ?? EMPTY_STRING_ARRAY;
+  const seriesStatuses = filter.seriesStatuses ?? EMPTY_STRING_ARRAY;
   const excludeSequels = filter.excludeSequels ?? true;
   const onlyOnMySubscriptions = filter.onlyOnMySubscriptions ?? false;
 
@@ -152,7 +122,7 @@ export const FilterControls = memo(function FilterControls({
     key: 'originCountries' | 'certifications' | 'originalLanguages' | 'seriesStatuses',
     value: string,
   ) => {
-    const current = filter[key] ?? [];
+    const current = filter[key] ?? EMPTY_STRING_ARRAY;
     const exists = current.includes(value);
     const next = exists ? current.filter((v) => v !== value) : [...current, value];
     onChange({ ...filter, [key]: next });

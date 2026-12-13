@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ChevronDown,
   ChevronRight,
@@ -9,6 +9,7 @@ import {
 } from 'lucide-react';
 import { useI18n } from '../i18n';
 import type { VirtualWatchlistResponse, WatchlistResponse } from '../types/api';
+import { EMPTY_VIRTUAL_LISTS } from '../utils/constants';
 import {
   buildTagTree,
   countNodeLists,
@@ -102,7 +103,7 @@ export interface WatchlistTreeSelectorProps {
 export function WatchlistTreeSelector({
   watchlists,
   publicWatchlists,
-  virtualLists = [],
+  virtualLists = EMPTY_VIRTUAL_LISTS,
   selectedWatchlistId,
   isGuest = false,
   onSelectWatchlist,
@@ -115,11 +116,14 @@ export function WatchlistTreeSelector({
   id,
 }: WatchlistTreeSelectorProps) {
   const { t, translateWatchlistName } = useI18n();
-  const virtualLabel = (kind: VirtualWatchlistResponse['kind']) => {
-    if (kind === 'SEEN') return t('watchlist.virtualSeen');
-    if (kind === 'IN_PROGRESS') return t('watchlist.virtualInProgress');
-    return t('watchlist.virtualReviewed');
-  };
+  const virtualLabel = useCallback(
+    (kind: VirtualWatchlistResponse['kind']) => {
+      if (kind === 'SEEN') return t('watchlist.virtualSeen');
+      if (kind === 'IN_PROGRESS') return t('watchlist.virtualInProgress');
+      return t('watchlist.virtualReviewed');
+    },
+    [t],
+  );
   const theme = THEME_CLASSES[accent];
 
   const [open, setOpen] = useState(false);
@@ -181,44 +185,47 @@ export function WatchlistTreeSelector({
   const normalizedQuery = filterQuery.trim().toLowerCase();
   const isFiltering = normalizedQuery.length > 0;
 
-  const matchesList = (list: WatchlistResponse): boolean => {
-    if (!isFiltering) return true;
-    const translated = translateWatchlistName(list.name, list.official).toLowerCase();
-    if (translated.includes(normalizedQuery) || list.name.toLowerCase().includes(normalizedQuery)) {
-      return true;
-    }
-    if (list.ownerName.toLowerCase().includes(normalizedQuery)) {
-      return true;
-    }
-    return (list.tags ?? []).some(
-      (tag) =>
-        tag.label.toLowerCase().includes(normalizedQuery) ||
-        tag.slug.toLowerCase().includes(normalizedQuery),
-    );
-  };
+  const matchesList = useCallback(
+    (list: WatchlistResponse): boolean => {
+      if (!isFiltering) return true;
+      const translated = translateWatchlistName(list.name, list.official).toLowerCase();
+      if (translated.includes(normalizedQuery) || list.name.toLowerCase().includes(normalizedQuery)) {
+        return true;
+      }
+      if (list.ownerName.toLowerCase().includes(normalizedQuery)) {
+        return true;
+      }
+      return (list.tags ?? []).some(
+        (tag) =>
+          tag.label.toLowerCase().includes(normalizedQuery) ||
+          tag.slug.toLowerCase().includes(normalizedQuery),
+      );
+    },
+    [isFiltering, normalizedQuery, translateWatchlistName],
+  );
 
   const filteredPinned = useMemo(
     () => (isFiltering ? pinnedLists.filter(matchesList) : pinnedLists),
-    [isFiltering, pinnedLists, normalizedQuery],
+    [isFiltering, pinnedLists, matchesList],
   );
   const filteredOwned = useMemo(
     () => (isFiltering ? ownedLists.filter(matchesList) : ownedLists),
-    [isFiltering, ownedLists, normalizedQuery],
+    [isFiltering, ownedLists, matchesList],
   );
   const filteredSubscribed = useMemo(
     () => (isFiltering ? subscribedLists.filter(matchesList) : subscribedLists),
-    [isFiltering, subscribedLists, normalizedQuery],
+    [isFiltering, subscribedLists, matchesList],
   );
   const filteredOfficial = useMemo(
     () => (isFiltering ? officialPublic.filter(matchesList) : officialPublic),
-    [isFiltering, officialPublic, normalizedQuery],
+    [isFiltering, officialPublic, matchesList],
   );
   const filteredVirtual = useMemo(() => {
     if (!isFiltering) return availableVirtualLists;
     return availableVirtualLists.filter((v) =>
       virtualLabel(v.kind).toLowerCase().includes(normalizedQuery),
     );
-  }, [isFiltering, availableVirtualLists, normalizedQuery]);
+  }, [isFiltering, availableVirtualLists, normalizedQuery, virtualLabel]);
 
   const generalLabel = t('library.untagged');
   const ownedTree = useMemo(

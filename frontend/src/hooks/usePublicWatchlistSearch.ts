@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { api, type ApiClient } from '../api/client';
 import type { PublicWatchlistHitResponse } from '../types/api';
 import { getErrorMessage, isAbortError } from '../utils/errors';
@@ -23,20 +23,24 @@ export function usePublicWatchlistSearch({
   const [community, setCommunity] = useState<PublicWatchlistHitResponse[]>([]);
   const [hasMore, setHasMore] = useState(false);
   const [offset, setOffset] = useState(0);
-  const [loading, setLoading] = useState(false);
+  const [settledKey, setSettledKey] = useState<string | null>(null);
   const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const trimmed = debouncedQuery.trim();
   const canSearch = enabled && (trimmed.length === 0 || trimmed.length >= 2);
+  const requestKey = canSearch ? `${trimmed}\u0000${tagFilter ?? ''}` : null;
+  const [prevRequestKey, setPrevRequestKey] = useState<string | null>(requestKey);
+  if (prevRequestKey !== requestKey) {
+    setPrevRequestKey(requestKey);
+    setError(null);
+  }
 
   useEffect(() => {
-    if (!canSearch) {
+    if (!canSearch || !requestKey) {
       return;
     }
     const controller = new AbortController();
-    setLoading(true);
-    setError(null);
     apiClient
       .searchPublicWatchlists(trimmed, tagFilter ?? undefined, PAGE_SIZE, 0, controller.signal)
       .then((res) => {
@@ -45,19 +49,19 @@ export function usePublicWatchlistSearch({
         setCommunity(res.community);
         setHasMore(res.hasMore);
         setOffset(res.community.length);
+        setError(null);
+        setSettledKey(requestKey);
       })
       .catch((err: unknown) => {
         if (isAbortError(err)) return;
         setError(getErrorMessage(err));
-      })
-      .finally(() => {
-        if (!controller.signal.aborted) {
-          setLoading(false);
-        }
+        setSettledKey(requestKey);
       });
 
     return () => controller.abort();
-  }, [apiClient, canSearch, tagFilter, trimmed]);
+  }, [apiClient, canSearch, requestKey, tagFilter, trimmed]);
+
+  const loading = Boolean(requestKey) && settledKey !== requestKey;
 
   const loadMore = useCallback(async () => {
     if (!canSearch || !hasMore || loadingMore) return;
@@ -82,18 +86,32 @@ export function usePublicWatchlistSearch({
     }
   }, [apiClient, canSearch, hasMore, loadingMore, offset, tagFilter, trimmed]);
 
-  return {
-    query,
-    setQuery,
-    tagFilter,
-    setTagFilter,
-    official,
-    community,
-    hasMore,
-    loading,
-    loadingMore,
-    error,
-    tooShort: trimmed.length === 1,
-    loadMore,
-  };
+  return useMemo(
+    () => ({
+      query,
+      setQuery,
+      tagFilter,
+      setTagFilter,
+      official,
+      community,
+      hasMore,
+      loading,
+      loadingMore,
+      error,
+      tooShort: trimmed.length === 1,
+      loadMore,
+    }),
+    [
+      community,
+      error,
+      hasMore,
+      loadMore,
+      loading,
+      loadingMore,
+      official,
+      query,
+      tagFilter,
+      trimmed.length,
+    ],
+  );
 }

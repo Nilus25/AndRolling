@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { api, type ApiClient } from '../api/client';
 import { telemetry } from '../telemetry';
 import type { FilterMetadata, MediaItemResponse, QueryFlavor, UserDetailsResponse, UserSubscription } from '../types/api';
@@ -124,21 +124,41 @@ export function useAuth({ onError, onSessionLoaded, apiClient = api }: UseAuthOp
     setAuthError(null);
   }, []);
 
-  return {
-    authChecked,
-    userDetails,
-    userId: userDetails?.id ?? null,
-    metadata,
-    authError,
-    lastGeneratedPrompt,
-    setLastGeneratedPrompt,
-    refreshMe,
-    login,
-    register,
-    logout,
-    clearLocalSession,
-    updateQueryFlavorLocal,
-    updateWatchPreferencesLocal,
-    clearAuthError,
-  };
+  const userId = userDetails?.id ?? null;
+
+  return useMemo(
+    () => ({
+      authChecked,
+      userDetails,
+      userId,
+      metadata,
+      authError,
+      lastGeneratedPrompt,
+      setLastGeneratedPrompt,
+      refreshMe,
+      login,
+      register,
+      logout,
+      clearLocalSession,
+      updateQueryFlavorLocal,
+      updateWatchPreferencesLocal,
+      clearAuthError,
+    }),
+    [
+      authChecked,
+      userDetails,
+      userId,
+      metadata,
+      authError,
+      lastGeneratedPrompt,
+      refreshMe,
+      login,
+      register,
+      logout,
+      clearLocalSession,
+      updateQueryFlavorLocal,
+      updateWatchPreferencesLocal,
+      clearAuthError,
+    ],
+  );
 }

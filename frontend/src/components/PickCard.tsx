@@ -18,7 +18,7 @@ import {
 import { buildTmdbImageUrl } from '../utils/tmdb';
 import { handleMiddleClickNewTab, preventMiddleClickScroll } from '../utils/titleLink';
 import { FilmstripReel } from './FilmstripReel';
-import { resolveScoreSourcePrefix, resolveScoreTooltipKey } from './TitleMetaPreview';
+import { resolveScoreSourcePrefix, resolveScoreTooltipKey } from '../utils/titleMeta';
 
 function FilmReelIcon({ className, spinning = false }: { className?: string; spinning?: boolean }) {
   return (

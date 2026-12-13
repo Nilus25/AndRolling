@@ -2,7 +2,8 @@ import { Suspense, lazy, useCallback, useEffect, useState, type FormEvent } from
 import { ChevronDown, ChevronRight, Tag, X } from 'lucide-react';
 import { api, type ApiClient } from '../api/client';
 import { useDebouncedValue } from '../hooks/useDebouncedValue';
-import { useI18n } from '../i18n/I18nContext';
+import { useI18n } from '../i18n';
+import { EMPTY_TAG_LINKS, EMPTY_TAGS } from '../utils/constants';
 import type {
   AdminOverviewResponse,
   AdminUserResponse,
@@ -70,7 +71,12 @@ export function AdminPage({
   apiClient = api,
 }: AdminPageProps) {
   const { t } = useI18n();
+  const [prevInitialTab, setPrevInitialTab] = useState<AdminTab>(initialTab);
   const [activeTab, setActiveTab] = useState<AdminTab>(initialTab);
+  if (prevInitialTab !== initialTab) {
+    setPrevInitialTab(initialTab);
+    setActiveTab(initialTab);
+  }
   const [openPanels, setOpenPanels] = useState<Record<AdminPanelKey, boolean>>(loadSavedOpenPanels);
 
   const togglePanel = (key: AdminPanelKey) => {
@@ -88,7 +94,8 @@ export function AdminPage({
   const [users, setUsers] = useState<AdminUserResponse[]>([]);
   const [officials, setOfficials] = useState<WatchlistResponse[]>([]);
   const [curatedTags, setCuratedTags] = useState<WatchlistTagResponse[]>([]);
-  const [loading, setLoading] = useState(false);
+  const [manualLoading, setManualLoading] = useState(false);
+  const [initialLoaded, setInitialLoaded] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
@@ -116,7 +123,7 @@ export function AdminPage({
 
   const loadAll = useCallback(async () => {
     if (!isAdmin) return;
-    setLoading(true);
+    setManualLoading(true);
     setError(null);
     try {
       const [ov, us, off, curated] = await Promise.all([
@@ -129,16 +136,15 @@ export function AdminPage({
       setUsers(us);
       setOfficials(off);
       setCuratedTags(curated);
+      setInitialLoaded(true);
     } catch (err: unknown) {
       setError(getErrorMessage(err));
     } finally {
-      setLoading(false);
+      setManualLoading(false);
     }
   }, [apiClient, isAdmin]);
 
-  useEffect(() => {
-    setActiveTab(initialTab);
-  }, [initialTab]);
+  const loading = manualLoading || (isAdmin && !initialLoaded);
 
   const handleTabSelect = (tab: AdminTab) => {
     setActiveTab(tab);
@@ -146,12 +152,35 @@ export function AdminPage({
   };
 
   useEffect(() => {
-    void loadAll();
-  }, [loadAll]);
+    if (!isAdmin) return;
+    let active = true;
+    void Promise.all([
+      apiClient.getAdminOverview(),
+      apiClient.listAdminUsers(),
+      apiClient.listOfficialWatchlistsAdmin(),
+      apiClient.listAdminCuratedTags(),
+    ])
+      .then(([ov, us, off, curated]) => {
+        if (!active) return;
+        setOverview(ov);
+        setUsers(us);
+        setOfficials(off);
+        setCuratedTags(curated);
+        setError(null);
+        setInitialLoaded(true);
+      })
+      .catch((err: unknown) => {
+        if (!active) return;
+        setError(getErrorMessage(err));
+        setInitialLoaded(true);
+      });
+    return () => {
+      active = false;
+    };
+  }, [apiClient, isAdmin]);
 
   useEffect(() => {
     if (!isAdmin || !debouncedPromoteQuery.trim()) {
-      setPromoteSuggestions([]);
       return;
     }
     const controller = new AbortController();
@@ -164,11 +193,14 @@ export function AdminPage({
       })
       .catch(() => {
         if (!controller.signal.aborted) {
-          setPromoteSuggestions([]);
+          setPromoteSuggestions(EMPTY_TAGS);
         }
       });
     return () => controller.abort();
   }, [apiClient, debouncedPromoteQuery, isAdmin]);
+
+  const visiblePromoteSuggestions =
+    !isAdmin || !debouncedPromoteQuery.trim() ? EMPTY_TAGS : promoteSuggestions;
 
   const handleSaveOfficialTags = async (
     watchlist: WatchlistResponse,
@@ -643,7 +675,7 @@ export function AdminPage({
                 </div>
               )}
 
-              <div className="overflow-x-auto">
+              <div className="scrollbar-none overflow-x-auto">
                 <table className="w-full text-left text-xs">
                   <thead className="border-b border-slate-700 text-slate-400">
                     <tr>
@@ -844,9 +876,9 @@ export function AdminPage({
                     placeholder="Search existing tags to promote..."
                     className="w-full rounded border border-slate-700 bg-slate-950 px-2.5 py-1.5 text-xs text-white focus:border-cyan-400 focus:outline-none"
                   />
-                  {promoteSuggestions.length > 0 && (
+                  {visiblePromoteSuggestions.length > 0 && (
                     <div className="flex flex-wrap gap-1">
-                      {promoteSuggestions.map((tag) => (
+                      {visiblePromoteSuggestions.map((tag) => (
                         <button
                           key={tag.slug}
                           type="button"
@@ -880,7 +912,7 @@ export function AdminPage({
                 <span>Users ({users.length})</span>
               </button>
               {openPanels.users && (
-                <div className="overflow-x-auto">
+                <div className="scrollbar-none overflow-x-auto">
                 <table className="w-full text-left text-xs">
                   <thead className="border-b border-slate-700 text-slate-400">
                     <tr>
@@ -1018,8 +1050,8 @@ export function AdminPage({
             </div>
             <WatchlistTagEditor
               key={taggingOfficial.id}
-              initialTags={taggingOfficial.tags ?? []}
-              initialTagLinks={taggingOfficial.tagLinks ?? []}
+              initialTags={taggingOfficial.tags ?? EMPTY_TAGS}
+              initialTagLinks={taggingOfficial.tagLinks ?? EMPTY_TAG_LINKS}
               onSave={(nextTags, nextLinks) =>
                 handleSaveOfficialTags(taggingOfficial, nextTags, nextLinks)
               }

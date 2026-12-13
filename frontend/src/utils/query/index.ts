@@ -1,5 +1,8 @@
 export type {
+  BooleanFlagChip,
+  BooleanFlagKind,
   ChipKind,
+  ComparisonQueryChip,
   FlavorDescriptor,
   QueryAutocompleteCategory,
   QueryAutocompleteSuggestion,
@@ -7,8 +10,11 @@ export type {
   QueryErrorCode,
   QueryValidationDetail,
   QueryValidationResult,
+  TextQueryChip,
   TokenSpan,
 } from './types';
+export { assertNever } from './types';
+export { getQueryChipBadgeClass, isBooleanFlagChip } from './registry';
 export { formatTerm, normalizeKey, tokenizeRaw, tokenizeRawDetailed, unquote } from './lexer';
 export { validateQuerySyntax, validateQuerySyntaxDetailed } from './validator';
 export {

@@ -1,5 +1,7 @@
 import type { QueryFlavor } from '../../types/api';
 
+export type BooleanFlagKind = 'seen' | 'started' | 'rated' | 'sequel' | 'subscriptions';
+
 export type ChipKind =
   | 'operator'
   | 'not'
@@ -8,11 +10,7 @@ export type ChipKind =
   | 'mediaType'
   | 'comparison'
   | 'text'
-  | 'seen'
-  | 'started'
-  | 'rated'
-  | 'sequel'
-  | 'subscriptions'
+  | BooleanFlagKind
   | 'unknown';
 
 export interface TokenSpan {
@@ -20,11 +18,43 @@ export interface TokenSpan {
   end: number;
 }
 
-export interface QueryChip {
+interface BaseQueryChip {
   id: string;
-  kind: ChipKind;
   raw: string;
   span?: TokenSpan;
+}
+
+export type BooleanFlagChip = BaseQueryChip & {
+  kind: BooleanFlagKind;
+  negated: boolean;
+};
+
+export type ComparisonQueryChip = BaseQueryChip & {
+  kind: 'comparison';
+  field: string;
+  comparator: string;
+  value: string;
+};
+
+export type TextQueryChip = BaseQueryChip & {
+  kind: 'text';
+  field?: string;
+  value: string;
+};
+
+export type QueryChip =
+  | (BaseQueryChip & { kind: 'operator'; op: 'AND' | 'OR' })
+  | (BaseQueryChip & { kind: 'not' })
+  | (BaseQueryChip & { kind: 'paren'; side: '(' | ')' })
+  | (BaseQueryChip & { kind: 'genre'; value: string })
+  | (BaseQueryChip & { kind: 'mediaType'; value: string })
+  | ComparisonQueryChip
+  | TextQueryChip
+  | BooleanFlagChip
+  | (BaseQueryChip & { kind: 'unknown' });
+
+export function assertNever(value: never): never {
+  throw new Error(`Unexpected query chip variant: ${JSON.stringify(value)}`);
 }
 
 export type QueryErrorCode =
@@ -43,8 +73,8 @@ export type QueryErrorCode =
   | 'UNKNOWN_GENRE'
   | 'UNKNOWN_MEDIA_TYPE'
   | 'EXPECTED_BOOLEAN'
-  | 'UNEXPECTED_TOKEN'
-  | 'UNEXPECTED_END';
+  | 'UNEXPECTED_END'
+  | 'UNEXPECTED_TOKEN';
 
 export interface QueryValidationResult {
   valid: boolean;

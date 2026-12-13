@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { RefreshCw } from 'lucide-react';
 import { api, type ApiClient } from '../api/client';
-import { useI18n } from '../i18n/I18nContext';
+import { useI18n } from '../i18n';
 import type {
   TelemetryRange,
   TelemetrySummaryResponse,
@@ -232,32 +232,55 @@ export function AdminTelemetryPanel({ apiClient = api }: AdminTelemetryPanelProp
   const [route, setRoute] = useState<string>('all');
   const [device, setDevice] = useState<string>('all');
   const [summary, setSummary] = useState<TelemetrySummaryResponse | null>(null);
-  const [loading, setLoading] = useState(false);
+  const [settledKey, setSettledKey] = useState<string | null>(null);
+  const [manualLoading, setManualLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const queryKey = `${range}\u0000${route}\u0000${device}`;
 
   const loadSummary = useCallback(
     async (signal?: AbortSignal) => {
-      setLoading(true);
+      setManualLoading(true);
       setError(null);
       try {
         const res = await apiClient.getAdminTelemetrySummary(range, route, device, signal);
-        setSummary(res);
+        if (!signal?.aborted) {
+          setSummary(res);
+          setSettledKey(queryKey);
+        }
       } catch (err: unknown) {
         if (!isAbortError(err)) {
           setError(getErrorMessage(err));
+          setSettledKey(queryKey);
         }
       } finally {
-        setLoading(false);
+        if (!signal?.aborted) {
+          setManualLoading(false);
+        }
       }
     },
-    [apiClient, device, range, route],
+    [apiClient, device, queryKey, range, route],
   );
 
   useEffect(() => {
     const controller = new AbortController();
-    void loadSummary(controller.signal);
+    apiClient
+      .getAdminTelemetrySummary(range, route, device, controller.signal)
+      .then((res) => {
+        if (controller.signal.aborted) return;
+        setSummary(res);
+        setError(null);
+        setSettledKey(queryKey);
+      })
+      .catch((err: unknown) => {
+        if (!isAbortError(err) && !controller.signal.aborted) {
+          setError(getErrorMessage(err));
+          setSettledKey(queryKey);
+        }
+      });
     return () => controller.abort();
-  }, [loadSummary]);
+  }, [apiClient, device, queryKey, range, route]);
+
+  const loading = manualLoading || settledKey !== queryKey;
 
   const totals = summary?.eventTotals ?? {};
   const guideClicks = totals.guide_cta_click ?? 0;
@@ -409,7 +432,7 @@ export function AdminTelemetryPanel({ apiClient = api }: AdminTelemetryPanelProp
               {t('telemetry.noData')}
             </div>
           ) : (
-            <div className="space-y-2 max-h-72 overflow-y-auto pr-1">
+            <div className="scrollbar-none space-y-2 max-h-72 overflow-y-auto pr-1">
               {summary.vitals.map((v) => (
                 <div
                   key={`${v.route}-${v.metricName}-${v.deviceClass}`}
@@ -446,7 +469,7 @@ export function AdminTelemetryPanel({ apiClient = api }: AdminTelemetryPanelProp
           <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-300">
             {t('telemetry.panel.breakdowns')}
           </h3>
-          <div className="overflow-x-auto max-h-64 overflow-y-auto">
+          <div className="scrollbar-none overflow-x-auto max-h-64 overflow-y-auto">
             <table className="w-full text-left text-xs">
               <thead className="border-b border-slate-700 text-slate-400">
                 <tr>

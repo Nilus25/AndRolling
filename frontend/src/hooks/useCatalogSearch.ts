@@ -8,6 +8,8 @@ import type {
 } from '../types/api';
 import { getErrorMessage, isAbortError } from '../utils/errors';
 
+const EMPTY_SEARCH_ITEMS: CatalogSearchItemResponse[] = [];
+
 const MAX_BROWSE_CACHE_ENTRIES = 12;
 const browseCache = new Map<string, CatalogBrowseResponse>();
 const browseInflight = new Map<string, Promise<CatalogBrowseResponse | null>>();
@@ -103,6 +105,7 @@ export function useCatalogSearch({
   const [query, setQuery] = useState('');
   const [items, setItems] = useState<CatalogSearchItemResponse[]>([]);
   const [tmdbIncluded, setTmdbIncluded] = useState(false);
+  const [settledKey, setSettledKey] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
   const [hasMore, setHasMore] = useState(false);
@@ -112,10 +115,44 @@ export function useCatalogSearch({
   const loadMoreAbortRef = useRef<AbortController | null>(null);
   const filterKey = useMemo(() => (activeFilter ? JSON.stringify(activeFilter) : ''), [activeFilter]);
   const filterRef = useRef<FilterState | null>(activeFilter);
-  filterRef.current = activeFilter;
 
   useEffect(() => {
-    const trimmed = query.trim();
+    filterRef.current = activeFilter;
+  }, [activeFilter]);
+
+  const trimmed = query.trim();
+  const isIdle = trimmed.length < 2 && !browseWhenEmpty;
+  const cacheKey = browseCacheKey(typeFilter, limit);
+  const useSharedBrowseCache = trimmed.length < 2 && browseWhenEmpty && apiClient === api && !activeFilter;
+  const cachedBrowse = useSharedBrowseCache ? browseCache.get(cacheKey) : undefined;
+  const requestKey = isIdle
+    ? null
+    : `${trimmed.length >= 2 ? 'search' : 'browse'}\u0000${typeFilter}\u0000${limit}\u0000${filterKey}\u0000${trimmed}`;
+  const [prevRequestKey, setPrevRequestKey] = useState<string | null>(requestKey);
+  if (prevRequestKey !== requestKey) {
+    setPrevRequestKey(requestKey);
+    setLoading(false);
+    setLoadingMore(false);
+    setError(null);
+    if (cachedBrowse) {
+      setItems(cachedBrowse.items);
+      setTmdbIncluded(false);
+      setHasMore(cachedBrowse.hasMore);
+      setNextOffset(cachedBrowse.nextOffset);
+      setSettledKey(requestKey);
+    } else if (isIdle) {
+      setItems(EMPTY_SEARCH_ITEMS);
+      setTmdbIncluded(false);
+      setHasMore(false);
+      setNextOffset(null);
+      setSettledKey(null);
+    } else {
+      setHasMore(false);
+      setNextOffset(null);
+    }
+  }
+
+  useEffect(() => {
     if (abortRef.current) {
       abortRef.current.abort();
       abortRef.current = null;
@@ -125,36 +162,16 @@ export function useCatalogSearch({
       loadMoreAbortRef.current = null;
     }
 
+    if (isIdle || !requestKey) {
+      return;
+    }
+
     if (trimmed.length < 2) {
-      if (!browseWhenEmpty) {
-        setItems([]);
-        setTmdbIncluded(false);
-        setHasMore(false);
-        setNextOffset(null);
-        setLoading(false);
-        setLoadingMore(false);
-        setError(null);
+      if (cachedBrowse) {
         return;
       }
 
       const currentFilter = filterRef.current;
-      const useSharedCache = apiClient === api && !currentFilter;
-      const cacheKey = browseCacheKey(typeFilter, limit);
-      const cached = useSharedCache ? browseCache.get(cacheKey) : undefined;
-      if (cached) {
-        setItems(cached.items);
-        setTmdbIncluded(false);
-        setHasMore(cached.hasMore);
-        setNextOffset(cached.nextOffset);
-        setLoading(false);
-        setLoadingMore(false);
-        setError(null);
-        return;
-      }
-
-      setLoading(true);
-      setLoadingMore(false);
-      setError(null);
       const controller = new AbortController();
       abortRef.current = controller;
       void apiClient
@@ -164,19 +181,19 @@ export function useCatalogSearch({
         )
         .then((res) => {
           if (controller.signal.aborted) return;
-          if (useSharedCache) {
+          if (apiClient === api && !currentFilter) {
             setBrowseCacheEntry(cacheKey, res);
           }
           setItems(res.items);
           setTmdbIncluded(false);
           setHasMore(res.hasMore);
           setNextOffset(res.nextOffset);
-          setLoading(false);
+          setSettledKey(requestKey);
         })
         .catch((err: unknown) => {
           if (isAbortError(err) || controller.signal.aborted) return;
           setError(getErrorMessage(err));
-          setLoading(false);
+          setSettledKey(requestKey);
         });
 
       return () => {
@@ -187,11 +204,6 @@ export function useCatalogSearch({
       };
     }
 
-    setLoading(true);
-    setLoadingMore(false);
-    setHasMore(false);
-    setNextOffset(null);
-    setError(null);
     const timer = window.setTimeout(() => {
       const controller = new AbortController();
       abortRef.current = controller;
@@ -207,12 +219,12 @@ export function useCatalogSearch({
           setTmdbIncluded(res.tmdbIncluded);
           setHasMore(Boolean(res.hasMore));
           setNextOffset(res.nextOffset ?? null);
-          setLoading(false);
+          setSettledKey(requestKey);
         })
         .catch((err: unknown) => {
           if (isAbortError(err) || controller.signal.aborted) return;
           setError(getErrorMessage(err));
-          setLoading(false);
+          setSettledKey(requestKey);
         });
     }, debounceMs);
 
@@ -223,12 +235,25 @@ export function useCatalogSearch({
         abortRef.current = null;
       }
     };
-  }, [apiClient, browseWhenEmpty, debounceMs, filterKey, limit, query, typeFilter]);
+  }, [
+    apiClient,
+    cacheKey,
+    cachedBrowse,
+    debounceMs,
+    isIdle,
+    limit,
+    requestKey,
+    trimmed,
+    typeFilter,
+  ]);
+
+  const effectiveLoading =
+    loading || (Boolean(requestKey) && !cachedBrowse && settledKey !== requestKey);
 
   const loadMore = useCallback(() => {
     const trimmed = query.trim();
     const isSearchMode = trimmed.length >= 2;
-    if ((!browseWhenEmpty && !isSearchMode) || loading || loadingMore || !hasMore || nextOffset === null) {
+    if ((!browseWhenEmpty && !isSearchMode) || effectiveLoading || loadingMore || !hasMore || nextOffset === null) {
       return;
     }
     if (loadMoreAbortRef.current) {
@@ -275,11 +300,11 @@ export function useCatalogSearch({
         setError(getErrorMessage(err));
         setLoadingMore(false);
       });
-  }, [apiClient, browseWhenEmpty, hasMore, limit, loading, loadingMore, nextOffset, query, typeFilter]);
+  }, [apiClient, browseWhenEmpty, effectiveLoading, hasMore, limit, loadingMore, nextOffset, query, typeFilter]);
 
   const searchTmdbMore = useCallback(() => {
     const trimmed = query.trim();
-    if (trimmed.length < 2 || loading) {
+    if (trimmed.length < 2 || effectiveLoading) {
       return;
     }
     if (abortRef.current) {
@@ -308,7 +333,7 @@ export function useCatalogSearch({
         setError(getErrorMessage(err));
         setLoading(false);
       });
-  }, [apiClient, limit, loading, query, typeFilter]);
+  }, [apiClient, effectiveLoading, limit, query, typeFilter]);
 
   const clear = useCallback(() => {
     setQuery('');
@@ -350,7 +375,7 @@ export function useCatalogSearch({
     items,
     updateItem,
     tmdbIncluded,
-    loading,
+    loading: effectiveLoading,
     loadingMore,
     hasMore,
     loadMore,
