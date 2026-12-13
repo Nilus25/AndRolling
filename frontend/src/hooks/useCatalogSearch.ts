@@ -103,16 +103,6 @@ export function useCatalogSearch({
   apiClient = api,
 }: UseCatalogSearchOptions = {}) {
   const [query, setQuery] = useState('');
-  const [items, setItems] = useState<CatalogSearchItemResponse[]>([]);
-  const [tmdbIncluded, setTmdbIncluded] = useState(false);
-  const [settledKey, setSettledKey] = useState<string | null>(null);
-  const [loading, setLoading] = useState(false);
-  const [loadingMore, setLoadingMore] = useState(false);
-  const [hasMore, setHasMore] = useState(false);
-  const [nextOffset, setNextOffset] = useState<number | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const abortRef = useRef<AbortController | null>(null);
-  const loadMoreAbortRef = useRef<AbortController | null>(null);
   const filterKey = useMemo(() => (activeFilter ? JSON.stringify(activeFilter) : ''), [activeFilter]);
   const filterRef = useRef<FilterState | null>(activeFilter);
 
@@ -128,8 +118,26 @@ export function useCatalogSearch({
   const requestKey = isIdle
     ? null
     : `${trimmed.length >= 2 ? 'search' : 'browse'}\u0000${typeFilter}\u0000${limit}\u0000${filterKey}\u0000${trimmed}`;
+
+  const [items, setItems] = useState<CatalogSearchItemResponse[]>(
+    () => cachedBrowse?.items ?? EMPTY_SEARCH_ITEMS,
+  );
+  const [tmdbIncluded, setTmdbIncluded] = useState(false);
+  const [settledKey, setSettledKey] = useState<string | null>(
+    () => (cachedBrowse ? requestKey : null),
+  );
+  const [loading, setLoading] = useState(false);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [hasMore, setHasMore] = useState(() => cachedBrowse?.hasMore ?? false);
+  const [nextOffset, setNextOffset] = useState<number | null>(
+    () => cachedBrowse?.nextOffset ?? null,
+  );
+  const [error, setError] = useState<string | null>(null);
+  const abortRef = useRef<AbortController | null>(null);
+  const loadMoreAbortRef = useRef<AbortController | null>(null);
   const [prevRequestKey, setPrevRequestKey] = useState<string | null>(requestKey);
-  if (prevRequestKey !== requestKey) {
+
+  if (prevRequestKey !== requestKey || (cachedBrowse && settledKey !== requestKey)) {
     setPrevRequestKey(requestKey);
     setLoading(false);
     setLoadingMore(false);
