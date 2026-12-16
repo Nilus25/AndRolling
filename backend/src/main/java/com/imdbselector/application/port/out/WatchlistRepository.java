@@ -108,6 +108,46 @@ public interface WatchlistRepository {
 
     void updateVisibility(WatchlistId id, WatchlistVisibility visibility, String shareCode, Instant updatedAt);
 
+    default void updateRoomsEnabled(WatchlistId id, boolean roomsEnabled, Instant updatedAt) {
+        Optional<Watchlist> existing = findById(id);
+        if (existing.isEmpty()) {
+            return;
+        }
+        Watchlist watchlist = existing.get();
+        if (watchlist.official()) {
+            watchlist.setOfficialRoomsEnabled(roomsEnabled, updatedAt);
+        } else {
+            watchlist.setRoomsEnabled(roomsEnabled, updatedAt);
+        }
+        save(watchlist);
+    }
+
+    default boolean addOfficialItem(WatchlistId watchlistId, MediaId mediaId, Instant updatedAt) {
+        Optional<Watchlist> existing = findById(watchlistId);
+        if (existing.isEmpty()) {
+            return false;
+        }
+        Watchlist watchlist = existing.get();
+        boolean added = watchlist.addOfficialItem(mediaId, updatedAt);
+        if (added) {
+            save(watchlist);
+        }
+        return added;
+    }
+
+    default boolean removeOfficialItem(WatchlistId watchlistId, MediaId mediaId, Instant updatedAt) {
+        Optional<Watchlist> existing = findById(watchlistId);
+        if (existing.isEmpty()) {
+            return false;
+        }
+        Watchlist watchlist = existing.get();
+        boolean removed = watchlist.removeOfficialItem(mediaId, updatedAt);
+        if (removed) {
+            save(watchlist);
+        }
+        return removed;
+    }
+
     void deleteById(WatchlistId id);
 
     long countAll();

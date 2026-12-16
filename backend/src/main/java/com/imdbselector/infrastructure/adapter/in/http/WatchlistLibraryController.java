@@ -108,7 +108,7 @@ public final class WatchlistLibraryController {
                             .map(link -> new SetWatchlistTagsUseCase.TagLinkInput(link.parentSlug(), link.childSlug()))
                             .toList();
             WatchlistSummary updated = updateMetadata.execute(
-                    userId, watchlistId, req.name(), visibility, updateTags, req.tagSlugs(), tagLinks);
+                    userId, watchlistId, req.name(), visibility, updateTags, req.tagSlugs(), tagLinks, req.roomsEnabled());
             ctx.header("Cache-Control", "no-store");
             ctx.json(WatchlistDtos.WatchlistResponse.from(updated));
         });

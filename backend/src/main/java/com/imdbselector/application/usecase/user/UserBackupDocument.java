@@ -23,12 +23,50 @@ public record UserBackupDocument(
         List<SubscribedWatchlistEntry> subscribedWatchlists,
         List<TagVoteEntry> tagVotes,
         List<String> friends,
-        List<DirectWatchlistShareEntry> directWatchlistShares
+        List<DirectWatchlistShareEntry> directWatchlistShares,
+        List<RoomCommentEntry> roomComments,
+        List<RoomSuggestionEntry> roomSuggestions,
+        List<RoomSuggestionVoteEntry> roomSuggestionVotes
 ) {
     public static final int SUPPORTED_SCHEMA_VERSION = 2;
     public static final int MAX_WATCHLISTS = 200;
     public static final int MAX_ENTRIES_PER_SECTION = 20_000;
     public static final int MAX_STREAMING_SUBSCRIPTIONS = 100;
+
+    public UserBackupDocument(
+            int schemaVersion,
+            Instant exportedAt,
+            String username,
+            String friendCode,
+            Preferences preferences,
+            List<ProgressEntry> watchProgress,
+            List<RatingEntry> ratings,
+            List<ReviewEntry> reviews,
+            List<WatchlistEntry> watchlists,
+            List<SubscribedWatchlistEntry> subscribedWatchlists,
+            List<TagVoteEntry> tagVotes,
+            List<String> friends,
+            List<DirectWatchlistShareEntry> directWatchlistShares
+    ) {
+        this(
+                schemaVersion,
+                exportedAt,
+                username,
+                friendCode,
+                preferences,
+                watchProgress,
+                ratings,
+                reviews,
+                watchlists,
+                subscribedWatchlists,
+                tagVotes,
+                friends,
+                directWatchlistShares,
+                List.of(),
+                List.of(),
+                List.of()
+        );
+    }
 
     public UserBackupDocument(
             int schemaVersion,
@@ -55,6 +93,9 @@ public record UserBackupDocument(
                 subscribedWatchlists,
                 tagVotes,
                 List.of(),
+                List.of(),
+                List.of(),
+                List.of(),
                 List.of()
         );
     }
@@ -68,6 +109,9 @@ public record UserBackupDocument(
         tagVotes = tagVotes == null ? List.of() : List.copyOf(tagVotes);
         friends = friends == null ? List.of() : List.copyOf(friends);
         directWatchlistShares = directWatchlistShares == null ? List.of() : List.copyOf(directWatchlistShares);
+        roomComments = roomComments == null ? List.of() : List.copyOf(roomComments);
+        roomSuggestions = roomSuggestions == null ? List.of() : List.copyOf(roomSuggestions);
+        roomSuggestionVotes = roomSuggestionVotes == null ? List.of() : List.copyOf(roomSuggestionVotes);
     }
 
     public void validateBounds() {
@@ -99,6 +143,18 @@ public record UserBackupDocument(
         if (directWatchlistShares.size() > MAX_ENTRIES_PER_SECTION) {
             throw new IllegalArgumentException(
                     "Backup exceeds maximum directWatchlistShares count of " + MAX_ENTRIES_PER_SECTION);
+        }
+        if (roomComments.size() > MAX_ENTRIES_PER_SECTION) {
+            throw new IllegalArgumentException(
+                    "Backup exceeds maximum roomComments count of " + MAX_ENTRIES_PER_SECTION);
+        }
+        if (roomSuggestions.size() > MAX_ENTRIES_PER_SECTION) {
+            throw new IllegalArgumentException(
+                    "Backup exceeds maximum roomSuggestions count of " + MAX_ENTRIES_PER_SECTION);
+        }
+        if (roomSuggestionVotes.size() > MAX_ENTRIES_PER_SECTION) {
+            throw new IllegalArgumentException(
+                    "Backup exceeds maximum roomSuggestionVotes count of " + MAX_ENTRIES_PER_SECTION);
         }
         if (preferences != null && preferences.subscriptions() != null
                 && preferences.subscriptions().size() > MAX_STREAMING_SUBSCRIPTIONS) {
@@ -162,12 +218,28 @@ public record UserBackupDocument(
             boolean pinned,
             List<String> tags,
             List<TagLinkEntry> tagLinks,
-            List<TitleRef> items
+            List<TitleRef> items,
+            Boolean roomsEnabled
     ) {
+        public WatchlistEntry(
+                String name,
+                String visibility,
+                boolean pinned,
+                List<String> tags,
+                List<TagLinkEntry> tagLinks,
+                List<TitleRef> items
+        ) {
+            this(name, visibility, pinned, tags, tagLinks, items, Boolean.TRUE);
+        }
+
         public WatchlistEntry {
             tags = tags == null ? List.of() : List.copyOf(tags);
             tagLinks = tagLinks == null ? List.of() : List.copyOf(tagLinks);
             items = items == null ? List.of() : List.copyOf(items);
+        }
+
+        public boolean effectiveRoomsEnabled() {
+            return !Boolean.FALSE.equals(roomsEnabled);
         }
     }
 
@@ -195,6 +267,34 @@ public record UserBackupDocument(
     public record DirectWatchlistShareEntry(
             String watchlistName,
             String recipientUsername
+    ) {
+    }
+
+    public record RoomCommentEntry(
+            UUID watchlistId,
+            String watchlistName,
+            String ownerName,
+            String body,
+            Instant createdAt,
+            Instant updatedAt
+    ) {
+    }
+
+    public record RoomSuggestionEntry(
+            UUID watchlistId,
+            String watchlistName,
+            String ownerName,
+            TitleRef media,
+            String note,
+            String status,
+            Instant createdAt
+    ) {
+    }
+
+    public record RoomSuggestionVoteEntry(
+            UUID suggestionId,
+            UUID watchlistId,
+            TitleRef media
     ) {
     }
 }

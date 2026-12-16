@@ -1,6 +1,7 @@
 import type {
   AccountImportReportResponse,
   AdminOverviewResponse,
+  AdminRoomModerationResponse,
   AdminUserResponse,
   BatchWatchlistItemsResponse,
   CatalogBrowseResponse,
@@ -21,11 +22,14 @@ import type {
   PublicWatchlistSearchResponse,
   QueryFlavor,
   ReviewResponse,
+  ResolveSuggestionResponse,
   SelectionResponse,
   SendFriendRequestResponse,
   SocialOverviewResponse,
   SortBy,
   SortDirection,
+  SuggestionResolutionAction,
+  SuggestionStatus,
   TelemetryRange,
   TelemetrySummaryResponse,
   UpsertReviewRequest,
@@ -33,8 +37,10 @@ import type {
   UserResponse,
   UserRole,
   UserSubscription,
+  VoteToggleResponse,
   WatchProviderOption,
   WatchStatus,
+  WatchlistCommentResponse,
   WatchlistCreatorReviewResponse,
   WatchlistImportPreviewResponse,
   WatchlistLibraryResponse,
@@ -42,6 +48,8 @@ import type {
   WatchlistOperationPreviewResponse,
   WatchlistOperationRequest,
   WatchlistResponse,
+  WatchlistRoomResponse,
+  WatchlistSuggestionResponse,
   WatchlistTagLinkResponse,
   WatchlistTagResponse,
   WatchlistUpdateApplyOptions,
@@ -54,6 +62,7 @@ export interface WatchlistPatchPayload {
   visibility?: WatchlistVisibility;
   tagSlugs?: string[];
   tagLinks?: WatchlistTagLinkResponse[];
+  roomsEnabled?: boolean;
 }
 
 export interface ApiClient {
@@ -148,6 +157,40 @@ export interface ApiClient {
     mediaId: string,
     signal?: AbortSignal,
   ): Promise<WatchlistCreatorReviewResponse | null>;
+  getWatchlistRoom(
+    watchlistId: string,
+    options?: {
+      status?: SuggestionStatus | 'ALL';
+      suggestionsLimit?: number;
+      suggestionsOffset?: number;
+      commentsLimit?: number;
+      commentsOffset?: number;
+    },
+    signal?: AbortSignal,
+  ): Promise<WatchlistRoomResponse>;
+  setWatchlistRoomsEnabled(
+    watchlistId: string,
+    roomsEnabled: boolean,
+  ): Promise<{ watchlistId: string; roomsEnabled: boolean }>;
+  createWatchlistSuggestion(
+    watchlistId: string,
+    payload: { mediaId?: string | null; tmdbId?: number | null; mediaType?: string | null; note?: string | null },
+  ): Promise<WatchlistSuggestionResponse>;
+  toggleSuggestionVote(watchlistId: string, suggestionId: string): Promise<VoteToggleResponse>;
+  resolveWatchlistSuggestion(
+    watchlistId: string,
+    suggestionId: string,
+    action: SuggestionResolutionAction,
+    removeItemOnReopen?: boolean,
+  ): Promise<ResolveSuggestionResponse>;
+  deleteWatchlistSuggestion(watchlistId: string, suggestionId: string): Promise<void>;
+  createWatchlistComment(watchlistId: string, body: string): Promise<WatchlistCommentResponse>;
+  updateWatchlistComment(
+    watchlistId: string,
+    commentId: string,
+    body: string,
+  ): Promise<WatchlistCommentResponse>;
+  deleteWatchlistComment(watchlistId: string, commentId: string): Promise<void>;
   deleteWatchlist(watchlistId: string): Promise<void>;
   getWatchlistLibrary(signal?: AbortSignal): Promise<WatchlistLibraryResponse>;
   searchPublicWatchlists(
@@ -229,4 +272,14 @@ export interface ApiClient {
     device?: string,
     signal?: AbortSignal,
   ): Promise<TelemetrySummaryResponse>;
+  listAdminRoomModeration(
+    options?: { watchlistId?: string; status?: SuggestionStatus | 'ALL'; limit?: number; offset?: number },
+    signal?: AbortSignal,
+  ): Promise<AdminRoomModerationResponse>;
+  deleteAdminRoomComment(commentId: string): Promise<void>;
+  deleteAdminRoomSuggestion(suggestionId: string): Promise<void>;
+  moderateAdminOfficialSuggestion(
+    suggestionId: string,
+    action: SuggestionResolutionAction,
+  ): Promise<ResolveSuggestionResponse>;
 }

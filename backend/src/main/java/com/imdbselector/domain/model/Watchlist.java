@@ -31,6 +31,7 @@ public final class Watchlist {
     private WatchlistVisibility visibility;
     private String shareCode;
     private final boolean official;
+    private boolean roomsEnabled;
     private List<MediaId> mediaItemIds;
     private final Instant createdAt;
     private Instant updatedAt;
@@ -48,12 +49,29 @@ public final class Watchlist {
             boolean official,
             Instant deletedAt
     ) {
+        this(id, ownerUserId, name, visibility, shareCode, mediaItemIds, createdAt, updatedAt, official, deletedAt, true);
+    }
+
+    public Watchlist(
+            WatchlistId id,
+            UserId ownerUserId,
+            String name,
+            WatchlistVisibility visibility,
+            String shareCode,
+            List<MediaId> mediaItemIds,
+            Instant createdAt,
+            Instant updatedAt,
+            boolean official,
+            Instant deletedAt,
+            boolean roomsEnabled
+    ) {
         this.id = Objects.requireNonNull(id, "id must not be null");
         this.ownerUserId = ownerUserId;
         this.name = WatchlistName.of(name).value();
         this.visibility = visibility == null ? WatchlistVisibility.PRIVATE : visibility;
         this.shareCode = shareCode;
         this.official = official;
+        this.roomsEnabled = roomsEnabled;
         this.mediaItemIds = deduplicate(mediaItemIds);
         this.createdAt = createdAt == null ? Instant.now() : createdAt;
         this.updatedAt = updatedAt == null ? this.createdAt : updatedAt;
@@ -149,6 +167,51 @@ public final class Watchlist {
         this.mediaItemIds = Collections.unmodifiableList(updated);
         this.updatedAt = now;
         return true;
+    }
+
+    public boolean addOfficialItem(MediaId mediaId, Instant updatedAt) {
+        Objects.requireNonNull(mediaId, "mediaId must not be null");
+        Instant now = Objects.requireNonNull(updatedAt, "updatedAt must not be null");
+        assertOfficialMutable();
+        if (this.mediaItemIds.contains(mediaId)) {
+            return false;
+        }
+        List<MediaId> updated = new ArrayList<>(this.mediaItemIds.size() + 1);
+        updated.addAll(this.mediaItemIds);
+        updated.add(mediaId);
+        this.mediaItemIds = Collections.unmodifiableList(updated);
+        this.updatedAt = now;
+        return true;
+    }
+
+    public boolean removeOfficialItem(MediaId mediaId, Instant updatedAt) {
+        Objects.requireNonNull(mediaId, "mediaId must not be null");
+        Instant now = Objects.requireNonNull(updatedAt, "updatedAt must not be null");
+        assertOfficialMutable();
+        if (!this.mediaItemIds.contains(mediaId)) {
+            return false;
+        }
+        List<MediaId> updated = new ArrayList<>(this.mediaItemIds.size());
+        for (MediaId id : this.mediaItemIds) {
+            if (!id.equals(mediaId)) {
+                updated.add(id);
+            }
+        }
+        this.mediaItemIds = Collections.unmodifiableList(updated);
+        this.updatedAt = now;
+        return true;
+    }
+
+    public void setRoomsEnabled(boolean enabled, Instant updatedAt) {
+        assertUserMutable();
+        this.roomsEnabled = enabled;
+        this.updatedAt = Objects.requireNonNull(updatedAt, "updatedAt must not be null");
+    }
+
+    public void setOfficialRoomsEnabled(boolean enabled, Instant updatedAt) {
+        assertOfficialMutable();
+        this.roomsEnabled = enabled;
+        this.updatedAt = Objects.requireNonNull(updatedAt, "updatedAt must not be null");
     }
 
     public boolean removeItem(MediaId mediaId, Instant updatedAt) {
@@ -348,6 +411,10 @@ public final class Watchlist {
 
     public boolean official() {
         return official;
+    }
+
+    public boolean roomsEnabled() {
+        return roomsEnabled;
     }
 
     public List<MediaId> mediaItemIds() {

@@ -5,6 +5,7 @@ import {
   Download,
   Layers,
   ListVideo,
+  MessageSquare,
   Search,
   X,
 } from 'lucide-react';
@@ -37,6 +38,8 @@ interface WatchlistBrowserProps {
   onExportCsv?: () => Promise<void> | void;
   exporting?: boolean;
   onSaveFilteredSlice?: () => void;
+  onOpenRoom?: () => void;
+  pendingRoomSuggestionsCount?: number;
   onQuickSearchChange: (next: string) => void;
   onChangeSort: (nextSortBy: SortBy, nextSortDir: SortDirection) => void;
   onLoadMore: () => void;
@@ -65,6 +68,8 @@ export const WatchlistBrowser = memo(function WatchlistBrowser({
   onExportCsv,
   exporting = false,
   onSaveFilteredSlice,
+  onOpenRoom,
+  pendingRoomSuggestionsCount = 0,
   onQuickSearchChange,
   onChangeSort,
   onLoadMore,
@@ -172,6 +177,31 @@ export const WatchlistBrowser = memo(function WatchlistBrowser({
         </div>
 
         <div className="flex items-center gap-1.5">
+          {onOpenRoom && (
+            <button
+              type="button"
+              onClick={onOpenRoom}
+              title={
+                pendingRoomSuggestionsCount > 0
+                  ? t('browser.openRoomPendingTitle', { count: pendingRoomSuggestionsCount })
+                  : t('browser.openRoomTitle')
+              }
+              aria-label={
+                pendingRoomSuggestionsCount > 0
+                  ? t('browser.openRoomPendingTitle', { count: pendingRoomSuggestionsCount })
+                  : t('browser.openRoomTitle')
+              }
+              className="inline-flex shrink-0 items-center gap-1 rounded border border-[#FF7A00]/50 bg-[#090118] px-2 py-1 text-[11px] font-bold text-orange-200/90 transition hover:border-[#FF9E44] hover:text-[#FF9E44]"
+            >
+              <MessageSquare className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              <span>{t('browser.openRoom')}</span>
+              {pendingRoomSuggestionsCount > 0 && (
+                <span className="rounded bg-[#39FF14] px-1.5 py-0.25 font-mono text-[10px] font-extrabold text-[#090118]">
+                  {pendingRoomSuggestionsCount}
+                </span>
+              )}
+            </button>
+          )}
           <SortDropdown
             sortBy={sortBy}
             sortDir={sortDir}

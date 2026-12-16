@@ -6,9 +6,12 @@ import com.imdbselector.domain.model.User;
 import com.imdbselector.domain.model.UserMediaRating;
 import com.imdbselector.domain.model.Watchlist;
 import com.imdbselector.domain.valueobject.MediaId;
+import com.imdbselector.domain.valueobject.SuggestionStatus;
 import com.imdbselector.domain.valueobject.TagLink;
 import com.imdbselector.domain.valueobject.TagSlug;
 import com.imdbselector.domain.valueobject.UserTagVote;
+import com.imdbselector.domain.valueobject.WatchlistId;
+import com.imdbselector.domain.valueobject.WatchlistSuggestionId;
 
 import java.time.Instant;
 import java.util.List;
@@ -26,7 +29,10 @@ public record UserExportData(
         List<UserTagVote> tagVotes,
         Map<MediaId, MediaItem> mediaById,
         List<String> friendUsernames,
-        List<DirectShareExport> directWatchlistShares
+        List<DirectShareExport> directWatchlistShares,
+        List<RoomCommentExport> roomComments,
+        List<RoomSuggestionExport> roomSuggestions,
+        List<RoomSuggestionVoteExport> roomSuggestionVotes
 ) {
     public UserExportData {
         seenMovies = seenMovies == null ? List.of() : List.copyOf(seenMovies);
@@ -39,6 +45,42 @@ public record UserExportData(
         mediaById = mediaById == null ? Map.of() : Map.copyOf(mediaById);
         friendUsernames = friendUsernames == null ? List.of() : List.copyOf(friendUsernames);
         directWatchlistShares = directWatchlistShares == null ? List.of() : List.copyOf(directWatchlistShares);
+        roomComments = roomComments == null ? List.of() : List.copyOf(roomComments);
+        roomSuggestions = roomSuggestions == null ? List.of() : List.copyOf(roomSuggestions);
+        roomSuggestionVotes = roomSuggestionVotes == null ? List.of() : List.copyOf(roomSuggestionVotes);
+    }
+
+    public UserExportData(
+            Instant exportedAt,
+            User user,
+            List<MediaItem> seenMovies,
+            List<MediaItem> inProgressItems,
+            List<OwnedWatchlistExport> ownedWatchlists,
+            List<SubscribedWatchlistSummary> subscriptions,
+            List<Review> reviews,
+            List<UserMediaRating> ratings,
+            List<UserTagVote> tagVotes,
+            Map<MediaId, MediaItem> mediaById,
+            List<String> friendUsernames,
+            List<DirectShareExport> directWatchlistShares
+    ) {
+        this(
+                exportedAt,
+                user,
+                seenMovies,
+                inProgressItems,
+                ownedWatchlists,
+                subscriptions,
+                reviews,
+                ratings,
+                tagVotes,
+                mediaById,
+                friendUsernames,
+                directWatchlistShares,
+                List.of(),
+                List.of(),
+                List.of()
+        );
     }
 
     public UserExportData(
@@ -121,6 +163,34 @@ public record UserExportData(
     public record DirectShareExport(
             String watchlistName,
             String recipientUsername
+    ) {
+    }
+
+    public record RoomCommentExport(
+            WatchlistId watchlistId,
+            String watchlistName,
+            String ownerName,
+            String body,
+            Instant createdAt,
+            Instant updatedAt
+    ) {
+    }
+
+    public record RoomSuggestionExport(
+            WatchlistId watchlistId,
+            String watchlistName,
+            String ownerName,
+            MediaId mediaId,
+            String note,
+            SuggestionStatus status,
+            Instant createdAt
+    ) {
+    }
+
+    public record RoomSuggestionVoteExport(
+            WatchlistSuggestionId suggestionId,
+            WatchlistId watchlistId,
+            MediaId mediaId
     ) {
     }
 }

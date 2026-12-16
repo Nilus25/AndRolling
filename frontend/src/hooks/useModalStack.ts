@@ -43,6 +43,7 @@ interface ModalStackState {
   catalogSearchRequest: CatalogSearchRequest | null;
   catalogModalItems: CatalogSearchItemResponse[];
   watchlistPickerTarget: WatchlistPickerTarget | null;
+  roomModalOpen: boolean;
 }
 
 type ModalStackAction =
@@ -65,6 +66,7 @@ type ModalStackAction =
   | { type: 'setCatalogSearchRequest'; request: CatalogSearchRequest | null }
   | { type: 'setCatalogItems'; items: CatalogSearchItemResponse[] }
   | { type: 'setWatchlistPickerTarget'; target: WatchlistPickerTarget | null }
+  | { type: 'setRoomOpen'; open: boolean }
   | { type: 'patchReviewSummary'; mediaId: string; summary: MediaReviewSummaryUpdate }
   | {
       type: 'markCatalogItemResolved';
@@ -92,6 +94,7 @@ function createInitialState(parsedInitialRoute: ParsedAppRoute | null): ModalSta
     catalogSearchRequest: null,
     catalogModalItems: [],
     watchlistPickerTarget: null,
+    roomModalOpen: false,
   };
 }
 
@@ -145,6 +148,10 @@ function modalStackReducer(state: ModalStackState, action: ModalStackAction): Mo
       return { ...state, catalogModalItems: action.items };
     case 'setWatchlistPickerTarget':
       return { ...state, watchlistPickerTarget: action.target };
+    case 'setRoomOpen':
+      return state.roomModalOpen === action.open
+        ? state
+        : { ...state, roomModalOpen: action.open };
     case 'patchReviewSummary': {
       const { mediaId, summary } = action;
       const patchMedia = (item: MediaItemResponse | null): MediaItemResponse | null =>
@@ -197,6 +204,7 @@ function modalStackReducer(state: ModalStackState, action: ModalStackAction): Mo
         detailsModalItem: null,
         detailsModalSource: null,
         reviewModalItem: null,
+        roomModalOpen: false,
       };
   }
 }
@@ -256,6 +264,12 @@ export function useModalStack(
   const setWatchlistPickerTarget = useCallback((target: WatchlistPickerTarget | null) => {
     dispatch({ type: 'setWatchlistPickerTarget', target });
   }, []);
+  const openRoomModal = useCallback(() => {
+    dispatch({ type: 'setRoomOpen', open: true });
+  }, []);
+  const closeRoomModal = useCallback(() => {
+    dispatch({ type: 'setRoomOpen', open: false });
+  }, []);
   const patchReviewSummary = useCallback(
     (mediaId: string, summary: MediaReviewSummaryUpdate) => {
       dispatch({ type: 'patchReviewSummary', mediaId, summary });
@@ -279,6 +293,7 @@ export function useModalStack(
       state.detailsModalItem ||
       state.catalogModalOpen ||
       state.watchlistPickerTarget ||
+      state.roomModalOpen ||
       hasPendingCsvUpdate,
   );
 
@@ -300,6 +315,8 @@ export function useModalStack(
       setCatalogSearchRequest,
       setCatalogModalItems,
       setWatchlistPickerTarget,
+      openRoomModal,
+      closeRoomModal,
       patchReviewSummary,
       markCatalogItemResolved,
       clearSessionModals,
@@ -311,11 +328,13 @@ export function useModalStack(
       closeAccountModal,
       closeImportModal,
       closeLibraryModal,
+      closeRoomModal,
       markCatalogItemResolved,
       openAccountModal,
       openImportModal,
       openLibraryMixerPreset,
       openLibraryTree,
+      openRoomModal,
       patchReviewSummary,
       setCatalogModalItems,
       setCatalogModalOpen,

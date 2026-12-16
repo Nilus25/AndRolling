@@ -7,7 +7,10 @@ import com.imdbselector.application.usecase.admin.DeleteUserAdminUseCase;
 import com.imdbselector.application.usecase.admin.GetAdminOverviewUseCase;
 import com.imdbselector.application.usecase.admin.ListCuratedTagsAdminUseCase;
 import com.imdbselector.application.usecase.admin.ListOfficialWatchlistsAdminUseCase;
+import com.imdbselector.application.usecase.admin.ListRoomModerationItemsAdminUseCase;
 import com.imdbselector.application.usecase.admin.ListUsersAdminUseCase;
+import com.imdbselector.application.usecase.admin.ModerateRoomCommentAdminUseCase;
+import com.imdbselector.application.usecase.admin.ModerateRoomSuggestionAdminUseCase;
 import com.imdbselector.application.usecase.admin.PreviewOfficialWatchlistUpdateUseCase;
 import com.imdbselector.application.usecase.admin.RenameOfficialWatchlistUseCase;
 import com.imdbselector.application.usecase.admin.ReseedOfficialWatchlistsUseCase;
@@ -18,6 +21,7 @@ import com.imdbselector.application.usecase.admin.TriggerCatalogSyncAdminUseCase
 import com.imdbselector.application.usecase.admin.UpdateOfficialWatchlistUseCase;
 import com.imdbselector.application.usecase.admin.UpdateUserRoleAdminUseCase;
 import com.imdbselector.application.usecase.catalog.SyncMediaCatalogUseCase.SyncReport;
+import com.imdbselector.application.usecase.room.ResolveWatchlistSuggestionUseCase;
 import com.imdbselector.application.usecase.telemetry.GetTelemetrySummaryUseCase;
 import com.imdbselector.application.usecase.watchlist.ImportWatchlistUseCase.ImportResult;
 import com.imdbselector.application.usecase.watchlist.SetWatchlistTagsUseCase.TagLinkInput;
@@ -26,13 +30,17 @@ import com.imdbselector.domain.model.Tag;
 import com.imdbselector.domain.model.Watchlist;
 import com.imdbselector.domain.telemetry.TelemetrySummary;
 import com.imdbselector.domain.valueobject.MediaId;
+import com.imdbselector.domain.valueobject.SuggestionStatus;
 import com.imdbselector.domain.valueobject.UserId;
 import com.imdbselector.domain.valueobject.UserRole;
+import com.imdbselector.domain.valueobject.WatchlistCommentId;
 import com.imdbselector.domain.valueobject.WatchlistDiff;
 import com.imdbselector.domain.valueobject.WatchlistId;
+import com.imdbselector.domain.valueobject.WatchlistSuggestionId;
 import com.imdbselector.infrastructure.adapter.in.http.dto.AdminDtos;
 import com.imdbselector.infrastructure.adapter.in.http.dto.TelemetryDtos;
 import com.imdbselector.infrastructure.adapter.in.http.dto.WatchlistDtos;
+import com.imdbselector.infrastructure.adapter.in.http.dto.WatchlistRoomDtos;
 import io.javalin.Javalin;
 import io.javalin.http.Context;
 import io.javalin.http.UploadedFile;
@@ -65,6 +73,9 @@ public final class AdminController {
     private final ReseedOfficialWatchlistsUseCase reseedOfficialWatchlists;
     private final TriggerCatalogSyncAdminUseCase triggerCatalogSync;
     private final GetTelemetrySummaryUseCase getTelemetrySummary;
+    private final ListRoomModerationItemsAdminUseCase listRoomModeration;
+    private final ModerateRoomCommentAdminUseCase moderateRoomComment;
+    private final ModerateRoomSuggestionAdminUseCase moderateRoomSuggestion;
     private final AuthRequestContext authContext;
     private final long maxUploadBytes;
 
@@ -87,6 +98,9 @@ public final class AdminController {
             ReseedOfficialWatchlistsUseCase reseedOfficialWatchlists,
             TriggerCatalogSyncAdminUseCase triggerCatalogSync,
             GetTelemetrySummaryUseCase getTelemetrySummary,
+            ListRoomModerationItemsAdminUseCase listRoomModeration,
+            ModerateRoomCommentAdminUseCase moderateRoomComment,
+            ModerateRoomSuggestionAdminUseCase moderateRoomSuggestion,
             AuthRequestContext authContext,
             long maxUploadBytes
     ) {
@@ -108,6 +122,9 @@ public final class AdminController {
         this.reseedOfficialWatchlists = Objects.requireNonNull(reseedOfficialWatchlists);
         this.triggerCatalogSync = Objects.requireNonNull(triggerCatalogSync);
         this.getTelemetrySummary = Objects.requireNonNull(getTelemetrySummary);
+        this.listRoomModeration = Objects.requireNonNull(listRoomModeration);
+        this.moderateRoomComment = Objects.requireNonNull(moderateRoomComment);
+        this.moderateRoomSuggestion = Objects.requireNonNull(moderateRoomSuggestion);
         this.authContext = Objects.requireNonNull(authContext);
         if (maxUploadBytes <= 0) {
             throw new IllegalArgumentException("maxUploadBytes must be positive");
@@ -315,6 +332,63 @@ public final class AdminController {
             TelemetrySummary summary = getTelemetrySummary.execute(actorId, range, route, device);
             ctx.header("Cache-Control", "no-store");
             ctx.json(TelemetryDtos.TelemetrySummaryResponse.from(summary));
+        });
+
+        app.get("/api/admin/rooms/moderation", ctx -> {
+            UserId actorId = authContext.requireAuthenticatedUser(ctx);
+            String rawWatchlistId = ctx.queryParam("watchlistId");
+            WatchlistId optionalWatchlistId = (rawWatchlistId == null || rawWatchlistId.isBlank())
+                    ? null
+                    : WatchlistId.fromString(rawWatchlistId);
+            String rawStatus = ctx.queryParam("status");
+            SuggestionStatus optionalStatus = (rawStatus == null || rawStatus.isBlank() || "ALL".equalsIgnoreCase(rawStatus.trim()))
+                    ? null
+                    : SuggestionStatus.fromString(rawStatus);
+            Integer limit = FilterCriteriaParser.parseOptionalInt("limit", ctx.queryParam("limit"));
+            Integer offset = FilterCriteriaParser.parseOptionalInt("offset", ctx.queryParam("offset"));
+            ListRoomModerationItemsAdminUseCase.ModerationQueueResult result = listRoomModeration.execute(
+                    actorId,
+                    optionalWatchlistId,
+                    optionalStatus,
+                    limit == null ? ListRoomModerationItemsAdminUseCase.DEFAULT_LIMIT : limit,
+                    offset == null ? 0 : offset
+            );
+            ctx.header("Cache-Control", "no-store");
+            ctx.json(AdminDtos.AdminRoomModerationResponse.from(result));
+        });
+
+        app.delete("/api/admin/rooms/comments/{commentId}", ctx -> {
+            UserId actorId = authContext.requireAuthenticatedUser(ctx);
+            WatchlistCommentId commentId = WatchlistCommentId.fromString(ctx.pathParam("commentId"));
+            moderateRoomComment.delete(actorId, commentId);
+            log.info("Admin action: actor={} action=DELETE_ROOM_COMMENT target={}",
+                    actorId.value(), commentId.value());
+            ctx.status(204);
+        });
+
+        app.delete("/api/admin/rooms/suggestions/{suggestionId}", ctx -> {
+            UserId actorId = authContext.requireAuthenticatedUser(ctx);
+            WatchlistSuggestionId suggestionId = WatchlistSuggestionId.fromString(ctx.pathParam("suggestionId"));
+            moderateRoomSuggestion.delete(actorId, suggestionId);
+            log.info("Admin action: actor={} action=DELETE_ROOM_SUGGESTION target={}",
+                    actorId.value(), suggestionId.value());
+            ctx.status(204);
+        });
+
+        app.patch("/api/admin/rooms/suggestions/{suggestionId}", ctx -> {
+            UserId actorId = authContext.requireAuthenticatedUser(ctx);
+            WatchlistSuggestionId suggestionId = WatchlistSuggestionId.fromString(ctx.pathParam("suggestionId"));
+            AdminDtos.ModerateSuggestionRequest req = ctx.bodyAsClass(AdminDtos.ModerateSuggestionRequest.class);
+            if (req == null) {
+                throw new IllegalArgumentException("Request body must not be null");
+            }
+            ResolveWatchlistSuggestionUseCase.Action action =
+                    ResolveWatchlistSuggestionUseCase.Action.fromString(req.action());
+            ResolveWatchlistSuggestionUseCase.ResolutionResult result =
+                    moderateRoomSuggestion.resolveOfficial(actorId, suggestionId, action);
+            log.info("Admin action: actor={} action=MODERATE_OFFICIAL_SUGGESTION target={} resolution={}",
+                    actorId.value(), suggestionId.value(), action.name());
+            ctx.json(WatchlistRoomDtos.ResolveSuggestionResponse.from(result));
         });
     }
 

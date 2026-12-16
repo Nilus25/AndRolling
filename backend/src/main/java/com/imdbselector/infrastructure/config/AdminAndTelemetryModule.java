@@ -7,7 +7,10 @@ import com.imdbselector.application.usecase.admin.DeleteUserAdminUseCase;
 import com.imdbselector.application.usecase.admin.GetAdminOverviewUseCase;
 import com.imdbselector.application.usecase.admin.ListCuratedTagsAdminUseCase;
 import com.imdbselector.application.usecase.admin.ListOfficialWatchlistsAdminUseCase;
+import com.imdbselector.application.usecase.admin.ListRoomModerationItemsAdminUseCase;
 import com.imdbselector.application.usecase.admin.ListUsersAdminUseCase;
+import com.imdbselector.application.usecase.admin.ModerateRoomCommentAdminUseCase;
+import com.imdbselector.application.usecase.admin.ModerateRoomSuggestionAdminUseCase;
 import com.imdbselector.application.usecase.admin.PreviewOfficialWatchlistUpdateUseCase;
 import com.imdbselector.application.usecase.admin.RenameOfficialWatchlistUseCase;
 import com.imdbselector.application.usecase.admin.ReseedOfficialWatchlistsUseCase;
@@ -47,13 +50,17 @@ record AdminAndTelemetryModule(
         RecordTelemetryEventUseCase recordTelemetryEvent,
         RecordWebVitalUseCase recordWebVital,
         GetTelemetrySummaryUseCase getTelemetrySummary,
-        PruneTelemetryUseCase pruneTelemetry
+        PruneTelemetryUseCase pruneTelemetry,
+        ListRoomModerationItemsAdminUseCase listRoomModeration,
+        ModerateRoomCommentAdminUseCase moderateRoomComment,
+        ModerateRoomSuggestionAdminUseCase moderateRoomSuggestion
 ) {
     static AdminAndTelemetryModule create(
             InfrastructureModule infra,
             AuthAndUserModule authModule,
             WatchlistModule watchlistModule,
-            CatalogAndSeoModule catalogModule
+            CatalogAndSeoModule catalogModule,
+            RoomModule roomModule
     ) {
         return new AdminAndTelemetryModule(
                 new GetAdminOverviewUseCase(infra.userRepo(), infra.watchlistRepo(), infra.mediaRepo()),
@@ -79,13 +86,18 @@ record AdminAndTelemetryModule(
                 new AddCuratedTagAdminUseCase(infra.userRepo(), infra.tagRepo(), infra.txManager()),
                 new SetTagCuratedAdminUseCase(infra.userRepo(), infra.tagRepo(), infra.txManager()),
                 new DeleteOfficialWatchlistUseCase(
-                        infra.userRepo(), infra.watchlistRepo(), infra.subscriptionRepo(), infra.txManager()),
+                        infra.userRepo(), infra.watchlistRepo(), infra.subscriptionRepo(), infra.roomRepo(), infra.txManager()),
                 new ReseedOfficialWatchlistsUseCase(infra.userRepo(), watchlistModule.seedOfficialWatchlists()),
                 new TriggerCatalogSyncAdminUseCase(infra.userRepo(), catalogModule.syncMediaCatalog()),
                 new RecordTelemetryEventUseCase(infra.telemetryRepo(), infra.clock()),
                 new RecordWebVitalUseCase(infra.telemetryRepo(), infra.clock()),
                 new GetTelemetrySummaryUseCase(infra.userRepo(), infra.telemetryRepo(), infra.clock()),
-                new PruneTelemetryUseCase(infra.telemetryRepo(), infra.clock())
+                new PruneTelemetryUseCase(infra.telemetryRepo(), infra.clock()),
+                new ListRoomModerationItemsAdminUseCase(
+                        infra.userRepo(), infra.watchlistRepo(), infra.roomRepo(), infra.mediaRepo()),
+                new ModerateRoomCommentAdminUseCase(infra.userRepo(), infra.roomRepo(), infra.txManager()),
+                new ModerateRoomSuggestionAdminUseCase(
+                        infra.userRepo(), infra.watchlistRepo(), infra.roomRepo(), roomModule.resolveSuggestion(), infra.txManager())
         );
     }
 
@@ -110,6 +122,9 @@ record AdminAndTelemetryModule(
                 reseedOfficialWatchlists,
                 triggerCatalogSync,
                 getTelemetrySummary,
+                listRoomModeration,
+                moderateRoomComment,
+                moderateRoomSuggestion,
                 authContext,
                 settings.maxUploadBytes()
         ).registerRoutes(app);

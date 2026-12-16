@@ -38,6 +38,10 @@ export interface AccountImportReportResponse {
   friendsSkipped?: number;
   directSharesAdded?: number;
   directSharesSkipped?: number;
+  roomCommentsAdded?: number;
+  roomSuggestionsAdded?: number;
+  roomVotesAdded?: number;
+  roomItemsSkipped?: number;
   unresolvedTitles: TitleRefDto[];
 }
 
@@ -315,6 +319,8 @@ export interface WatchlistResponse {
   importReport?: WatchlistImportReportResponse | null;
   directlyShared?: boolean;
   directShareCount?: number;
+  roomsEnabled?: boolean;
+  pendingSuggestionCount?: number;
 }
 
 export type VirtualWatchlistKind = 'SEEN' | 'IN_PROGRESS' | 'REVIEWED';
@@ -358,6 +364,112 @@ export interface SocialOverviewResponse {
   friends: FriendSummaryResponse[];
   incomingRequests: PendingFriendRequestResponse[];
   outgoingRequests: PendingFriendRequestResponse[];
+}
+
+export type SuggestionStatus = 'PENDING' | 'ACCEPTED' | 'DISMISSED';
+export type SuggestionResolutionAction = 'ACCEPT' | 'DISMISS' | 'REOPEN';
+
+export interface WatchlistSuggestionResponse {
+  id: string;
+  watchlistId: string;
+  media: MediaItemResponse;
+  authorUserId: string;
+  authorName: string;
+  note: string | null;
+  status: SuggestionStatus;
+  voteCount: number;
+  viewerVoted: boolean;
+  alreadyInWatchlist: boolean;
+  canWithdraw: boolean;
+  canModerate: boolean;
+  resolvedByName: string | null;
+  resolvedAt: string | null;
+  createdAt: string;
+}
+
+export interface WatchlistCommentResponse {
+  id: string;
+  watchlistId: string;
+  authorUserId: string;
+  authorName: string;
+  authorIsOwner: boolean;
+  authorIsAdmin: boolean;
+  body: string;
+  edited: boolean;
+  canEdit: boolean;
+  canDelete: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface WatchlistRoomResponse {
+  watchlistId: string;
+  watchlistName: string;
+  ownerName: string;
+  visibility: WatchlistVisibility;
+  official: boolean;
+  owned: boolean;
+  roomsEnabled: boolean;
+  canModerate: boolean;
+  canToggleRoom: boolean;
+  canContribute: boolean;
+  pendingSuggestionCount: number;
+  totalSuggestions: number;
+  totalComments: number;
+  suggestions: WatchlistSuggestionResponse[];
+  comments: WatchlistCommentResponse[];
+}
+
+export interface VoteToggleResponse {
+  voted: boolean;
+  voteCount: number;
+}
+
+export interface ResolveSuggestionResponse {
+  suggestionId: string;
+  status: SuggestionStatus;
+  addedToWatchlist: boolean;
+  removedFromWatchlist: boolean;
+  resolvedAt: string | null;
+}
+
+export interface AdminModerationSuggestionResponse {
+  id: string;
+  watchlistId: string;
+  watchlistName: string;
+  watchlistVisibility: WatchlistVisibility;
+  officialWatchlist: boolean;
+  watchlistOwnerName: string;
+  mediaId: string;
+  mediaTitle: string;
+  mediaReleaseYear: number | null;
+  mediaType: string;
+  authorUserId: string;
+  authorName: string;
+  note: string | null;
+  status: SuggestionStatus;
+  voteCount: number;
+  createdAt: string;
+}
+
+export interface AdminModerationCommentResponse {
+  id: string;
+  watchlistId: string;
+  watchlistName: string;
+  watchlistVisibility: WatchlistVisibility;
+  officialWatchlist: boolean;
+  watchlistOwnerName: string;
+  authorUserId: string;
+  authorName: string;
+  body: string;
+  edited: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface AdminRoomModerationResponse {
+  suggestions: AdminModerationSuggestionResponse[];
+  comments: AdminModerationCommentResponse[];
 }
 
 export interface DirectShareRecipientResponse {

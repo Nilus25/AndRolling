@@ -33,6 +33,7 @@ import com.imdbselector.infrastructure.adapter.out.persistence.JooqWatchlistDire
 import com.imdbselector.infrastructure.adapter.out.persistence.JooqWatchlistPinRepository;
 import com.imdbselector.infrastructure.adapter.out.persistence.JooqWatchlistQueryAdapter;
 import com.imdbselector.infrastructure.adapter.out.persistence.JooqWatchlistRepository;
+import com.imdbselector.infrastructure.adapter.out.persistence.JooqWatchlistRoomRepository;
 import com.imdbselector.infrastructure.adapter.out.persistence.JooqWatchlistSubscriptionRepository;
 import com.imdbselector.infrastructure.adapter.out.persistence.JooqWatchlistTagRepository;
 import com.imdbselector.infrastructure.adapter.out.security.BcryptPasswordHasher;
@@ -63,6 +64,7 @@ record InfrastructureModule(
         JooqWatchlistTagRepository tagRepo,
         JooqFriendshipRepository friendshipRepo,
         JooqWatchlistDirectShareRepository directShareRepo,
+        JooqWatchlistRoomRepository roomRepo,
         JooqPublicWatchlistSearchAdapter publicSearchAdapter,
         JooqVirtualWatchlistReadAdapter virtualReadAdapter,
         JooqMediaFilterLookupAdapter mediaFilterLookupAdapter,
@@ -105,6 +107,7 @@ record InfrastructureModule(
         JooqWatchlistTagRepository tagRepo = new JooqWatchlistTagRepository(dsl);
         JooqFriendshipRepository friendshipRepo = new JooqFriendshipRepository(dsl);
         JooqWatchlistDirectShareRepository directShareRepo = new JooqWatchlistDirectShareRepository(dsl);
+        JooqWatchlistRoomRepository roomRepo = new JooqWatchlistRoomRepository(dsl);
         JooqPublicWatchlistSearchAdapter publicSearchAdapter = new JooqPublicWatchlistSearchAdapter(dsl, tagRepo);
         JooqVirtualWatchlistReadAdapter virtualReadAdapter = new JooqVirtualWatchlistReadAdapter(dsl);
         JooqMediaFilterLookupAdapter mediaFilterLookupAdapter = new JooqMediaFilterLookupAdapter(dsl);
@@ -167,6 +170,7 @@ record InfrastructureModule(
                 tagRepo,
                 friendshipRepo,
                 directShareRepo,
+                roomRepo,
                 publicSearchAdapter,
                 virtualReadAdapter,
                 mediaFilterLookupAdapter,

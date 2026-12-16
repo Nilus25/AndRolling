@@ -3,6 +3,7 @@ package com.imdbselector.application.usecase.admin;
 import com.imdbselector.application.port.out.TransactionPort;
 import com.imdbselector.application.port.out.UserRepository;
 import com.imdbselector.application.port.out.WatchlistRepository;
+import com.imdbselector.application.port.out.WatchlistRoomRepository;
 import com.imdbselector.application.port.out.WatchlistSubscriptionRepository;
 import com.imdbselector.domain.model.Watchlist;
 import com.imdbselector.domain.valueobject.UserId;
@@ -14,6 +15,7 @@ public final class DeleteOfficialWatchlistUseCase {
     private final UserRepository userRepository;
     private final WatchlistRepository watchlistRepository;
     private final WatchlistSubscriptionRepository subscriptionRepository;
+    private final WatchlistRoomRepository roomRepository;
     private final TransactionPort transactionPort;
 
     public DeleteOfficialWatchlistUseCase(
@@ -22,9 +24,20 @@ public final class DeleteOfficialWatchlistUseCase {
             WatchlistSubscriptionRepository subscriptionRepository,
             TransactionPort transactionPort
     ) {
+        this(userRepository, watchlistRepository, subscriptionRepository, null, transactionPort);
+    }
+
+    public DeleteOfficialWatchlistUseCase(
+            UserRepository userRepository,
+            WatchlistRepository watchlistRepository,
+            WatchlistSubscriptionRepository subscriptionRepository,
+            WatchlistRoomRepository roomRepository,
+            TransactionPort transactionPort
+    ) {
         this.userRepository = Objects.requireNonNull(userRepository);
         this.watchlistRepository = Objects.requireNonNull(watchlistRepository);
         this.subscriptionRepository = Objects.requireNonNull(subscriptionRepository);
+        this.roomRepository = roomRepository;
         this.transactionPort = Objects.requireNonNull(transactionPort);
     }
 
@@ -32,6 +45,9 @@ public final class DeleteOfficialWatchlistUseCase {
         transactionPort.inTransaction(() -> {
             AdminAuthorization.requireAdmin(userRepository, actorId);
             Watchlist watchlist = AdminAuthorization.requireOfficialWatchlist(watchlistRepository, watchlistId);
+            if (roomRepository != null) {
+                roomRepository.deleteAllByWatchlistId(watchlist.id());
+            }
             subscriptionRepository.deleteByWatchlistId(watchlist.id());
             watchlistRepository.deleteById(watchlist.id());
         });

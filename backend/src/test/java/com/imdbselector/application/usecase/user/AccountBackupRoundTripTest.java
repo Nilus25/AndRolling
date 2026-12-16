@@ -15,6 +15,8 @@ import com.imdbselector.domain.model.Tag;
 import com.imdbselector.domain.model.User;
 import com.imdbselector.domain.model.UserMediaRating;
 import com.imdbselector.domain.model.Watchlist;
+import com.imdbselector.domain.model.WatchlistComment;
+import com.imdbselector.domain.model.WatchlistSuggestion;
 import com.imdbselector.domain.valueobject.FriendCode;
 import com.imdbselector.domain.valueobject.Genre;
 import com.imdbselector.domain.valueobject.ImdbId;
@@ -27,6 +29,9 @@ import com.imdbselector.domain.valueobject.Rating;
 import com.imdbselector.domain.valueobject.RegionCode;
 import com.imdbselector.domain.valueobject.ReleaseYear;
 import com.imdbselector.domain.valueobject.ReviewText;
+import com.imdbselector.domain.valueobject.RoomCommentBody;
+import com.imdbselector.domain.valueobject.SuggestionNote;
+import com.imdbselector.domain.valueobject.SuggestionStatus;
 import com.imdbselector.domain.valueobject.TagLink;
 import com.imdbselector.domain.valueobject.TagSlug;
 import com.imdbselector.domain.valueobject.TitleRef;
@@ -48,6 +53,7 @@ import com.imdbselector.testdoubles.InMemoryUserTagVoteRepository;
 import com.imdbselector.testdoubles.InMemoryWatchlistDirectShareRepository;
 import com.imdbselector.testdoubles.InMemoryWatchlistPinRepository;
 import com.imdbselector.testdoubles.InMemoryWatchlistRepository;
+import com.imdbselector.testdoubles.InMemoryWatchlistRoomRepository;
 import com.imdbselector.testdoubles.InMemoryWatchlistSubscriptionRepository;
 import com.imdbselector.testdoubles.InMemoryWatchlistTagRepository;
 import com.imdbselector.testdoubles.NoopTransactionPort;
@@ -478,5 +484,151 @@ class AccountBackupRoundTripTest {
         assertThat(restoredFriends.visibility()).isEqualTo(WatchlistVisibility.FRIENDS);
         assertThat(directShareRepo.isDirectlySharedWith(restoredSecret.id(), bob.id())).isTrue();
         assertThat(directShareRepo.isDirectlySharedWith(restoredSecret.id(), carol.id())).isFalse();
+    }
+
+    @Test
+    void f26WatchlistRoomCommentsSuggestionsVotesAndRoomsEnabledRoundTripSafely() throws Exception {
+        InMemoryUserRepository userRepo = new InMemoryUserRepository();
+        InMemoryMediaItemRepository mediaRepo = new InMemoryMediaItemRepository();
+        InMemoryWatchlistRepository watchlistRepo = new InMemoryWatchlistRepository();
+        InMemoryWatchlistSubscriptionRepository subRepo = new InMemoryWatchlistSubscriptionRepository();
+        InMemoryWatchlistPinRepository pinRepo = new InMemoryWatchlistPinRepository();
+        InMemoryWatchlistTagRepository tagRepo = new InMemoryWatchlistTagRepository();
+        InMemoryReviewRepository reviewRepo = new InMemoryReviewRepository();
+        InMemoryUserTagVoteRepository tagVoteRepo = new InMemoryUserTagVoteRepository();
+        InMemoryFriendshipRepository friendshipRepo = new InMemoryFriendshipRepository();
+        InMemoryWatchlistDirectShareRepository directShareRepo = new InMemoryWatchlistDirectShareRepository();
+        InMemoryWatchlistRoomRepository roomRepo = new InMemoryWatchlistRoomRepository();
+        NoopTransactionPort tx = new NoopTransactionPort();
+
+        MediaItem matrix = MediaItem.builder(MediaId.random(), "The Matrix", MediaType.MOVIE)
+                .imdbId(new ImdbId("tt0133093")).tmdbId(603L).releaseYear(new ReleaseYear(1999))
+                .genres(Set.of(Genre.SCI_FI)).source(MetadataSource.TMDB).build();
+        MediaItem dune = MediaItem.builder(MediaId.random(), "Dune", MediaType.MOVIE)
+                .imdbId(new ImdbId("tt1160419")).tmdbId(438631L).releaseYear(new ReleaseYear(2021))
+                .genres(Set.of(Genre.SCI_FI)).source(MetadataSource.TMDB).build();
+        MediaItem arrival = MediaItem.builder(MediaId.random(), "Arrival", MediaType.MOVIE)
+                .imdbId(new ImdbId("tt2543164")).tmdbId(329865L).releaseYear(new ReleaseYear(2016))
+                .genres(Set.of(Genre.SCI_FI)).source(MetadataSource.TMDB).build();
+        mediaRepo.upsertAuthoritative(List.of(matrix, dune, arrival));
+
+        User alice = User.register("alice_rooms", "hash", T0);
+        User curator = User.register("curator_rooms", "hash", T0);
+        User voter = User.register("bob_rooms", "hash", T0);
+        userRepo.save(alice);
+        userRepo.save(curator);
+        userRepo.save(voter);
+
+        Watchlist publicList = Watchlist.create(curator.id(), "Public Sci-Fi", List.of(matrix.id()), T0);
+        publicList.changeVisibility(WatchlistVisibility.PUBLIC, "PUBSCIFI", T0);
+        watchlistRepo.save(publicList);
+
+        Watchlist privateCuratorList = Watchlist.create(curator.id(), "Curator Private", List.of(matrix.id()), T0);
+        watchlistRepo.save(privateCuratorList);
+
+        Watchlist aliceClosedOwned = Watchlist.create(alice.id(), "Locked Personal", List.of(matrix.id()), T0);
+        aliceClosedOwned.setRoomsEnabled(false, T0);
+        watchlistRepo.save(aliceClosedOwned);
+
+        Watchlist aliceOpenOwned = Watchlist.create(alice.id(), "Open Personal", List.of(matrix.id()), T0);
+        watchlistRepo.save(aliceOpenOwned);
+
+        WatchlistComment publicComment = WatchlistComment.create(
+                publicList.id(), alice.id(), new RoomCommentBody("Great sci-fi selection!"), T0);
+        roomRepo.saveComment(publicComment);
+
+        WatchlistComment ownedComment = WatchlistComment.create(
+                aliceOpenOwned.id(), alice.id(), new RoomCommentBody("My list note"), T0);
+        roomRepo.saveComment(ownedComment);
+
+        WatchlistSuggestion aliceSuggestion = WatchlistSuggestion.propose(
+                publicList.id(), dune.id(), alice.id(), SuggestionNote.ofNullable("Must watch"), T0);
+        roomRepo.saveSuggestion(aliceSuggestion);
+        roomRepo.ensureVoteAndUpdateCount(aliceSuggestion.id(), alice.id(), T0);
+
+        WatchlistSuggestion otherSuggestion = WatchlistSuggestion.propose(
+                publicList.id(), arrival.id(), voter.id(), SuggestionNote.ofNullable("Thoughtful sci-fi"), T0);
+        roomRepo.saveSuggestion(otherSuggestion);
+        roomRepo.ensureVoteAndUpdateCount(otherSuggestion.id(), voter.id(), T0);
+        roomRepo.ensureVoteAndUpdateCount(otherSuggestion.id(), alice.id(), T0);
+
+        ExportUserDataUseCase exportUseCase = new ExportUserDataUseCase(
+                userRepo, watchlistRepo, subRepo, mediaRepo, reviewRepo, pinRepo, tagRepo, tagVoteRepo,
+                friendshipRepo, directShareRepo, roomRepo, FIXED_CLOCK
+        );
+        UserExportData exported = exportUseCase.execute(alice.id());
+        String json = MAPPER.writeValueAsString(UserDtos.UserExportResponse.from(exported));
+        UserBackupDocument backupDoc = MAPPER.readValue(json, UserDtos.UserBackupImportPayload.class).toDocument();
+
+        assertThat(backupDoc.roomComments()).hasSize(2);
+        assertThat(backupDoc.roomSuggestions()).hasSize(1);
+        assertThat(backupDoc.roomSuggestionVotes()).hasSize(2);
+        assertThat(backupDoc.watchlists())
+                .anySatisfy(wl -> {
+                    assertThat(wl.name()).isEqualTo("Locked Personal");
+                    assertThat(wl.effectiveRoomsEnabled()).isFalse();
+                });
+
+        roomRepo.deleteAllByUserAndAdjustVoteCounts(alice.id());
+        watchlistRepo.deleteById(aliceClosedOwned.id());
+        watchlistRepo.deleteById(aliceOpenOwned.id());
+
+        User rebuilt = User.register("alice_rebuilt_rooms", "hash", T0.plusSeconds(60));
+        userRepo.save(rebuilt);
+
+        UserBackupDocument withForgedPrivateEntry = new UserBackupDocument(
+                backupDoc.schemaVersion(),
+                backupDoc.exportedAt(),
+                backupDoc.username(),
+                backupDoc.friendCode(),
+                backupDoc.preferences(),
+                backupDoc.watchProgress(),
+                backupDoc.ratings(),
+                backupDoc.reviews(),
+                backupDoc.watchlists(),
+                backupDoc.subscribedWatchlists(),
+                backupDoc.tagVotes(),
+                backupDoc.friends(),
+                backupDoc.directWatchlistShares(),
+                List.of(
+                        backupDoc.roomComments().get(0),
+                        backupDoc.roomComments().get(1),
+                        new UserBackupDocument.RoomCommentEntry(
+                                privateCuratorList.id().value(),
+                                "Curator Private",
+                                "curator_rooms",
+                                "Unauthorized probe",
+                                T0,
+                                T0
+                        )
+                ),
+                backupDoc.roomSuggestions(),
+                backupDoc.roomSuggestionVotes()
+        );
+
+        ImportUserDataUseCase importUseCase = new ImportUserDataUseCase(
+                userRepo, watchlistRepo, subRepo, pinRepo, tagRepo, reviewRepo, tagVoteRepo,
+                friendshipRepo, directShareRepo, roomRepo, mediaRepo, null, tx, FIXED_CLOCK
+        );
+        AccountImportReport report = importUseCase.execute(rebuilt.id(), withForgedPrivateEntry, false);
+
+        assertThat(report.roomCommentsAdded()).isEqualTo(2);
+        assertThat(report.roomSuggestionsAdded()).isEqualTo(1);
+        assertThat(report.roomVotesAdded()).isEqualTo(1);
+        assertThat(report.roomItemsSkipped()).isGreaterThanOrEqualTo(2);
+
+        Watchlist restoredLocked = watchlistRepo.findByOwnerAndName(rebuilt.id(), "Locked Personal").orElseThrow();
+        assertThat(restoredLocked.roomsEnabled()).isFalse();
+        Watchlist restoredOpen = watchlistRepo.findByOwnerAndName(rebuilt.id(), "Open Personal").orElseThrow();
+        assertThat(restoredOpen.roomsEnabled()).isTrue();
+        assertThat(roomRepo.countCommentsByWatchlist(restoredOpen.id())).isEqualTo(1);
+        assertThat(roomRepo.countCommentsByWatchlist(privateCuratorList.id())).isEqualTo(0);
+        assertThat(roomRepo.findSuggestionById(otherSuggestion.id()).orElseThrow().voteCount()).isEqualTo(2);
+        assertThat(roomRepo.countSuggestionsByWatchlist(publicList.id(), SuggestionStatus.PENDING)).isEqualTo(2);
+
+        AccountImportReport secondImport = importUseCase.execute(rebuilt.id(), withForgedPrivateEntry, false);
+        assertThat(secondImport.roomCommentsAdded()).isEqualTo(0);
+        assertThat(secondImport.roomSuggestionsAdded()).isEqualTo(0);
+        assertThat(secondImport.roomVotesAdded()).isEqualTo(0);
     }
 }

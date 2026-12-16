@@ -39,6 +39,9 @@ const ImportModal = lazy(() =>
 const CatalogSearchModal = lazy(() =>
   import('./CatalogSearchModal').then((m) => ({ default: m.CatalogSearchModal })),
 );
+const WatchlistRoomModal = lazy(() =>
+  import('./WatchlistRoomModal').then((m) => ({ default: m.WatchlistRoomModal })),
+);
 
 interface AppModalsProps {
   isGuest: boolean;
@@ -74,6 +77,12 @@ interface AppModalsProps {
   onNavigateToAdmin: () => void;
   onAccountRestored: () => Promise<void>;
   onSelectCatalogResult: (result: CatalogSearchItemResponse) => void;
+  onUnauthorized?: () => void;
+  onRegisterUndo?: (command: {
+    label: string;
+    undo: () => Promise<void>;
+    redo: () => Promise<void>;
+  }) => void;
 }
 
 export function AppModals({
@@ -110,6 +119,8 @@ export function AppModals({
   onNavigateToAdmin,
   onAccountRestored,
   onSelectCatalogResult,
+  onUnauthorized,
+  onRegisterUndo,
 }: AppModalsProps) {
   const { t } = useI18n();
 
@@ -220,6 +231,24 @@ export function AppModals({
           onCreateEmptyWatchlist={watchlistsState.createEmptyWatchlist}
           onClose={() => modals.setWatchlistPickerTarget(null)}
         />
+      )}
+
+      {modals.roomModalOpen && activeWatchlist && (
+        <Suspense fallback={null}>
+          <WatchlistRoomModal
+            watchlist={activeWatchlist}
+            isGuest={isGuest}
+            closeDisabled={Boolean(modals.detailsModalItem)}
+            onClose={modals.closeRoomModal}
+            onUnauthorized={onUnauthorized}
+            onOpenTitle={detailsNav.handleOpenCinemathequeDetails}
+            onWatchlistMutated={async () => {
+              await watchlistsState.refreshWatchlists();
+              await itemsState.loadItems();
+            }}
+            onRegisterUndo={!isGuest ? onRegisterUndo : undefined}
+          />
+        </Suspense>
       )}
 
       {modals.detailsModalItem && (

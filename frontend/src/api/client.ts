@@ -3,6 +3,7 @@ import { authApi } from './authApi';
 import { friendsApi } from './friendsApi';
 import { mediaApi } from './mediaApi';
 import { metadataApi } from './metadataApi';
+import { roomsApi } from './roomsApi';
 import type { ApiClient } from './types';
 import { userApi } from './userApi';
 import { watchlistApi } from './watchlistApi';
@@ -18,5 +19,6 @@ export const api: ApiClient = {
   ...mediaApi,
   ...watchlistApi,
   ...friendsApi,
+  ...roomsApi,
   ...adminApi,
 };

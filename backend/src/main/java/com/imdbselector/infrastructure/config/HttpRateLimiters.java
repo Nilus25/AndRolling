@@ -33,6 +33,7 @@ final class HttpRateLimiters {
                         "/api/watchlists/{watchlistId}/items",
                         "/api/watchlists/{watchlistId}/direct-shares",
                         "/api/watchlists/{watchlistId}/media/{mediaId}/creator-review",
+                        "/api/watchlists/{watchlistId}/room",
                         "/api/friends",
                         "/api/media/{mediaId}/details");
 
@@ -47,6 +48,9 @@ final class HttpRateLimiters {
                         "/api/watchlists/{watchlistId}/direct-shares",
                         "/api/watchlists/{watchlistId}/direct-shares/me",
                         "/api/watchlists/{watchlistId}/direct-shares/{recipientUserId}",
+                        "/api/watchlists/{watchlistId}/room/settings",
+                        "/api/watchlists/{watchlistId}/room/suggestions/{suggestionId}",
+                        "/api/watchlists/{watchlistId}/room/comments/{commentId}",
                         "/api/watchlists/{watchlistId}/clone",
                         "/api/watchlists/{watchlistId}/pin",
                         "/api/watchlists/{watchlistId}/restore",
@@ -58,6 +62,17 @@ final class HttpRateLimiters {
                         "/api/friends/{otherUserId}",
                         "/api/media/{mediaId}/watchlists",
                         "/api/users/me/watch-status/{mediaId}");
+
+        new RateLimitFilter(
+                15, Duration.ofMinutes(1), clock, trustProxy, RateLimitFilter.DEFAULT_MAX_TRACKED_KEYS, Set.of("POST"))
+                .register(
+                        app,
+                        "/api/watchlists/{watchlistId}/room/suggestions",
+                        "/api/watchlists/{watchlistId}/room/comments");
+
+        new RateLimitFilter(
+                40, Duration.ofMinutes(1), clock, trustProxy, RateLimitFilter.DEFAULT_MAX_TRACKED_KEYS, Set.of("POST"))
+                .register(app, "/api/watchlists/{watchlistId}/room/suggestions/{suggestionId}/vote");
 
         new RateLimitFilter(
                 20, Duration.ofMinutes(1), clock, trustProxy, RateLimitFilter.DEFAULT_MAX_TRACKED_KEYS, Set.of("POST"))

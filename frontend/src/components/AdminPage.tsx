@@ -20,10 +20,13 @@ import { WatchlistTagEditor } from './WatchlistTagEditor';
 const AdminTelemetryPanel = lazy(() =>
   import('./AdminTelemetryPanel').then((m) => ({ default: m.AdminTelemetryPanel })),
 );
+const AdminRoomModerationPanel = lazy(() =>
+  import('./AdminRoomModerationPanel').then((m) => ({ default: m.AdminRoomModerationPanel })),
+);
 
 export type AdminTab = 'operations' | 'telemetry';
 
-type AdminPanelKey = 'overview' | 'officials' | 'curatedTags' | 'users';
+type AdminPanelKey = 'overview' | 'officials' | 'curatedTags' | 'users' | 'roomModeration';
 
 const ADMIN_PANELS_STORAGE_KEY = 'androlling:admin-panels';
 
@@ -32,6 +35,7 @@ const DEFAULT_OPEN_PANELS: Record<AdminPanelKey, boolean> = {
   officials: false,
   curatedTags: false,
   users: false,
+  roomModeration: false,
 };
 
 function loadSavedOpenPanels(): Record<AdminPanelKey, boolean> {
@@ -47,6 +51,7 @@ function loadSavedOpenPanels(): Record<AdminPanelKey, boolean> {
       officials: typeof parsed.officials === 'boolean' ? parsed.officials : false,
       curatedTags: typeof parsed.curatedTags === 'boolean' ? parsed.curatedTags : false,
       users: typeof parsed.users === 'boolean' ? parsed.users : false,
+      roomModeration: typeof parsed.roomModeration === 'boolean' ? parsed.roomModeration : false,
     };
   } catch {
     return DEFAULT_OPEN_PANELS;
@@ -1017,6 +1022,37 @@ export function AdminPage({
                   </tbody>
                 </table>
               </div>
+              )}
+            </section>
+
+            <section className="space-y-3 rounded border border-slate-700 bg-slate-900/50 p-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <button
+                  type="button"
+                  aria-expanded={openPanels.roomModeration}
+                  onClick={() => togglePanel('roomModeration')}
+                  className="inline-flex items-center gap-1.5 text-left text-sm font-semibold uppercase tracking-wider text-slate-300 hover:text-white"
+                >
+                  {openPanels.roomModeration ? (
+                    <ChevronDown className="h-4 w-4 shrink-0 text-slate-400" aria-hidden="true" />
+                  ) : (
+                    <ChevronRight className="h-4 w-4 shrink-0 text-slate-400" aria-hidden="true" />
+                  )}
+                  <span>{t('admin.roomModerationHeading')}</span>
+                </button>
+              </div>
+              {openPanels.roomModeration && (
+                <Suspense
+                  fallback={
+                    <p className="py-3 text-xs text-slate-400">Loading moderation panel...</p>
+                  }
+                >
+                  <AdminRoomModerationPanel
+                    apiClient={apiClient}
+                    onNotice={setNotice}
+                    onError={setError}
+                  />
+                </Suspense>
               )}
             </section>
           </>

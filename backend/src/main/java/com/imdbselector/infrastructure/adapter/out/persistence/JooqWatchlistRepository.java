@@ -118,7 +118,7 @@ public final class JooqWatchlistRepository implements WatchlistRepository, Watch
 
     private List<WatchlistSummaryProjection> querySummaries(Condition condition) {
         Field<Integer> itemCountField = DSL.count(WATCHLIST_ITEMS.MEDIA_ID).as("item_count");
-        List<Record10<UUID, UUID, String, String, String, OffsetDateTime, OffsetDateTime, Integer, Boolean, UUID>> rows = dsl
+        List<Record10<UUID, UUID, String, String, String, OffsetDateTime, OffsetDateTime, Integer, Boolean, Boolean>> rows = dsl
                 .select(
                         WATCHLISTS.ID,
                         WATCHLISTS.OWNER_USER_ID,
@@ -129,7 +129,7 @@ public final class JooqWatchlistRepository implements WatchlistRepository, Watch
                         WATCHLISTS.UPDATED_AT,
                         itemCountField,
                         WATCHLISTS.IS_OFFICIAL,
-                        WATCHLISTS.ID
+                        WATCHLISTS.ROOMS_ENABLED
                 )
                 .from(WATCHLISTS)
                 .leftJoin(WATCHLIST_ITEMS).on(WATCHLIST_ITEMS.WATCHLIST_ID.eq(WATCHLISTS.ID))
@@ -148,7 +148,8 @@ public final class JooqWatchlistRepository implements WatchlistRepository, Watch
                         r.get(itemCountField),
                         r.get(WATCHLISTS.CREATED_AT).toInstant(),
                         r.get(WATCHLISTS.UPDATED_AT).toInstant(),
-                        Boolean.TRUE.equals(r.get(WATCHLISTS.IS_OFFICIAL))
+                        Boolean.TRUE.equals(r.get(WATCHLISTS.IS_OFFICIAL)),
+                        !Boolean.FALSE.equals(r.get(WATCHLISTS.ROOMS_ENABLED))
                 ))
                 .toList();
     }
@@ -238,7 +239,8 @@ public final class JooqWatchlistRepository implements WatchlistRepository, Watch
                 r.getCreatedAt().toInstant(),
                 r.getUpdatedAt().toInstant(),
                 Boolean.TRUE.equals(r.getIsOfficial()),
-                deleted == null ? null : deleted.toInstant()
+                deleted == null ? null : deleted.toInstant(),
+                !Boolean.FALSE.equals(r.getRoomsEnabled())
         );
     }
 
@@ -272,6 +274,7 @@ public final class JooqWatchlistRepository implements WatchlistRepository, Watch
                     .set(WATCHLISTS.VISIBILITY, watchlist.visibility().name())
                     .set(WATCHLISTS.SHARE_CODE, watchlist.shareCode())
                     .set(WATCHLISTS.IS_OFFICIAL, watchlist.official())
+                    .set(WATCHLISTS.ROOMS_ENABLED, watchlist.roomsEnabled())
                     .set(WATCHLISTS.CREATED_AT, created)
                     .set(WATCHLISTS.UPDATED_AT, updated)
                     .set(WATCHLISTS.DELETED_AT, deleted)
@@ -281,6 +284,7 @@ public final class JooqWatchlistRepository implements WatchlistRepository, Watch
                     .set(WATCHLISTS.VISIBILITY, watchlist.visibility().name())
                     .set(WATCHLISTS.SHARE_CODE, watchlist.shareCode())
                     .set(WATCHLISTS.IS_OFFICIAL, watchlist.official())
+                    .set(WATCHLISTS.ROOMS_ENABLED, watchlist.roomsEnabled())
                     .set(WATCHLISTS.UPDATED_AT, updated)
                     .set(WATCHLISTS.DELETED_AT, deleted)
                     .execute();
@@ -320,6 +324,71 @@ public final class JooqWatchlistRepository implements WatchlistRepository, Watch
         if (updated == 0) {
             throw new IllegalStateException("Watchlist cannot change visibility: " + id.value());
         }
+    }
+
+    @Override
+    public void updateRoomsEnabled(WatchlistId id, boolean roomsEnabled, Instant updatedAt) {
+        int updated = dsl.update(WATCHLISTS)
+                .set(WATCHLISTS.ROOMS_ENABLED, roomsEnabled)
+                .set(WATCHLISTS.UPDATED_AT, updatedAt.atOffset(ZoneOffset.UTC))
+                .where(WATCHLISTS.ID.eq(id.value()))
+                .and(WATCHLISTS.DELETED_AT.isNull())
+                .execute();
+        if (updated == 0) {
+            throw new IllegalStateException("Watchlist cannot update roomsEnabled: " + id.value());
+        }
+    }
+
+    @Override
+    public boolean addOfficialItem(WatchlistId watchlistId, MediaId mediaId, Instant updatedAt) {
+        if (!isOfficialMutable(watchlistId)) {
+            return false;
+        }
+        OffsetDateTime ts = updatedAt.atOffset(ZoneOffset.UTC);
+        int inserted = dsl.insertInto(WATCHLIST_ITEMS)
+                .set(WATCHLIST_ITEMS.WATCHLIST_ID, watchlistId.value())
+                .set(WATCHLIST_ITEMS.MEDIA_ID, mediaId.value())
+                .set(WATCHLIST_ITEMS.ADDED_AT, ts)
+                .onConflictDoNothing()
+                .execute();
+        if (inserted > 0) {
+            dsl.update(WATCHLISTS)
+                    .set(WATCHLISTS.UPDATED_AT, ts)
+                    .where(WATCHLISTS.ID.eq(watchlistId.value()))
+                    .execute();
+            return true;
+        }
+        return false;
+    }
+
+    @Override
+    public boolean removeOfficialItem(WatchlistId watchlistId, MediaId mediaId, Instant updatedAt) {
+        if (!isOfficialMutable(watchlistId)) {
+            return false;
+        }
+        OffsetDateTime ts = updatedAt.atOffset(ZoneOffset.UTC);
+        int deleted = dsl.deleteFrom(WATCHLIST_ITEMS)
+                .where(WATCHLIST_ITEMS.WATCHLIST_ID.eq(watchlistId.value())
+                        .and(WATCHLIST_ITEMS.MEDIA_ID.eq(mediaId.value())))
+                .execute();
+        if (deleted > 0) {
+            dsl.update(WATCHLISTS)
+                    .set(WATCHLISTS.UPDATED_AT, ts)
+                    .where(WATCHLISTS.ID.eq(watchlistId.value()))
+                    .execute();
+            return true;
+        }
+        return false;
+    }
+
+    private boolean isOfficialMutable(WatchlistId watchlistId) {
+        return dsl.fetchExists(
+                dsl.selectOne()
+                        .from(WATCHLISTS)
+                        .where(WATCHLISTS.ID.eq(watchlistId.value()))
+                        .and(WATCHLISTS.IS_OFFICIAL.isTrue())
+                        .and(WATCHLISTS.DELETED_AT.isNull())
+        );
     }
 
     @Override
