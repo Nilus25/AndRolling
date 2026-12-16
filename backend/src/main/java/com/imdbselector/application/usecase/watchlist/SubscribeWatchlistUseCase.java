@@ -32,8 +32,8 @@ public final class SubscribeWatchlistUseCase {
         if (watchlist.isOwnedBy(userId)) {
             throw new IllegalArgumentException("You already own this watchlist");
         }
-        if (watchlist.visibility() == WatchlistVisibility.PRIVATE) {
-            throw new ForbiddenException("This watchlist is private");
+        if (watchlist.visibility() != WatchlistVisibility.PUBLIC) {
+            throw new ForbiddenException("Only public watchlists can be subscribed by share code");
         }
         subscriptionRepository.subscribe(userId, watchlist.id());
     }

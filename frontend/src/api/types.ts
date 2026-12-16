@@ -7,8 +7,10 @@ import type {
   CatalogSearchResponse,
   CatalogSyncReportResponse,
   CatalogTypeFilter,
+  DirectShareRecipientResponse,
   FilterMetadata,
   FilterState,
+  FriendSummaryResponse,
   ImdbRatingsImportReportResponse,
   LetterboxdImportJobStatusResponse,
   LetterboxdImportOptionsPayload,
@@ -20,6 +22,8 @@ import type {
   QueryFlavor,
   ReviewResponse,
   SelectionResponse,
+  SendFriendRequestResponse,
+  SocialOverviewResponse,
   SortBy,
   SortDirection,
   TelemetryRange,
@@ -31,6 +35,7 @@ import type {
   UserSubscription,
   WatchProviderOption,
   WatchStatus,
+  WatchlistCreatorReviewResponse,
   WatchlistImportPreviewResponse,
   WatchlistLibraryResponse,
   WatchlistOperationApplyResponse,
@@ -125,6 +130,24 @@ export interface ApiClient {
   subscribeByCode(shareCode: string): Promise<void>;
   subscribePublic(watchlistId: string): Promise<void>;
   unsubscribe(watchlistId: string): Promise<void>;
+  getSocialOverview(signal?: AbortSignal): Promise<SocialOverviewResponse>;
+  sendFriendRequest(identifier: string): Promise<SendFriendRequestResponse>;
+  acceptFriendRequest(requesterUserId: string): Promise<FriendSummaryResponse>;
+  declineFriendRequest(requesterUserId: string): Promise<void>;
+  removeFriendship(otherUserId: string): Promise<void>;
+  regenerateFriendCode(): Promise<{ friendCode: string }>;
+  listWatchlistDirectShares(
+    watchlistId: string,
+    signal?: AbortSignal,
+  ): Promise<DirectShareRecipientResponse[]>;
+  shareWatchlistWithFriend(watchlistId: string, friendUserId: string): Promise<void>;
+  revokeWatchlistDirectShare(watchlistId: string, recipientUserId: string): Promise<void>;
+  leaveDirectSharedWatchlist(watchlistId: string): Promise<void>;
+  getWatchlistCreatorReview(
+    watchlistId: string,
+    mediaId: string,
+    signal?: AbortSignal,
+  ): Promise<WatchlistCreatorReviewResponse | null>;
   deleteWatchlist(watchlistId: string): Promise<void>;
   getWatchlistLibrary(signal?: AbortSignal): Promise<WatchlistLibraryResponse>;
   searchPublicWatchlists(

@@ -20,7 +20,10 @@ public final class InMemoryWatchlistSubscriptionRepository implements WatchlistS
 
     @Override
     public void unsubscribe(UserId userId, WatchlistId watchlistId) {
-        subscriptions.getOrDefault(userId, Set.of()).remove(watchlistId);
+        Set<WatchlistId> userSubs = subscriptions.get(userId);
+        if (userSubs != null) {
+            userSubs.remove(watchlistId);
+        }
     }
 
     @Override

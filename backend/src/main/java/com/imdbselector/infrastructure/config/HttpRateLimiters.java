@@ -17,6 +17,9 @@ final class HttpRateLimiters {
         new RateLimitFilter(10, Duration.ofMinutes(1), clock, trustProxy, RateLimitFilter.DEFAULT_MAX_TRACKED_KEYS)
                 .register(app, "/api/auth/login", "/api/auth/register", "/api/auth/password");
 
+        new RateLimitFilter(15, Duration.ofMinutes(1), clock, trustProxy, RateLimitFilter.DEFAULT_MAX_TRACKED_KEYS, Set.of("POST"))
+                .register(app, "/api/friends/requests", "/api/friends/code/regenerate");
+
         new RateLimitFilter(20, Duration.ofMinutes(1), clock, trustProxy, RateLimitFilter.DEFAULT_MAX_TRACKED_KEYS)
                 .register(app, "/api/watchlists/subscribe");
 
@@ -28,6 +31,9 @@ final class HttpRateLimiters {
                         "/api/watchlists/public/search",
                         "/api/tags/watchlist",
                         "/api/watchlists/{watchlistId}/items",
+                        "/api/watchlists/{watchlistId}/direct-shares",
+                        "/api/watchlists/{watchlistId}/media/{mediaId}/creator-review",
+                        "/api/friends",
                         "/api/media/{mediaId}/details");
 
         new RateLimitFilter(
@@ -38,12 +44,18 @@ final class HttpRateLimiters {
                         "/api/watchlists",
                         "/api/watchlists/{watchlistId}",
                         "/api/watchlists/{watchlistId}/subscribe",
+                        "/api/watchlists/{watchlistId}/direct-shares",
+                        "/api/watchlists/{watchlistId}/direct-shares/me",
+                        "/api/watchlists/{watchlistId}/direct-shares/{recipientUserId}",
                         "/api/watchlists/{watchlistId}/clone",
                         "/api/watchlists/{watchlistId}/pin",
                         "/api/watchlists/{watchlistId}/restore",
                         "/api/watchlists/{watchlistId}/items",
                         "/api/watchlists/{watchlistId}/items/{mediaId}",
                         "/api/watchlists/operations/preview",
+                        "/api/friends/requests/{requesterUserId}/accept",
+                        "/api/friends/requests/{requesterUserId}/decline",
+                        "/api/friends/{otherUserId}",
                         "/api/media/{mediaId}/watchlists",
                         "/api/users/me/watch-status/{mediaId}");
 

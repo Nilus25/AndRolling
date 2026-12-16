@@ -23,7 +23,9 @@ import {
 import { BookmarkActionIcon } from './ui/BookmarkActionIcon';
 import { isIgnoredStudioName } from '../constants/catalogFilters';
 import { WatchlistMembershipPicker } from './WatchlistMembershipPicker';
+import { api, type ApiClient } from '../api/client';
 import { resolveScoreSourcePrefix, resolveScoreTooltipKey } from '../utils/titleMeta';
+import { useWatchlistCreatorReview } from '../hooks/useFriends';
 import { prefetchMediaDetails, useMediaDetails } from '../hooks/useMediaDetails';
 import { useScrollCue } from '../hooks/useScrollCue';
 import { useSwipeTabs } from '../hooks/useSwipeTabs';
@@ -100,6 +102,8 @@ interface TitleViewerModalProps {
   onPrev?: () => void;
   onNext?: () => void;
   prefetchIds?: string[];
+  contextWatchlist?: WatchlistResponse | null;
+  apiClient?: ApiClient;
 }
 
 const CREW_JOB_KEYS: Record<string, TranslationKey> = {
@@ -185,8 +189,10 @@ export function TitleViewerModal({
   onPrev,
   onNext,
   prefetchIds,
+  contextWatchlist = null,
+  apiClient = api,
 }: TitleViewerModalProps) {
-  const { locale, t, translateGenre, translateMediaType } = useI18n();
+  const { locale, t, translateGenre, translateMediaType, formatDate } = useI18n();
   const triggerFieldSearch = (field: string, value: string) => {
     const query = formatFieldQuery(field, value);
     if (!query) return;
@@ -198,6 +204,17 @@ export function TitleViewerModal({
   };
   const [activeRegion, setActiveRegion] = useState<string | undefined>(watchRegion);
   const { details, loading, error } = useMediaDetails(item.id, activeRegion);
+  const showCreatorReview = Boolean(
+    contextWatchlist && !contextWatchlist.owned && !contextWatchlist.official,
+  );
+  const { review: creatorReview } = useWatchlistCreatorReview(
+    contextWatchlist?.id,
+    item.id,
+    showCreatorReview,
+    apiClient,
+  );
+  const [creatorReviewExpandedId, setCreatorReviewExpandedId] = useState<string | null>(null);
+  const creatorReviewExpanded = creatorReviewExpandedId === item.id;
   const [backdropFailed, setBackdropFailed] = useState(false);
   const [posterFailed, setPosterFailed] = useState(false);
   const [reviewOverride, setReviewOverride] = useState<{
@@ -1176,6 +1193,54 @@ export function TitleViewerModal({
               <p className="text-sm leading-relaxed text-purple-100/90">
                 {activeItem.overview}
               </p>
+            </section>
+          )}
+
+          {creatorReview && (
+            <section
+              data-testid="creator-review-card"
+              className="space-y-1.5 rounded border border-[#FF1E8A]/35 bg-[#14062B]/85 px-3.5 py-2.5 text-xs"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h3 className="font-semibold text-[#FF8DC7]">
+                  {t('titleViewer.creatorReviewHeading', { creator: creatorReview.creatorName })}
+                </h3>
+                <div className="flex flex-wrap items-center gap-2">
+                  {creatorReview.rating !== null && (
+                    <span className="inline-flex items-center gap-1 rounded border border-[#FFE600]/45 bg-[#FFE600]/12 px-2 py-0.5 font-mono text-xs font-extrabold text-[#FFE600]">
+                      <Star className="h-3 w-3 fill-[#FFE600]" aria-hidden="true" />
+                      <span>{creatorReview.rating.toFixed(1)}</span>
+                    </span>
+                  )}
+                  {creatorReview.watchedAt && (
+                    <span className="text-[11px] text-purple-200/75">
+                      {t('titleViewer.creatorReviewWatchedOn', {
+                        date: formatDate(creatorReview.watchedAt),
+                      })}
+                    </span>
+                  )}
+                </div>
+              </div>
+              {creatorReview.reviewText && (
+                <div className="space-y-1">
+                  <p className="whitespace-pre-wrap text-sm leading-relaxed text-purple-100/90">
+                    {creatorReviewExpanded || creatorReview.reviewText.length <= 360
+                      ? creatorReview.reviewText
+                      : `${creatorReview.reviewText.slice(0, 360).trimEnd()}…`}
+                  </p>
+                  {creatorReview.reviewText.length > 360 && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setCreatorReviewExpandedId((prev) => (prev === item.id ? null : item.id))
+                      }
+                      className="text-xs font-semibold text-[#FF8DC7] hover:text-white"
+                    >
+                      {creatorReviewExpanded ? t('review.showLess') : t('review.showMore')}
+                    </button>
+                  )}
+                </div>
+              )}
             </section>
           )}
 

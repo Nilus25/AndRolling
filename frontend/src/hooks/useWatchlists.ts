@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { api, type ApiClient } from '../api/client';
+import { clearCreatorReviewCache } from './useFriends';
 import { rowCountBucket, telemetry } from '../telemetry';
 import type {
   PublicWatchlistHitResponse,
@@ -60,7 +61,7 @@ export function useWatchlists({
     async (signal?: AbortSignal) => {
       const lib = await apiClient.getWatchlistLibrary(signal);
       if (signal?.aborted) return;
-      setWatchlists([...lib.mine, ...lib.subscribed]);
+      setWatchlists([...lib.mine, ...(lib.sharedWithMe ?? []), ...lib.subscribed]);
       setPublicWatchlists(lib.official);
       setLibrary(lib);
       setVirtualLists(lib.virtualLists);
@@ -368,6 +369,20 @@ export function useWatchlists({
     [apiClient, handleFailure, onError, refreshWatchlists],
   );
 
+  const leaveDirectSharedWatchlist = useCallback(
+    async (watchlistId: string, onResetSelection?: () => void): Promise<boolean> =>
+      runAction(async () => {
+        await apiClient.leaveDirectSharedWatchlist(watchlistId);
+        clearCreatorReviewCache();
+        if (selectedWatchlistId === watchlistId) {
+          setSelectedWatchlistId(null);
+          onResetSelection?.();
+        }
+        await refreshWatchlists();
+      }),
+    [apiClient, refreshWatchlists, runAction, selectedWatchlistId],
+  );
+
   const dismissImportReport = useCallback(() => {
     setLastImportReport(null);
   }, []);
@@ -405,6 +420,7 @@ export function useWatchlists({
       subscribeByCode,
       subscribePublic,
       unsubscribe,
+      leaveDirectSharedWatchlist,
       deleteWatchlist,
       renameWatchlist,
       restoreWatchlist,
@@ -439,6 +455,7 @@ export function useWatchlists({
       subscribeByCode,
       subscribePublic,
       unsubscribe,
+      leaveDirectSharedWatchlist,
       deleteWatchlist,
       renameWatchlist,
       restoreWatchlist,

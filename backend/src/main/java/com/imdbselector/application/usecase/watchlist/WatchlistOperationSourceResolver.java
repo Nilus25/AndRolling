@@ -1,10 +1,12 @@
 package com.imdbselector.application.usecase.watchlist;
 
+import com.imdbselector.application.port.out.FriendshipRepository;
 import com.imdbselector.application.port.out.MediaFilterLookupPort;
 import com.imdbselector.application.port.out.MediaItemRepository;
 import com.imdbselector.application.port.out.ReviewRepository;
 import com.imdbselector.application.port.out.UserRepository;
 import com.imdbselector.application.port.out.VirtualWatchlistReadPort;
+import com.imdbselector.application.port.out.WatchlistDirectShareRepository;
 import com.imdbselector.application.port.out.WatchlistQueryReadPort;
 import com.imdbselector.application.port.out.WatchlistRepository;
 import com.imdbselector.application.port.out.WatchlistSubscriptionRepository;
@@ -37,6 +39,8 @@ final class WatchlistOperationSourceResolver {
 
     private final WatchlistRepository watchlistRepository;
     private final WatchlistSubscriptionRepository subscriptionRepository;
+    private final FriendshipRepository friendshipRepository;
+    private final WatchlistDirectShareRepository directShareRepository;
     private final VirtualWatchlistReadPort virtualWatchlistReadPort;
     private final WatchlistQueryReadPort watchlistQueryReadPort;
     private final MediaItemRepository mediaItemRepository;
@@ -49,6 +53,8 @@ final class WatchlistOperationSourceResolver {
     WatchlistOperationSourceResolver(
             WatchlistRepository watchlistRepository,
             WatchlistSubscriptionRepository subscriptionRepository,
+            FriendshipRepository friendshipRepository,
+            WatchlistDirectShareRepository directShareRepository,
             VirtualWatchlistReadPort virtualWatchlistReadPort,
             WatchlistQueryReadPort watchlistQueryReadPort,
             MediaItemRepository mediaItemRepository,
@@ -60,6 +66,8 @@ final class WatchlistOperationSourceResolver {
     ) {
         this.watchlistRepository = Objects.requireNonNull(watchlistRepository);
         this.subscriptionRepository = Objects.requireNonNull(subscriptionRepository);
+        this.friendshipRepository = friendshipRepository;
+        this.directShareRepository = directShareRepository;
         this.virtualWatchlistReadPort = Objects.requireNonNull(virtualWatchlistReadPort);
         this.watchlistQueryReadPort = watchlistQueryReadPort;
         this.mediaItemRepository = Objects.requireNonNull(mediaItemRepository);
@@ -116,7 +124,7 @@ final class WatchlistOperationSourceResolver {
     private List<MediaId> resolveRawSource(UserId actorId, WatchlistTarget source) {
         return switch (source) {
             case WatchlistTarget.Persisted persisted -> WatchlistAccess.findViewableOrThrow(
-                    watchlistRepository, subscriptionRepository, actorId, persisted.id()).mediaItemIds();
+                    watchlistRepository, friendshipRepository, directShareRepository, actorId, persisted.id()).mediaItemIds();
             case WatchlistTarget.Virtual virtual ->
                     virtualWatchlistReadPort.findMediaIds(actorId, virtual.kind());
         };

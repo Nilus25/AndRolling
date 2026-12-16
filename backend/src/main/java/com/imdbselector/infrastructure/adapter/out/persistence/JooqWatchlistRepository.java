@@ -104,6 +104,18 @@ public final class JooqWatchlistRepository implements WatchlistRepository, Watch
                 .and(WATCHLISTS.DELETED_AT.isNull()));
     }
 
+    @Override
+    public List<WatchlistSummaryProjection> findFriendsVisibleSummariesByOwners(Collection<UserId> ownerUserIds) {
+        if (ownerUserIds == null || ownerUserIds.isEmpty()) {
+            return List.of();
+        }
+        List<UUID> rawOwners = ownerUserIds.stream().map(UserId::value).distinct().toList();
+        return querySummaries(WATCHLISTS.OWNER_USER_ID.in(rawOwners)
+                .and(WATCHLISTS.VISIBILITY.eq(WatchlistVisibility.FRIENDS.name()))
+                .and(WATCHLISTS.IS_OFFICIAL.isFalse())
+                .and(WATCHLISTS.DELETED_AT.isNull()));
+    }
+
     private List<WatchlistSummaryProjection> querySummaries(Condition condition) {
         Field<Integer> itemCountField = DSL.count(WATCHLIST_ITEMS.MEDIA_ID).as("item_count");
         List<Record10<UUID, UUID, String, String, String, OffsetDateTime, OffsetDateTime, Integer, Boolean, UUID>> rows = dsl

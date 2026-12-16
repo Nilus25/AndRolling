@@ -3,6 +3,7 @@ package com.imdbselector.infrastructure.adapter.out.persistence;
 import com.imdbselector.application.port.out.LegacyMigrationUserReader;
 import com.imdbselector.application.port.out.UserRepository;
 import com.imdbselector.domain.model.User;
+import com.imdbselector.domain.valueobject.FriendCode;
 import com.imdbselector.domain.valueobject.MediaId;
 import com.imdbselector.domain.valueobject.ProgressStatus;
 import com.imdbselector.domain.valueobject.QueryFlavor;
@@ -165,6 +166,34 @@ public final class JooqUserRepository implements UserRepository, LegacyMigration
     }
 
     @Override
+    public Optional<User> findByNameIgnoreCase(String name) {
+        if (name == null || name.isBlank()) {
+            return Optional.empty();
+        }
+        return findOne(dsl.selectFrom(USERS)
+                .where(DSL.lower(USERS.NAME).eq(name.trim().toLowerCase(java.util.Locale.ROOT)))
+                .fetchOne());
+    }
+
+    @Override
+    public Optional<User> findByFriendCode(FriendCode friendCode) {
+        if (friendCode == null) {
+            return Optional.empty();
+        }
+        return findOne(dsl.selectFrom(USERS)
+                .where(USERS.FRIEND_CODE.eq(friendCode.value()))
+                .fetchOne());
+    }
+
+    @Override
+    public void updateFriendCode(UserId userId, FriendCode friendCode) {
+        dsl.update(USERS)
+                .set(USERS.FRIEND_CODE, friendCode == null ? null : friendCode.value())
+                .where(USERS.ID.eq(userId.value()))
+                .execute();
+    }
+
+    @Override
     public Optional<Integer> findTokenVersionById(UserId id) {
         Integer version = dsl.select(USERS.TOKEN_VERSION)
                 .from(USERS)
@@ -226,6 +255,7 @@ public final class JooqUserRepository implements UserRepository, LegacyMigration
         OffsetDateTime lastAt = record.getLastGeneratedAt();
         Integer rawVersion = record.getTokenVersion();
         String rawWatchRegion = record.getWatchRegion();
+        String rawFriendCode = record.getFriendCode();
         return new User(
                 new UserId(record.getId()),
                 record.getName(),
@@ -239,7 +269,8 @@ public final class JooqUserRepository implements UserRepository, LegacyMigration
                 rawVersion == null ? 0 : rawVersion,
                 UserRole.fromString(record.getRole()),
                 rawWatchRegion == null || rawWatchRegion.isBlank() ? null : RegionCode.of(rawWatchRegion),
-                subscriptions
+                subscriptions,
+                rawFriendCode == null || rawFriendCode.isBlank() ? null : FriendCode.of(rawFriendCode)
         );
     }
 
@@ -263,6 +294,7 @@ public final class JooqUserRepository implements UserRepository, LegacyMigration
                     .set(USERS.TOKEN_VERSION, user.tokenVersion())
                     .set(USERS.ROLE, user.role().name())
                     .set(USERS.WATCH_REGION, user.watchRegion() == null ? null : user.watchRegion().value())
+                    .set(USERS.FRIEND_CODE, user.friendCode() == null ? null : user.friendCode().value())
                     .onConflict(USERS.ID)
                     .doUpdate()
                     .set(USERS.NAME, user.name())
@@ -273,6 +305,7 @@ public final class JooqUserRepository implements UserRepository, LegacyMigration
                     .set(USERS.TOKEN_VERSION, user.tokenVersion())
                     .set(USERS.ROLE, user.role().name())
                     .set(USERS.WATCH_REGION, user.watchRegion() == null ? null : user.watchRegion().value())
+                    .set(USERS.FRIEND_CODE, user.friendCode() == null ? null : user.friendCode().value())
                     .execute();
 
             Set<UUID> allTrackedRawIds = new java.util.HashSet<>();

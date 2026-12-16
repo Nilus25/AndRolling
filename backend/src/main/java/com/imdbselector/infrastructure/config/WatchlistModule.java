@@ -84,6 +84,8 @@ record WatchlistModule(
         GetWatchlistItemsUseCase getWatchlistItems = new GetWatchlistItemsUseCase(
                 infra.watchlistRepo(),
                 infra.subscriptionRepo(),
+                infra.friendshipRepo(),
+                infra.directShareRepo(),
                 infra.mediaRepo(),
                 infra.userRepo(),
                 infra.reviewRepo(),
@@ -128,32 +130,38 @@ record WatchlistModule(
                 new SubscribeWatchlistUseCase(infra.watchlistRepo(), infra.subscriptionRepo()),
                 new UnsubscribeWatchlistUseCase(infra.subscriptionRepo()),
                 new ListAccessibleWatchlistsUseCase(
-                        infra.watchlistRepo(), infra.subscriptionRepo(), infra.userRepo(), infra.pinRepo(), infra.tagRepo()),
+                        infra.watchlistRepo(), infra.subscriptionRepo(), infra.userRepo(),
+                        infra.pinRepo(), infra.tagRepo(), infra.friendshipRepo(), infra.directShareRepo()),
                 new ListPublicWatchlistsUseCase(infra.watchlistRepo(), infra.userRepo(), infra.tagRepo()),
                 getWatchlistItems,
                 new ExportWatchlistCsvUseCase(getWatchlistItems, infra.csvWriter()),
                 new GetWatchlistLibraryUseCase(
                         infra.watchlistRepo(), infra.subscriptionRepo(), infra.pinRepo(),
-                        infra.tagRepo(), infra.virtualReadAdapter(), infra.userRepo()),
+                        infra.tagRepo(), infra.virtualReadAdapter(), infra.userRepo(),
+                        infra.friendshipRepo(), infra.directShareRepo()),
                 new SearchPublicWatchlistsUseCase(infra.publicSearchAdapter()),
                 renameWatchlist,
                 new RestoreWatchlistUseCase(
                         infra.watchlistRepo(), infra.pinRepo(), infra.tagRepo(), infra.userRepo(),
                         infra.txManager(), infra.clock()),
                 new CloneWatchlistUseCase(
-                        infra.watchlistRepo(), infra.subscriptionRepo(), infra.virtualReadAdapter(),
+                        infra.watchlistRepo(), infra.subscriptionRepo(), infra.friendshipRepo(),
+                        infra.directShareRepo(), infra.virtualReadAdapter(),
                         infra.userRepo(), infra.txManager(), infra.clock()),
                 new PinWatchlistUseCase(
                         infra.watchlistRepo(), infra.subscriptionRepo(), infra.pinRepo(),
+                        infra.friendshipRepo(), infra.directShareRepo(),
                         infra.txManager(), infra.clock()),
                 setTags,
                 new PurgeDeletedWatchlistsUseCase(
                         infra.watchlistRepo(), infra.subscriptionRepo(), infra.pinRepo(), infra.tagRepo(),
-                        infra.txManager(), infra.clock(),
+                        infra.directShareRepo(), infra.txManager(), infra.clock(),
                         Duration.ofDays(EnvParsers.resolvePositiveLong("WATCHLIST_RETENTION_DAYS", 30L))),
                 new PreviewWatchlistOperationUseCase(
                         infra.watchlistRepo(),
                         infra.subscriptionRepo(),
+                        infra.friendshipRepo(),
+                        infra.directShareRepo(),
                         infra.virtualReadAdapter(),
                         infra.watchlistQueryAdapter(),
                         infra.mediaRepo(),
@@ -165,6 +173,8 @@ record WatchlistModule(
                 new ExecuteWatchlistOperationUseCase(
                         infra.watchlistRepo(),
                         infra.subscriptionRepo(),
+                        infra.friendshipRepo(),
+                        infra.directShareRepo(),
                         infra.virtualReadAdapter(),
                         infra.watchlistQueryAdapter(),
                         infra.mediaRepo(),
@@ -184,6 +194,8 @@ record WatchlistModule(
                 new SelectRandomMediaUseCase(
                         infra.watchlistRepo(),
                         infra.subscriptionRepo(),
+                        infra.friendshipRepo(),
+                        infra.directShareRepo(),
                         infra.mediaRepo(),
                         infra.userRepo(),
                         infra.reviewRepo(),
@@ -211,7 +223,8 @@ record WatchlistModule(
             Javalin app,
             AuthRequestContext authContext,
             SecuritySettings settings,
-            CatalogAndSeoModule catalogModule
+            CatalogAndSeoModule catalogModule,
+            SocialModule socialModule
     ) {
         new WatchlistCrudController(
                 importWatchlist,
@@ -228,12 +241,16 @@ record WatchlistModule(
         new WatchlistSharingController(
                 subscribeWatchlist,
                 unsubscribeWatchlist,
+                socialModule.listDirectShares(),
+                socialModule.shareWithFriend(),
+                socialModule.revokeDirectShare(),
                 authContext
         ).registerRoutes(app);
         new WatchlistBrowseController(
                 listPublic,
                 getWatchlistItems,
                 exportWatchlistCsv,
+                socialModule.getWatchlistCreatorReview(),
                 authContext,
                 catalogModule.scoreSource()
         ).registerRoutes(app);

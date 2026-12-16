@@ -86,10 +86,10 @@ class WatchlistServiceTest {
         MediaId godfatherId = mediaRepo.findByImdbId(new ImdbId("tt0068646")).orElseThrow().id();
         assertThat(updated.mediaItemIds()).containsExactly(godfatherId);
 
-        Watchlist shared = changeVisibility.execute(owner.id(), created.id(), WatchlistVisibility.SHARED);
-        assertThat(shared.shareCode()).hasSize(24);
+        Watchlist published = changeVisibility.execute(owner.id(), created.id(), WatchlistVisibility.PUBLIC);
+        assertThat(published.shareCode()).hasSize(24);
 
-        subscribeWatchlist.byShareCode(friend.id(), shared.shareCode());
+        subscribeWatchlist.byShareCode(friend.id(), published.shareCode());
         List<WatchlistItemView> friendItems = getWatchlistItems.execute(friend.id(), created.id(), FilterCriteria.unfiltered());
         assertThat(friendItems).hasSize(1);
         assertThat(friendItems.get(0).item().title()).isEqualTo("The Godfather");
@@ -101,7 +101,7 @@ class WatchlistServiceTest {
                 .isInstanceOf(ForbiddenException.class);
         assertThat(subRepo.isSubscribed(friend.id(), created.id())).isTrue();
 
-        changeVisibility.execute(owner.id(), created.id(), WatchlistVisibility.SHARED);
+        changeVisibility.execute(owner.id(), created.id(), WatchlistVisibility.PUBLIC);
         assertThat(listAccessible.execute(friend.id())).hasSize(1);
 
         WatchlistDiff diff = previewUpdate.execute(owner.id(), created.id(), new ByteArrayInputStream(CSV_V1.getBytes(StandardCharsets.UTF_8)));

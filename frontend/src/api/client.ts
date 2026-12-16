@@ -1,5 +1,6 @@
 import { adminApi } from './adminApi';
 import { authApi } from './authApi';
+import { friendsApi } from './friendsApi';
 import { mediaApi } from './mediaApi';
 import { metadataApi } from './metadataApi';
 import type { ApiClient } from './types';
@@ -16,5 +17,6 @@ export const api: ApiClient = {
   ...userApi,
   ...mediaApi,
   ...watchlistApi,
+  ...friendsApi,
   ...adminApi,
 };

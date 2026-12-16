@@ -207,17 +207,26 @@ public final class UserDtos {
     ) {
     }
 
+    public record BackupDirectWatchlistShareDto(
+            String watchlistName,
+            String recipientUsername
+    ) {
+    }
+
     public record UserExportResponse(
             int schemaVersion,
             Instant exportedAt,
             String username,
+            String friendCode,
             BackupPreferencesDto preferences,
             List<BackupProgressDto> watchProgress,
             List<BackupRatingDto> ratings,
             List<BackupReviewDto> reviews,
             List<BackupWatchlistDto> watchlists,
             List<BackupSubscribedWatchlistDto> subscribedWatchlists,
-            List<BackupTagVoteDto> tagVotes
+            List<BackupTagVoteDto> tagVotes,
+            List<String> friends,
+            List<BackupDirectWatchlistShareDto> directWatchlistShares
     ) {
         public static UserExportResponse from(UserExportData data) {
             User user = data.user();
@@ -309,17 +318,24 @@ public final class UserDtos {
                 }
             }
 
+            List<BackupDirectWatchlistShareDto> directShares = data.directWatchlistShares().stream()
+                    .map(share -> new BackupDirectWatchlistShareDto(share.watchlistName(), share.recipientUsername()))
+                    .toList();
+
             return new UserExportResponse(
                     UserBackupDocument.SUPPORTED_SCHEMA_VERSION,
                     data.exportedAt(),
                     user.name(),
+                    user.friendCode() == null ? null : user.friendCode().value(),
                     preferences,
                     List.copyOf(watchProgress),
                     List.copyOf(ratings),
                     List.copyOf(reviews),
                     watchlists,
                     subscribedWatchlists,
-                    List.copyOf(tagVotes)
+                    List.copyOf(tagVotes),
+                    data.friendUsernames(),
+                    directShares
             );
         }
     }
@@ -328,13 +344,16 @@ public final class UserDtos {
             int schemaVersion,
             Instant exportedAt,
             String username,
+            String friendCode,
             BackupPreferencesDto preferences,
             List<BackupProgressDto> watchProgress,
             List<BackupRatingDto> ratings,
             List<BackupReviewDto> reviews,
             List<BackupWatchlistDto> watchlists,
             List<BackupSubscribedWatchlistDto> subscribedWatchlists,
-            List<BackupTagVoteDto> tagVotes
+            List<BackupTagVoteDto> tagVotes,
+            List<String> friends,
+            List<BackupDirectWatchlistShareDto> directWatchlistShares
     ) {
         public UserBackupDocument toDocument() {
             UserBackupDocument.Preferences mappedPrefs = preferences == null
@@ -421,17 +440,35 @@ public final class UserDtos {
                                     v.media().toDomain(), v.tagSlug(), v.vote()))
                             .toList();
 
+            List<String> mappedFriends = friends == null
+                    ? List.of()
+                    : friends.stream()
+                            .filter(name -> name != null && !name.isBlank())
+                            .map(String::trim)
+                            .toList();
+
+            List<UserBackupDocument.DirectWatchlistShareEntry> mappedDirectShares = directWatchlistShares == null
+                    ? List.of()
+                    : directWatchlistShares.stream()
+                            .filter(s -> s != null)
+                            .map(s -> new UserBackupDocument.DirectWatchlistShareEntry(
+                                    s.watchlistName(), s.recipientUsername()))
+                            .toList();
+
             return new UserBackupDocument(
                     schemaVersion,
                     exportedAt,
                     username,
+                    friendCode,
                     mappedPrefs,
                     mappedProgress,
                     mappedRatings,
                     mappedReviews,
                     mappedWatchlists,
                     mappedSubs,
-                    mappedVotes
+                    mappedVotes,
+                    mappedFriends,
+                    mappedDirectShares
             );
         }
 
@@ -462,6 +499,11 @@ public final class UserDtos {
             int pinsToAdd,
             int pinsSkippedDueToLimit,
             int tagVotesToApply,
+            int friendsAccepted,
+            int friendRequestsSent,
+            int friendsSkipped,
+            int directSharesAdded,
+            int directSharesSkipped,
             List<TitleRefDto> unresolvedTitles
     ) {
         public static AccountImportReportResponse from(AccountImportReport report) {
@@ -483,6 +525,11 @@ public final class UserDtos {
                     report.pinsToAdd(),
                     report.pinsSkippedDueToLimit(),
                     report.tagVotesToApply(),
+                    report.friendsAccepted(),
+                    report.friendRequestsSent(),
+                    report.friendsSkipped(),
+                    report.directSharesAdded(),
+                    report.directSharesSkipped(),
                     report.unresolvedTitles().stream().map(TitleRefDto::from).toList()
             );
         }

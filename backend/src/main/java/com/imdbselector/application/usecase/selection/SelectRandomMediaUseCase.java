@@ -1,11 +1,13 @@
 package com.imdbselector.application.usecase.selection;
 
+import com.imdbselector.application.port.out.FriendshipRepository;
 import com.imdbselector.application.port.out.MediaFilterLookupPort;
 import com.imdbselector.application.port.out.MediaItemRepository;
 import com.imdbselector.application.port.out.ReviewRepository;
 import com.imdbselector.application.port.out.TransactionPort;
 import com.imdbselector.application.port.out.UserRepository;
 import com.imdbselector.application.port.out.VirtualWatchlistReadPort;
+import com.imdbselector.application.port.out.WatchlistDirectShareRepository;
 import com.imdbselector.application.port.out.WatchlistRepository;
 import com.imdbselector.application.port.out.WatchlistSubscriptionRepository;
 import com.imdbselector.application.usecase.watchlist.FilterSignalRequirements;
@@ -40,6 +42,8 @@ public final class SelectRandomMediaUseCase {
 
     private final WatchlistRepository watchlistRepository;
     private final WatchlistSubscriptionRepository subscriptionRepository;
+    private final FriendshipRepository friendshipRepository;
+    private final WatchlistDirectShareRepository directShareRepository;
     private final MediaItemRepository mediaItemRepository;
     private final UserRepository userRepository;
     private final ReviewRepository reviewRepository;
@@ -65,8 +69,44 @@ public final class SelectRandomMediaUseCase {
             Clock clock,
             ScoreSourcePreference scoreSourcePreference
     ) {
+        this(
+                watchlistRepository,
+                subscriptionRepository,
+                null,
+                null,
+                mediaItemRepository,
+                userRepository,
+                reviewRepository,
+                virtualWatchlistReadPort,
+                mediaFilterLookupPort,
+                defaultWatchRegion,
+                transactionPort,
+                roulette,
+                clock,
+                scoreSourcePreference
+        );
+    }
+
+    public SelectRandomMediaUseCase(
+            WatchlistRepository watchlistRepository,
+            WatchlistSubscriptionRepository subscriptionRepository,
+            FriendshipRepository friendshipRepository,
+            WatchlistDirectShareRepository directShareRepository,
+            MediaItemRepository mediaItemRepository,
+            UserRepository userRepository,
+            ReviewRepository reviewRepository,
+            VirtualWatchlistReadPort virtualWatchlistReadPort,
+            MediaFilterLookupPort mediaFilterLookupPort,
+            RegionCode defaultWatchRegion,
+            TransactionPort transactionPort,
+            CinemaRoulette roulette,
+            Clock clock,
+            ScoreSourcePreference scoreSourcePreference
+    ) {
         this.watchlistRepository = Objects.requireNonNull(watchlistRepository);
         this.subscriptionRepository = Objects.requireNonNull(subscriptionRepository);
+        this.friendshipRepository = friendshipRepository;
+        this.directShareRepository = directShareRepository;
         this.mediaItemRepository = Objects.requireNonNull(mediaItemRepository);
         this.userRepository = Objects.requireNonNull(userRepository);
         this.reviewRepository = reviewRepository;
@@ -97,7 +137,7 @@ public final class SelectRandomMediaUseCase {
         return transactionPort.inTransaction(() -> {
             List<MediaId> targetMediaIds = switch (target) {
                 case WatchlistTarget.Persisted persisted -> WatchlistAccess.findViewableOrThrow(
-                        watchlistRepository, subscriptionRepository, actorId, persisted.id()).mediaItemIds();
+                        watchlistRepository, friendshipRepository, directShareRepository, actorId, persisted.id()).mediaItemIds();
                 case WatchlistTarget.Virtual virtual -> {
                     if (virtualWatchlistReadPort == null) {
                         throw new IllegalStateException("VirtualWatchlistReadPort is not configured");

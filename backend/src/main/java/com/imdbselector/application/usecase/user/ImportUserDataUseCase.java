@@ -1,11 +1,13 @@
 package com.imdbselector.application.usecase.user;
 
+import com.imdbselector.application.port.out.FriendshipRepository;
 import com.imdbselector.application.port.out.MediaCatalogLookupPort;
 import com.imdbselector.application.port.out.MediaItemRepository;
 import com.imdbselector.application.port.out.ReviewRepository;
 import com.imdbselector.application.port.out.TransactionPort;
 import com.imdbselector.application.port.out.UserRepository;
 import com.imdbselector.application.port.out.UserTagVoteRepository;
+import com.imdbselector.application.port.out.WatchlistDirectShareRepository;
 import com.imdbselector.application.port.out.WatchlistPinRepository;
 import com.imdbselector.application.port.out.WatchlistRepository;
 import com.imdbselector.application.port.out.WatchlistSubscriptionRepository;
@@ -20,6 +22,7 @@ import com.imdbselector.application.usecase.user.BackupPersonalActivityPlanner.T
 import com.imdbselector.application.usecase.user.BackupPreferencesPlanner.PreferencePlan;
 import com.imdbselector.application.usecase.user.BackupPreferencesPlanner.SubscribedTarget;
 import com.imdbselector.application.usecase.user.BackupPreferencesPlanner.SubscriptionPlan;
+import com.imdbselector.application.usecase.user.BackupSocialPlanner.SocialPlan;
 import com.imdbselector.application.usecase.user.BackupWatchlistPlanner.WatchlistAction;
 import com.imdbselector.application.usecase.user.BackupWatchlistPlanner.WatchlistImportPlan;
 import com.imdbselector.application.usecase.user.UserBackupDocument.ProgressEntry;
@@ -56,6 +59,8 @@ public final class ImportUserDataUseCase {
     private final WatchlistTagRepository tagRepository;
     private final ReviewRepository reviewRepository;
     private final UserTagVoteRepository tagVoteRepository;
+    private final FriendshipRepository friendshipRepository;
+    private final WatchlistDirectShareRepository directShareRepository;
     private final MediaItemRepository mediaItemRepository;
     private final MediaCatalogLookupPort catalogLookup;
     private final TransactionPort transactionPort;
@@ -74,6 +79,38 @@ public final class ImportUserDataUseCase {
             TransactionPort transactionPort,
             Clock clock
     ) {
+        this(
+                userRepository,
+                watchlistRepository,
+                subscriptionRepository,
+                pinRepository,
+                tagRepository,
+                reviewRepository,
+                tagVoteRepository,
+                null,
+                null,
+                mediaItemRepository,
+                catalogLookup,
+                transactionPort,
+                clock
+        );
+    }
+
+    public ImportUserDataUseCase(
+            UserRepository userRepository,
+            WatchlistRepository watchlistRepository,
+            WatchlistSubscriptionRepository subscriptionRepository,
+            WatchlistPinRepository pinRepository,
+            WatchlistTagRepository tagRepository,
+            ReviewRepository reviewRepository,
+            UserTagVoteRepository tagVoteRepository,
+            FriendshipRepository friendshipRepository,
+            WatchlistDirectShareRepository directShareRepository,
+            MediaItemRepository mediaItemRepository,
+            MediaCatalogLookupPort catalogLookup,
+            TransactionPort transactionPort,
+            Clock clock
+    ) {
         this.userRepository = Objects.requireNonNull(userRepository);
         this.watchlistRepository = Objects.requireNonNull(watchlistRepository);
         this.subscriptionRepository = Objects.requireNonNull(subscriptionRepository);
@@ -81,6 +118,8 @@ public final class ImportUserDataUseCase {
         this.tagRepository = tagRepository;
         this.reviewRepository = reviewRepository;
         this.tagVoteRepository = tagVoteRepository;
+        this.friendshipRepository = friendshipRepository;
+        this.directShareRepository = directShareRepository;
         this.mediaItemRepository = Objects.requireNonNull(mediaItemRepository);
         this.catalogLookup = catalogLookup;
         this.transactionPort = Objects.requireNonNull(transactionPort);
@@ -151,6 +190,16 @@ public final class ImportUserDataUseCase {
                 actorId, document.subscribedWatchlists(), subscriptionRepository, watchlistRepository);
         TagVotePlan tagVotePlan = BackupPersonalActivityPlanner.planTagVotes(
                 actorId, document.tagVotes(), resolvedByKey, tagVoteRepository, overwriteConflicts);
+        SocialPlan socialPlan = BackupSocialPlanner.planSocial(
+                actor,
+                document,
+                watchlistPlan,
+                userRepository,
+                watchlistRepository,
+                friendshipRepository,
+                directShareRepository,
+                overwriteConflicts
+        );
 
         Set<WatchlistId> alreadyPinned = pinRepository == null
                 ? Set.of()
@@ -210,6 +259,11 @@ public final class ImportUserDataUseCase {
                 pinsToAdd,
                 pinsSkippedDueToLimit,
                 tagVotePlan.votesToUpsert().size(),
+                socialPlan.toAccept().size(),
+                socialPlan.toRequest().size(),
+                socialPlan.friendsSkipped(),
+                socialPlan.directSharesToAdd().size(),
+                socialPlan.directSharesSkipped(),
                 resolution.unresolvedTitles()
         );
 
@@ -222,7 +276,8 @@ public final class ImportUserDataUseCase {
                 watchlistPlan,
                 subPlan,
                 existingWatchlistsToPin,
-                tagVotePlan
+                tagVotePlan,
+                socialPlan
         );
     }
 
@@ -293,6 +348,16 @@ public final class ImportUserDataUseCase {
                 tagVoteRepository.upsertVote(actorId, vote.mediaId(), vote.tagSlug(), vote.vote());
             }
         }
+
+        BackupSocialPlanner.applySocialPlan(
+                actor,
+                plan.socialPlan(),
+                userRepository,
+                watchlistRepository,
+                friendshipRepository,
+                directShareRepository,
+                now
+        );
     }
 
     private static List<TitleRef> collectTitleRefs(UserBackupDocument document) {
@@ -338,7 +403,8 @@ public final class ImportUserDataUseCase {
             WatchlistImportPlan watchlistPlan,
             SubscriptionPlan subscriptionPlan,
             List<WatchlistId> existingWatchlistsToPin,
-            TagVotePlan tagVotePlan
+            TagVotePlan tagVotePlan,
+            SocialPlan socialPlan
     ) {
     }
 }

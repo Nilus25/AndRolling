@@ -33,13 +33,20 @@ public record WatchlistSummaryProjection(
         return userId != null && ownerUserId != null && ownerUserId.equals(userId);
     }
 
-    public boolean canBeViewedBy(UserId userId, boolean isSubscribed) {
+    public boolean canBeViewedBy(UserId userId, boolean isFriendOfOwner) {
+        return canBeViewedBy(userId, isFriendOfOwner, false);
+    }
+
+    public boolean canBeViewedBy(UserId userId, boolean isFriendOfOwner, boolean isDirectlyShared) {
         if (isOwnedBy(userId)) {
             return true;
         }
         if (visibility == WatchlistVisibility.PUBLIC) {
             return true;
         }
-        return visibility == WatchlistVisibility.SHARED && isSubscribed;
+        if (visibility == WatchlistVisibility.FRIENDS && isFriendOfOwner) {
+            return true;
+        }
+        return isDirectlyShared;
     }
 }

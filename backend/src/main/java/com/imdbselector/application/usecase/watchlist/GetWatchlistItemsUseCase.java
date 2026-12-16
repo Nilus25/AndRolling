@@ -1,11 +1,13 @@
 package com.imdbselector.application.usecase.watchlist;
 
 import com.imdbselector.application.port.out.CatalogSearchReadPort;
+import com.imdbselector.application.port.out.FriendshipRepository;
 import com.imdbselector.application.port.out.MediaFilterLookupPort;
 import com.imdbselector.application.port.out.MediaItemRepository;
 import com.imdbselector.application.port.out.ReviewRepository;
 import com.imdbselector.application.port.out.UserRepository;
 import com.imdbselector.application.port.out.VirtualWatchlistReadPort;
+import com.imdbselector.application.port.out.WatchlistDirectShareRepository;
 import com.imdbselector.application.port.out.WatchlistQueryReadPort;
 import com.imdbselector.application.port.out.WatchlistRepository;
 import com.imdbselector.application.port.out.WatchlistSubscriptionRepository;
@@ -42,6 +44,8 @@ public final class GetWatchlistItemsUseCase {
 
     private final WatchlistRepository watchlistRepository;
     private final WatchlistSubscriptionRepository subscriptionRepository;
+    private final FriendshipRepository friendshipRepository;
+    private final WatchlistDirectShareRepository directShareRepository;
     private final MediaItemRepository mediaItemRepository;
     private final UserRepository userRepository;
     private final ReviewRepository reviewRepository;
@@ -65,8 +69,42 @@ public final class GetWatchlistItemsUseCase {
             RegionCode defaultWatchRegion,
             ScoreSourcePreference scoreSourcePreference
     ) {
+        this(
+                watchlistRepository,
+                subscriptionRepository,
+                null,
+                null,
+                mediaItemRepository,
+                userRepository,
+                reviewRepository,
+                virtualWatchlistReadPort,
+                mediaFilterLookupPort,
+                watchlistQueryReadPort,
+                catalogSearchReadPort,
+                defaultWatchRegion,
+                scoreSourcePreference
+        );
+    }
+
+    public GetWatchlistItemsUseCase(
+            WatchlistRepository watchlistRepository,
+            WatchlistSubscriptionRepository subscriptionRepository,
+            FriendshipRepository friendshipRepository,
+            WatchlistDirectShareRepository directShareRepository,
+            MediaItemRepository mediaItemRepository,
+            UserRepository userRepository,
+            ReviewRepository reviewRepository,
+            VirtualWatchlistReadPort virtualWatchlistReadPort,
+            MediaFilterLookupPort mediaFilterLookupPort,
+            WatchlistQueryReadPort watchlistQueryReadPort,
+            CatalogSearchReadPort catalogSearchReadPort,
+            RegionCode defaultWatchRegion,
+            ScoreSourcePreference scoreSourcePreference
+    ) {
         this.watchlistRepository = Objects.requireNonNull(watchlistRepository);
         this.subscriptionRepository = Objects.requireNonNull(subscriptionRepository);
+        this.friendshipRepository = friendshipRepository;
+        this.directShareRepository = directShareRepository;
         this.mediaItemRepository = Objects.requireNonNull(mediaItemRepository);
         this.userRepository = Objects.requireNonNull(userRepository);
         this.reviewRepository = reviewRepository;
@@ -104,7 +142,7 @@ public final class GetWatchlistItemsUseCase {
         switch (target) {
             case WatchlistTarget.Persisted persisted -> {
                 Watchlist watchlist = WatchlistAccess.findViewableOrThrow(
-                        watchlistRepository, subscriptionRepository, actorId, persisted.id());
+                        watchlistRepository, friendshipRepository, directShareRepository, actorId, persisted.id());
                 targetMediaIds = watchlist.mediaItemIds();
                 addedAtByMediaId = watchlistRepository.findAddedAtByWatchlist(persisted.id());
             }
@@ -279,7 +317,7 @@ public final class GetWatchlistItemsUseCase {
     ) {
         switch (target) {
             case WatchlistTarget.Persisted persisted -> WatchlistAccess.findViewableOrThrow(
-                    watchlistRepository, subscriptionRepository, actorId, persisted.id());
+                    watchlistRepository, friendshipRepository, directShareRepository, actorId, persisted.id());
             case WatchlistTarget.Virtual ignored -> {
                 if (actorId == null) {
                     throw new UnauthorizedException("Authentication required for virtual watchlists");

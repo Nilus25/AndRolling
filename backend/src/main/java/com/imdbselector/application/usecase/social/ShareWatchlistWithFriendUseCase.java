@@ -1,0 +1,61 @@
+package com.imdbselector.application.usecase.social;
+
+import com.imdbselector.application.port.out.FriendshipRepository;
+import com.imdbselector.application.port.out.TransactionPort;
+import com.imdbselector.application.port.out.WatchlistDirectShareRepository;
+import com.imdbselector.application.port.out.WatchlistRepository;
+import com.imdbselector.application.usecase.watchlist.WatchlistAccess;
+import com.imdbselector.domain.exception.ForbiddenException;
+import com.imdbselector.domain.model.DirectWatchlistShare;
+import com.imdbselector.domain.model.Watchlist;
+import com.imdbselector.domain.valueobject.UserId;
+import com.imdbselector.domain.valueobject.WatchlistId;
+
+import java.time.Clock;
+import java.util.Objects;
+
+public final class ShareWatchlistWithFriendUseCase {
+    private final WatchlistRepository watchlistRepository;
+    private final FriendshipRepository friendshipRepository;
+    private final WatchlistDirectShareRepository directShareRepository;
+    private final TransactionPort transactionPort;
+    private final Clock clock;
+
+    public ShareWatchlistWithFriendUseCase(
+            WatchlistRepository watchlistRepository,
+            FriendshipRepository friendshipRepository,
+            WatchlistDirectShareRepository directShareRepository,
+            TransactionPort transactionPort,
+            Clock clock
+    ) {
+        this.watchlistRepository = Objects.requireNonNull(watchlistRepository);
+        this.friendshipRepository = Objects.requireNonNull(friendshipRepository);
+        this.directShareRepository = Objects.requireNonNull(directShareRepository);
+        this.transactionPort = Objects.requireNonNull(transactionPort);
+        this.clock = Objects.requireNonNull(clock);
+    }
+
+    public void execute(UserId actorId, WatchlistId watchlistId, UserId friendUserId) {
+        Objects.requireNonNull(actorId, "actorId must not be null");
+        Objects.requireNonNull(watchlistId, "watchlistId must not be null");
+        Objects.requireNonNull(friendUserId, "friendUserId must not be null");
+        if (actorId.equals(friendUserId)) {
+            throw new IllegalArgumentException("You already own this watchlist");
+        }
+        transactionPort.inTransaction(() -> {
+            Watchlist watchlist = WatchlistAccess.findOwnedOrThrow(watchlistRepository, actorId, watchlistId);
+            if (!watchlist.canBeDirectlySharedBy(actorId)) {
+                throw new ForbiddenException("Official or deleted watchlists cannot be directly shared");
+            }
+            if (!friendshipRepository.areFriends(actorId, friendUserId)) {
+                throw new ForbiddenException("You can only share watchlists with accepted friends");
+            }
+            directShareRepository.share(new DirectWatchlistShare(
+                    watchlistId,
+                    friendUserId,
+                    actorId,
+                    clock.instant()
+            ));
+        });
+    }
+}

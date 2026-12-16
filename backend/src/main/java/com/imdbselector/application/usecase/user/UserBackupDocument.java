@@ -1,5 +1,6 @@
 package com.imdbselector.application.usecase.user;
 
+import com.imdbselector.application.usecase.social.SendFriendRequestUseCase;
 import com.imdbselector.domain.valueobject.ProgressStatus;
 import com.imdbselector.domain.valueobject.TitleRef;
 
@@ -13,18 +14,50 @@ public record UserBackupDocument(
         int schemaVersion,
         Instant exportedAt,
         String username,
+        String friendCode,
         Preferences preferences,
         List<ProgressEntry> watchProgress,
         List<RatingEntry> ratings,
         List<ReviewEntry> reviews,
         List<WatchlistEntry> watchlists,
         List<SubscribedWatchlistEntry> subscribedWatchlists,
-        List<TagVoteEntry> tagVotes
+        List<TagVoteEntry> tagVotes,
+        List<String> friends,
+        List<DirectWatchlistShareEntry> directWatchlistShares
 ) {
     public static final int SUPPORTED_SCHEMA_VERSION = 2;
     public static final int MAX_WATCHLISTS = 200;
     public static final int MAX_ENTRIES_PER_SECTION = 20_000;
     public static final int MAX_STREAMING_SUBSCRIPTIONS = 100;
+
+    public UserBackupDocument(
+            int schemaVersion,
+            Instant exportedAt,
+            String username,
+            Preferences preferences,
+            List<ProgressEntry> watchProgress,
+            List<RatingEntry> ratings,
+            List<ReviewEntry> reviews,
+            List<WatchlistEntry> watchlists,
+            List<SubscribedWatchlistEntry> subscribedWatchlists,
+            List<TagVoteEntry> tagVotes
+    ) {
+        this(
+                schemaVersion,
+                exportedAt,
+                username,
+                null,
+                preferences,
+                watchProgress,
+                ratings,
+                reviews,
+                watchlists,
+                subscribedWatchlists,
+                tagVotes,
+                List.of(),
+                List.of()
+        );
+    }
 
     public UserBackupDocument {
         watchProgress = watchProgress == null ? List.of() : List.copyOf(watchProgress);
@@ -33,6 +66,8 @@ public record UserBackupDocument(
         watchlists = watchlists == null ? List.of() : List.copyOf(watchlists);
         subscribedWatchlists = subscribedWatchlists == null ? List.of() : List.copyOf(subscribedWatchlists);
         tagVotes = tagVotes == null ? List.of() : List.copyOf(tagVotes);
+        friends = friends == null ? List.of() : List.copyOf(friends);
+        directWatchlistShares = directWatchlistShares == null ? List.of() : List.copyOf(directWatchlistShares);
     }
 
     public void validateBounds() {
@@ -56,6 +91,14 @@ public record UserBackupDocument(
         }
         if (tagVotes.size() > MAX_ENTRIES_PER_SECTION) {
             throw new IllegalArgumentException("Backup exceeds maximum tagVotes count of " + MAX_ENTRIES_PER_SECTION);
+        }
+        if (friends.size() > SendFriendRequestUseCase.MAX_FRIENDS) {
+            throw new IllegalArgumentException(
+                    "Backup exceeds maximum friends count of " + SendFriendRequestUseCase.MAX_FRIENDS);
+        }
+        if (directWatchlistShares.size() > MAX_ENTRIES_PER_SECTION) {
+            throw new IllegalArgumentException(
+                    "Backup exceeds maximum directWatchlistShares count of " + MAX_ENTRIES_PER_SECTION);
         }
         if (preferences != null && preferences.subscriptions() != null
                 && preferences.subscriptions().size() > MAX_STREAMING_SUBSCRIPTIONS) {
@@ -146,6 +189,12 @@ public record UserBackupDocument(
             TitleRef media,
             String tagSlug,
             short vote
+    ) {
+    }
+
+    public record DirectWatchlistShareEntry(
+            String watchlistName,
+            String recipientUsername
     ) {
     }
 }

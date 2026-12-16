@@ -33,6 +33,11 @@ export interface AccountImportReportResponse {
   pinsToAdd: number;
   pinsSkippedDueToLimit: number;
   tagVotesToApply: number;
+  friendsAccepted?: number;
+  friendRequestsSent?: number;
+  friendsSkipped?: number;
+  directSharesAdded?: number;
+  directSharesSkipped?: number;
   unresolvedTitles: TitleRefDto[];
 }
 
@@ -152,7 +157,7 @@ export interface AdminUserResponse {
   ownedWatchlistCount: number;
 }
 
-export type WatchlistVisibility = 'PRIVATE' | 'SHARED' | 'PUBLIC';
+export type WatchlistVisibility = 'PRIVATE' | 'FRIENDS' | 'PUBLIC';
 
 export interface SkippedImportItemResponse {
   imdbId: string;
@@ -308,6 +313,8 @@ export interface WatchlistResponse {
   tags?: WatchlistTagResponse[];
   tagLinks?: WatchlistTagLinkResponse[];
   importReport?: WatchlistImportReportResponse | null;
+  directlyShared?: boolean;
+  directShareCount?: number;
 }
 
 export type VirtualWatchlistKind = 'SEEN' | 'IN_PROGRESS' | 'REVIEWED';
@@ -320,9 +327,51 @@ export interface VirtualWatchlistResponse {
 
 export interface WatchlistLibraryResponse {
   mine: WatchlistResponse[];
+  sharedWithMe?: WatchlistResponse[];
   subscribed: WatchlistResponse[];
   official: WatchlistResponse[];
   virtualLists: VirtualWatchlistResponse[];
+}
+
+export interface FriendSummaryResponse {
+  userId: string;
+  username: string;
+  since: string;
+}
+
+export interface PendingFriendRequestResponse {
+  userId: string;
+  username: string;
+  createdAt: string;
+}
+
+export interface SendFriendRequestResponse {
+  status: 'PENDING' | 'ACCEPTED';
+  userId: string;
+  username: string;
+  createdAt: string;
+  respondedAt: string | null;
+}
+
+export interface SocialOverviewResponse {
+  friendCode: string;
+  friends: FriendSummaryResponse[];
+  incomingRequests: PendingFriendRequestResponse[];
+  outgoingRequests: PendingFriendRequestResponse[];
+}
+
+export interface DirectShareRecipientResponse {
+  userId: string;
+  username: string;
+  sharedAt: string;
+}
+
+export interface WatchlistCreatorReviewResponse {
+  creatorName: string;
+  rating: number | null;
+  reviewText: string | null;
+  watchedAt: string | null;
+  updatedAt: string | null;
 }
 
 export interface PublicWatchlistHitResponse {

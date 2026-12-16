@@ -22,8 +22,27 @@ public record WatchlistSummary(
         boolean official,
         boolean pinned,
         List<Tag> tags,
-        List<TagLink> tagLinks
+        List<TagLink> tagLinks,
+        boolean directlyShared,
+        int directShareCount
 ) {
+    public WatchlistSummary(
+            WatchlistId id,
+            String name,
+            int itemCount,
+            Instant updatedAt,
+            boolean owned,
+            String ownerName,
+            WatchlistVisibility visibility,
+            String shareCode,
+            boolean official,
+            boolean pinned,
+            List<Tag> tags,
+            List<TagLink> tagLinks
+    ) {
+        this(id, name, itemCount, updatedAt, owned, ownerName, visibility, shareCode, official, pinned, tags, tagLinks, false, 0);
+    }
+
     public WatchlistSummary(
             WatchlistId id,
             String name,
@@ -35,7 +54,7 @@ public record WatchlistSummary(
             String shareCode,
             boolean official
     ) {
-        this(id, name, itemCount, updatedAt, owned, ownerName, visibility, shareCode, official, false, List.of(), List.of());
+        this(id, name, itemCount, updatedAt, owned, ownerName, visibility, shareCode, official, false, List.of(), List.of(), false, 0);
     }
 
     public WatchlistSummary(
@@ -51,7 +70,7 @@ public record WatchlistSummary(
             boolean pinned,
             List<Tag> tags
     ) {
-        this(id, name, itemCount, updatedAt, owned, ownerName, visibility, shareCode, official, pinned, tags, List.of());
+        this(id, name, itemCount, updatedAt, owned, ownerName, visibility, shareCode, official, pinned, tags, List.of(), false, 0);
     }
 
     public static WatchlistSummary owned(Watchlist watchlist) {
@@ -134,7 +153,37 @@ public record WatchlistSummary(
                 projection.official(),
                 pinned,
                 tags == null ? List.of() : List.copyOf(tags),
-                tagLinks == null ? List.of() : List.copyOf(tagLinks)
+                tagLinks == null ? List.of() : List.copyOf(tagLinks),
+                false,
+                0
+        );
+    }
+
+    public static WatchlistSummary from(
+            WatchlistSummaryProjection projection,
+            boolean owned,
+            String ownerName,
+            boolean pinned,
+            List<Tag> tags,
+            List<TagLink> tagLinks,
+            boolean directlyShared,
+            int directShareCount
+    ) {
+        return new WatchlistSummary(
+                projection.id(),
+                projection.name(),
+                projection.itemCount(),
+                projection.updatedAt(),
+                owned,
+                ownerName,
+                projection.visibility(),
+                owned ? projection.shareCode() : null,
+                projection.official(),
+                pinned,
+                tags == null ? List.of() : List.copyOf(tags),
+                tagLinks == null ? List.of() : List.copyOf(tagLinks),
+                directlyShared,
+                directShareCount
         );
     }
 }

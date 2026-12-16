@@ -2,6 +2,7 @@ package com.imdbselector.domain.model;
 
 import com.imdbselector.domain.exception.DuplicateResourceException;
 import com.imdbselector.domain.exception.UnprocessableEntityException;
+import com.imdbselector.domain.valueobject.FriendCode;
 import com.imdbselector.domain.valueobject.MediaId;
 import com.imdbselector.domain.valueobject.QueryFlavor;
 import com.imdbselector.domain.valueobject.RegionCode;
@@ -29,6 +30,7 @@ public final class User {
     private UserRole role;
     private RegionCode watchRegion;
     private final Set<UserSubscription> subscriptions;
+    private FriendCode friendCode;
 
     public User(
             UserId id,
@@ -44,6 +46,40 @@ public final class User {
             UserRole role,
             RegionCode watchRegion,
             Set<UserSubscription> subscriptions
+    ) {
+        this(
+                id,
+                name,
+                passwordHash,
+                seenMediaIds,
+                inProgressMediaIds,
+                lastGeneratedMediaId,
+                lastGeneratedAt,
+                createdAt,
+                queryFlavor,
+                tokenVersion,
+                role,
+                watchRegion,
+                subscriptions,
+                null
+        );
+    }
+
+    public User(
+            UserId id,
+            String name,
+            String passwordHash,
+            Set<MediaId> seenMediaIds,
+            Set<MediaId> inProgressMediaIds,
+            MediaId lastGeneratedMediaId,
+            Instant lastGeneratedAt,
+            Instant createdAt,
+            QueryFlavor queryFlavor,
+            int tokenVersion,
+            UserRole role,
+            RegionCode watchRegion,
+            Set<UserSubscription> subscriptions,
+            FriendCode friendCode
     ) {
         this.id = Objects.requireNonNull(id, "id must not be null");
         if (name == null || name.isBlank()) {
@@ -67,6 +103,7 @@ public final class User {
         this.subscriptions = subscriptions == null
                 ? new LinkedHashSet<>()
                 : new LinkedHashSet<>(subscriptions);
+        this.friendCode = friendCode;
     }
 
     public static Builder builder(UserId id, String name) {
@@ -144,6 +181,10 @@ public final class User {
 
     public void changeWatchRegion(RegionCode watchRegion) {
         this.watchRegion = watchRegion;
+    }
+
+    public void changeFriendCode(FriendCode friendCode) {
+        this.friendCode = friendCode;
     }
 
     public void replaceSubscriptions(Set<UserSubscription> nextSubscriptions) {
@@ -225,6 +266,10 @@ public final class User {
         return Collections.unmodifiableSet(subscriptions);
     }
 
+    public FriendCode friendCode() {
+        return friendCode;
+    }
+
     public static final class Builder {
         private final UserId id;
         private final String name;
@@ -239,6 +284,7 @@ public final class User {
         private UserRole role = UserRole.USER;
         private RegionCode watchRegion;
         private Set<UserSubscription> subscriptions = Set.of();
+        private FriendCode friendCode;
 
         private Builder(UserId id, String name) {
             this.id = id;
@@ -256,12 +302,13 @@ public final class User {
         public Builder role(UserRole role) { this.role = role; return this; }
         public Builder watchRegion(RegionCode watchRegion) { this.watchRegion = watchRegion; return this; }
         public Builder subscriptions(Set<UserSubscription> subscriptions) { this.subscriptions = subscriptions; return this; }
+        public Builder friendCode(FriendCode friendCode) { this.friendCode = friendCode; return this; }
 
         public User build() {
             return new User(
                     id, name, passwordHash, seenMediaIds, inProgressMediaIds,
                     lastGeneratedMediaId, lastGeneratedAt, createdAt, queryFlavor,
-                    tokenVersion, role, watchRegion, subscriptions
+                    tokenVersion, role, watchRegion, subscriptions, friendCode
             );
         }
     }

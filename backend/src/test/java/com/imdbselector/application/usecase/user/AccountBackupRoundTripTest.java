@@ -7,12 +7,15 @@ import com.imdbselector.application.usecase.watchlist.ExecuteWatchlistOperationU
 import com.imdbselector.application.usecase.watchlist.PinWatchlistUseCase;
 import com.imdbselector.application.usecase.watchlist.WatchlistOperationCommand;
 import com.imdbselector.application.usecase.watchlist.WatchlistOperationResult;
+import com.imdbselector.domain.model.DirectWatchlistShare;
+import com.imdbselector.domain.model.Friendship;
 import com.imdbselector.domain.model.MediaItem;
 import com.imdbselector.domain.model.Review;
 import com.imdbselector.domain.model.Tag;
 import com.imdbselector.domain.model.User;
 import com.imdbselector.domain.model.UserMediaRating;
 import com.imdbselector.domain.model.Watchlist;
+import com.imdbselector.domain.valueobject.FriendCode;
 import com.imdbselector.domain.valueobject.Genre;
 import com.imdbselector.domain.valueobject.ImdbId;
 import com.imdbselector.domain.valueobject.MediaId;
@@ -37,10 +40,12 @@ import com.imdbselector.domain.valueobject.WatchlistPin;
 import com.imdbselector.domain.valueobject.WatchlistTarget;
 import com.imdbselector.domain.valueobject.WatchlistVisibility;
 import com.imdbselector.infrastructure.adapter.in.http.dto.UserDtos;
+import com.imdbselector.testdoubles.InMemoryFriendshipRepository;
 import com.imdbselector.testdoubles.InMemoryMediaItemRepository;
 import com.imdbselector.testdoubles.InMemoryReviewRepository;
 import com.imdbselector.testdoubles.InMemoryUserRepository;
 import com.imdbselector.testdoubles.InMemoryUserTagVoteRepository;
+import com.imdbselector.testdoubles.InMemoryWatchlistDirectShareRepository;
 import com.imdbselector.testdoubles.InMemoryWatchlistPinRepository;
 import com.imdbselector.testdoubles.InMemoryWatchlistRepository;
 import com.imdbselector.testdoubles.InMemoryWatchlistSubscriptionRepository;
@@ -374,5 +379,104 @@ class AccountBackupRoundTripTest {
 
         Watchlist restoredMixed = watchlistRepo.findByOwnerAndName(restoredUser.id(), "Mixed Sci-Fi").orElseThrow();
         assertThat(restoredMixed.mediaItemIds()).containsExactlyInAnyOrder(m1.id(), m2.id());
+    }
+
+    @Test
+    void f24FriendCodeFriendsAndDirectSharesRoundTripWithConsentPreservation() throws Exception {
+        InMemoryUserRepository userRepo = new InMemoryUserRepository();
+        InMemoryMediaItemRepository mediaRepo = new InMemoryMediaItemRepository();
+        InMemoryWatchlistRepository watchlistRepo = new InMemoryWatchlistRepository();
+        InMemoryWatchlistSubscriptionRepository subRepo = new InMemoryWatchlistSubscriptionRepository();
+        InMemoryWatchlistPinRepository pinRepo = new InMemoryWatchlistPinRepository();
+        InMemoryWatchlistTagRepository tagRepo = new InMemoryWatchlistTagRepository();
+        InMemoryReviewRepository reviewRepo = new InMemoryReviewRepository();
+        InMemoryUserTagVoteRepository tagVoteRepo = new InMemoryUserTagVoteRepository();
+        InMemoryFriendshipRepository friendshipRepo = new InMemoryFriendshipRepository();
+        InMemoryWatchlistDirectShareRepository directShareRepo = new InMemoryWatchlistDirectShareRepository();
+        NoopTransactionPort tx = new NoopTransactionPort();
+
+        MediaItem matrix = MediaItem.builder(MediaId.random(), "The Matrix", MediaType.MOVIE)
+                .imdbId(new ImdbId("tt0133093")).tmdbId(603L).originalTitle("The Matrix")
+                .director("Wachowski").releaseYear(new ReleaseYear(1999))
+                .imdbRating(Rating.of("8.7")).imdbVotes(2_000_000)
+                .genres(Set.of(Genre.SCI_FI)).source(MetadataSource.TMDB).build();
+        mediaRepo.upsertAuthoritative(List.of(matrix));
+
+        User alice = User.register("alice", "hash", T0);
+        alice.changeFriendCode(FriendCode.of("ABCD-EF23"));
+        userRepo.save(alice);
+
+        User bob = User.register("bob", "hash", T0);
+        bob.changeFriendCode(FriendCode.of("BCDE-FG34"));
+        userRepo.save(bob);
+
+        User carol = User.register("carol", "hash", T0);
+        carol.changeFriendCode(FriendCode.of("CDEF-GH45"));
+        userRepo.save(carol);
+
+        Friendship aliceBob = Friendship.request(alice.id(), bob.id(), T0);
+        aliceBob.accept(bob.id(), T0.plusSeconds(10));
+        friendshipRepo.save(aliceBob);
+
+        Friendship aliceCarol = Friendship.request(alice.id(), carol.id(), T0);
+        aliceCarol.accept(carol.id(), T0.plusSeconds(20));
+        friendshipRepo.save(aliceCarol);
+
+        Watchlist secretGems = Watchlist.create(alice.id(), "Secret Gems", List.of(matrix.id()), T0);
+        watchlistRepo.save(secretGems);
+        Watchlist friendsList = Watchlist.create(alice.id(), "Friday Night", List.of(matrix.id()), T0);
+        friendsList.changeVisibility(WatchlistVisibility.FRIENDS, null, T0);
+        watchlistRepo.save(friendsList);
+
+        directShareRepo.share(new DirectWatchlistShare(secretGems.id(), bob.id(), alice.id(), T0));
+        directShareRepo.share(new DirectWatchlistShare(secretGems.id(), carol.id(), alice.id(), T0));
+
+        ExportUserDataUseCase exportUseCase = new ExportUserDataUseCase(
+                userRepo, watchlistRepo, subRepo, mediaRepo, reviewRepo, pinRepo, tagRepo, tagVoteRepo,
+                friendshipRepo, directShareRepo, FIXED_CLOCK
+        );
+        UserExportData exported = exportUseCase.execute(alice.id());
+        String json = MAPPER.writeValueAsString(UserDtos.UserExportResponse.from(exported));
+        UserBackupDocument backupDoc = MAPPER.readValue(json, UserDtos.UserBackupImportPayload.class).toDocument();
+
+        assertThat(backupDoc.friendCode()).isEqualTo("ABCD-EF23");
+        assertThat(backupDoc.friends()).containsExactly("bob", "carol");
+        assertThat(backupDoc.directWatchlistShares()).hasSize(2);
+
+        userRepo.deleteById(alice.id());
+        friendshipRepo.deleteAllForUser(alice.id());
+        directShareRepo.deleteAllForUser(alice.id());
+        watchlistRepo.deleteById(secretGems.id());
+        watchlistRepo.deleteById(friendsList.id());
+
+        User restoredAlice = User.register("alice_rebuilt", "hash", T0.plusSeconds(60));
+        userRepo.save(restoredAlice);
+        friendshipRepo.save(Friendship.request(bob.id(), restoredAlice.id(), T0.plusSeconds(65)));
+
+        ImportUserDataUseCase importUseCase = new ImportUserDataUseCase(
+                userRepo, watchlistRepo, subRepo, pinRepo, tagRepo, reviewRepo, tagVoteRepo,
+                friendshipRepo, directShareRepo, mediaRepo, null, tx, FIXED_CLOCK
+        );
+        AccountImportReport report = importUseCase.execute(restoredAlice.id(), backupDoc, false);
+
+        assertThat(report.friendsAccepted()).isEqualTo(1);
+        assertThat(report.friendRequestsSent()).isEqualTo(1);
+        assertThat(report.directSharesAdded()).isEqualTo(1);
+        assertThat(report.directSharesSkipped()).isEqualTo(1);
+
+        User reloaded = userRepo.findById(restoredAlice.id()).orElseThrow();
+        assertThat(reloaded.friendCode()).isEqualTo(FriendCode.of("ABCD-EF23"));
+        assertThat(friendshipRepo.areFriends(restoredAlice.id(), bob.id())).isTrue();
+        assertThat(friendshipRepo.findBetween(restoredAlice.id(), carol.id()))
+                .isPresent()
+                .get()
+                .extracting(Friendship::isPending)
+                .isEqualTo(true);
+
+        Watchlist restoredSecret = watchlistRepo.findByOwnerAndName(restoredAlice.id(), "Secret Gems").orElseThrow();
+        Watchlist restoredFriends = watchlistRepo.findByOwnerAndName(restoredAlice.id(), "Friday Night").orElseThrow();
+        assertThat(restoredFriends.visibility()).isEqualTo(WatchlistVisibility.FRIENDS);
+        assertThat(directShareRepo.isDirectlySharedWith(restoredSecret.id(), bob.id())).isTrue();
+        assertThat(directShareRepo.isDirectlySharedWith(restoredSecret.id(), carol.id())).isFalse();
     }
 }

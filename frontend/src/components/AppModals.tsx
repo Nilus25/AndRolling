@@ -1,6 +1,7 @@
 import { Suspense, lazy } from 'react';
 import { api } from '../api/client';
 import type { useDetailsNavigation } from '../hooks/useDetailsNavigation';
+import type { useFriends } from '../hooks/useFriends';
 import type { MediaReviewSummaryUpdate, useModalStack } from '../hooks/useModalStack';
 import type { usePwa } from '../hooks/usePwa';
 import type { useRoulette } from '../hooks/useRoulette';
@@ -13,6 +14,7 @@ import type {
   CatalogSearchItemResponse,
   QueryFlavor,
   UserSubscription,
+  WatchlistResponse,
 } from '../types/api';
 import { WatchlistMembershipModal } from './WatchlistMembershipPicker';
 
@@ -53,6 +55,8 @@ interface AppModalsProps {
   inProgressSet: Set<string>;
   modals: ReturnType<typeof useModalStack>;
   watchlistsState: ReturnType<typeof useWatchlists>;
+  friendsState?: ReturnType<typeof useFriends>;
+  activeWatchlist?: WatchlistResponse | null;
   itemsState: ReturnType<typeof useWatchlistItems>;
   roulette: ReturnType<typeof useRoulette>;
   membership: ReturnType<typeof useWatchlistMembershipActions>;
@@ -87,6 +91,8 @@ export function AppModals({
   inProgressSet,
   modals,
   watchlistsState,
+  friendsState,
+  activeWatchlist = null,
   itemsState,
   roulette,
   membership,
@@ -141,6 +147,11 @@ export function AppModals({
             onSubscribeByCode={watchlistsState.subscribeByCode}
             onSubscribePublic={watchlistsState.subscribePublic}
             onUnsubscribe={(id) => watchlistsState.unsubscribe(id, () => roulette.setPicked(null))}
+            onLeaveSharedWatchlist={(id) =>
+              watchlistsState.leaveDirectSharedWatchlist(id, () => roulette.setPicked(null))
+            }
+            onRefreshLibrary={watchlistsState.refreshWatchlists}
+            friendsState={!isGuest ? friendsState : undefined}
             onOpenImport={!isGuest ? onOpenLibraryImport : undefined}
             initialTab={modals.libraryInitialTab}
             initialMixerPreset={modals.libraryMixerPreset}
@@ -248,6 +259,12 @@ export function AppModals({
             onToggleInActiveWatchlist={membership.handleToggleItemInWatchlistWithUndo}
             onSaveWatchlistMembership={membership.handleSaveWatchlistMembershipWithUndo}
             onCreateEmptyWatchlist={watchlistsState.createEmptyWatchlist}
+            contextWatchlist={
+              modals.detailsModalSource === 'cinematheque' ||
+              modals.detailsModalSource === 'pick_card'
+                ? activeWatchlist
+                : null
+            }
           />
         </Suspense>
       )}

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { MobileTab, useAppRouter } from './useAppRouter';
 import { clearCatalogBrowseCache } from './useCatalogSearch';
+import { clearCreatorReviewCache } from './useFriends';
 import { clearMediaDetailsCache } from './useMediaDetails';
 import { telemetry } from '../telemetry';
 import type { MediaItemResponse, UserSubscription } from '../types/api';
@@ -76,6 +77,7 @@ export function useSessionOrchestrator(parsedInitialRoute: ParsedAppRoute | null
   const clearSessionCaches = useCallback(() => {
     clearMediaDetailsCache();
     clearCatalogBrowseCache();
+    clearCreatorReviewCache();
     targetsRef.current?.onClearModalsAndOverrides();
   }, []);
 
@@ -83,6 +85,7 @@ export function useSessionOrchestrator(parsedInitialRoute: ParsedAppRoute | null
     const targets = targetsRef.current;
     clearMediaDetailsCache();
     clearCatalogBrowseCache();
+    clearCreatorReviewCache();
     targets?.onClearModalsAndOverrides();
     setGuestMode(false);
     if (!targets) return;
@@ -104,6 +107,7 @@ export function useSessionOrchestrator(parsedInitialRoute: ParsedAppRoute | null
     const targets = targetsRef.current;
     clearMediaDetailsCache();
     clearCatalogBrowseCache();
+    clearCreatorReviewCache();
     targets?.onClearModalsAndOverrides();
     setGuestMode(false);
     if (!targets) return;
@@ -126,6 +130,7 @@ export function useSessionOrchestrator(parsedInitialRoute: ParsedAppRoute | null
     targets?.setError(null);
     clearMediaDetailsCache();
     clearCatalogBrowseCache();
+    clearCreatorReviewCache();
     targets?.onClearModalsAndOverrides();
     targets?.clearAuthError();
     targets?.resetWatchlists();
@@ -144,6 +149,7 @@ export function useSessionOrchestrator(parsedInitialRoute: ParsedAppRoute | null
     targets?.setError(null);
     clearMediaDetailsCache();
     clearCatalogBrowseCache();
+    clearCreatorReviewCache();
     targets?.onClearModalsAndOverrides();
     targets?.clearAuthError();
     targets?.resetWatchlists();
@@ -159,6 +165,7 @@ export function useSessionOrchestrator(parsedInitialRoute: ParsedAppRoute | null
     await targets.logout();
     clearMediaDetailsCache();
     clearCatalogBrowseCache();
+    clearCreatorReviewCache();
     targets.onClearModalsAndOverrides();
     setGuestMode(false);
     targets.resetWatchlists();

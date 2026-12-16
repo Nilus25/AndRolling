@@ -22,6 +22,11 @@ public record AccountImportReport(
         int pinsToAdd,
         int pinsSkippedDueToLimit,
         int tagVotesToApply,
+        int friendsAccepted,
+        int friendRequestsSent,
+        int friendsSkipped,
+        int directSharesAdded,
+        int directSharesSkipped,
         List<TitleRef> unresolvedTitles
 ) {
     public AccountImportReport {

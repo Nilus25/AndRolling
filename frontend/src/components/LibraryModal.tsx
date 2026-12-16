@@ -12,6 +12,7 @@ import {
   Link2,
   ListVideo,
   Lock,
+  LogOut,
   Pencil,
   Pin,
   Plus,
@@ -21,11 +22,14 @@ import {
   Tag,
   Trash2,
   Upload,
+  Users,
   X,
 } from 'lucide-react';
 import { api, type ApiClient } from '../api/client';
 import { useI18n } from '../i18n';
+import type { useFriends } from '../hooks/useFriends';
 import { usePublicWatchlistSearch } from '../hooks/usePublicWatchlistSearch';
+import { useScrollCue } from '../hooks/useScrollCue';
 import type {
   FilterMetadata,
   FilterState,
@@ -45,7 +49,10 @@ import { CLIPBOARD_RESET_MS } from '../utils/constants';
 import { buildTagTree, countNodeLists, type TagTreeNode } from '../utils/watchlistTagTree';
 import { ConfirmDialog } from './ui/ConfirmDialog';
 import { Modal } from './ui/Modal';
+import { ScrollCue } from './ui/ScrollCue';
+import { FriendsTab } from './FriendsTab';
 import { MobileWatchlistSettings } from './MobileWatchlistSettings';
+import { ShareWatchlistWithFriendsPanel } from './ShareWatchlistWithFriendsPanel';
 import { WatchlistMixerTab, type WatchlistMixerPreset } from './WatchlistMixerTab';
 import { WatchlistTagEditor } from './WatchlistTagEditor';
 
@@ -82,8 +89,11 @@ interface LibraryModalProps {
   onSubscribeByCode: (shareCode: string) => Promise<boolean>;
   onSubscribePublic: (id: string) => Promise<boolean>;
   onUnsubscribe: (id: string) => Promise<boolean>;
+  onLeaveSharedWatchlist?: (id: string) => Promise<boolean>;
+  onRefreshLibrary?: () => Promise<void> | void;
+  friendsState?: ReturnType<typeof useFriends>;
   onOpenImport?: () => void;
-  initialTab?: 'tree' | 'search' | 'mixer';
+  initialTab?: 'tree' | 'search' | 'mixer' | 'friends';
   initialMixerPreset?: WatchlistMixerPreset | null;
   filter?: FilterState;
   quickSearch?: string;
@@ -99,7 +109,7 @@ interface LibraryModalProps {
   apiClient?: ApiClient;
 }
 
-type TreeSourceKey = 'mine' | 'subscribed' | 'official' | 'virtual';
+type TreeSourceKey = 'mine' | 'sharedWithMe' | 'subscribed' | 'official' | 'virtual';
 
 export function LibraryModal({
   isGuest,
@@ -122,6 +132,9 @@ export function LibraryModal({
   onSubscribeByCode,
   onSubscribePublic,
   onUnsubscribe,
+  onLeaveSharedWatchlist,
+  onRefreshLibrary,
+  friendsState,
   onOpenImport,
   initialTab,
   initialMixerPreset = null,
@@ -139,7 +152,7 @@ export function LibraryModal({
   apiClient = api,
 }: LibraryModalProps) {
   const { t, translateWatchlistName, formatNumber } = useI18n();
-  const [activeTab, setActiveTab] = useState<'tree' | 'search' | 'mixer'>(
+  const [activeTab, setActiveTab] = useState<'tree' | 'search' | 'mixer' | 'friends'>(
     isGuest ? 'search' : (initialTab ?? 'tree'),
   );
   const [mixerPreset, setMixerPreset] = useState<WatchlistMixerPreset | null>(initialMixerPreset);
@@ -152,6 +165,7 @@ export function LibraryModal({
 
   const [expandedSources, setExpandedSources] = useState<Record<TreeSourceKey, boolean>>({
     mine: true,
+    sharedWithMe: true,
     subscribed: true,
     official: false,
     virtual: true,
@@ -161,6 +175,7 @@ export function LibraryModal({
   const [renamingId, setRenamingId] = useState<string | null>(null);
   const [renameDraft, setRenameDraft] = useState('');
   const [taggingId, setTaggingId] = useState<string | null>(null);
+  const [sharingId, setSharingId] = useState<string | null>(null);
   const [mobileSettingsTarget, setMobileSettingsTarget] = useState<{
     id: string;
     canEdit: boolean;
@@ -273,6 +288,14 @@ export function LibraryModal({
   };
 
   const treeRef = useRef<HTMLDivElement | null>(null);
+  const bodyScrollRef = useRef<HTMLDivElement | null>(null);
+  const {
+    canScrollDown: showBodyScrollCue,
+    updateScrollCue: updateBodyScrollCue,
+    scheduleScrollCueUpdate: scheduleBodyScrollCueUpdate,
+  } = useScrollCue({
+    containerRef: bodyScrollRef,
+  });
 
   const searchState = usePublicWatchlistSearch({
     enabled: activeTab === 'search',
@@ -283,8 +306,16 @@ export function LibraryModal({
     () => library?.mine ?? watchlists.filter((w) => w.owned && !w.official),
     [library, watchlists],
   );
+  const sharedWithMeLists = useMemo(
+    () =>
+      library?.sharedWithMe ??
+      watchlists.filter((w) => !w.owned && !w.official && (Boolean(w.directlyShared) || w.visibility === 'FRIENDS')),
+    [library, watchlists],
+  );
   const subscribedLists = useMemo(
-    () => library?.subscribed ?? watchlists.filter((w) => !w.owned && !w.official),
+    () =>
+      library?.subscribed ??
+      watchlists.filter((w) => !w.owned && !w.official && !w.directlyShared && w.visibility !== 'FRIENDS'),
     [library, watchlists],
   );
   const officialLists = useMemo(
@@ -296,19 +327,23 @@ export function LibraryModal({
     [library, virtualLists],
   );
 
+  useEffect(() => {
+    updateBodyScrollCue();
+  }, [activeTab, expandedSources, expandedBuckets, mineLists.length, sharedWithMeLists.length, subscribedLists.length, officialLists.length, searchState.community.length, updateBodyScrollCue]);
+
   const subscribedIds = useMemo(
-    () => new Set(watchlists.filter((w) => !w.owned).map((w) => w.id)),
-    [watchlists],
+    () => new Set(subscribedLists.map((w) => w.id)),
+    [subscribedLists],
   );
 
   const mobileSettingsList = useMemo(() => {
     if (!mobileSettingsTarget) return null;
     return (
-      [...mineLists, ...subscribedLists, ...officialLists].find(
+      [...mineLists, ...sharedWithMeLists, ...subscribedLists, ...officialLists].find(
         (item) => item.id === mobileSettingsTarget.id,
       ) ?? null
     );
-  }, [mineLists, mobileSettingsTarget, officialLists, subscribedLists]);
+  }, [mineLists, mobileSettingsTarget, officialLists, sharedWithMeLists, subscribedLists]);
 
   const virtualLabel = (kind: VirtualWatchlistKind) => {
     if (kind === 'SEEN') return t('watchlist.virtualSeen');
@@ -356,6 +391,7 @@ export function LibraryModal({
 
   const startRename = (list: WatchlistResponse) => {
     setTaggingId(null);
+    setSharingId(null);
     setRenamingId(list.id);
     setRenameDraft(list.name);
   };
@@ -374,7 +410,14 @@ export function LibraryModal({
 
   const startTagging = (list: WatchlistResponse) => {
     setRenamingId(null);
+    setSharingId(null);
     setTaggingId(list.id);
+  };
+
+  const toggleSharing = (list: WatchlistResponse) => {
+    setRenamingId(null);
+    setTaggingId(null);
+    setSharingId((prev) => (prev === list.id ? null : list.id));
   };
 
   const saveTags = async (
@@ -400,6 +443,8 @@ export function LibraryModal({
     const isPinned = Boolean(list.pinned);
     const isRenaming = renamingId === list.id;
     const isTagging = taggingId === list.id;
+    const isSharing = sharingId === list.id;
+    const shareCount = list.directShareCount ?? 0;
 
     return (
       <div
@@ -460,6 +505,16 @@ export function LibraryModal({
                 <span className="shrink-0 font-mono text-xs text-purple-300/80">
                   ({formatNumber(list.itemCount)})
                 </span>
+                {!list.owned && !list.official && list.ownerName && (
+                  <span className="shrink-0 text-[11px] font-normal text-pink-200/75">
+                    {t('library.byOwnerInline', { owner: list.ownerName })}
+                  </span>
+                )}
+                {!list.owned && list.visibility === 'FRIENDS' && (
+                  <span className="shrink-0 rounded bg-[#FF1E8A]/15 px-1.5 py-0.5 text-[10px] font-semibold text-[#FF8DC7]">
+                    {t('library.friendsOnlyBadge')}
+                  </span>
+                )}
               </button>
             )}
           </div>
@@ -591,14 +646,46 @@ export function LibraryModal({
                 <Tag className="h-3.5 w-3.5" aria-hidden="true" />
                 <span className="hidden sm:inline">{t('library.tagsAction')}</span>
               </button>
+              {friendsState && (
+                <button
+                  type="button"
+                  onClick={() => toggleSharing(list)}
+                  aria-expanded={isSharing}
+                  title={t('library.shareWithFriendsAction')}
+                  aria-label={`${t('library.shareWithFriendsAction')}: ${list.name}`}
+                  className={`inline-flex items-center gap-1.5 rounded border px-2.5 py-1.5 text-xs font-semibold transition ${
+                    isSharing || shareCount > 0
+                      ? 'border-[#FF2A85] bg-[#FF1E8A]/20 text-[#FF8DC7]'
+                      : 'border-pink-500/35 text-pink-200/85 hover:border-[#FF5CA8] hover:text-white'
+                  }`}
+                >
+                  <Users className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span className="hidden sm:inline">{t('library.shareWithFriendsAction')}</span>
+                  {shareCount > 0 && (
+                    <span className="font-mono text-[10px]">({shareCount})</span>
+                  )}
+                </button>
+              )}
             </>
+          )}
+          {!canEdit && list.directlyShared && onLeaveSharedWatchlist && (
+            <button
+              type="button"
+              onClick={() => void onLeaveSharedWatchlist(list.id)}
+              title={t('library.leaveSharedAction')}
+              aria-label={`${t('library.leaveSharedAction')}: ${list.name}`}
+              className="inline-flex items-center gap-1.5 rounded border border-[#FF2E54]/45 px-2.5 py-1.5 text-xs font-semibold text-[#FF2E54] transition hover:bg-[#FF2E54] hover:text-white"
+            >
+              <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
+              <span className="hidden sm:inline">{t('library.leaveSharedAction')}</span>
+            </button>
           )}
         </div>
 
         {canEdit && onChangeVisibility && !isTagging && (
           <div className="mt-2 hidden flex-wrap items-center gap-1.5 text-xs sm:flex">
               <div className="flex items-center gap-1.5">
-                {(['PRIVATE', 'SHARED', 'PUBLIC'] as const).map((vis) => {
+                {(['PRIVATE', 'FRIENDS', 'PUBLIC'] as const).map((vis) => {
                   const active = list.visibility === vis;
                   return (
                     <button
@@ -611,13 +698,13 @@ export function LibraryModal({
                       }`}
                     >
                       {vis === 'PRIVATE' && <Lock className="h-3.5 w-3.5" aria-hidden="true" />}
-                      {vis === 'SHARED' && <Link2 className="h-3.5 w-3.5" aria-hidden="true" />}
+                      {vis === 'FRIENDS' && <Users className="h-3.5 w-3.5" aria-hidden="true" />}
                       {vis === 'PUBLIC' && <Globe className="h-3.5 w-3.5" aria-hidden="true" />}
                       <span>
                         {vis === 'PRIVATE'
                           ? t('watchlist.visPrivate')
-                          : vis === 'SHARED'
-                            ? t('watchlist.visShared')
+                          : vis === 'FRIENDS'
+                            ? t('watchlist.visFriends')
                             : t('watchlist.visPublic')}
                       </span>
                     </button>
@@ -660,6 +747,22 @@ export function LibraryModal({
               onSave={(nextTags, nextLinks) => saveTags(list, nextTags, nextLinks)}
               onCancel={() => setTaggingId(null)}
               saveLabel={t('library.saveTags')}
+              apiClient={apiClient}
+            />
+          </div>
+        )}
+
+        {isSharing && friendsState && (
+          <div className="mt-2 hidden sm:block">
+            <ShareWatchlistWithFriendsPanel
+              watchlist={list}
+              friends={friendsState.friends}
+              onClose={() => setSharingId(null)}
+              onOpenFriendsTab={() => {
+                setSharingId(null);
+                setActiveTab('friends');
+              }}
+              onSharesChanged={onRefreshLibrary}
               apiClient={apiClient}
             />
           </div>
@@ -989,6 +1092,25 @@ export function LibraryModal({
                 <span>{t('library.tabMixer')}</span>
               </button>
             )}
+            {friendsState && (
+              <button
+                type="button"
+                onClick={() => setActiveTab('friends')}
+                className={`inline-flex items-center gap-1.5 rounded px-3 py-1.5 transition ${
+                  activeTab === 'friends'
+                    ? 'bg-[#FF2A85] text-white'
+                    : 'text-pink-200/80 hover:bg-[#FF1E8A]/15 hover:text-white'
+                }`}
+              >
+                <Users className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>{t('library.tabFriends')}</span>
+                {friendsState.incomingRequests.length > 0 && (
+                  <span className="rounded-full bg-[#39FF14] px-1.5 py-0.2 font-mono text-[10px] font-extrabold text-[#090118]">
+                    {friendsState.incomingRequests.length}
+                  </span>
+                )}
+              </button>
+            )}
           </div>
 
           {activeTab === 'tree' && onOpenImport && (
@@ -1023,6 +1145,7 @@ export function LibraryModal({
           copied={copiedId === mobileSettingsList.id}
           cloning={cloningId === mobileSettingsList.id}
           cloned={clonedId === mobileSettingsList.id}
+          friends={friendsState?.friends}
           onBack={() => setMobileSettingsTarget(null)}
           onPinWatchlist={onPinWatchlist}
           onUpdateWatchlistCsv={onUpdateWatchlistCsv ? triggerUpdateCsv : undefined}
@@ -1032,10 +1155,41 @@ export function LibraryModal({
           onDeleteWatchlist={requestDeleteWatchlist}
           onSetWatchlistTags={onSetWatchlistTags}
           onCopyShareCode={copyShareCode}
+          onLeaveSharedWatchlist={onLeaveSharedWatchlist}
+          onOpenFriendsTab={
+            friendsState
+              ? () => {
+                  setMobileSettingsTarget(null);
+                  setActiveTab('friends');
+                }
+              : undefined
+          }
+          onSharesChanged={onRefreshLibrary}
           apiClient={apiClient}
         />
+      ) : activeTab === 'friends' && !isGuest && friendsState ? (
+        <div className="mt-3 min-h-0 flex-1">
+          <FriendsTab
+            friendCode={friendsState.friendCode}
+            friends={friendsState.friends}
+            incomingRequests={friendsState.incomingRequests}
+            outgoingRequests={friendsState.outgoingRequests}
+            loading={friendsState.loading}
+            error={friendsState.error}
+            onSendRequest={friendsState.sendRequest}
+            onAcceptRequest={friendsState.acceptRequest}
+            onDeclineRequest={friendsState.declineRequest}
+            onRemoveFriend={friendsState.removeFriend}
+            onRegenerateCode={friendsState.regenerateCode}
+          />
+        </div>
       ) : (
-        <div className="mt-3 min-h-0 flex-1 overflow-y-auto scrollbar-none pr-1">
+        <div className="relative mt-3 flex min-h-0 flex-1 flex-col">
+        <div
+          ref={bodyScrollRef}
+          onScroll={scheduleBodyScrollCueUpdate}
+          className="min-h-0 flex-1 overflow-y-auto scrollbar-none pb-6 pr-1"
+        >
         {activeTab === 'tree' && !isGuest ? (
           <div
             ref={treeRef}
@@ -1045,6 +1199,7 @@ export function LibraryModal({
             className="space-y-3"
           >
             {renderSourceBranch('mine', t('library.sourceMine'), mineLists, true, true)}
+            {renderSourceBranch('sharedWithMe', t('library.sourceSharedWithMe'), sharedWithMeLists, false, true)}
             {renderSourceBranch('subscribed', t('library.sourceSubscribed'), subscribedLists, false, true)}
             {renderSourceBranch('official', t('library.sourceOfficial'), officialLists, false, true)}
 
@@ -1140,6 +1295,7 @@ export function LibraryModal({
         ) : activeTab === 'mixer' && !isGuest && onApplyWatchlistOperation ? (
           <WatchlistMixerTab
             mineLists={mineLists}
+            sharedWithMeLists={sharedWithMeLists}
             subscribedLists={subscribedLists}
             officialLists={officialLists}
             virtualLists={effectiveVirtual}
@@ -1265,6 +1421,12 @@ export function LibraryModal({
             )}
           </div>
         )}
+        </div>
+        <ScrollCue
+          visible={showBodyScrollCue && activeTab !== 'mixer'}
+          iconClassName="h-4 w-4 animate-bounce text-[#FF5CA8]"
+          testId="library-scroll-cue"
+        />
       </div>
       )}
 

@@ -1,8 +1,10 @@
 package com.imdbselector.application.usecase.watchlist;
 
+import com.imdbselector.application.port.out.FriendshipRepository;
 import com.imdbselector.application.port.out.TransactionPort;
 import com.imdbselector.application.port.out.UserRepository;
 import com.imdbselector.application.port.out.VirtualWatchlistReadPort;
+import com.imdbselector.application.port.out.WatchlistDirectShareRepository;
 import com.imdbselector.application.port.out.WatchlistRepository;
 import com.imdbselector.application.port.out.WatchlistSubscriptionRepository;
 import com.imdbselector.domain.exception.DuplicateResourceException;
@@ -24,6 +26,8 @@ public final class CloneWatchlistUseCase {
 
     private final WatchlistRepository watchlistRepository;
     private final WatchlistSubscriptionRepository subscriptionRepository;
+    private final FriendshipRepository friendshipRepository;
+    private final WatchlistDirectShareRepository directShareRepository;
     private final VirtualWatchlistReadPort virtualWatchlistReadPort;
     private final UserRepository userRepository;
     private final TransactionPort transactionPort;
@@ -37,8 +41,23 @@ public final class CloneWatchlistUseCase {
             TransactionPort transactionPort,
             Clock clock
     ) {
+        this(watchlistRepository, subscriptionRepository, null, null, virtualWatchlistReadPort, userRepository, transactionPort, clock);
+    }
+
+    public CloneWatchlistUseCase(
+            WatchlistRepository watchlistRepository,
+            WatchlistSubscriptionRepository subscriptionRepository,
+            FriendshipRepository friendshipRepository,
+            WatchlistDirectShareRepository directShareRepository,
+            VirtualWatchlistReadPort virtualWatchlistReadPort,
+            UserRepository userRepository,
+            TransactionPort transactionPort,
+            Clock clock
+    ) {
         this.watchlistRepository = Objects.requireNonNull(watchlistRepository);
         this.subscriptionRepository = Objects.requireNonNull(subscriptionRepository);
+        this.friendshipRepository = friendshipRepository;
+        this.directShareRepository = directShareRepository;
         this.virtualWatchlistReadPort = Objects.requireNonNull(virtualWatchlistReadPort);
         this.userRepository = Objects.requireNonNull(userRepository);
         this.transactionPort = Objects.requireNonNull(transactionPort);
@@ -61,7 +80,7 @@ public final class CloneWatchlistUseCase {
             switch (sourceTarget) {
                 case WatchlistTarget.Persisted persisted -> {
                     Watchlist source = WatchlistAccess.findViewableOrThrow(
-                            watchlistRepository, subscriptionRepository, actorId, persisted.id());
+                            watchlistRepository, friendshipRepository, directShareRepository, actorId, persisted.id());
                     baseName = source.name();
                     itemIds = source.mediaItemIds();
                 }

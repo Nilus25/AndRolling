@@ -23,7 +23,9 @@ public final class SecurityHeaders {
             String path = ctx.path();
             if (path.startsWith("/api/auth")
                     || path.startsWith("/api/admin")
-                    || path.startsWith("/api/users/me")) {
+                    || path.startsWith("/api/users/me")
+                    || path.startsWith("/api/friends")
+                    || path.contains("/direct-shares")) {
                 ctx.header("Cache-Control", "no-store");
             }
         });

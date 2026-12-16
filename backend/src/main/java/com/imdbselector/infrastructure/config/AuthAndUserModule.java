@@ -58,7 +58,13 @@ record AuthAndUserModule(
 ) {
     static AuthAndUserModule create(InfrastructureModule infra) {
         DeleteUserUseCase deleteUserUseCase = new DeleteUserUseCase(
-                infra.userRepo(), infra.watchlistRepo(), infra.subscriptionRepo(), infra.reviewRepo(), infra.txManager());
+                infra.userRepo(),
+                infra.watchlistRepo(),
+                infra.subscriptionRepo(),
+                infra.reviewRepo(),
+                infra.friendshipRepo(),
+                infra.directShareRepo(),
+                infra.txManager());
 
         int maxLetterboxdTmdbLookups = EnvParsers.resolvePositiveInt(
                 "LETTERBOXD_MAX_TMDB_LOOKUPS", ImportLetterboxdArchiveUseCase.DEFAULT_MAX_TMDB_LOOKUPS);
@@ -101,6 +107,8 @@ record AuthAndUserModule(
                         infra.pinRepo(),
                         infra.tagRepo(),
                         infra.tagVoteRepo(),
+                        infra.friendshipRepo(),
+                        infra.directShareRepo(),
                         infra.clock()),
                 new ImportUserDataUseCase(
                         infra.userRepo(),
@@ -110,6 +118,8 @@ record AuthAndUserModule(
                         infra.tagRepo(),
                         infra.reviewRepo(),
                         infra.tagVoteRepo(),
+                        infra.friendshipRepo(),
+                        infra.directShareRepo(),
                         infra.mediaRepo(),
                         infra.externalCatalogConfigured() ? infra.catalogLookup() : null,
                         infra.txManager(),

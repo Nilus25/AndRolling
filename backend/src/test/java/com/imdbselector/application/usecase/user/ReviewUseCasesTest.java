@@ -145,6 +145,20 @@ class ReviewUseCasesTest {
         }
 
         @Override
+        public Optional<User> findByNameIgnoreCase(String name) {
+            return Optional.empty();
+        }
+
+        @Override
+        public Optional<User> findByFriendCode(com.imdbselector.domain.valueobject.FriendCode friendCode) {
+            return Optional.empty();
+        }
+
+        @Override
+        public void updateFriendCode(UserId userId, com.imdbselector.domain.valueobject.FriendCode friendCode) {
+        }
+
+        @Override
         public Optional<Integer> findTokenVersionById(UserId id) {
             return Optional.of(0);
         }

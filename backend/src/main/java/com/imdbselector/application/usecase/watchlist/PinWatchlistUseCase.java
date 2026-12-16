@@ -1,6 +1,8 @@
 package com.imdbselector.application.usecase.watchlist;
 
+import com.imdbselector.application.port.out.FriendshipRepository;
 import com.imdbselector.application.port.out.TransactionPort;
+import com.imdbselector.application.port.out.WatchlistDirectShareRepository;
 import com.imdbselector.application.port.out.WatchlistPinRepository;
 import com.imdbselector.application.port.out.WatchlistRepository;
 import com.imdbselector.application.port.out.WatchlistSubscriptionRepository;
@@ -21,6 +23,8 @@ public final class PinWatchlistUseCase {
     private final WatchlistRepository watchlistRepository;
     private final WatchlistSubscriptionRepository subscriptionRepository;
     private final WatchlistPinRepository pinRepository;
+    private final FriendshipRepository friendshipRepository;
+    private final WatchlistDirectShareRepository directShareRepository;
     private final TransactionPort transactionPort;
     private final Clock clock;
 
@@ -31,9 +35,23 @@ public final class PinWatchlistUseCase {
             TransactionPort transactionPort,
             Clock clock
     ) {
+        this(watchlistRepository, subscriptionRepository, pinRepository, null, null, transactionPort, clock);
+    }
+
+    public PinWatchlistUseCase(
+            WatchlistRepository watchlistRepository,
+            WatchlistSubscriptionRepository subscriptionRepository,
+            WatchlistPinRepository pinRepository,
+            FriendshipRepository friendshipRepository,
+            WatchlistDirectShareRepository directShareRepository,
+            TransactionPort transactionPort,
+            Clock clock
+    ) {
         this.watchlistRepository = Objects.requireNonNull(watchlistRepository);
         this.subscriptionRepository = Objects.requireNonNull(subscriptionRepository);
         this.pinRepository = Objects.requireNonNull(pinRepository);
+        this.friendshipRepository = friendshipRepository;
+        this.directShareRepository = directShareRepository;
         this.transactionPort = Objects.requireNonNull(transactionPort);
         this.clock = Objects.requireNonNull(clock);
     }
@@ -44,10 +62,18 @@ public final class PinWatchlistUseCase {
         transactionPort.inTransaction(() -> {
             Watchlist watchlist = WatchlistAccess.findOrThrow(watchlistRepository, watchlistId);
             boolean owned = watchlist.isOwnedBy(actorId);
-            boolean subscribed = subscriptionRepository.isSubscribed(actorId, watchlistId);
+            boolean subscribedPublic = watchlist.visibility() == WatchlistVisibility.PUBLIC
+                    && subscriptionRepository.isSubscribed(actorId, watchlistId);
             boolean officialPublic = watchlist.official() && watchlist.visibility() == WatchlistVisibility.PUBLIC;
-            if (!owned && !subscribed && !officialPublic) {
-                throw new ForbiddenException("Only owned, subscribed, or official public watchlists can be pinned");
+            boolean friendVisible = watchlist.visibility() == WatchlistVisibility.FRIENDS
+                    && friendshipRepository != null
+                    && watchlist.ownerUserId() != null
+                    && friendshipRepository.areFriends(actorId, watchlist.ownerUserId());
+            boolean directlyShared = directShareRepository != null
+                    && directShareRepository.isDirectlySharedWith(watchlistId, actorId);
+            if (watchlist.isDeleted()
+                    || (!owned && !subscribedPublic && !officialPublic && !friendVisible && !directlyShared)) {
+                throw new ForbiddenException("Only owned, shared, subscribed, or official public watchlists can be pinned");
             }
             if (pinRepository.isPinned(actorId, watchlistId)) {
                 return;

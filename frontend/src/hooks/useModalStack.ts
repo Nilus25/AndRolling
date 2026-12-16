@@ -32,7 +32,7 @@ interface ModalStackState {
   accountModalOpen: boolean;
   importModalSource: ImportModalSource | null;
   libraryModalOpen: boolean;
-  libraryInitialTab: 'tree' | 'search' | 'mixer';
+  libraryInitialTab: 'tree' | 'search' | 'mixer' | 'friends';
   libraryMixerPreset: WatchlistMixerPreset | null;
   reviewModalItem: MediaItemResponse | null;
   detailsModalItem: MediaItemResponse | null;
@@ -50,7 +50,7 @@ type ModalStackAction =
   | { type: 'setImportSource'; source: ImportModalSource | null }
   | {
       type: 'openLibrary';
-      tab: 'tree' | 'search' | 'mixer';
+      tab: 'tree' | 'search' | 'mixer' | 'friends';
       preset: WatchlistMixerPreset | null;
     }
   | { type: 'closeLibrary' }

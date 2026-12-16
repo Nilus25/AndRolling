@@ -1,15 +1,18 @@
 package com.imdbselector.application.usecase.user;
 
+import com.imdbselector.application.port.out.FriendshipRepository;
 import com.imdbselector.application.port.out.MediaItemRepository;
 import com.imdbselector.application.port.out.ReviewRepository;
 import com.imdbselector.application.port.out.UserRepository;
 import com.imdbselector.application.port.out.UserTagVoteRepository;
+import com.imdbselector.application.port.out.WatchlistDirectShareRepository;
 import com.imdbselector.application.port.out.WatchlistPinRepository;
 import com.imdbselector.application.port.out.WatchlistRepository;
 import com.imdbselector.application.port.out.WatchlistSubscriptionRepository;
 import com.imdbselector.application.port.out.WatchlistTagRepository;
 import com.imdbselector.application.usecase.watchlist.WatchlistAccess;
 import com.imdbselector.domain.exception.ResourceNotFoundException;
+import com.imdbselector.domain.model.DirectWatchlistShare;
 import com.imdbselector.domain.model.MediaItem;
 import com.imdbselector.domain.model.Review;
 import com.imdbselector.domain.model.Tag;
@@ -18,13 +21,15 @@ import com.imdbselector.domain.model.UserMediaRating;
 import com.imdbselector.domain.model.Watchlist;
 import com.imdbselector.domain.valueobject.MediaId;
 import com.imdbselector.domain.valueobject.TagLink;
-import com.imdbselector.domain.valueobject.TagSlug;
 import com.imdbselector.domain.valueobject.UserId;
 import com.imdbselector.domain.valueobject.UserTagVote;
 import com.imdbselector.domain.valueobject.WatchlistId;
+import com.imdbselector.domain.valueobject.WatchlistVisibility;
 
 import java.time.Clock;
 import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
@@ -44,6 +49,8 @@ public final class ExportUserDataUseCase {
     private final WatchlistPinRepository watchlistPinRepository;
     private final WatchlistTagRepository watchlistTagRepository;
     private final UserTagVoteRepository userTagVoteRepository;
+    private final FriendshipRepository friendshipRepository;
+    private final WatchlistDirectShareRepository directShareRepository;
     private final Clock clock;
 
     public ExportUserDataUseCase(
@@ -53,7 +60,7 @@ public final class ExportUserDataUseCase {
             MediaItemRepository mediaItemRepository,
             Clock clock
     ) {
-        this(userRepository, watchlistRepository, subscriptionRepository, mediaItemRepository, null, null, null, null, clock);
+        this(userRepository, watchlistRepository, subscriptionRepository, mediaItemRepository, null, null, null, null, null, null, clock);
     }
 
     public ExportUserDataUseCase(
@@ -64,7 +71,7 @@ public final class ExportUserDataUseCase {
             ReviewRepository reviewRepository,
             Clock clock
     ) {
-        this(userRepository, watchlistRepository, subscriptionRepository, mediaItemRepository, reviewRepository, null, null, null, clock);
+        this(userRepository, watchlistRepository, subscriptionRepository, mediaItemRepository, reviewRepository, null, null, null, null, null, clock);
     }
 
     public ExportUserDataUseCase(
@@ -78,6 +85,34 @@ public final class ExportUserDataUseCase {
             UserTagVoteRepository userTagVoteRepository,
             Clock clock
     ) {
+        this(
+                userRepository,
+                watchlistRepository,
+                subscriptionRepository,
+                mediaItemRepository,
+                reviewRepository,
+                watchlistPinRepository,
+                watchlistTagRepository,
+                userTagVoteRepository,
+                null,
+                null,
+                clock
+        );
+    }
+
+    public ExportUserDataUseCase(
+            UserRepository userRepository,
+            WatchlistRepository watchlistRepository,
+            WatchlistSubscriptionRepository subscriptionRepository,
+            MediaItemRepository mediaItemRepository,
+            ReviewRepository reviewRepository,
+            WatchlistPinRepository watchlistPinRepository,
+            WatchlistTagRepository watchlistTagRepository,
+            UserTagVoteRepository userTagVoteRepository,
+            FriendshipRepository friendshipRepository,
+            WatchlistDirectShareRepository directShareRepository,
+            Clock clock
+    ) {
         this.userRepository = Objects.requireNonNull(userRepository);
         this.watchlistRepository = Objects.requireNonNull(watchlistRepository);
         this.subscriptionRepository = Objects.requireNonNull(subscriptionRepository);
@@ -86,6 +121,8 @@ public final class ExportUserDataUseCase {
         this.watchlistPinRepository = watchlistPinRepository;
         this.watchlistTagRepository = watchlistTagRepository;
         this.userTagVoteRepository = userTagVoteRepository;
+        this.friendshipRepository = friendshipRepository;
+        this.directShareRepository = directShareRepository;
         this.clock = Objects.requireNonNull(clock);
     }
 
@@ -99,7 +136,9 @@ public final class ExportUserDataUseCase {
                 .toList();
         List<WatchlistId> subscribedIds = subscriptionRepository.findSubscribedWatchlistIds(userId);
         List<Watchlist> subscribed = watchlistRepository.findByIds(subscribedIds).stream()
-                .filter(w -> !w.isDeleted() && !w.isOwnedBy(userId) && w.canBeViewedBy(userId, true))
+                .filter(w -> !w.isDeleted()
+                        && !w.isOwnedBy(userId)
+                        && w.visibility() == WatchlistVisibility.PUBLIC)
                 .toList();
         Map<UserId, String> ownerNames = WatchlistAccess.ownerNamesMap(userRepository, subscribed);
 
@@ -174,6 +213,9 @@ public final class ExportUserDataUseCase {
                 ))
                 .toList();
 
+        List<String> friendUsernames = exportFriendUsernames(userId);
+        List<UserExportData.DirectShareExport> directShares = exportDirectShares(userId, owned);
+
         return new UserExportData(
                 clock.instant(),
                 user,
@@ -184,8 +226,56 @@ public final class ExportUserDataUseCase {
                 reviews,
                 ratings,
                 tagVotes,
-                mediaById
+                mediaById,
+                friendUsernames,
+                directShares
         );
+    }
+
+    private List<String> exportFriendUsernames(UserId userId) {
+        if (friendshipRepository == null) {
+            return List.of();
+        }
+        Set<UserId> friendIds = friendshipRepository.findAcceptedFriendIds(userId);
+        if (friendIds.isEmpty()) {
+            return List.of();
+        }
+        return userRepository.findNamesByIds(friendIds).values().stream()
+                .filter(Objects::nonNull)
+                .sorted(String.CASE_INSENSITIVE_ORDER)
+                .toList();
+    }
+
+    private List<UserExportData.DirectShareExport> exportDirectShares(UserId userId, List<Watchlist> owned) {
+        if (directShareRepository == null || owned.isEmpty()) {
+            return List.of();
+        }
+        Map<WatchlistId, String> ownedNameById = new HashMap<>();
+        for (Watchlist watchlist : owned) {
+            if (!watchlist.official()) {
+                ownedNameById.put(watchlist.id(), watchlist.name());
+            }
+        }
+        List<DirectWatchlistShare> shares = directShareRepository.findBySharedBy(userId);
+        if (shares.isEmpty()) {
+            return List.of();
+        }
+        Set<UserId> recipientIds = shares.stream()
+                .map(DirectWatchlistShare::recipientUserId)
+                .collect(Collectors.toSet());
+        Map<UserId, String> recipientNames = userRepository.findNamesByIds(recipientIds);
+
+        List<UserExportData.DirectShareExport> exported = new ArrayList<>();
+        for (DirectWatchlistShare share : shares) {
+            String listName = ownedNameById.get(share.watchlistId());
+            String recipientName = recipientNames.get(share.recipientUserId());
+            if (listName != null && recipientName != null) {
+                exported.add(new UserExportData.DirectShareExport(listName, recipientName));
+            }
+        }
+        exported.sort(Comparator.comparing(UserExportData.DirectShareExport::watchlistName, String.CASE_INSENSITIVE_ORDER)
+                .thenComparing(UserExportData.DirectShareExport::recipientUsername, String.CASE_INSENSITIVE_ORDER));
+        return List.copyOf(exported);
     }
 
     private List<Review> fetchAllReviews(UserId userId) {

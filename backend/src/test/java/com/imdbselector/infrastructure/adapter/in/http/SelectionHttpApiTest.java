@@ -194,10 +194,10 @@ class SelectionHttpApiTest {
                 curator.id(), "Official", List.of(m1.id(), m2.id()), clock.instant()));
         Watchlist privateList = wlRepo.save(Watchlist.create(
                 curator.id(), "Private", List.of(m1.id()), clock.instant()));
-        Watchlist sharedList = Watchlist.create(
-                curator.id(), "Shared", List.of(m1.id()), clock.instant());
-        sharedList.changeVisibility(WatchlistVisibility.SHARED, "SHARECODE123456789012345", clock.instant());
-        wlRepo.save(sharedList);
+        Watchlist friendsList = Watchlist.create(
+                curator.id(), "Friends", List.of(m1.id()), clock.instant());
+        friendsList.changeVisibility(WatchlistVisibility.FRIENDS, null, clock.instant());
+        wlRepo.save(friendsList);
 
         app.start(0);
         try {
@@ -226,7 +226,7 @@ class SelectionHttpApiTest {
             assertThat(guestPrivateSpin.statusCode()).isEqualTo(403);
 
             HttpResponse<String> guestSharedSpin = guestClient.send(
-                    HttpRequest.newBuilder(URI.create(base + "/api/watchlists/" + sharedList.id().value() + "/select"))
+                    HttpRequest.newBuilder(URI.create(base + "/api/watchlists/" + friendsList.id().value() + "/select"))
                             .header("Content-Type", "application/json")
                             .POST(HttpRequest.BodyPublishers.ofString("{}"))
                             .build(),
