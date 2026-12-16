@@ -24,8 +24,29 @@ public record WatchlistSummary(
         List<Tag> tags,
         List<TagLink> tagLinks,
         boolean directlyShared,
-        int directShareCount
+        int directShareCount,
+        boolean roomsEnabled,
+        int pendingSuggestionCount
 ) {
+    public WatchlistSummary(
+            WatchlistId id,
+            String name,
+            int itemCount,
+            Instant updatedAt,
+            boolean owned,
+            String ownerName,
+            WatchlistVisibility visibility,
+            String shareCode,
+            boolean official,
+            boolean pinned,
+            List<Tag> tags,
+            List<TagLink> tagLinks,
+            boolean directlyShared,
+            int directShareCount
+    ) {
+        this(id, name, itemCount, updatedAt, owned, ownerName, visibility, shareCode, official, pinned, tags, tagLinks, directlyShared, directShareCount, true, 0);
+    }
+
     public WatchlistSummary(
             WatchlistId id,
             String name,
@@ -40,7 +61,7 @@ public record WatchlistSummary(
             List<Tag> tags,
             List<TagLink> tagLinks
     ) {
-        this(id, name, itemCount, updatedAt, owned, ownerName, visibility, shareCode, official, pinned, tags, tagLinks, false, 0);
+        this(id, name, itemCount, updatedAt, owned, ownerName, visibility, shareCode, official, pinned, tags, tagLinks, false, 0, true, 0);
     }
 
     public WatchlistSummary(
@@ -54,7 +75,7 @@ public record WatchlistSummary(
             String shareCode,
             boolean official
     ) {
-        this(id, name, itemCount, updatedAt, owned, ownerName, visibility, shareCode, official, false, List.of(), List.of(), false, 0);
+        this(id, name, itemCount, updatedAt, owned, ownerName, visibility, shareCode, official, false, List.of(), List.of(), false, 0, true, 0);
     }
 
     public WatchlistSummary(
@@ -70,7 +91,7 @@ public record WatchlistSummary(
             boolean pinned,
             List<Tag> tags
     ) {
-        this(id, name, itemCount, updatedAt, owned, ownerName, visibility, shareCode, official, pinned, tags, List.of(), false, 0);
+        this(id, name, itemCount, updatedAt, owned, ownerName, visibility, shareCode, official, pinned, tags, List.of(), false, 0, true, 0);
     }
 
     public static WatchlistSummary owned(Watchlist watchlist) {
@@ -115,7 +136,11 @@ public record WatchlistSummary(
                 watchlist.official(),
                 pinned,
                 tags == null ? List.of() : List.copyOf(tags),
-                tagLinks == null ? List.of() : List.copyOf(tagLinks)
+                tagLinks == null ? List.of() : List.copyOf(tagLinks),
+                false,
+                0,
+                watchlist.roomsEnabled(),
+                0
         );
     }
 
@@ -155,6 +180,8 @@ public record WatchlistSummary(
                 tags == null ? List.of() : List.copyOf(tags),
                 tagLinks == null ? List.of() : List.copyOf(tagLinks),
                 false,
+                0,
+                projection.roomsEnabled(),
                 0
         );
     }
@@ -168,6 +195,20 @@ public record WatchlistSummary(
             List<TagLink> tagLinks,
             boolean directlyShared,
             int directShareCount
+    ) {
+        return from(projection, owned, ownerName, pinned, tags, tagLinks, directlyShared, directShareCount, 0);
+    }
+
+    public static WatchlistSummary from(
+            WatchlistSummaryProjection projection,
+            boolean owned,
+            String ownerName,
+            boolean pinned,
+            List<Tag> tags,
+            List<TagLink> tagLinks,
+            boolean directlyShared,
+            int directShareCount,
+            int pendingSuggestionCount
     ) {
         return new WatchlistSummary(
                 projection.id(),
@@ -183,7 +224,30 @@ public record WatchlistSummary(
                 tags == null ? List.of() : List.copyOf(tags),
                 tagLinks == null ? List.of() : List.copyOf(tagLinks),
                 directlyShared,
-                directShareCount
+                directShareCount,
+                projection.roomsEnabled(),
+                Math.max(0, pendingSuggestionCount)
+        );
+    }
+
+    public WatchlistSummary withPendingSuggestionCount(int nextPendingSuggestionCount) {
+        return new WatchlistSummary(
+                id,
+                name,
+                itemCount,
+                updatedAt,
+                owned,
+                ownerName,
+                visibility,
+                shareCode,
+                official,
+                pinned,
+                tags,
+                tagLinks,
+                directlyShared,
+                directShareCount,
+                roomsEnabled,
+                Math.max(0, nextPendingSuggestionCount)
         );
     }
 }

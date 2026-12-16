@@ -15,8 +15,23 @@ public record WatchlistSummaryProjection(
         int itemCount,
         Instant createdAt,
         Instant updatedAt,
-        boolean official
+        boolean official,
+        boolean roomsEnabled
 ) {
+    public WatchlistSummaryProjection(
+            WatchlistId id,
+            UserId ownerUserId,
+            String name,
+            WatchlistVisibility visibility,
+            String shareCode,
+            int itemCount,
+            Instant createdAt,
+            Instant updatedAt,
+            boolean official
+    ) {
+        this(id, ownerUserId, name, visibility, shareCode, itemCount, createdAt, updatedAt, official, true);
+    }
+
     public WatchlistSummaryProjection(
             WatchlistId id,
             UserId ownerUserId,
@@ -27,7 +42,7 @@ public record WatchlistSummaryProjection(
             Instant createdAt,
             Instant updatedAt
     ) {
-        this(id, ownerUserId, name, visibility, shareCode, itemCount, createdAt, updatedAt, false);
+        this(id, ownerUserId, name, visibility, shareCode, itemCount, createdAt, updatedAt, false, true);
     }
     public boolean isOwnedBy(UserId userId) {
         return userId != null && ownerUserId != null && ownerUserId.equals(userId);

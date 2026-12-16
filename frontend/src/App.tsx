@@ -690,6 +690,8 @@ export function App() {
                 onExportCsv={!isGuest ? handleExportCsv : undefined}
                 exporting={exportingCsv}
                 onSaveFilteredSlice={!isGuest ? handleSaveFilteredSlice : undefined}
+                onOpenRoom={activeWatchlist ? modals.openRoomModal : undefined}
+                pendingRoomSuggestionsCount={activeWatchlist?.pendingSuggestionCount ?? 0}
                 onQuickSearchChange={itemsState.setQuickSearch}
                 onChangeSort={itemsState.changeSort}
                 onLoadMore={itemsState.loadMoreItems}
@@ -757,6 +759,8 @@ export function App() {
         onNavigateToAdmin={nav.navigateToAdmin}
         onAccountRestored={handleAccountRestored}
         onSelectCatalogResult={detailsNav.handleSelectCatalogResultSync}
+        onUnauthorized={session.onUnauthorized}
+        onRegisterUndo={pushUndo}
       />
 
       <MobileBottomNav

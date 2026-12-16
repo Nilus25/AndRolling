@@ -188,8 +188,19 @@ public final class UserDtos {
             boolean pinned,
             List<String> tags,
             List<BackupTagLinkDto> tagLinks,
-            List<TitleRefDto> items
+            List<TitleRefDto> items,
+            Boolean roomsEnabled
     ) {
+        public BackupWatchlistDto(
+                String name,
+                String visibility,
+                boolean pinned,
+                List<String> tags,
+                List<BackupTagLinkDto> tagLinks,
+                List<TitleRefDto> items
+        ) {
+            this(name, visibility, pinned, tags, tagLinks, items, Boolean.TRUE);
+        }
     }
 
     public record BackupSubscribedWatchlistDto(
@@ -213,6 +224,34 @@ public final class UserDtos {
     ) {
     }
 
+    public record BackupRoomCommentDto(
+            UUID watchlistId,
+            String watchlistName,
+            String ownerName,
+            String body,
+            Instant createdAt,
+            Instant updatedAt
+    ) {
+    }
+
+    public record BackupRoomSuggestionDto(
+            UUID watchlistId,
+            String watchlistName,
+            String ownerName,
+            TitleRefDto media,
+            String note,
+            String status,
+            Instant createdAt
+    ) {
+    }
+
+    public record BackupRoomSuggestionVoteDto(
+            UUID suggestionId,
+            UUID watchlistId,
+            TitleRefDto media
+    ) {
+    }
+
     public record UserExportResponse(
             int schemaVersion,
             Instant exportedAt,
@@ -226,7 +265,10 @@ public final class UserDtos {
             List<BackupSubscribedWatchlistDto> subscribedWatchlists,
             List<BackupTagVoteDto> tagVotes,
             List<String> friends,
-            List<BackupDirectWatchlistShareDto> directWatchlistShares
+            List<BackupDirectWatchlistShareDto> directWatchlistShares,
+            List<BackupRoomCommentDto> roomComments,
+            List<BackupRoomSuggestionDto> roomSuggestions,
+            List<BackupRoomSuggestionVoteDto> roomSuggestionVotes
     ) {
         public static UserExportResponse from(UserExportData data) {
             User user = data.user();
@@ -296,7 +338,8 @@ public final class UserDtos {
                                 owned.tagLinks().stream()
                                         .map(link -> new BackupTagLinkDto(link.parentSlug().value(), link.childSlug().value()))
                                         .toList(),
-                                owned.items().stream().map(TitleRefDto::from).toList()
+                                owned.items().stream().map(TitleRefDto::from).toList(),
+                                wl.roomsEnabled()
                         );
                     })
                     .toList();
@@ -322,6 +365,45 @@ public final class UserDtos {
                     .map(share -> new BackupDirectWatchlistShareDto(share.watchlistName(), share.recipientUsername()))
                     .toList();
 
+            List<BackupRoomCommentDto> roomComments = data.roomComments().stream()
+                    .map(comment -> new BackupRoomCommentDto(
+                            comment.watchlistId().value(),
+                            comment.watchlistName(),
+                            comment.ownerName(),
+                            comment.body(),
+                            comment.createdAt(),
+                            comment.updatedAt()
+                    ))
+                    .toList();
+
+            List<BackupRoomSuggestionDto> roomSuggestions = new ArrayList<>();
+            for (UserExportData.RoomSuggestionExport suggestion : data.roomSuggestions()) {
+                MediaItem item = mediaLookup.get(suggestion.mediaId());
+                if (item != null) {
+                    roomSuggestions.add(new BackupRoomSuggestionDto(
+                            suggestion.watchlistId().value(),
+                            suggestion.watchlistName(),
+                            suggestion.ownerName(),
+                            TitleRefDto.from(item),
+                            suggestion.note(),
+                            suggestion.status().name(),
+                            suggestion.createdAt()
+                    ));
+                }
+            }
+
+            List<BackupRoomSuggestionVoteDto> roomSuggestionVotes = new ArrayList<>();
+            for (UserExportData.RoomSuggestionVoteExport vote : data.roomSuggestionVotes()) {
+                MediaItem item = mediaLookup.get(vote.mediaId());
+                if (item != null) {
+                    roomSuggestionVotes.add(new BackupRoomSuggestionVoteDto(
+                            vote.suggestionId().value(),
+                            vote.watchlistId().value(),
+                            TitleRefDto.from(item)
+                    ));
+                }
+            }
+
             return new UserExportResponse(
                     UserBackupDocument.SUPPORTED_SCHEMA_VERSION,
                     data.exportedAt(),
@@ -335,7 +417,10 @@ public final class UserDtos {
                     subscribedWatchlists,
                     List.copyOf(tagVotes),
                     data.friendUsernames(),
-                    directShares
+                    directShares,
+                    roomComments,
+                    List.copyOf(roomSuggestions),
+                    List.copyOf(roomSuggestionVotes)
             );
         }
     }
@@ -353,7 +438,10 @@ public final class UserDtos {
             List<BackupSubscribedWatchlistDto> subscribedWatchlists,
             List<BackupTagVoteDto> tagVotes,
             List<String> friends,
-            List<BackupDirectWatchlistShareDto> directWatchlistShares
+            List<BackupDirectWatchlistShareDto> directWatchlistShares,
+            List<BackupRoomCommentDto> roomComments,
+            List<BackupRoomSuggestionDto> roomSuggestions,
+            List<BackupRoomSuggestionVoteDto> roomSuggestionVotes
     ) {
         public UserBackupDocument toDocument() {
             UserBackupDocument.Preferences mappedPrefs = preferences == null
@@ -420,7 +508,8 @@ public final class UserDtos {
                                             : w.items().stream()
                                                     .filter(i -> i != null)
                                                     .map(TitleRefDto::toDomain)
-                                                    .toList()
+                                                    .toList(),
+                                    w.roomsEnabled()
                             ))
                             .toList();
 
@@ -455,6 +544,46 @@ public final class UserDtos {
                                     s.watchlistName(), s.recipientUsername()))
                             .toList();
 
+            List<UserBackupDocument.RoomCommentEntry> mappedRoomComments = roomComments == null
+                    ? List.of()
+                    : roomComments.stream()
+                            .filter(c -> c != null)
+                            .map(c -> new UserBackupDocument.RoomCommentEntry(
+                                    c.watchlistId(),
+                                    c.watchlistName(),
+                                    c.ownerName(),
+                                    c.body(),
+                                    c.createdAt(),
+                                    c.updatedAt()
+                            ))
+                            .toList();
+
+            List<UserBackupDocument.RoomSuggestionEntry> mappedRoomSuggestions = roomSuggestions == null
+                    ? List.of()
+                    : roomSuggestions.stream()
+                            .filter(s -> s != null && s.media() != null)
+                            .map(s -> new UserBackupDocument.RoomSuggestionEntry(
+                                    s.watchlistId(),
+                                    s.watchlistName(),
+                                    s.ownerName(),
+                                    s.media().toDomain(),
+                                    s.note(),
+                                    s.status(),
+                                    s.createdAt()
+                            ))
+                            .toList();
+
+            List<UserBackupDocument.RoomSuggestionVoteEntry> mappedRoomVotes = roomSuggestionVotes == null
+                    ? List.of()
+                    : roomSuggestionVotes.stream()
+                            .filter(v -> v != null && v.suggestionId() != null)
+                            .map(v -> new UserBackupDocument.RoomSuggestionVoteEntry(
+                                    v.suggestionId(),
+                                    v.watchlistId(),
+                                    v.media() == null ? null : v.media().toDomain()
+                            ))
+                            .toList();
+
             return new UserBackupDocument(
                     schemaVersion,
                     exportedAt,
@@ -468,7 +597,10 @@ public final class UserDtos {
                     mappedSubs,
                     mappedVotes,
                     mappedFriends,
-                    mappedDirectShares
+                    mappedDirectShares,
+                    mappedRoomComments,
+                    mappedRoomSuggestions,
+                    mappedRoomVotes
             );
         }
 
@@ -504,6 +636,10 @@ public final class UserDtos {
             int friendsSkipped,
             int directSharesAdded,
             int directSharesSkipped,
+            int roomCommentsAdded,
+            int roomSuggestionsAdded,
+            int roomVotesAdded,
+            int roomItemsSkipped,
             List<TitleRefDto> unresolvedTitles
     ) {
         public static AccountImportReportResponse from(AccountImportReport report) {
@@ -530,6 +666,10 @@ public final class UserDtos {
                     report.friendsSkipped(),
                     report.directSharesAdded(),
                     report.directSharesSkipped(),
+                    report.roomCommentsAdded(),
+                    report.roomSuggestionsAdded(),
+                    report.roomVotesAdded(),
+                    report.roomItemsSkipped(),
                     report.unresolvedTitles().stream().map(TitleRefDto::from).toList()
             );
         }

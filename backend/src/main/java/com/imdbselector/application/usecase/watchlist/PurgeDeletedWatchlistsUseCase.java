@@ -4,6 +4,7 @@ import com.imdbselector.application.port.out.TransactionPort;
 import com.imdbselector.application.port.out.WatchlistDirectShareRepository;
 import com.imdbselector.application.port.out.WatchlistPinRepository;
 import com.imdbselector.application.port.out.WatchlistRepository;
+import com.imdbselector.application.port.out.WatchlistRoomRepository;
 import com.imdbselector.application.port.out.WatchlistSubscriptionRepository;
 import com.imdbselector.application.port.out.WatchlistTagRepository;
 import com.imdbselector.domain.valueobject.WatchlistId;
@@ -20,6 +21,7 @@ public final class PurgeDeletedWatchlistsUseCase {
     private final WatchlistPinRepository pinRepository;
     private final WatchlistTagRepository tagRepository;
     private final WatchlistDirectShareRepository directShareRepository;
+    private final WatchlistRoomRepository roomRepository;
     private final TransactionPort transactionPort;
     private final Clock clock;
     private final Duration retention;
@@ -33,7 +35,7 @@ public final class PurgeDeletedWatchlistsUseCase {
             Clock clock,
             Duration retention
     ) {
-        this(watchlistRepository, subscriptionRepository, pinRepository, tagRepository, null, transactionPort, clock, retention);
+        this(watchlistRepository, subscriptionRepository, pinRepository, tagRepository, null, null, transactionPort, clock, retention);
     }
 
     public PurgeDeletedWatchlistsUseCase(
@@ -46,11 +48,26 @@ public final class PurgeDeletedWatchlistsUseCase {
             Clock clock,
             Duration retention
     ) {
+        this(watchlistRepository, subscriptionRepository, pinRepository, tagRepository, directShareRepository, null, transactionPort, clock, retention);
+    }
+
+    public PurgeDeletedWatchlistsUseCase(
+            WatchlistRepository watchlistRepository,
+            WatchlistSubscriptionRepository subscriptionRepository,
+            WatchlistPinRepository pinRepository,
+            WatchlistTagRepository tagRepository,
+            WatchlistDirectShareRepository directShareRepository,
+            WatchlistRoomRepository roomRepository,
+            TransactionPort transactionPort,
+            Clock clock,
+            Duration retention
+    ) {
         this.watchlistRepository = Objects.requireNonNull(watchlistRepository);
         this.subscriptionRepository = Objects.requireNonNull(subscriptionRepository);
         this.pinRepository = Objects.requireNonNull(pinRepository);
         this.tagRepository = Objects.requireNonNull(tagRepository);
         this.directShareRepository = directShareRepository;
+        this.roomRepository = roomRepository;
         this.transactionPort = Objects.requireNonNull(transactionPort);
         this.clock = Objects.requireNonNull(clock);
         if (retention == null || retention.isNegative() || retention.isZero()) {
@@ -70,6 +87,9 @@ public final class PurgeDeletedWatchlistsUseCase {
             transactionPort.inTransaction(() -> {
                 pinRepository.deleteByWatchlistId(id);
                 tagRepository.deleteByWatchlistId(id);
+                if (roomRepository != null) {
+                    roomRepository.deleteAllByWatchlistId(id);
+                }
                 if (directShareRepository != null) {
                     directShareRepository.deleteByWatchlistId(id);
                 }

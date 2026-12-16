@@ -37,8 +37,17 @@ public final class WatchlistDtos {
             String name,
             String visibility,
             List<String> tagSlugs,
-            List<WatchlistTagLinkDto> tagLinks
+            List<WatchlistTagLinkDto> tagLinks,
+            Boolean roomsEnabled
     ) {
+        public UpdateWatchlistRequest(
+                String name,
+                String visibility,
+                List<String> tagSlugs,
+                List<WatchlistTagLinkDto> tagLinks
+        ) {
+            this(name, visibility, tagSlugs, tagLinks, null);
+        }
     }
 
     public record AddWatchlistItemRequest(String mediaId) {
@@ -144,7 +153,9 @@ public final class WatchlistDtos {
             List<WatchlistTagLinkDto> tagLinks,
             WatchlistImportReportResponse importReport,
             boolean directlyShared,
-            int directShareCount
+            int directShareCount,
+            boolean roomsEnabled,
+            int pendingSuggestionCount
     ) {
         public static WatchlistResponse from(WatchlistSummary summary) {
             return from(summary, null);
@@ -166,7 +177,9 @@ public final class WatchlistDtos {
                     summary.tagLinks().stream().map(WatchlistTagLinkDto::from).toList(),
                     WatchlistImportReportResponse.from(report),
                     summary.directlyShared(),
-                    summary.directShareCount()
+                    summary.directShareCount(),
+                    summary.roomsEnabled(),
+                    summary.pendingSuggestionCount()
             );
         }
     }

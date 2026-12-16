@@ -8,8 +8,10 @@ import com.imdbselector.application.port.out.UserTagVoteRepository;
 import com.imdbselector.application.port.out.WatchlistDirectShareRepository;
 import com.imdbselector.application.port.out.WatchlistPinRepository;
 import com.imdbselector.application.port.out.WatchlistRepository;
+import com.imdbselector.application.port.out.WatchlistRoomRepository;
 import com.imdbselector.application.port.out.WatchlistSubscriptionRepository;
 import com.imdbselector.application.port.out.WatchlistTagRepository;
+import com.imdbselector.application.usecase.watchlist.SeedOfficialWatchlistsUseCase;
 import com.imdbselector.application.usecase.watchlist.WatchlistAccess;
 import com.imdbselector.domain.exception.ResourceNotFoundException;
 import com.imdbselector.domain.model.DirectWatchlistShare;
@@ -19,6 +21,8 @@ import com.imdbselector.domain.model.Tag;
 import com.imdbselector.domain.model.User;
 import com.imdbselector.domain.model.UserMediaRating;
 import com.imdbselector.domain.model.Watchlist;
+import com.imdbselector.domain.model.WatchlistComment;
+import com.imdbselector.domain.model.WatchlistSuggestion;
 import com.imdbselector.domain.valueobject.MediaId;
 import com.imdbselector.domain.valueobject.TagLink;
 import com.imdbselector.domain.valueobject.UserId;
@@ -51,6 +55,7 @@ public final class ExportUserDataUseCase {
     private final UserTagVoteRepository userTagVoteRepository;
     private final FriendshipRepository friendshipRepository;
     private final WatchlistDirectShareRepository directShareRepository;
+    private final WatchlistRoomRepository roomRepository;
     private final Clock clock;
 
     public ExportUserDataUseCase(
@@ -60,7 +65,7 @@ public final class ExportUserDataUseCase {
             MediaItemRepository mediaItemRepository,
             Clock clock
     ) {
-        this(userRepository, watchlistRepository, subscriptionRepository, mediaItemRepository, null, null, null, null, null, null, clock);
+        this(userRepository, watchlistRepository, subscriptionRepository, mediaItemRepository, null, null, null, null, null, null, null, clock);
     }
 
     public ExportUserDataUseCase(
@@ -71,7 +76,7 @@ public final class ExportUserDataUseCase {
             ReviewRepository reviewRepository,
             Clock clock
     ) {
-        this(userRepository, watchlistRepository, subscriptionRepository, mediaItemRepository, reviewRepository, null, null, null, null, null, clock);
+        this(userRepository, watchlistRepository, subscriptionRepository, mediaItemRepository, reviewRepository, null, null, null, null, null, null, clock);
     }
 
     public ExportUserDataUseCase(
@@ -96,6 +101,7 @@ public final class ExportUserDataUseCase {
                 userTagVoteRepository,
                 null,
                 null,
+                null,
                 clock
         );
     }
@@ -113,6 +119,36 @@ public final class ExportUserDataUseCase {
             WatchlistDirectShareRepository directShareRepository,
             Clock clock
     ) {
+        this(
+                userRepository,
+                watchlistRepository,
+                subscriptionRepository,
+                mediaItemRepository,
+                reviewRepository,
+                watchlistPinRepository,
+                watchlistTagRepository,
+                userTagVoteRepository,
+                friendshipRepository,
+                directShareRepository,
+                null,
+                clock
+        );
+    }
+
+    public ExportUserDataUseCase(
+            UserRepository userRepository,
+            WatchlistRepository watchlistRepository,
+            WatchlistSubscriptionRepository subscriptionRepository,
+            MediaItemRepository mediaItemRepository,
+            ReviewRepository reviewRepository,
+            WatchlistPinRepository watchlistPinRepository,
+            WatchlistTagRepository watchlistTagRepository,
+            UserTagVoteRepository userTagVoteRepository,
+            FriendshipRepository friendshipRepository,
+            WatchlistDirectShareRepository directShareRepository,
+            WatchlistRoomRepository roomRepository,
+            Clock clock
+    ) {
         this.userRepository = Objects.requireNonNull(userRepository);
         this.watchlistRepository = Objects.requireNonNull(watchlistRepository);
         this.subscriptionRepository = Objects.requireNonNull(subscriptionRepository);
@@ -123,6 +159,7 @@ public final class ExportUserDataUseCase {
         this.userTagVoteRepository = userTagVoteRepository;
         this.friendshipRepository = friendshipRepository;
         this.directShareRepository = directShareRepository;
+        this.roomRepository = roomRepository;
         this.clock = Objects.requireNonNull(clock);
     }
 
@@ -161,6 +198,9 @@ public final class ExportUserDataUseCase {
         List<UserTagVote> tagVotes = userTagVoteRepository == null
                 ? List.of()
                 : userTagVoteRepository.findByUser(userId);
+        List<WatchlistComment> authoredComments = fetchAllRoomComments(userId);
+        List<WatchlistSuggestion> authoredSuggestions = fetchAllRoomSuggestions(userId);
+        List<WatchlistRoomRepository.UserSuggestionVoteRecord> roomVotes = fetchAllRoomVotes(userId);
 
         Set<MediaId> allMediaIds = new LinkedHashSet<>(user.seenMediaIds());
         allMediaIds.addAll(user.inProgressMediaIds());
@@ -175,6 +215,12 @@ public final class ExportUserDataUseCase {
         }
         for (UserTagVote tagVote : tagVotes) {
             allMediaIds.add(tagVote.mediaId());
+        }
+        for (WatchlistSuggestion suggestion : authoredSuggestions) {
+            allMediaIds.add(suggestion.mediaId());
+        }
+        for (WatchlistRoomRepository.UserSuggestionVoteRecord vote : roomVotes) {
+            allMediaIds.add(vote.mediaId());
         }
 
         Map<MediaId, MediaItem> mediaById = mediaItemRepository.findByIds(allMediaIds).stream()
@@ -216,6 +262,68 @@ public final class ExportUserDataUseCase {
         List<String> friendUsernames = exportFriendUsernames(userId);
         List<UserExportData.DirectShareExport> directShares = exportDirectShares(userId, owned);
 
+        Set<WatchlistId> roomWatchlistIds = new LinkedHashSet<>();
+        for (WatchlistComment comment : authoredComments) {
+            roomWatchlistIds.add(comment.watchlistId());
+        }
+        for (WatchlistSuggestion suggestion : authoredSuggestions) {
+            roomWatchlistIds.add(suggestion.watchlistId());
+        }
+        Map<WatchlistId, Watchlist> roomWatchlistsById = roomWatchlistIds.isEmpty()
+                ? Map.of()
+                : watchlistRepository.findByIds(roomWatchlistIds).stream()
+                        .collect(Collectors.toMap(Watchlist::id, w -> w, (a, b) -> a));
+        Map<UserId, String> roomOwnerNames = roomWatchlistsById.isEmpty()
+                ? Map.of()
+                : WatchlistAccess.ownerNamesMap(userRepository, List.copyOf(roomWatchlistsById.values()));
+
+        List<UserExportData.RoomCommentExport> roomCommentExports = new ArrayList<>(authoredComments.size());
+        for (WatchlistComment comment : authoredComments) {
+            Watchlist wl = roomWatchlistsById.get(comment.watchlistId());
+            if (wl == null || wl.isDeleted()) {
+                continue;
+            }
+            String wlOwnerName = wl.official()
+                    ? SeedOfficialWatchlistsUseCase.OFFICIAL_CURATOR_USERNAME
+                    : roomOwnerNames.getOrDefault(wl.ownerUserId(), "Unknown");
+            roomCommentExports.add(new UserExportData.RoomCommentExport(
+                    comment.watchlistId(),
+                    wl.name(),
+                    wlOwnerName,
+                    comment.body().value(),
+                    comment.createdAt(),
+                    comment.updatedAt()
+            ));
+        }
+
+        List<UserExportData.RoomSuggestionExport> roomSuggestionExports = new ArrayList<>(authoredSuggestions.size());
+        for (WatchlistSuggestion suggestion : authoredSuggestions) {
+            Watchlist wl = roomWatchlistsById.get(suggestion.watchlistId());
+            if (wl == null || wl.isDeleted()) {
+                continue;
+            }
+            String wlOwnerName = wl.official()
+                    ? SeedOfficialWatchlistsUseCase.OFFICIAL_CURATOR_USERNAME
+                    : roomOwnerNames.getOrDefault(wl.ownerUserId(), "Unknown");
+            roomSuggestionExports.add(new UserExportData.RoomSuggestionExport(
+                    suggestion.watchlistId(),
+                    wl.name(),
+                    wlOwnerName,
+                    suggestion.mediaId(),
+                    suggestion.note() == null ? null : suggestion.note().value(),
+                    suggestion.status(),
+                    suggestion.createdAt()
+            ));
+        }
+
+        List<UserExportData.RoomSuggestionVoteExport> roomVoteExports = roomVotes.stream()
+                .map(vote -> new UserExportData.RoomSuggestionVoteExport(
+                        vote.suggestionId(),
+                        vote.watchlistId(),
+                        vote.mediaId()
+                ))
+                .toList();
+
         return new UserExportData(
                 clock.instant(),
                 user,
@@ -228,7 +336,10 @@ public final class ExportUserDataUseCase {
                 tagVotes,
                 mediaById,
                 friendUsernames,
-                directShares
+                directShares,
+                roomCommentExports,
+                roomSuggestionExports,
+                roomVoteExports
         );
     }
 
@@ -276,6 +387,60 @@ public final class ExportUserDataUseCase {
         exported.sort(Comparator.comparing(UserExportData.DirectShareExport::watchlistName, String.CASE_INSENSITIVE_ORDER)
                 .thenComparing(UserExportData.DirectShareExport::recipientUsername, String.CASE_INSENSITIVE_ORDER));
         return List.copyOf(exported);
+    }
+
+    private List<WatchlistComment> fetchAllRoomComments(UserId userId) {
+        if (roomRepository == null) {
+            return List.of();
+        }
+        List<WatchlistComment> all = new ArrayList<>();
+        int offset = 0;
+        while (all.size() < MAX_EXPORTED_REVIEWS) {
+            int limit = Math.min(REVIEW_PAGE_SIZE, MAX_EXPORTED_REVIEWS - all.size());
+            List<WatchlistComment> page = roomRepository.findCommentsByAuthor(userId, limit, offset);
+            all.addAll(page);
+            if (page.size() < limit) {
+                break;
+            }
+            offset += page.size();
+        }
+        return List.copyOf(all);
+    }
+
+    private List<WatchlistSuggestion> fetchAllRoomSuggestions(UserId userId) {
+        if (roomRepository == null) {
+            return List.of();
+        }
+        List<WatchlistSuggestion> all = new ArrayList<>();
+        int offset = 0;
+        while (all.size() < MAX_EXPORTED_REVIEWS) {
+            int limit = Math.min(REVIEW_PAGE_SIZE, MAX_EXPORTED_REVIEWS - all.size());
+            List<WatchlistSuggestion> page = roomRepository.findSuggestionsByAuthor(userId, limit, offset);
+            all.addAll(page);
+            if (page.size() < limit) {
+                break;
+            }
+            offset += page.size();
+        }
+        return List.copyOf(all);
+    }
+
+    private List<WatchlistRoomRepository.UserSuggestionVoteRecord> fetchAllRoomVotes(UserId userId) {
+        if (roomRepository == null) {
+            return List.of();
+        }
+        List<WatchlistRoomRepository.UserSuggestionVoteRecord> all = new ArrayList<>();
+        int offset = 0;
+        while (all.size() < MAX_EXPORTED_REVIEWS) {
+            int limit = Math.min(REVIEW_PAGE_SIZE, MAX_EXPORTED_REVIEWS - all.size());
+            List<WatchlistRoomRepository.UserSuggestionVoteRecord> page = roomRepository.findVotesByUser(userId, limit, offset);
+            all.addAll(page);
+            if (page.size() < limit) {
+                break;
+            }
+            offset += page.size();
+        }
+        return List.copyOf(all);
     }
 
     private List<Review> fetchAllReviews(UserId userId) {

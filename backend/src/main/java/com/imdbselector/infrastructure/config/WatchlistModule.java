@@ -1,5 +1,6 @@
 package com.imdbselector.infrastructure.config;
 
+import com.imdbselector.application.usecase.room.SetWatchlistRoomsEnabledUseCase;
 import com.imdbselector.application.usecase.selection.SelectRandomMediaUseCase;
 import com.imdbselector.application.usecase.watchlist.AddWatchlistItemUseCase;
 import com.imdbselector.application.usecase.watchlist.BatchAddWatchlistItemsUseCase;
@@ -138,7 +139,7 @@ record WatchlistModule(
                 new GetWatchlistLibraryUseCase(
                         infra.watchlistRepo(), infra.subscriptionRepo(), infra.pinRepo(),
                         infra.tagRepo(), infra.virtualReadAdapter(), infra.userRepo(),
-                        infra.friendshipRepo(), infra.directShareRepo()),
+                        infra.friendshipRepo(), infra.directShareRepo(), infra.roomRepo()),
                 new SearchPublicWatchlistsUseCase(infra.publicSearchAdapter()),
                 renameWatchlist,
                 new RestoreWatchlistUseCase(
@@ -155,7 +156,7 @@ record WatchlistModule(
                 setTags,
                 new PurgeDeletedWatchlistsUseCase(
                         infra.watchlistRepo(), infra.subscriptionRepo(), infra.pinRepo(), infra.tagRepo(),
-                        infra.directShareRepo(), infra.txManager(), infra.clock(),
+                        infra.directShareRepo(), infra.roomRepo(), infra.txManager(), infra.clock(),
                         Duration.ofDays(EnvParsers.resolvePositiveLong("WATCHLIST_RETENTION_DAYS", 30L))),
                 new PreviewWatchlistOperationUseCase(
                         infra.watchlistRepo(),
@@ -190,7 +191,10 @@ record WatchlistModule(
                 new PatchWatchlistItemsUseCase(batchAddItems, batchRemoveItems, infra.txManager()),
                 new UpdateWatchlistMetadataUseCase(
                         infra.watchlistRepo(), infra.pinRepo(), infra.tagRepo(), infra.userRepo(),
-                        renameWatchlist, changeVisibility, setTags, infra.txManager()),
+                        renameWatchlist, changeVisibility, setTags,
+                        new SetWatchlistRoomsEnabledUseCase(infra.watchlistRepo(), infra.userRepo(), infra.txManager(), infra.clock()),
+                        infra.roomRepo(),
+                        infra.txManager()),
                 new SelectRandomMediaUseCase(
                         infra.watchlistRepo(),
                         infra.subscriptionRepo(),

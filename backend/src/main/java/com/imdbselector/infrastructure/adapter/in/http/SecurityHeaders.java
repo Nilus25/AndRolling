@@ -25,7 +25,8 @@ public final class SecurityHeaders {
                     || path.startsWith("/api/admin")
                     || path.startsWith("/api/users/me")
                     || path.startsWith("/api/friends")
-                    || path.contains("/direct-shares")) {
+                    || path.contains("/direct-shares")
+                    || path.contains("/room")) {
                 ctx.header("Cache-Control", "no-store");
             }
         });

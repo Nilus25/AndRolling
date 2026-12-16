@@ -1,7 +1,9 @@
 import type {
   AdminOverviewResponse,
+  AdminRoomModerationResponse,
   AdminUserResponse,
   CatalogSyncReportResponse,
+  ResolveSuggestionResponse,
   TelemetrySummaryResponse,
   WatchlistResponse,
   WatchlistTagResponse,
@@ -28,7 +30,11 @@ type AdminApiKeys =
   | 'deleteOfficialWatchlist'
   | 'reseedOfficialWatchlists'
   | 'triggerCatalogSync'
-  | 'getAdminTelemetrySummary';
+  | 'getAdminTelemetrySummary'
+  | 'listAdminRoomModeration'
+  | 'deleteAdminRoomComment'
+  | 'deleteAdminRoomSuggestion'
+  | 'moderateAdminOfficialSuggestion';
 
 export const adminApi: Pick<ApiClient, AdminApiKeys> = {
   getAdminOverview: (signal) => request<AdminOverviewResponse>('/api/admin/overview', { signal }),
@@ -140,4 +146,37 @@ export const adminApi: Pick<ApiClient, AdminApiKeys> = {
 
   triggerCatalogSync: () =>
     request<CatalogSyncReportResponse>('/api/admin/catalog/sync', { method: 'POST' }),
+
+  listAdminRoomModeration: (options, signal) => {
+    const params = new URLSearchParams();
+    if (options?.watchlistId) params.set('watchlistId', options.watchlistId);
+    if (options?.status) params.set('status', options.status);
+    if (options?.limit !== undefined) params.set('limit', String(options.limit));
+    if (options?.offset !== undefined) params.set('offset', String(options.offset));
+    const qs = params.toString();
+    return request<AdminRoomModerationResponse>(
+      `/api/admin/rooms/moderation${qs ? `?${qs}` : ''}`,
+      { signal },
+    );
+  },
+
+  deleteAdminRoomComment: (commentId) =>
+    request<void>(`/api/admin/rooms/comments/${encodeURIComponent(commentId)}`, {
+      method: 'DELETE',
+    }),
+
+  deleteAdminRoomSuggestion: (suggestionId) =>
+    request<void>(`/api/admin/rooms/suggestions/${encodeURIComponent(suggestionId)}`, {
+      method: 'DELETE',
+    }),
+
+  moderateAdminOfficialSuggestion: (suggestionId, action) =>
+    request<ResolveSuggestionResponse>(
+      `/api/admin/rooms/suggestions/${encodeURIComponent(suggestionId)}`,
+      {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action }),
+      },
+    ),
 };

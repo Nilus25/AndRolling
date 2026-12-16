@@ -3,6 +3,7 @@ import type { MobileTab, useAppRouter } from './useAppRouter';
 import { clearCatalogBrowseCache } from './useCatalogSearch';
 import { clearCreatorReviewCache } from './useFriends';
 import { clearMediaDetailsCache } from './useMediaDetails';
+import { clearWatchlistRoomCache } from './useWatchlistRoom';
 import { telemetry } from '../telemetry';
 import type { MediaItemResponse, UserSubscription } from '../types/api';
 import { EMPTY_SUBSCRIPTIONS } from '../utils/constants';
@@ -78,6 +79,7 @@ export function useSessionOrchestrator(parsedInitialRoute: ParsedAppRoute | null
     clearMediaDetailsCache();
     clearCatalogBrowseCache();
     clearCreatorReviewCache();
+    clearWatchlistRoomCache();
     targetsRef.current?.onClearModalsAndOverrides();
   }, []);
 
@@ -86,6 +88,7 @@ export function useSessionOrchestrator(parsedInitialRoute: ParsedAppRoute | null
     clearMediaDetailsCache();
     clearCatalogBrowseCache();
     clearCreatorReviewCache();
+    clearWatchlistRoomCache();
     targets?.onClearModalsAndOverrides();
     setGuestMode(false);
     if (!targets) return;
@@ -108,6 +111,7 @@ export function useSessionOrchestrator(parsedInitialRoute: ParsedAppRoute | null
     clearMediaDetailsCache();
     clearCatalogBrowseCache();
     clearCreatorReviewCache();
+    clearWatchlistRoomCache();
     targets?.onClearModalsAndOverrides();
     setGuestMode(false);
     if (!targets) return;
@@ -131,6 +135,7 @@ export function useSessionOrchestrator(parsedInitialRoute: ParsedAppRoute | null
     clearMediaDetailsCache();
     clearCatalogBrowseCache();
     clearCreatorReviewCache();
+    clearWatchlistRoomCache();
     targets?.onClearModalsAndOverrides();
     targets?.clearAuthError();
     targets?.resetWatchlists();
@@ -150,6 +155,7 @@ export function useSessionOrchestrator(parsedInitialRoute: ParsedAppRoute | null
     clearMediaDetailsCache();
     clearCatalogBrowseCache();
     clearCreatorReviewCache();
+    clearWatchlistRoomCache();
     targets?.onClearModalsAndOverrides();
     targets?.clearAuthError();
     targets?.resetWatchlists();
@@ -166,6 +172,7 @@ export function useSessionOrchestrator(parsedInitialRoute: ParsedAppRoute | null
     clearMediaDetailsCache();
     clearCatalogBrowseCache();
     clearCreatorReviewCache();
+    clearWatchlistRoomCache();
     targets.onClearModalsAndOverrides();
     setGuestMode(false);
     targets.resetWatchlists();

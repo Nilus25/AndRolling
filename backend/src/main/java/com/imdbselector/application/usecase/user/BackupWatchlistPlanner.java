@@ -50,6 +50,7 @@ final class BackupWatchlistPlanner {
         private final List<MediaId> finalItems;
         private final WatchlistTagHierarchy tagHierarchy;
         private final boolean pinRequested;
+        private final boolean roomsEnabled;
         private boolean pinGranted;
 
         WatchlistAction(
@@ -59,7 +60,8 @@ final class BackupWatchlistPlanner {
                 WatchlistVisibility targetVisibility,
                 List<MediaId> finalItems,
                 WatchlistTagHierarchy tagHierarchy,
-                boolean pinRequested
+                boolean pinRequested,
+                boolean roomsEnabled
         ) {
             this.kind = kind;
             this.existingWatchlist = existingWatchlist;
@@ -68,6 +70,7 @@ final class BackupWatchlistPlanner {
             this.finalItems = finalItems;
             this.tagHierarchy = tagHierarchy;
             this.pinRequested = pinRequested;
+            this.roomsEnabled = roomsEnabled;
         }
 
         WatchlistActionKind kind() {
@@ -96,6 +99,10 @@ final class BackupWatchlistPlanner {
 
         boolean pinRequested() {
             return pinRequested;
+        }
+
+        boolean roomsEnabled() {
+            return roomsEnabled;
         }
 
         void grantPin() {
@@ -186,7 +193,8 @@ final class BackupWatchlistPlanner {
                         targetVisibility,
                         incomingItems,
                         hierarchy,
-                        entry.pinned()
+                        entry.pinned(),
+                        entry.effectiveRoomsEnabled()
                 ));
                 toCreate++;
             } else if (existing != null) {
@@ -199,7 +207,8 @@ final class BackupWatchlistPlanner {
                             targetVisibility,
                             incomingItems,
                             hierarchy,
-                            entry.pinned()
+                            entry.pinned(),
+                            entry.effectiveRoomsEnabled()
                     ));
                     toOverwrite++;
                 } else {
@@ -223,7 +232,8 @@ final class BackupWatchlistPlanner {
                             existing.visibility(),
                             List.copyOf(mergedSet),
                             hierarchy,
-                            entry.pinned()
+                            entry.pinned(),
+                            existing.roomsEnabled()
                     ));
                     toMerge++;
                 }
@@ -256,7 +266,8 @@ final class BackupWatchlistPlanner {
                         now,
                         now,
                         false,
-                        null
+                        null,
+                        action.roomsEnabled()
                 );
                 saved = watchlistRepository.save(created);
             } else {
@@ -270,6 +281,7 @@ final class BackupWatchlistPlanner {
                                 : generateUniqueShareCode(watchlistRepository);
                     };
                     existing.changeVisibility(action.targetVisibility(), nextShareCode, now);
+                    existing.setRoomsEnabled(action.roomsEnabled(), now);
                 }
                 saved = watchlistRepository.save(existing);
             }

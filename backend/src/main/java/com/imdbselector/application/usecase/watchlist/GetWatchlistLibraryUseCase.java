@@ -6,13 +6,16 @@ import com.imdbselector.application.port.out.VirtualWatchlistReadPort;
 import com.imdbselector.application.port.out.WatchlistDirectShareRepository;
 import com.imdbselector.application.port.out.WatchlistPinRepository;
 import com.imdbselector.application.port.out.WatchlistReadRepository;
+import com.imdbselector.application.port.out.WatchlistRoomRepository;
 import com.imdbselector.application.port.out.WatchlistSubscriptionRepository;
 import com.imdbselector.application.port.out.WatchlistSummaryProjection;
 import com.imdbselector.application.port.out.WatchlistTagRepository;
 import com.imdbselector.domain.model.DirectWatchlistShare;
 import com.imdbselector.domain.model.Tag;
+import com.imdbselector.domain.model.User;
 import com.imdbselector.domain.valueobject.TagLink;
 import com.imdbselector.domain.valueobject.UserId;
+import com.imdbselector.domain.valueobject.UserRole;
 import com.imdbselector.domain.valueobject.VirtualWatchlistKind;
 import com.imdbselector.domain.valueobject.WatchlistId;
 import com.imdbselector.domain.valueobject.WatchlistVisibility;
@@ -36,6 +39,7 @@ public final class GetWatchlistLibraryUseCase {
     private final UserRepository userRepository;
     private final FriendshipRepository friendshipRepository;
     private final WatchlistDirectShareRepository directShareRepository;
+    private final WatchlistRoomRepository roomRepository;
 
     public GetWatchlistLibraryUseCase(
             WatchlistReadRepository watchlistReadRepository,
@@ -53,6 +57,7 @@ public final class GetWatchlistLibraryUseCase {
                 virtualWatchlistReadPort,
                 userRepository,
                 null,
+                null,
                 null
         );
     }
@@ -67,6 +72,30 @@ public final class GetWatchlistLibraryUseCase {
             FriendshipRepository friendshipRepository,
             WatchlistDirectShareRepository directShareRepository
     ) {
+        this(
+                watchlistReadRepository,
+                subscriptionRepository,
+                pinRepository,
+                tagRepository,
+                virtualWatchlistReadPort,
+                userRepository,
+                friendshipRepository,
+                directShareRepository,
+                null
+        );
+    }
+
+    public GetWatchlistLibraryUseCase(
+            WatchlistReadRepository watchlistReadRepository,
+            WatchlistSubscriptionRepository subscriptionRepository,
+            WatchlistPinRepository pinRepository,
+            WatchlistTagRepository tagRepository,
+            VirtualWatchlistReadPort virtualWatchlistReadPort,
+            UserRepository userRepository,
+            FriendshipRepository friendshipRepository,
+            WatchlistDirectShareRepository directShareRepository,
+            WatchlistRoomRepository roomRepository
+    ) {
         this.watchlistReadRepository = Objects.requireNonNull(watchlistReadRepository);
         this.subscriptionRepository = Objects.requireNonNull(subscriptionRepository);
         this.pinRepository = Objects.requireNonNull(pinRepository);
@@ -75,6 +104,7 @@ public final class GetWatchlistLibraryUseCase {
         this.userRepository = Objects.requireNonNull(userRepository);
         this.friendshipRepository = friendshipRepository;
         this.directShareRepository = directShareRepository;
+        this.roomRepository = roomRepository;
     }
 
     public WatchlistLibrary execute(UserId userId) {
@@ -139,6 +169,20 @@ public final class GetWatchlistLibraryUseCase {
                 ? Map.of()
                 : directShareRepository.countByWatchlistIds(ownedNonOfficialIds);
 
+        boolean actorIsAdmin = userRepository.findById(userId)
+                .map(User::role)
+                .filter(role -> role == UserRole.ADMIN)
+                .isPresent();
+        List<WatchlistId> badgeTargetIds = new ArrayList<>(ownedNonOfficialIds);
+        if (actorIsAdmin) {
+            for (WatchlistSummaryProjection projection : official) {
+                badgeTargetIds.add(projection.id());
+            }
+        }
+        Map<WatchlistId, Integer> pendingSuggestionCounts = roomRepository == null || badgeTargetIds.isEmpty()
+                ? Map.of()
+                : roomRepository.countPendingSuggestionsByWatchlists(badgeTargetIds);
+
         List<WatchlistSummaryProjection> allProjections = new ArrayList<>(allIds.size());
         allProjections.addAll(owned);
         allProjections.addAll(sharedWithMe);
@@ -156,7 +200,8 @@ public final class GetWatchlistLibraryUseCase {
                         tagsByList.getOrDefault(p.id(), List.of()),
                         tagLinksByList.getOrDefault(p.id(), List.of()),
                         false,
-                        directShareCounts.getOrDefault(p.id(), 0)))
+                        directShareCounts.getOrDefault(p.id(), 0),
+                        pendingSuggestionCounts.getOrDefault(p.id(), 0)))
                 .sorted(Comparator.comparing(WatchlistSummary::pinned).reversed()
                         .thenComparing(WatchlistSummary::name, String.CASE_INSENSITIVE_ORDER))
                 .toList();
@@ -194,7 +239,10 @@ public final class GetWatchlistLibraryUseCase {
                         ownerNames.getOrDefault(p.ownerUserId(), "And... Rolling!"),
                         pinnedIds.contains(p.id()),
                         tagsByList.getOrDefault(p.id(), List.of()),
-                        tagLinksByList.getOrDefault(p.id(), List.of())))
+                        tagLinksByList.getOrDefault(p.id(), List.of()),
+                        false,
+                        0,
+                        actorIsAdmin ? pendingSuggestionCounts.getOrDefault(p.id(), 0) : 0))
                 .sorted(Comparator.comparing(WatchlistSummary::pinned).reversed()
                         .thenComparing(WatchlistSummary::name, String.CASE_INSENSITIVE_ORDER))
                 .toList();
