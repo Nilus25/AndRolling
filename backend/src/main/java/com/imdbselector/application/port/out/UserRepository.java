@@ -1,6 +1,7 @@
 package com.imdbselector.application.port.out;
 
 import com.imdbselector.domain.model.User;
+import com.imdbselector.domain.valueobject.FriendCode;
 import com.imdbselector.domain.valueobject.MediaId;
 import com.imdbselector.domain.valueobject.ProgressStatus;
 import com.imdbselector.domain.valueobject.QueryFlavor;
@@ -34,9 +35,15 @@ public interface UserRepository {
 
     Optional<User> findByName(String name);
 
+    Optional<User> findByNameIgnoreCase(String name);
+
+    Optional<User> findByFriendCode(FriendCode friendCode);
+
     Optional<Integer> findTokenVersionById(UserId id);
 
     User save(User user);
+
+    void updateFriendCode(UserId userId, FriendCode friendCode);
 
     void updateRole(UserId userId, UserRole role);
 

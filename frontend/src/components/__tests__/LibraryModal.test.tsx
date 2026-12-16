@@ -457,9 +457,9 @@ describe('LibraryModal', () => {
       expect(onRenameWatchlist).toHaveBeenCalledWith('w-1', 'Weekend Watch', 'Friday Favorites');
     });
 
-    fireEvent.click(screen.getByRole('button', { name: 'shared' }));
+    fireEvent.click(screen.getByRole('button', { name: 'friends' }));
     await waitFor(() => {
-      expect(onChangeVisibility).toHaveBeenCalledWith('w-1', 'SHARED');
+      expect(onChangeVisibility).toHaveBeenCalledWith('w-1', 'FRIENDS');
     });
 
     await waitFor(() => {

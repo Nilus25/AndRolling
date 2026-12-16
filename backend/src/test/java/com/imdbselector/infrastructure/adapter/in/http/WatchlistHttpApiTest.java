@@ -269,7 +269,7 @@ class WatchlistHttpApiTest {
             HttpResponse<String> sharedRes = ownerClient.send(
                     HttpRequest.newBuilder(URI.create(base + "/api/watchlists/" + watchlistId))
                             .header("Content-Type", "application/json")
-                            .method("PATCH", HttpRequest.BodyPublishers.ofString("{\"visibility\":\"SHARED\"}"))
+                            .method("PATCH", HttpRequest.BodyPublishers.ofString("{\"visibility\":\"PUBLIC\"}"))
                             .build(),
                     HttpResponse.BodyHandlers.ofString());
             assertThat(sharedRes.statusCode()).isEqualTo(200);
@@ -315,7 +315,7 @@ class WatchlistHttpApiTest {
             ownerClient.send(
                     HttpRequest.newBuilder(URI.create(base + "/api/watchlists/" + watchlistId))
                             .header("Content-Type", "application/json")
-                            .method("PATCH", HttpRequest.BodyPublishers.ofString("{\"visibility\":\"SHARED\"}"))
+                            .method("PATCH", HttpRequest.BodyPublishers.ofString("{\"visibility\":\"PUBLIC\"}"))
                             .build(),
                     HttpResponse.BodyHandlers.ofString());
             HttpResponse<String> subListRestored = subscriberClient.send(
@@ -468,7 +468,7 @@ class WatchlistHttpApiTest {
             memberClient.send(
                     HttpRequest.newBuilder(URI.create(base + "/api/watchlists/" + sharedId))
                             .header("Content-Type", "application/json")
-                            .method("PATCH", HttpRequest.BodyPublishers.ofString("{\"visibility\":\"SHARED\"}"))
+                            .method("PATCH", HttpRequest.BodyPublishers.ofString("{\"visibility\":\"FRIENDS\"}"))
                             .build(),
                     HttpResponse.BodyHandlers.ofString());
 

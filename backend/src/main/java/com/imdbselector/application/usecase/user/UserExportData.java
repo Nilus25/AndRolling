@@ -9,12 +9,10 @@ import com.imdbselector.domain.valueobject.MediaId;
 import com.imdbselector.domain.valueobject.TagLink;
 import com.imdbselector.domain.valueobject.TagSlug;
 import com.imdbselector.domain.valueobject.UserTagVote;
-import com.imdbselector.domain.valueobject.WatchlistId;
 
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 
 public record UserExportData(
         Instant exportedAt,
@@ -26,7 +24,9 @@ public record UserExportData(
         List<Review> reviews,
         List<UserMediaRating> ratings,
         List<UserTagVote> tagVotes,
-        Map<MediaId, MediaItem> mediaById
+        Map<MediaId, MediaItem> mediaById,
+        List<String> friendUsernames,
+        List<DirectShareExport> directWatchlistShares
 ) {
     public UserExportData {
         seenMovies = seenMovies == null ? List.of() : List.copyOf(seenMovies);
@@ -37,6 +37,8 @@ public record UserExportData(
         ratings = ratings == null ? List.of() : List.copyOf(ratings);
         tagVotes = tagVotes == null ? List.of() : List.copyOf(tagVotes);
         mediaById = mediaById == null ? Map.of() : Map.copyOf(mediaById);
+        friendUsernames = friendUsernames == null ? List.of() : List.copyOf(friendUsernames);
+        directWatchlistShares = directWatchlistShares == null ? List.of() : List.copyOf(directWatchlistShares);
     }
 
     public UserExportData(
@@ -46,7 +48,7 @@ public record UserExportData(
             List<OwnedWatchlistExport> ownedWatchlists,
             List<SubscribedWatchlistSummary> subscriptions
     ) {
-        this(exportedAt, user, seenMovies, List.of(), ownedWatchlists, subscriptions, List.of(), List.of(), List.of(), Map.of());
+        this(exportedAt, user, seenMovies, List.of(), ownedWatchlists, subscriptions, List.of(), List.of(), List.of(), Map.of(), List.of(), List.of());
     }
 
     public UserExportData(
@@ -57,7 +59,7 @@ public record UserExportData(
             List<OwnedWatchlistExport> ownedWatchlists,
             List<SubscribedWatchlistSummary> subscriptions
     ) {
-        this(exportedAt, user, seenMovies, inProgressItems, ownedWatchlists, subscriptions, List.of(), List.of(), List.of(), Map.of());
+        this(exportedAt, user, seenMovies, inProgressItems, ownedWatchlists, subscriptions, List.of(), List.of(), List.of(), Map.of(), List.of(), List.of());
     }
 
     public UserExportData(
@@ -70,7 +72,22 @@ public record UserExportData(
             List<Review> reviews,
             List<UserMediaRating> ratings
     ) {
-        this(exportedAt, user, seenMovies, inProgressItems, ownedWatchlists, subscriptions, reviews, ratings, List.of(), Map.of());
+        this(exportedAt, user, seenMovies, inProgressItems, ownedWatchlists, subscriptions, reviews, ratings, List.of(), Map.of(), List.of(), List.of());
+    }
+
+    public UserExportData(
+            Instant exportedAt,
+            User user,
+            List<MediaItem> seenMovies,
+            List<MediaItem> inProgressItems,
+            List<OwnedWatchlistExport> ownedWatchlists,
+            List<SubscribedWatchlistSummary> subscriptions,
+            List<Review> reviews,
+            List<UserMediaRating> ratings,
+            List<UserTagVote> tagVotes,
+            Map<MediaId, MediaItem> mediaById
+    ) {
+        this(exportedAt, user, seenMovies, inProgressItems, ownedWatchlists, subscriptions, reviews, ratings, tagVotes, mediaById, List.of(), List.of());
     }
 
     public record OwnedWatchlistExport(
@@ -99,5 +116,11 @@ public record UserExportData(
         public SubscribedWatchlistSummary(Watchlist watchlist, String ownerName) {
             this(watchlist, ownerName, false);
         }
+    }
+
+    public record DirectShareExport(
+            String watchlistName,
+            String recipientUsername
+    ) {
     }
 }

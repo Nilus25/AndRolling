@@ -28,7 +28,7 @@ import type {
   WatchlistOperationRequest,
   WatchlistResponse,
 } from '../types/api';
-import { VIRTUAL_OVERSCAN } from '../utils/constants';
+import { EMPTY_WATCHLISTS, VIRTUAL_OVERSCAN } from '../utils/constants';
 import { getErrorMessage, isAbortError } from '../utils/errors';
 import { countActiveFilters } from '../utils/filterCount';
 import { FilterCriteriaModal } from './FilterCriteriaModal';
@@ -42,6 +42,7 @@ export interface WatchlistMixerPreset {
 
 interface WatchlistMixerTabProps {
   mineLists: WatchlistResponse[];
+  sharedWithMeLists?: WatchlistResponse[];
   subscribedLists: WatchlistResponse[];
   officialLists: WatchlistResponse[];
   virtualLists: VirtualWatchlistResponse[];
@@ -125,6 +126,7 @@ const MixerPreviewRow = memo(function MixerPreviewRow({
 
 export function WatchlistMixerTab({
   mineLists,
+  sharedWithMeLists = EMPTY_WATCHLISTS,
   subscribedLists,
   officialLists,
   virtualLists,
@@ -150,11 +152,13 @@ export function WatchlistMixerTab({
     preset?.sourceAId ??
     selectedWatchlistId ??
     mineLists[0]?.id ??
+    sharedWithMeLists[0]?.id ??
     officialLists[0]?.id ??
     virtualLists[0]?.id ??
     '';
   const defaultSourceB =
     mineLists.find((w) => w.id !== defaultSourceA)?.id ??
+    sharedWithMeLists.find((w) => w.id !== defaultSourceA)?.id ??
     officialLists.find((w) => w.id !== defaultSourceA)?.id ??
     subscribedLists.find((w) => w.id !== defaultSourceA)?.id ??
     virtualLists.find((v) => v.id !== defaultSourceA)?.id ??
@@ -428,6 +432,15 @@ export function WatchlistMixerTab({
           {mineLists.map((list) => (
             <option key={list.id} value={list.id}>
               {list.name} ({formatNumber(list.itemCount)})
+            </option>
+          ))}
+        </optgroup>
+      )}
+      {sharedWithMeLists.length > 0 && (
+        <optgroup label={t('mixer.groupSharedWithMe')}>
+          {sharedWithMeLists.map((list) => (
+            <option key={list.id} value={list.id}>
+              {list.name} ({list.ownerName} · {formatNumber(list.itemCount)})
             </option>
           ))}
         </optgroup>

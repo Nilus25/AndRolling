@@ -243,9 +243,9 @@ final class BackupWatchlistPlanner {
         for (WatchlistAction action : watchlistPlan.actions()) {
             Watchlist saved;
             if (action.kind() == WatchlistActionKind.CREATE) {
-                String shareCode = action.targetVisibility() == WatchlistVisibility.PRIVATE
-                        ? null
-                        : generateUniqueShareCode(watchlistRepository);
+                String shareCode = action.targetVisibility() == WatchlistVisibility.PUBLIC
+                        ? generateUniqueShareCode(watchlistRepository)
+                        : null;
                 Watchlist created = new Watchlist(
                         WatchlistId.random(),
                         actorId,
@@ -264,8 +264,8 @@ final class BackupWatchlistPlanner {
                 existing.replaceItems(action.finalItems(), now);
                 if (action.kind() == WatchlistActionKind.OVERWRITE) {
                     String nextShareCode = switch (action.targetVisibility()) {
-                        case PRIVATE -> null;
-                        case SHARED, PUBLIC -> existing.shareCode() != null
+                        case PRIVATE, FRIENDS -> null;
+                        case PUBLIC -> existing.shareCode() != null
                                 ? existing.shareCode()
                                 : generateUniqueShareCode(watchlistRepository);
                     };

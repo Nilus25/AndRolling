@@ -1,25 +1,31 @@
 package com.imdbselector.application.usecase.watchlist;
 
+import com.imdbselector.application.port.out.FriendshipRepository;
 import com.imdbselector.application.port.out.UserRepository;
 import com.imdbselector.application.port.out.VirtualWatchlistReadPort;
+import com.imdbselector.application.port.out.WatchlistDirectShareRepository;
 import com.imdbselector.application.port.out.WatchlistPinRepository;
 import com.imdbselector.application.port.out.WatchlistReadRepository;
 import com.imdbselector.application.port.out.WatchlistSubscriptionRepository;
 import com.imdbselector.application.port.out.WatchlistSummaryProjection;
 import com.imdbselector.application.port.out.WatchlistTagRepository;
+import com.imdbselector.domain.model.DirectWatchlistShare;
+import com.imdbselector.domain.model.Tag;
+import com.imdbselector.domain.valueobject.TagLink;
 import com.imdbselector.domain.valueobject.UserId;
 import com.imdbselector.domain.valueobject.VirtualWatchlistKind;
 import com.imdbselector.domain.valueobject.WatchlistId;
-import com.imdbselector.domain.model.Tag;
-import com.imdbselector.domain.valueobject.TagLink;
+import com.imdbselector.domain.valueobject.WatchlistVisibility;
 
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 public final class GetWatchlistLibraryUseCase {
     private final WatchlistReadRepository watchlistReadRepository;
@@ -28,6 +34,8 @@ public final class GetWatchlistLibraryUseCase {
     private final WatchlistTagRepository tagRepository;
     private final VirtualWatchlistReadPort virtualWatchlistReadPort;
     private final UserRepository userRepository;
+    private final FriendshipRepository friendshipRepository;
+    private final WatchlistDirectShareRepository directShareRepository;
 
     public GetWatchlistLibraryUseCase(
             WatchlistReadRepository watchlistReadRepository,
@@ -37,26 +45,85 @@ public final class GetWatchlistLibraryUseCase {
             VirtualWatchlistReadPort virtualWatchlistReadPort,
             UserRepository userRepository
     ) {
+        this(
+                watchlistReadRepository,
+                subscriptionRepository,
+                pinRepository,
+                tagRepository,
+                virtualWatchlistReadPort,
+                userRepository,
+                null,
+                null
+        );
+    }
+
+    public GetWatchlistLibraryUseCase(
+            WatchlistReadRepository watchlistReadRepository,
+            WatchlistSubscriptionRepository subscriptionRepository,
+            WatchlistPinRepository pinRepository,
+            WatchlistTagRepository tagRepository,
+            VirtualWatchlistReadPort virtualWatchlistReadPort,
+            UserRepository userRepository,
+            FriendshipRepository friendshipRepository,
+            WatchlistDirectShareRepository directShareRepository
+    ) {
         this.watchlistReadRepository = Objects.requireNonNull(watchlistReadRepository);
         this.subscriptionRepository = Objects.requireNonNull(subscriptionRepository);
         this.pinRepository = Objects.requireNonNull(pinRepository);
         this.tagRepository = Objects.requireNonNull(tagRepository);
         this.virtualWatchlistReadPort = Objects.requireNonNull(virtualWatchlistReadPort);
         this.userRepository = Objects.requireNonNull(userRepository);
+        this.friendshipRepository = friendshipRepository;
+        this.directShareRepository = directShareRepository;
     }
 
     public WatchlistLibrary execute(UserId userId) {
         Objects.requireNonNull(userId, "userId must not be null");
 
         List<WatchlistSummaryProjection> owned = watchlistReadRepository.findSummariesByOwner(userId);
+
+        Set<UserId> friendIds = friendshipRepository == null
+                ? Set.of()
+                : friendshipRepository.findAcceptedFriendIds(userId);
+        List<WatchlistSummaryProjection> friendsVisible = friendIds.isEmpty()
+                ? List.of()
+                : watchlistReadRepository.findFriendsVisibleSummariesByOwners(friendIds);
+
+        List<DirectWatchlistShare> directShares = directShareRepository == null
+                ? List.of()
+                : directShareRepository.findByRecipient(userId);
+        Set<WatchlistId> directShareIds = directShares.stream()
+                .map(DirectWatchlistShare::watchlistId)
+                .collect(Collectors.toCollection(LinkedHashSet::new));
+        List<WatchlistSummaryProjection> directlySharedProjections = directShareIds.isEmpty()
+                ? List.of()
+                : watchlistReadRepository.findSummariesByIds(directShareIds);
+
+        Map<WatchlistId, WatchlistSummaryProjection> sharedWithMeById = new LinkedHashMap<>();
+        for (WatchlistSummaryProjection projection : friendsVisible) {
+            if (!projection.isOwnedBy(userId) && !projection.official()) {
+                sharedWithMeById.putIfAbsent(projection.id(), projection);
+            }
+        }
+        for (WatchlistSummaryProjection projection : directlySharedProjections) {
+            if (!projection.isOwnedBy(userId) && !projection.official()) {
+                sharedWithMeById.putIfAbsent(projection.id(), projection);
+            }
+        }
+        List<WatchlistSummaryProjection> sharedWithMe = List.copyOf(sharedWithMeById.values());
+
         List<WatchlistId> subIds = subscriptionRepository.findSubscribedWatchlistIds(userId);
         List<WatchlistSummaryProjection> subscribed = watchlistReadRepository.findSummariesByIds(subIds).stream()
-                .filter(p -> !p.isOwnedBy(userId) && p.canBeViewedBy(userId, true) && !p.official())
+                .filter(p -> !p.isOwnedBy(userId)
+                        && !p.official()
+                        && p.visibility() == WatchlistVisibility.PUBLIC
+                        && !sharedWithMeById.containsKey(p.id()))
                 .toList();
         List<WatchlistSummaryProjection> official = watchlistReadRepository.findOfficialPublicSummaries();
 
         Set<WatchlistId> allIds = new LinkedHashSet<>();
         owned.forEach(p -> allIds.add(p.id()));
+        sharedWithMe.forEach(p -> allIds.add(p.id()));
         subscribed.forEach(p -> allIds.add(p.id()));
         official.forEach(p -> allIds.add(p.id()));
 
@@ -64,8 +131,17 @@ public final class GetWatchlistLibraryUseCase {
         Map<WatchlistId, List<Tag>> tagsByList = tagRepository.findTagsByWatchlistIds(allIds);
         Map<WatchlistId, List<TagLink>> tagLinksByList = tagRepository.findTagLinksByWatchlistIds(allIds);
 
+        List<WatchlistId> ownedNonOfficialIds = owned.stream()
+                .filter(p -> !p.official())
+                .map(WatchlistSummaryProjection::id)
+                .toList();
+        Map<WatchlistId, Integer> directShareCounts = directShareRepository == null || ownedNonOfficialIds.isEmpty()
+                ? Map.of()
+                : directShareRepository.countByWatchlistIds(ownedNonOfficialIds);
+
         List<WatchlistSummaryProjection> allProjections = new ArrayList<>(allIds.size());
         allProjections.addAll(owned);
+        allProjections.addAll(sharedWithMe);
         allProjections.addAll(subscribed);
         allProjections.addAll(official);
         Map<UserId, String> ownerNames = WatchlistAccess.ownerNamesMapForProjections(userRepository, allProjections);
@@ -78,7 +154,23 @@ public final class GetWatchlistLibraryUseCase {
                         ownerNames.getOrDefault(p.ownerUserId(), "You"),
                         pinnedIds.contains(p.id()),
                         tagsByList.getOrDefault(p.id(), List.of()),
-                        tagLinksByList.getOrDefault(p.id(), List.of())))
+                        tagLinksByList.getOrDefault(p.id(), List.of()),
+                        false,
+                        directShareCounts.getOrDefault(p.id(), 0)))
+                .sorted(Comparator.comparing(WatchlistSummary::pinned).reversed()
+                        .thenComparing(WatchlistSummary::name, String.CASE_INSENSITIVE_ORDER))
+                .toList();
+
+        List<WatchlistSummary> sharedWithMeSummaries = sharedWithMe.stream()
+                .map(p -> WatchlistSummary.from(
+                        p,
+                        false,
+                        ownerNames.getOrDefault(p.ownerUserId(), "Unknown"),
+                        pinnedIds.contains(p.id()),
+                        tagsByList.getOrDefault(p.id(), List.of()),
+                        tagLinksByList.getOrDefault(p.id(), List.of()),
+                        directShareIds.contains(p.id()),
+                        0))
                 .sorted(Comparator.comparing(WatchlistSummary::pinned).reversed()
                         .thenComparing(WatchlistSummary::name, String.CASE_INSENSITIVE_ORDER))
                 .toList();
@@ -123,7 +215,13 @@ public final class GetWatchlistLibraryUseCase {
                         virtualCounts.getOrDefault(VirtualWatchlistKind.REVIEWED, 0))
         );
 
-        return new WatchlistLibrary(mineSummaries, subscribedSummaries, officialSummaries, virtualSummaries);
+        return new WatchlistLibrary(
+                mineSummaries,
+                sharedWithMeSummaries,
+                subscribedSummaries,
+                officialSummaries,
+                virtualSummaries
+        );
     }
 
     public record VirtualWatchlistSummary(
@@ -135,6 +233,7 @@ public final class GetWatchlistLibraryUseCase {
 
     public record WatchlistLibrary(
             List<WatchlistSummary> mine,
+            List<WatchlistSummary> sharedWithMe,
             List<WatchlistSummary> subscribed,
             List<WatchlistSummary> official,
             List<VirtualWatchlistSummary> virtualLists

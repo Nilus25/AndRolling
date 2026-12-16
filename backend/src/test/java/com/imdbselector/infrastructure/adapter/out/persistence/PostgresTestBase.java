@@ -35,8 +35,20 @@ abstract class PostgresTestBase {
         }
     }
 
+    protected static String jdbcUrl() {
+        return POSTGRES.getJdbcUrl();
+    }
+
+    protected static String dbUser() {
+        return POSTGRES.getUsername();
+    }
+
+    protected static String dbPassword() {
+        return POSTGRES.getPassword();
+    }
+
     @BeforeEach
     void cleanTables() {
-        dsl.execute("TRUNCATE TABLE catalog_sync_state, watchlist_subscriptions, watchlist_items, user_seen_media, watchlists, users, media_item_genres, media_items RESTART IDENTITY CASCADE");
+        dsl.execute("TRUNCATE TABLE catalog_sync_state, watchlist_direct_shares, friendships, watchlist_subscriptions, watchlist_items, user_seen_media, watchlists, users, media_item_genres, media_items RESTART IDENTITY CASCADE");
     }
 }

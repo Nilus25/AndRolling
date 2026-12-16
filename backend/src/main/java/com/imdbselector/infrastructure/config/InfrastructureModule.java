@@ -19,6 +19,7 @@ import com.imdbselector.infrastructure.adapter.out.persistence.JooqCatalogEnrich
 import com.imdbselector.infrastructure.adapter.out.persistence.JooqCatalogSearchReadAdapter;
 import com.imdbselector.infrastructure.adapter.out.persistence.JooqCatalogSeoReadAdapter;
 import com.imdbselector.infrastructure.adapter.out.persistence.JooqCatalogSyncStateRepository;
+import com.imdbselector.infrastructure.adapter.out.persistence.JooqFriendshipRepository;
 import com.imdbselector.infrastructure.adapter.out.persistence.JooqMediaFilterLookupAdapter;
 import com.imdbselector.infrastructure.adapter.out.persistence.JooqMediaItemRepository;
 import com.imdbselector.infrastructure.adapter.out.persistence.JooqPublicWatchlistSearchAdapter;
@@ -28,6 +29,7 @@ import com.imdbselector.infrastructure.adapter.out.persistence.JooqTransactionMa
 import com.imdbselector.infrastructure.adapter.out.persistence.JooqUserRepository;
 import com.imdbselector.infrastructure.adapter.out.persistence.JooqUserTagVoteRepository;
 import com.imdbselector.infrastructure.adapter.out.persistence.JooqVirtualWatchlistReadAdapter;
+import com.imdbselector.infrastructure.adapter.out.persistence.JooqWatchlistDirectShareRepository;
 import com.imdbselector.infrastructure.adapter.out.persistence.JooqWatchlistPinRepository;
 import com.imdbselector.infrastructure.adapter.out.persistence.JooqWatchlistQueryAdapter;
 import com.imdbselector.infrastructure.adapter.out.persistence.JooqWatchlistRepository;
@@ -59,6 +61,8 @@ record InfrastructureModule(
         JooqWatchlistSubscriptionRepository subscriptionRepo,
         JooqWatchlistPinRepository pinRepo,
         JooqWatchlistTagRepository tagRepo,
+        JooqFriendshipRepository friendshipRepo,
+        JooqWatchlistDirectShareRepository directShareRepo,
         JooqPublicWatchlistSearchAdapter publicSearchAdapter,
         JooqVirtualWatchlistReadAdapter virtualReadAdapter,
         JooqMediaFilterLookupAdapter mediaFilterLookupAdapter,
@@ -99,6 +103,8 @@ record InfrastructureModule(
         JooqWatchlistSubscriptionRepository subscriptionRepo = new JooqWatchlistSubscriptionRepository(dsl, clock);
         JooqWatchlistPinRepository pinRepo = new JooqWatchlistPinRepository(dsl);
         JooqWatchlistTagRepository tagRepo = new JooqWatchlistTagRepository(dsl);
+        JooqFriendshipRepository friendshipRepo = new JooqFriendshipRepository(dsl);
+        JooqWatchlistDirectShareRepository directShareRepo = new JooqWatchlistDirectShareRepository(dsl);
         JooqPublicWatchlistSearchAdapter publicSearchAdapter = new JooqPublicWatchlistSearchAdapter(dsl, tagRepo);
         JooqVirtualWatchlistReadAdapter virtualReadAdapter = new JooqVirtualWatchlistReadAdapter(dsl);
         JooqMediaFilterLookupAdapter mediaFilterLookupAdapter = new JooqMediaFilterLookupAdapter(dsl);
@@ -159,6 +165,8 @@ record InfrastructureModule(
                 subscriptionRepo,
                 pinRepo,
                 tagRepo,
+                friendshipRepo,
+                directShareRepo,
                 publicSearchAdapter,
                 virtualReadAdapter,
                 mediaFilterLookupAdapter,

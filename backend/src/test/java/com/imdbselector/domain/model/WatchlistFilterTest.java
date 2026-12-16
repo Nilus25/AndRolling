@@ -118,9 +118,10 @@ class WatchlistFilterTest {
         UserId owner = UserId.random();
         Watchlist list = Watchlist.create(owner, "Personal", List.of(inception.id()), now);
 
-        assertThatThrownBy(() -> list.changeVisibility(WatchlistVisibility.SHARED, "   ", now.plusSeconds(1)))
-                .isInstanceOf(IllegalArgumentException.class);
-        list.changeVisibility(WatchlistVisibility.SHARED, "share1234", now.plusSeconds(2));
+        list.changeVisibility(WatchlistVisibility.FRIENDS, "ignored-code", now.plusSeconds(1));
+        assertThat(list.visibility()).isEqualTo(WatchlistVisibility.FRIENDS);
+        assertThat(list.shareCode()).isNull();
+        list.changeVisibility(WatchlistVisibility.PUBLIC, "share1234", now.plusSeconds(2));
         assertThat(list.shareCode()).isEqualTo("share1234");
         list.changeVisibility(WatchlistVisibility.PRIVATE, "ignored-code", now.plusSeconds(3));
         assertThat(list.shareCode()).isNull();

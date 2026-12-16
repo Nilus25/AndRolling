@@ -3,6 +3,7 @@ package com.imdbselector.testdoubles;
 import com.imdbselector.application.port.out.LegacyMigrationUserReader;
 import com.imdbselector.application.port.out.UserRepository;
 import com.imdbselector.domain.model.User;
+import com.imdbselector.domain.valueobject.FriendCode;
 import com.imdbselector.domain.valueobject.MediaId;
 import com.imdbselector.domain.valueobject.ProgressStatus;
 import com.imdbselector.domain.valueobject.QueryFlavor;
@@ -55,6 +56,37 @@ public final class InMemoryUserRepository implements UserRepository, LegacyMigra
     }
 
     @Override
+    public Optional<User> findByNameIgnoreCase(String name) {
+        if (name == null || name.isBlank()) {
+            return Optional.empty();
+        }
+        String trimmed = name.trim();
+        return store.values().stream()
+                .filter(u -> u.name().equalsIgnoreCase(trimmed))
+                .findFirst()
+                .map(InMemoryUserRepository::copyOf);
+    }
+
+    @Override
+    public Optional<User> findByFriendCode(FriendCode friendCode) {
+        if (friendCode == null) {
+            return Optional.empty();
+        }
+        return store.values().stream()
+                .filter(u -> friendCode.equals(u.friendCode()))
+                .findFirst()
+                .map(InMemoryUserRepository::copyOf);
+    }
+
+    @Override
+    public void updateFriendCode(UserId userId, FriendCode friendCode) {
+        User user = store.get(userId);
+        if (user != null) {
+            user.changeFriendCode(friendCode);
+        }
+    }
+
+    @Override
     public Optional<Integer> findTokenVersionById(UserId id) {
         return Optional.ofNullable(store.get(id)).map(User::tokenVersion);
     }
@@ -100,7 +132,8 @@ public final class InMemoryUserRepository implements UserRepository, LegacyMigra
                     user.tokenVersion(),
                     user.role(),
                     user.watchRegion(),
-                    user.subscriptions()
+                    user.subscriptions(),
+                    user.friendCode()
             ));
         }
     }
@@ -202,7 +235,8 @@ public final class InMemoryUserRepository implements UserRepository, LegacyMigra
                 user.tokenVersion(),
                 user.role(),
                 user.watchRegion(),
-                user.subscriptions()
+                user.subscriptions(),
+                user.friendCode()
         );
     }
 }

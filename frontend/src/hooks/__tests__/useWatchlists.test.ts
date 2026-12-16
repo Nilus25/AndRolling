@@ -19,6 +19,17 @@ function makeWatchlist(overrides: Partial<WatchlistResponse> & { id: string; nam
 
 function createMockApiClient(overrides: Partial<ApiClient> = {}): ApiClient {
   return {
+    getSocialOverview: vi.fn(),
+    sendFriendRequest: vi.fn(),
+    acceptFriendRequest: vi.fn(),
+    declineFriendRequest: vi.fn(),
+    removeFriendship: vi.fn(),
+    regenerateFriendCode: vi.fn(),
+    listWatchlistDirectShares: vi.fn(),
+    shareWatchlistWithFriend: vi.fn(),
+    revokeWatchlistDirectShare: vi.fn(),
+    leaveDirectSharedWatchlist: vi.fn(),
+    getWatchlistCreatorReview: vi.fn(),
     getMediaDetails: vi.fn(),
     browseCatalog: vi.fn(),
     searchCatalog: vi.fn(),

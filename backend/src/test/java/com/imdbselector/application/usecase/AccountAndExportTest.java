@@ -87,13 +87,13 @@ class AccountAndExportTest {
         userRepo.save(nil);
 
         Watchlist owned = Watchlist.create(nil.id(), "My Favorites", List.of(m1.id(), m2.id()));
-        Watchlist friendShared = Watchlist.create(friend.id(), "Alex Picks", List.of(m3.id()));
-        friendShared.changeVisibility(WatchlistVisibility.SHARED, "SHARE123", fixedClock.instant());
+        Watchlist friendPublic = Watchlist.create(friend.id(), "Alex Picks", List.of(m3.id()));
+        friendPublic.changeVisibility(WatchlistVisibility.PUBLIC, "SHARE123", fixedClock.instant());
         Watchlist friendPrivate = Watchlist.create(friend.id(), "Alex Private", List.of(m3.id()));
         watchlistRepo.save(owned);
-        watchlistRepo.save(friendShared);
+        watchlistRepo.save(friendPublic);
         watchlistRepo.save(friendPrivate);
-        subRepo.subscribe(nil.id(), friendShared.id());
+        subRepo.subscribe(nil.id(), friendPublic.id());
         subRepo.subscribe(nil.id(), friendPrivate.id());
 
         ExportUserDataUseCase useCase = new ExportUserDataUseCase(userRepo, watchlistRepo, subRepo, mediaRepo, fixedClock);

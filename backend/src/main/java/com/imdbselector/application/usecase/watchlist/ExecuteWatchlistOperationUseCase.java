@@ -1,11 +1,13 @@
 package com.imdbselector.application.usecase.watchlist;
 
+import com.imdbselector.application.port.out.FriendshipRepository;
 import com.imdbselector.application.port.out.MediaFilterLookupPort;
 import com.imdbselector.application.port.out.MediaItemRepository;
 import com.imdbselector.application.port.out.ReviewRepository;
 import com.imdbselector.application.port.out.TransactionPort;
 import com.imdbselector.application.port.out.UserRepository;
 import com.imdbselector.application.port.out.VirtualWatchlistReadPort;
+import com.imdbselector.application.port.out.WatchlistDirectShareRepository;
 import com.imdbselector.application.port.out.WatchlistQueryReadPort;
 import com.imdbselector.application.port.out.WatchlistRepository;
 import com.imdbselector.application.port.out.WatchlistSubscriptionRepository;
@@ -49,6 +51,40 @@ public final class ExecuteWatchlistOperationUseCase {
             RegionCode defaultWatchRegion,
             ScoreSourcePreference scoreSourcePreference
     ) {
+        this(
+                watchlistRepository,
+                subscriptionRepository,
+                null,
+                null,
+                virtualWatchlistReadPort,
+                watchlistQueryReadPort,
+                mediaItemRepository,
+                userRepository,
+                reviewRepository,
+                mediaFilterLookupPort,
+                transactionPort,
+                clock,
+                defaultWatchRegion,
+                scoreSourcePreference
+        );
+    }
+
+    public ExecuteWatchlistOperationUseCase(
+            WatchlistRepository watchlistRepository,
+            WatchlistSubscriptionRepository subscriptionRepository,
+            FriendshipRepository friendshipRepository,
+            WatchlistDirectShareRepository directShareRepository,
+            VirtualWatchlistReadPort virtualWatchlistReadPort,
+            WatchlistQueryReadPort watchlistQueryReadPort,
+            MediaItemRepository mediaItemRepository,
+            UserRepository userRepository,
+            ReviewRepository reviewRepository,
+            MediaFilterLookupPort mediaFilterLookupPort,
+            TransactionPort transactionPort,
+            Clock clock,
+            RegionCode defaultWatchRegion,
+            ScoreSourcePreference scoreSourcePreference
+    ) {
         this.watchlistRepository = Objects.requireNonNull(watchlistRepository);
         this.userRepository = Objects.requireNonNull(userRepository);
         this.transactionPort = Objects.requireNonNull(transactionPort);
@@ -56,6 +92,8 @@ public final class ExecuteWatchlistOperationUseCase {
         this.sourceResolver = new WatchlistOperationSourceResolver(
                 watchlistRepository,
                 subscriptionRepository,
+                friendshipRepository,
+                directShareRepository,
                 virtualWatchlistReadPort,
                 watchlistQueryReadPort,
                 mediaItemRepository,

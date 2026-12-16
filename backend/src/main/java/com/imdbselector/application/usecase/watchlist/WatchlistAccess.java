@@ -1,6 +1,8 @@
 package com.imdbselector.application.usecase.watchlist;
 
+import com.imdbselector.application.port.out.FriendshipRepository;
 import com.imdbselector.application.port.out.UserRepository;
+import com.imdbselector.application.port.out.WatchlistDirectShareRepository;
 import com.imdbselector.application.port.out.WatchlistRepository;
 import com.imdbselector.application.port.out.WatchlistSubscriptionRepository;
 import com.imdbselector.application.port.out.WatchlistSummaryProjection;
@@ -39,9 +41,25 @@ public final class WatchlistAccess {
             UserId actorId,
             WatchlistId watchlistId
     ) {
+        return findViewableOrThrow(repo, null, null, actorId, watchlistId);
+    }
+
+    public static Watchlist findViewableOrThrow(
+            WatchlistRepository repo,
+            FriendshipRepository friendshipRepo,
+            WatchlistDirectShareRepository directShareRepo,
+            UserId actorId,
+            WatchlistId watchlistId
+    ) {
         Watchlist watchlist = findOrThrow(repo, watchlistId);
-        boolean subscribed = actorId != null && subRepo.isSubscribed(actorId, watchlistId);
-        if (!watchlist.canBeViewedBy(actorId, subscribed)) {
+        boolean isFriend = actorId != null
+                && friendshipRepo != null
+                && watchlist.ownerUserId() != null
+                && friendshipRepo.areFriends(actorId, watchlist.ownerUserId());
+        boolean directlyShared = actorId != null
+                && directShareRepo != null
+                && directShareRepo.isDirectlySharedWith(watchlistId, actorId);
+        if (!watchlist.canBeViewedBy(actorId, isFriend, directlyShared)) {
             throw new ForbiddenException("You do not have access to this watchlist");
         }
         return watchlist;

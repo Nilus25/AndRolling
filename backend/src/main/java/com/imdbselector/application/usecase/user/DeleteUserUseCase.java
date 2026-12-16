@@ -1,8 +1,10 @@
 package com.imdbselector.application.usecase.user;
 
+import com.imdbselector.application.port.out.FriendshipRepository;
 import com.imdbselector.application.port.out.ReviewRepository;
 import com.imdbselector.application.port.out.TransactionPort;
 import com.imdbselector.application.port.out.UserRepository;
+import com.imdbselector.application.port.out.WatchlistDirectShareRepository;
 import com.imdbselector.application.port.out.WatchlistRepository;
 import com.imdbselector.application.port.out.WatchlistSubscriptionRepository;
 import com.imdbselector.domain.exception.ResourceNotFoundException;
@@ -17,6 +19,8 @@ public final class DeleteUserUseCase {
     private final WatchlistRepository watchlistRepository;
     private final WatchlistSubscriptionRepository subscriptionRepository;
     private final ReviewRepository reviewRepository;
+    private final FriendshipRepository friendshipRepository;
+    private final WatchlistDirectShareRepository directShareRepository;
     private final TransactionPort transactionPort;
 
     public DeleteUserUseCase(
@@ -25,7 +29,7 @@ public final class DeleteUserUseCase {
             WatchlistSubscriptionRepository subscriptionRepository,
             TransactionPort transactionPort
     ) {
-        this(userRepository, watchlistRepository, subscriptionRepository, null, transactionPort);
+        this(userRepository, watchlistRepository, subscriptionRepository, null, null, null, transactionPort);
     }
 
     public DeleteUserUseCase(
@@ -35,10 +39,24 @@ public final class DeleteUserUseCase {
             ReviewRepository reviewRepository,
             TransactionPort transactionPort
     ) {
+        this(userRepository, watchlistRepository, subscriptionRepository, reviewRepository, null, null, transactionPort);
+    }
+
+    public DeleteUserUseCase(
+            UserRepository userRepository,
+            WatchlistRepository watchlistRepository,
+            WatchlistSubscriptionRepository subscriptionRepository,
+            ReviewRepository reviewRepository,
+            FriendshipRepository friendshipRepository,
+            WatchlistDirectShareRepository directShareRepository,
+            TransactionPort transactionPort
+    ) {
         this.userRepository = Objects.requireNonNull(userRepository);
         this.watchlistRepository = Objects.requireNonNull(watchlistRepository);
         this.subscriptionRepository = Objects.requireNonNull(subscriptionRepository);
         this.reviewRepository = reviewRepository;
+        this.friendshipRepository = friendshipRepository;
+        this.directShareRepository = directShareRepository;
         this.transactionPort = Objects.requireNonNull(transactionPort);
     }
 
@@ -50,9 +68,18 @@ public final class DeleteUserUseCase {
             if (reviewRepository != null) {
                 reviewRepository.deleteAllByUserAndAdjustAggregates(userId);
             }
+            if (directShareRepository != null) {
+                directShareRepository.deleteAllForUser(userId);
+            }
+            if (friendshipRepository != null) {
+                friendshipRepository.deleteAllForUser(userId);
+            }
             subscriptionRepository.deleteByUserId(userId);
             List<Watchlist> owned = watchlistRepository.findByOwner(userId);
             for (Watchlist watchlist : owned) {
+                if (directShareRepository != null) {
+                    directShareRepository.deleteByWatchlistId(watchlist.id());
+                }
                 subscriptionRepository.deleteByWatchlistId(watchlist.id());
                 watchlistRepository.deleteById(watchlist.id());
             }

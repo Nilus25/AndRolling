@@ -4,22 +4,25 @@ import {
   Check,
   Copy,
   Globe,
-  Link2,
   ListVideo,
   Lock,
+  LogOut,
   Pin,
   RefreshCw,
   Trash2,
+  Users,
 } from 'lucide-react';
 import { api, type ApiClient } from '../api/client';
 import { useI18n } from '../i18n';
 import type {
+  FriendSummaryResponse,
   WatchlistResponse,
   WatchlistTagLinkResponse,
   WatchlistTagResponse,
   WatchlistVisibility,
 } from '../types/api';
 import { registerModalHistory } from '../utils/modalHistory';
+import { ShareWatchlistWithFriendsPanel } from './ShareWatchlistWithFriendsPanel';
 import { WatchlistTagEditor } from './WatchlistTagEditor';
 
 interface MobileWatchlistSettingsProps {
@@ -29,6 +32,7 @@ interface MobileWatchlistSettingsProps {
   copied: boolean;
   cloning?: boolean;
   cloned?: boolean;
+  friends?: FriendSummaryResponse[];
   onBack: () => void;
   onPinWatchlist: (id: string, currentlyPinned: boolean) => Promise<boolean>;
   onUpdateWatchlistCsv?: (id: string) => void;
@@ -45,6 +49,9 @@ interface MobileWatchlistSettingsProps {
     nextLinks?: WatchlistTagLinkResponse[],
   ) => Promise<boolean>;
   onCopyShareCode: (id: string, code: string) => Promise<void>;
+  onLeaveSharedWatchlist?: (id: string) => Promise<boolean>;
+  onOpenFriendsTab?: () => void;
+  onSharesChanged?: () => Promise<void> | void;
   apiClient?: ApiClient;
 }
 
@@ -55,6 +62,7 @@ export function MobileWatchlistSettings({
   copied,
   cloning = false,
   cloned = false,
+  friends,
   onBack,
   onPinWatchlist,
   onUpdateWatchlistCsv,
@@ -64,6 +72,9 @@ export function MobileWatchlistSettings({
   onDeleteWatchlist,
   onSetWatchlistTags,
   onCopyShareCode,
+  onLeaveSharedWatchlist,
+  onOpenFriendsTab,
+  onSharesChanged,
   apiClient = api,
 }: MobileWatchlistSettingsProps) {
   const { t, translateWatchlistName, formatNumber } = useI18n();
@@ -190,7 +201,7 @@ export function MobileWatchlistSettings({
               {t('library.visibilitySection')}
             </p>
             <div className="flex flex-col gap-1.5">
-              {(['PRIVATE', 'SHARED', 'PUBLIC'] as const).map((vis) => {
+              {(['PRIVATE', 'FRIENDS', 'PUBLIC'] as const).map((vis) => {
                 const active = list.visibility === vis;
                 return (
                   <button
@@ -206,13 +217,13 @@ export function MobileWatchlistSettings({
                   >
                     <span className="inline-flex items-center gap-2">
                       {vis === 'PRIVATE' && <Lock className="h-4 w-4" aria-hidden="true" />}
-                      {vis === 'SHARED' && <Link2 className="h-4 w-4" aria-hidden="true" />}
+                      {vis === 'FRIENDS' && <Users className="h-4 w-4" aria-hidden="true" />}
                       {vis === 'PUBLIC' && <Globe className="h-4 w-4" aria-hidden="true" />}
                       <span>
                         {vis === 'PRIVATE'
                           ? t('watchlist.visPrivate')
-                          : vis === 'SHARED'
-                            ? t('watchlist.visShared')
+                          : vis === 'FRIENDS'
+                            ? t('watchlist.visFriends')
                             : t('watchlist.visPublic')}
                       </span>
                     </span>
@@ -232,6 +243,16 @@ export function MobileWatchlistSettings({
               </button>
             )}
           </div>
+        )}
+
+        {canEdit && friends && (
+          <ShareWatchlistWithFriendsPanel
+            watchlist={list}
+            friends={friends}
+            onOpenFriendsTab={onOpenFriendsTab}
+            onSharesChanged={onSharesChanged}
+            apiClient={apiClient}
+          />
         )}
 
         {canEdit && (
@@ -297,6 +318,19 @@ export function MobileWatchlistSettings({
               >
                 <RefreshCw className="h-4 w-4 shrink-0" aria-hidden="true" />
                 <span>{t('library.updateCsvAction')}</span>
+              </button>
+            )}
+            {!canEdit && list.directlyShared && onLeaveSharedWatchlist && (
+              <button
+                type="button"
+                onClick={async () => {
+                  const ok = await onLeaveSharedWatchlist(list.id);
+                  if (ok) onBack();
+                }}
+                className="flex w-full items-center gap-2.5 rounded border border-[#FF2E54]/50 bg-[#FF2E54]/10 px-3 py-2.5 text-sm font-semibold text-[#FF2E54] transition hover:bg-[#FF2E54] hover:text-white"
+              >
+                <LogOut className="h-4 w-4 shrink-0" aria-hidden="true" />
+                <span>{t('library.leaveSharedAction')}</span>
               </button>
             )}
             {canEdit && (

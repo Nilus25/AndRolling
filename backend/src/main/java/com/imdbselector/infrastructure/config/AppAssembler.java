@@ -70,6 +70,7 @@ public final class AppAssembler implements AutoCloseable {
         InfrastructureModule infra = InfrastructureModule.create(dsl, txManager, settings, catalogSettings, seoSettings, clock);
         AuthAndUserModule authAndUser = AuthAndUserModule.create(infra);
         WatchlistModule watchlists = WatchlistModule.create(infra);
+        SocialModule social = SocialModule.create(infra);
         CatalogAndSeoModule catalogAndSeo = CatalogAndSeoModule.create(infra);
         AdminAndTelemetryModule adminAndTelemetry = AdminAndTelemetryModule.create(
                 infra, authAndUser, watchlists, catalogAndSeo);
@@ -89,7 +90,7 @@ public final class AppAssembler implements AutoCloseable {
         this.telemetryRetentionScheduler = new TelemetryRetentionScheduler(adminAndTelemetry.pruneTelemetry(), true);
         this.watchlistPurgeScheduler = new WatchlistPurgeScheduler(watchlists.purgeDeletedWatchlists(), true);
         this.javalin = configureHttpServer(
-                dsl, settings, clock, authAndUser, watchlists, catalogAndSeo, adminAndTelemetry);
+                dsl, settings, clock, authAndUser, watchlists, social, catalogAndSeo, adminAndTelemetry);
     }
 
     private static HikariDataSource createPoolDataSource(AppConfig config) {
@@ -114,6 +115,7 @@ public final class AppAssembler implements AutoCloseable {
             Clock clock,
             AuthAndUserModule authAndUser,
             WatchlistModule watchlists,
+            SocialModule social,
             CatalogAndSeoModule catalogAndSeo,
             AdminAndTelemetryModule adminAndTelemetry
     ) {
@@ -153,7 +155,8 @@ public final class AppAssembler implements AutoCloseable {
 
         AuthRequestContext authContext = new AuthRequestContext(authAndUser.authenticateToken(), settings.cookieSecure());
         authAndUser.registerRoutes(app, authContext, settings, clock);
-        watchlists.registerRoutes(app, authContext, settings, catalogAndSeo);
+        social.registerRoutes(app, authContext);
+        watchlists.registerRoutes(app, authContext, settings, catalogAndSeo, social);
         catalogAndSeo.registerRoutes(app, authContext, watchlists);
         adminAndTelemetry.registerRoutes(app, authContext, settings);
         return app;

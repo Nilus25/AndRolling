@@ -37,8 +37,8 @@ public final class ChangeWatchlistVisibilityUseCase {
         return transactionPort.inTransaction(() -> {
             Watchlist watchlist = WatchlistAccess.findOwnedOrThrow(watchlistRepository, actorId, watchlistId);
             String shareCode = switch (visibility) {
-                case PRIVATE -> null;
-                case SHARED, PUBLIC -> watchlist.shareCode() != null
+                case PRIVATE, FRIENDS -> null;
+                case PUBLIC -> watchlist.shareCode() != null
                         ? watchlist.shareCode()
                         : generateUniqueShareCode();
             };

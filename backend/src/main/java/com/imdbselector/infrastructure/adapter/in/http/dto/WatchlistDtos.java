@@ -142,7 +142,9 @@ public final class WatchlistDtos {
             boolean pinned,
             List<WatchlistTagResponse> tags,
             List<WatchlistTagLinkDto> tagLinks,
-            WatchlistImportReportResponse importReport
+            WatchlistImportReportResponse importReport,
+            boolean directlyShared,
+            int directShareCount
     ) {
         public static WatchlistResponse from(WatchlistSummary summary) {
             return from(summary, null);
@@ -162,7 +164,9 @@ public final class WatchlistDtos {
                     summary.pinned(),
                     summary.tags().stream().map(WatchlistTagResponse::from).toList(),
                     summary.tagLinks().stream().map(WatchlistTagLinkDto::from).toList(),
-                    WatchlistImportReportResponse.from(report)
+                    WatchlistImportReportResponse.from(report),
+                    summary.directlyShared(),
+                    summary.directShareCount()
             );
         }
     }
@@ -280,6 +284,7 @@ public final class WatchlistDtos {
 
     public record WatchlistLibraryResponse(
             List<WatchlistResponse> mine,
+            List<WatchlistResponse> sharedWithMe,
             List<WatchlistResponse> subscribed,
             List<WatchlistResponse> official,
             List<VirtualWatchlistResponse> virtualLists
@@ -287,6 +292,7 @@ public final class WatchlistDtos {
         public static WatchlistLibraryResponse from(GetWatchlistLibraryUseCase.WatchlistLibrary library) {
             return new WatchlistLibraryResponse(
                     library.mine().stream().map(WatchlistResponse::from).toList(),
+                    library.sharedWithMe().stream().map(WatchlistResponse::from).toList(),
                     library.subscribed().stream().map(WatchlistResponse::from).toList(),
                     library.official().stream().map(WatchlistResponse::from).toList(),
                     library.virtualLists().stream().map(VirtualWatchlistResponse::from).toList()

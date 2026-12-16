@@ -100,7 +100,11 @@ public final class Watchlist {
         return userId != null && ownerUserId != null && ownerUserId.equals(userId);
     }
 
-    public boolean canBeViewedBy(UserId userId, boolean isSubscribed) {
+    public boolean canBeViewedBy(UserId userId, boolean isFriendOfOwner) {
+        return canBeViewedBy(userId, isFriendOfOwner, false);
+    }
+
+    public boolean canBeViewedBy(UserId userId, boolean isFriendOfOwner, boolean isDirectlyShared) {
         if (isDeleted()) {
             return false;
         }
@@ -110,7 +114,14 @@ public final class Watchlist {
         if (visibility == WatchlistVisibility.PUBLIC) {
             return true;
         }
-        return visibility == WatchlistVisibility.SHARED && isSubscribed;
+        if (visibility == WatchlistVisibility.FRIENDS && isFriendOfOwner) {
+            return true;
+        }
+        return isDirectlyShared;
+    }
+
+    public boolean canBeDirectlySharedBy(UserId actorId) {
+        return !official && !isDeleted() && isOwnedBy(actorId);
     }
 
     public void replaceItems(List<MediaId> newMediaItemIds, Instant updatedAt) {
@@ -162,13 +173,8 @@ public final class Watchlist {
         assertUserMutable();
         WatchlistVisibility nextVisibility = Objects.requireNonNull(newVisibility, "visibility must not be null");
         String effectiveShareCode;
-        if (nextVisibility == WatchlistVisibility.PRIVATE) {
+        if (nextVisibility == WatchlistVisibility.PRIVATE || nextVisibility == WatchlistVisibility.FRIENDS) {
             effectiveShareCode = null;
-        } else if (nextVisibility == WatchlistVisibility.SHARED) {
-            if (newShareCode == null || newShareCode.isBlank()) {
-                throw new IllegalArgumentException("Shared watchlists require a share code");
-            }
-            effectiveShareCode = newShareCode.trim();
         } else {
             effectiveShareCode = (newShareCode == null || newShareCode.isBlank()) ? null : newShareCode.trim();
         }

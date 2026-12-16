@@ -74,6 +74,21 @@ public final class InMemoryWatchlistRepository implements WatchlistRepository, W
     }
 
     @Override
+    public List<WatchlistSummaryProjection> findFriendsVisibleSummariesByOwners(Collection<UserId> ownerUserIds) {
+        if (ownerUserIds == null || ownerUserIds.isEmpty()) {
+            return List.of();
+        }
+        return store.values().stream()
+                .filter(w -> !w.isDeleted()
+                        && !w.official()
+                        && w.visibility() == WatchlistVisibility.FRIENDS
+                        && w.ownerUserId() != null
+                        && ownerUserIds.contains(w.ownerUserId()))
+                .map(InMemoryWatchlistRepository::toProjection)
+                .toList();
+    }
+
+    @Override
     public Optional<Watchlist> findById(WatchlistId id) {
         return Optional.ofNullable(store.get(id)).filter(w -> !w.isDeleted());
     }

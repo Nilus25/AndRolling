@@ -20,6 +20,7 @@ import { useAppNavigationShell, useAppNavigationSync } from './hooks/useAppNavig
 import { useAuth } from './hooks/useAuth';
 import { clearCatalogBrowseCache } from './hooks/useCatalogSearch';
 import { useDetailsNavigation } from './hooks/useDetailsNavigation';
+import { clearCreatorReviewCache, useFriends } from './hooks/useFriends';
 import { clearMediaDetailsCache } from './hooks/useMediaDetails';
 import { useModalStack, type MediaReviewSummaryUpdate } from './hooks/useModalStack';
 import { usePwa } from './hooks/usePwa';
@@ -79,6 +80,13 @@ export function App() {
     isGuest,
     onError: setError,
     onUnauthorized: session.onUnauthorized,
+  });
+
+  const friendsState = useFriends({
+    userId: auth.userId,
+    isGuest,
+    onUnauthorized: session.onUnauthorized,
+    onFriendshipChanged: watchlistsState.refreshWatchlists,
   });
 
   const undoStack = useUndoStack({ enabled: !isGuest && auth.userId !== null });
@@ -497,14 +505,16 @@ export function App() {
   const handleAccountRestored = useCallback(async () => {
     clearMediaDetailsCache();
     clearCatalogBrowseCache();
+    clearCreatorReviewCache();
     membership.resetCatalogWatchlistOverrides();
     modals.setWatchlistPickerTarget(null);
     await Promise.all([
       auth.refreshMe(),
       watchlistsState.refreshWatchlists(),
+      friendsState.refresh(),
       itemsState.loadItems(),
     ]);
-  }, [auth, itemsState, membership, modals, watchlistsState]);
+  }, [auth, friendsState, itemsState, membership, modals, watchlistsState]);
 
   if (!auth.authChecked) {
     return (
@@ -728,6 +738,8 @@ export function App() {
         inProgressSet={inProgressSet}
         modals={modals}
         watchlistsState={watchlistsState}
+        friendsState={friendsState}
+        activeWatchlist={activeWatchlist}
         itemsState={itemsState}
         roulette={roulette}
         membership={membership}

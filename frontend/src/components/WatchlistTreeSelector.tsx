@@ -8,6 +8,7 @@ import {
   X,
 } from 'lucide-react';
 import { useI18n } from '../i18n';
+import { useScrollCue } from '../hooks/useScrollCue';
 import type { VirtualWatchlistResponse, WatchlistResponse } from '../types/api';
 import { EMPTY_VIRTUAL_LISTS } from '../utils/constants';
 import {
@@ -16,8 +17,9 @@ import {
   findTagNodeKeysForList,
   type TagTreeNode,
 } from '../utils/watchlistTagTree';
+import { ScrollCue } from './ui/ScrollCue';
 
-type SelectorCategoryKey = 'pinned' | 'mine' | 'following' | 'official' | 'virtual';
+type SelectorCategoryKey = 'pinned' | 'mine' | 'sharedWithMe' | 'following' | 'official' | 'virtual';
 
 type AccentTheme = 'pink' | 'orange';
 
@@ -134,6 +136,7 @@ export function WatchlistTreeSelector({
   const [expandedTagKeys, setExpandedTagKeys] = useState<Set<string>>(() => new Set());
   const dropdownRef = useRef<HTMLDivElement | null>(null);
   const searchInputRef = useRef<HTMLInputElement | null>(null);
+  const listScrollRef = useRef<HTMLDivElement | null>(null);
 
   const pinnedLists = useMemo(
     () =>
@@ -151,8 +154,18 @@ export function WatchlistTreeSelector({
     () => (isGuest ? [] : watchlists.filter((w) => w.owned)),
     [isGuest, watchlists],
   );
+  const sharedWithMeLists = useMemo(
+    () =>
+      isGuest
+        ? []
+        : watchlists.filter((w) => !w.owned && (Boolean(w.directlyShared) || w.visibility === 'FRIENDS')),
+    [isGuest, watchlists],
+  );
   const subscribedLists = useMemo(
-    () => (isGuest ? [] : watchlists.filter((w) => !w.owned)),
+    () =>
+      isGuest
+        ? []
+        : watchlists.filter((w) => !w.owned && !w.directlyShared && w.visibility !== 'FRIENDS'),
     [isGuest, watchlists],
   );
   const officialPublic = useMemo(
@@ -212,6 +225,10 @@ export function WatchlistTreeSelector({
     () => (isFiltering ? ownedLists.filter(matchesList) : ownedLists),
     [isFiltering, ownedLists, matchesList],
   );
+  const filteredSharedWithMe = useMemo(
+    () => (isFiltering ? sharedWithMeLists.filter(matchesList) : sharedWithMeLists),
+    [isFiltering, sharedWithMeLists, matchesList],
+  );
   const filteredSubscribed = useMemo(
     () => (isFiltering ? subscribedLists.filter(matchesList) : subscribedLists),
     [isFiltering, subscribedLists, matchesList],
@@ -231,6 +248,10 @@ export function WatchlistTreeSelector({
   const ownedTree = useMemo(
     () => buildTagTree(filteredOwned, generalLabel),
     [filteredOwned, generalLabel],
+  );
+  const sharedWithMeTree = useMemo(
+    () => buildTagTree(filteredSharedWithMe, generalLabel),
+    [filteredSharedWithMe, generalLabel],
   );
   const subscribedTree = useMemo(
     () => buildTagTree(filteredSubscribed, generalLabel),
@@ -259,6 +280,15 @@ export function WatchlistTreeSelector({
           buildTagTree(ownedLists, generalLabel),
           selectedWatchlistId,
           'mine',
+        )) {
+          nextTagKeys.add(key);
+        }
+      } else if (sharedWithMeLists.some((w) => w.id === selectedWatchlistId)) {
+        nextCategories.add('sharedWithMe');
+        for (const key of findTagNodeKeysForList(
+          buildTagTree(sharedWithMeLists, generalLabel),
+          selectedWatchlistId,
+          'sharedWithMe',
         )) {
           nextTagKeys.add(key);
         }
@@ -351,9 +381,24 @@ export function WatchlistTreeSelector({
   const hasAnyResults =
     filteredPinned.length > 0 ||
     filteredOwned.length > 0 ||
+    filteredSharedWithMe.length > 0 ||
     filteredSubscribed.length > 0 ||
     filteredOfficial.length > 0 ||
     filteredVirtual.length > 0;
+
+  const {
+    canScrollDown: showDropdownCue,
+    updateScrollCue: updateDropdownCue,
+    scheduleScrollCueUpdate: scheduleDropdownCueUpdate,
+  } = useScrollCue({
+    containerRef: listScrollRef,
+    minOverflowPx: 6,
+  });
+
+  useEffect(() => {
+    if (!open) return;
+    updateDropdownCue();
+  }, [open, expandedCategories, expandedTagKeys, filterQuery, updateDropdownCue]);
 
   const renderListOption = (w: WatchlistResponse, showOwner: boolean) => {
     const isActive = w.id === selectedWatchlistId;
@@ -517,7 +562,12 @@ export function WatchlistTreeSelector({
             </div>
           </div>
 
-          <div className="scrollbar-none max-h-72 space-y-1.5 overflow-y-auto overscroll-contain p-2">
+          <div className="relative">
+            <div
+              ref={listScrollRef}
+              onScroll={scheduleDropdownCueUpdate}
+              className="scrollbar-none max-h-72 space-y-1.5 overflow-y-auto overscroll-contain p-2"
+            >
             {!hasAnyResults ? (
               <p className={`py-4 text-center text-xs ${theme.emptyText}`}>
                 {t('watchlist.selectorNoMatches')}
@@ -556,6 +606,14 @@ export function WatchlistTreeSelector({
                   filteredOwned.length,
                   ownedTree,
                   false,
+                )}
+
+                {renderTreeCategory(
+                  'sharedWithMe',
+                  t('watchlist.sharedWithMeGroup'),
+                  filteredSharedWithMe.length,
+                  sharedWithMeTree,
+                  true,
                 )}
 
                 {renderTreeCategory(
@@ -623,6 +681,11 @@ export function WatchlistTreeSelector({
                 )}
               </>
             )}
+            </div>
+            <ScrollCue
+              visible={showDropdownCue}
+              iconClassName={`h-3.5 w-3.5 animate-bounce ${theme.icon}`}
+            />
           </div>
         </div>
       )}

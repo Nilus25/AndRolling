@@ -328,7 +328,7 @@ describe('CatalogSearchModal', () => {
         updatedAt: '2026-01-01T00:00:00Z',
         owned: false,
         ownerName: 'alex',
-        visibility: 'SHARED',
+        visibility: 'PUBLIC',
         shareCode: null,
         official: false,
         pinned: false,

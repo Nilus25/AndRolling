@@ -4,8 +4,10 @@ import com.imdbselector.application.port.out.PasswordHasherPort;
 import com.imdbselector.application.port.out.TokenPort;
 import com.imdbselector.application.port.out.TransactionPort;
 import com.imdbselector.application.port.out.UserRepository;
+import com.imdbselector.application.usecase.social.FriendCodeAllocator;
 import com.imdbselector.domain.exception.DuplicateResourceException;
 import com.imdbselector.domain.model.User;
+import com.imdbselector.domain.valueobject.FriendCode;
 
 import java.time.Clock;
 import java.util.Objects;
@@ -49,7 +51,10 @@ public final class RegisterUserUseCase {
             userRepository.findByName(normalized).ifPresent(existing -> {
                 throw new DuplicateResourceException("Username already taken: " + normalized);
             });
-            return userRepository.save(User.register(normalized, hash, clock.instant()));
+            User user = User.register(normalized, hash, clock.instant());
+            FriendCode friendCode = FriendCodeAllocator.generateUnique(userRepository);
+            user.changeFriendCode(friendCode);
+            return userRepository.save(user);
         });
 
         String token = tokenPort.issueToken(created.id(), created.name(), created.tokenVersion());
