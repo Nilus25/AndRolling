@@ -25,6 +25,7 @@ import { WatchlistRow } from './WatchlistRow';
 interface WatchlistBrowserProps {
   listTitle?: string;
   listOwner?: string;
+  isCollaboratorEditor?: boolean;
   items: WatchlistItemResponse[];
   totalItems: number;
   hasMore: boolean;
@@ -55,6 +56,7 @@ interface WatchlistBrowserProps {
 export const WatchlistBrowser = memo(function WatchlistBrowser({
   listTitle,
   listOwner,
+  isCollaboratorEditor = false,
   items,
   totalItems,
   hasMore,
@@ -169,9 +171,16 @@ export const WatchlistBrowser = memo(function WatchlistBrowser({
               </span>
             </div>
             {listOwner && (
-              <p className="truncate text-[11px] font-medium text-orange-200/75">
-                {t('browser.byOwner', { owner: listOwner })}
-              </p>
+              <div className="mt-0.5 flex items-center gap-1.5 min-w-0">
+                <p className="truncate text-[11px] font-medium text-orange-200/75">
+                  {t('browser.byOwner', { owner: listOwner })}
+                </p>
+                {isCollaboratorEditor && (
+                  <span className="shrink-0 rounded border border-[#39FF14]/50 bg-[#39FF14]/15 px-1.5 py-0.25 text-[10px] font-bold text-[#39FF14]">
+                    {t('library.editorBadge')}
+                  </span>
+                )}
+              </div>
             )}
           </div>
         </div>

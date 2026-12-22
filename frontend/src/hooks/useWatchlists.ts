@@ -337,21 +337,39 @@ export function useWatchlists({
   );
 
   const addWatchlistItem = useCallback(
-    (watchlistId: string, mediaId: string) =>
-      runAction(async () => {
+    async (watchlistId: string, mediaId: string): Promise<boolean> => {
+      onError(null);
+      try {
         await apiClient.addWatchlistItem(watchlistId, mediaId);
         await refreshWatchlists();
-      }),
-    [apiClient, refreshWatchlists, runAction],
+        return true;
+      } catch (err: unknown) {
+        if (err instanceof ApiError && err.status === 403) {
+          void refreshWatchlists().catch(() => {});
+        }
+        handleFailure(err);
+        return false;
+      }
+    },
+    [apiClient, handleFailure, onError, refreshWatchlists],
   );
 
   const removeWatchlistItem = useCallback(
-    (watchlistId: string, mediaId: string) =>
-      runAction(async () => {
+    async (watchlistId: string, mediaId: string): Promise<boolean> => {
+      onError(null);
+      try {
         await apiClient.removeWatchlistItem(watchlistId, mediaId);
         await refreshWatchlists();
-      }),
-    [apiClient, refreshWatchlists, runAction],
+        return true;
+      } catch (err: unknown) {
+        if (err instanceof ApiError && err.status === 403) {
+          void refreshWatchlists().catch(() => {});
+        }
+        handleFailure(err);
+        return false;
+      }
+    },
+    [apiClient, handleFailure, onError, refreshWatchlists],
   );
 
   const syncMediaWatchlists = useCallback(
@@ -362,6 +380,9 @@ export function useWatchlists({
         await refreshWatchlists();
         return res.watchlistIds;
       } catch (err: unknown) {
+        if (err instanceof ApiError && err.status === 403) {
+          void refreshWatchlists().catch(() => {});
+        }
         handleFailure(err);
         return null;
       }

@@ -4,6 +4,7 @@ import type {
   SendFriendRequestResponse,
   SocialOverviewResponse,
   WatchlistCreatorReviewResponse,
+  WatchlistShareRole,
 } from '../types/api';
 import { request } from './http';
 
@@ -45,12 +46,30 @@ export const friendsApi = {
       { signal },
     ),
 
-  shareWatchlistWithFriend: (watchlistId: string, friendUserId: string) =>
+  shareWatchlistWithFriend: (
+    watchlistId: string,
+    friendUserId: string,
+    role: WatchlistShareRole = 'VIEWER',
+  ) =>
     request<void>(`/api/watchlists/${encodeURIComponent(watchlistId)}/direct-shares`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ friendUserId }),
+      body: JSON.stringify({ friendUserId, role }),
     }),
+
+  updateWatchlistDirectShareRole: (
+    watchlistId: string,
+    recipientUserId: string,
+    role: WatchlistShareRole,
+  ) =>
+    request<void>(
+      `/api/watchlists/${encodeURIComponent(watchlistId)}/direct-shares/${encodeURIComponent(recipientUserId)}`,
+      {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ role }),
+      },
+    ),
 
   revokeWatchlistDirectShare: (watchlistId: string, recipientUserId: string) =>
     request<void>(

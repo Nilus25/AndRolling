@@ -270,8 +270,12 @@ public record UserBackupDocument(
 
     public record DirectWatchlistShareEntry(
             String watchlistName,
-            String recipientUsername
+            String recipientUsername,
+            String role
     ) {
+        public DirectWatchlistShareEntry(String watchlistName, String recipientUsername) {
+            this(watchlistName, recipientUsername, null);
+        }
     }
 
     public record RoomCommentEntry(

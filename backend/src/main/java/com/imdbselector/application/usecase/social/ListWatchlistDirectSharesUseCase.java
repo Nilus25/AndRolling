@@ -51,6 +51,7 @@ public final class ListWatchlistDirectSharesUseCase {
                 .map(share -> new DirectShareRecipient(
                         share.recipientUserId(),
                         names.getOrDefault(share.recipientUserId(), "Unknown"),
+                        share.role(),
                         share.sharedAt()))
                 .sorted(Comparator.comparing(DirectShareRecipient::username, String.CASE_INSENSITIVE_ORDER))
                 .toList();

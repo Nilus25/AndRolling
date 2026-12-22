@@ -1,9 +1,10 @@
 package com.imdbselector.application.usecase.watchlist;
 
+import com.imdbselector.application.port.out.FriendshipRepository;
 import com.imdbselector.application.port.out.MediaItemRepository;
 import com.imdbselector.application.port.out.TransactionPort;
+import com.imdbselector.application.port.out.WatchlistDirectShareRepository;
 import com.imdbselector.application.port.out.WatchlistRepository;
-import com.imdbselector.domain.exception.ForbiddenException;
 import com.imdbselector.domain.exception.UnauthorizedException;
 import com.imdbselector.domain.model.MediaItem;
 import com.imdbselector.domain.model.Watchlist;
@@ -12,7 +13,6 @@ import com.imdbselector.domain.valueobject.UserId;
 import com.imdbselector.domain.valueobject.WatchlistId;
 
 import java.time.Clock;
-import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Objects;
@@ -23,6 +23,8 @@ public final class BatchAddWatchlistItemsUseCase {
     private static final int LOOKUP_CHUNK_SIZE = 1_000;
 
     private final WatchlistRepository watchlistRepository;
+    private final FriendshipRepository friendshipRepository;
+    private final WatchlistDirectShareRepository directShareRepository;
     private final MediaItemRepository mediaItemRepository;
     private final TransactionPort transactionPort;
     private final Clock clock;
@@ -33,7 +35,20 @@ public final class BatchAddWatchlistItemsUseCase {
             TransactionPort transactionPort,
             Clock clock
     ) {
+        this(watchlistRepository, null, null, mediaItemRepository, transactionPort, clock);
+    }
+
+    public BatchAddWatchlistItemsUseCase(
+            WatchlistRepository watchlistRepository,
+            FriendshipRepository friendshipRepository,
+            WatchlistDirectShareRepository directShareRepository,
+            MediaItemRepository mediaItemRepository,
+            TransactionPort transactionPort,
+            Clock clock
+    ) {
         this.watchlistRepository = Objects.requireNonNull(watchlistRepository);
+        this.friendshipRepository = friendshipRepository;
+        this.directShareRepository = directShareRepository;
         this.mediaItemRepository = Objects.requireNonNull(mediaItemRepository);
         this.transactionPort = Objects.requireNonNull(transactionPort);
         this.clock = Objects.requireNonNull(clock);
@@ -57,14 +72,17 @@ public final class BatchAddWatchlistItemsUseCase {
 
         List<MediaId> distinctIds = List.copyOf(new LinkedHashSet<>(rawMediaIds));
         return transactionPort.inTransaction(() -> {
-            Watchlist target = WatchlistAccess.findOwnedOrThrow(watchlistRepository, actorId, watchlistId);
-            if (target.official()) {
-                throw new ForbiddenException("Official watchlists cannot be modified via user endpoints");
-            }
+            WatchlistAccess.findEditableOrThrow(
+                    watchlistRepository,
+                    friendshipRepository,
+                    directShareRepository,
+                    actorId,
+                    watchlistId
+            );
             Set<MediaId> existingMediaIds = loadExistingMediaIds(distinctIds);
             List<MediaId> validIds = distinctIds.stream().filter(existingMediaIds::contains).toList();
             List<MediaId> addedIds = watchlistRepository.addItems(watchlistId, validIds, clock.instant());
-            Watchlist updated = WatchlistAccess.findOwnedOrThrow(watchlistRepository, actorId, watchlistId);
+            Watchlist updated = WatchlistAccess.findOrThrow(watchlistRepository, watchlistId);
             return new BatchWatchlistItemsResult(watchlistId, addedIds, updated.mediaItemIds().size());
         });
     }

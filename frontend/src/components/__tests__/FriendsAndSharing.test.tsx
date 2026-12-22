@@ -7,6 +7,8 @@ import type { MediaItemResponse, WatchlistResponse } from '../../types/api';
 import { FriendsTab } from '../FriendsTab';
 import { ShareWatchlistWithFriendsPanel } from '../ShareWatchlistWithFriendsPanel';
 import { TitleViewerModal } from '../TitleViewerModal';
+import { WatchlistBrowser } from '../WatchlistBrowser';
+import { WatchlistMembershipPicker } from '../WatchlistMembershipPicker';
 import { WatchlistMixerTab } from '../WatchlistMixerTab';
 import { WatchlistTreeSelector } from '../WatchlistTreeSelector';
 
@@ -101,15 +103,17 @@ describe('F-24 Friends, Direct Watchlist Sharing & Creator Reviews', () => {
     expect(screen.getByText('Remove friend?')).toBeInTheDocument();
   });
 
-  it('toggles direct shares in ShareWatchlistWithFriendsPanel and shows FRIENDS auto note', async () => {
+  it('manages Off, Viewer, and Editor roles in ShareWatchlistWithFriendsPanel and shows FRIENDS note', async () => {
     const shareWatchlistWithFriend = vi.fn().mockResolvedValue(undefined);
+    const updateWatchlistDirectShareRole = vi.fn().mockResolvedValue(undefined);
     const revokeWatchlistDirectShare = vi.fn().mockResolvedValue(undefined);
     const listWatchlistDirectShares = vi.fn().mockResolvedValue([
-      { userId: 'u-2', username: 'bob', sharedAt: '2026-12-16T09:00:00Z' },
+      { userId: 'u-2', username: 'bob', role: 'VIEWER', sharedAt: '2026-12-16T09:00:00Z' },
     ]);
     const apiClient = {
       listWatchlistDirectShares,
       shareWatchlistWithFriend,
+      updateWatchlistDirectShareRole,
       revokeWatchlistDirectShare,
     } as unknown as ApiClient;
 
@@ -132,10 +136,20 @@ describe('F-24 Friends, Direct Watchlist Sharing & Creator Reviews', () => {
 
     await waitFor(() => expect(screen.getByText('bob')).toBeInTheDocument());
 
-    fireEvent.click(screen.getByRole('button', { name: 'Share' }));
-    await waitFor(() => expect(shareWatchlistWithFriend).toHaveBeenCalledWith('w-priv', 'u-3'));
+    const bobGroup = screen.getByRole('group', { name: 'Access role for bob' });
+    const carolGroup = screen.getByRole('group', { name: 'Access role for carol' });
 
-    fireEvent.click(screen.getAllByRole('button', { name: 'Shared' })[0]);
+    fireEvent.click(carolGroup.querySelectorAll('button')[2]);
+    await waitFor(() =>
+      expect(shareWatchlistWithFriend).toHaveBeenCalledWith('w-priv', 'u-3', 'EDITOR'),
+    );
+
+    fireEvent.click(bobGroup.querySelectorAll('button')[2]);
+    await waitFor(() =>
+      expect(updateWatchlistDirectShareRole).toHaveBeenCalledWith('w-priv', 'u-2', 'EDITOR'),
+    );
+
+    fireEvent.click(bobGroup.querySelectorAll('button')[0]);
     await waitFor(() => expect(revokeWatchlistDirectShare).toHaveBeenCalledWith('w-priv', 'u-2'));
   });
 
@@ -250,5 +264,94 @@ describe('F-24 Friends, Direct Watchlist Sharing & Creator Reviews', () => {
     expect(screen.getByText('Note from bob')).toBeInTheDocument();
     expect(screen.getByText('9.4')).toBeInTheDocument();
     expect(screen.getByText('Essential midnight sci-fi rewatch.')).toBeInTheDocument();
+  });
+
+  it('surfaces collaborative EDITOR lists in WatchlistMembershipPicker, WatchlistMixerTab, and WatchlistBrowser', () => {
+    const mine = makeWatchlist({ id: 'w-mine', name: 'My Watchlist', owned: true, canEdit: true });
+    const collabEditor = makeWatchlist({
+      id: 'w-editor',
+      name: 'Friday Collab',
+      owned: false,
+      ownerName: 'bob',
+      directlyShared: true,
+      canEdit: true,
+      directShareRole: 'EDITOR',
+    });
+    const viewerOnly = makeWatchlist({
+      id: 'w-viewer',
+      name: 'Read Only Shared',
+      owned: false,
+      ownerName: 'carol',
+      directlyShared: true,
+      canEdit: false,
+      directShareRole: 'VIEWER',
+    });
+
+    const { unmount } = render(
+      <I18nProvider>
+        <WatchlistMembershipPicker
+          title="The Matrix"
+          mediaId="m-1"
+          ownedWatchlists={[mine, collabEditor]}
+          containingWatchlistIds={[]}
+          draftWatchlistIds={[]}
+          onDraftChange={vi.fn()}
+          onSave={vi.fn().mockResolvedValue(['w-editor'])}
+          onClose={vi.fn()}
+        />
+      </I18nProvider>,
+    );
+
+    expect(screen.getByText('Friday Collab')).toBeInTheDocument();
+    expect(screen.getByText('by bob')).toBeInTheDocument();
+    expect(screen.getByText('Editor')).toBeInTheDocument();
+    unmount();
+
+    const { unmount: unmountMixer } = render(
+      <I18nProvider>
+        <WatchlistMixerTab
+          mineLists={[mine]}
+          sharedWithMeLists={[collabEditor, viewerOnly]}
+          subscribedLists={[]}
+          officialLists={[]}
+          virtualLists={[]}
+          selectedWatchlistId="w-mine"
+          onApplyOperation={vi.fn()}
+        />
+      </I18nProvider>,
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Existing watchlist' }));
+    const targetSelect = screen.getByLabelText('Choose destination watchlist...');
+    expect(targetSelect.querySelector('optgroup[label="Collaborative (Editor)"]')).not.toBeNull();
+    expect(targetSelect.textContent).toContain('Friday Collab');
+    expect(targetSelect.textContent).not.toContain('Read Only Shared');
+    unmountMixer();
+
+    render(
+      <I18nProvider>
+        <WatchlistBrowser
+          listTitle="Friday Collab"
+          listOwner="bob"
+          isCollaboratorEditor
+          items={[]}
+          totalItems={0}
+          hasMore={false}
+          loading={false}
+          loadingMore={false}
+          sortBy="ADDED_AT"
+          sortDir="DESC"
+          quickSearch=""
+          listResetKey="w-editor"
+          onQuickSearchChange={vi.fn()}
+          onChangeSort={vi.fn()}
+          onLoadMore={vi.fn()}
+          onToggleSeen={vi.fn().mockResolvedValue(undefined)}
+        />
+      </I18nProvider>,
+    );
+
+    expect(screen.getByText('by bob')).toBeInTheDocument();
+    expect(screen.getByText('Editor')).toBeInTheDocument();
   });
 });

@@ -55,6 +55,8 @@ record RoomModule(
                 ),
                 new ResolveWatchlistSuggestionUseCase(
                         infra.watchlistRepo(),
+                        infra.friendshipRepo(),
+                        infra.directShareRepo(),
                         infra.roomRepo(),
                         infra.userRepo(),
                         infra.txManager(),

@@ -105,9 +105,11 @@ record WatchlistModule(
         SetWatchlistTagsUseCase setTags = new SetWatchlistTagsUseCase(
                 infra.watchlistRepo(), infra.tagRepo(), infra.txManager());
         BatchAddWatchlistItemsUseCase batchAddItems = new BatchAddWatchlistItemsUseCase(
-                infra.watchlistRepo(), infra.mediaRepo(), infra.txManager(), infra.clock());
+                infra.watchlistRepo(), infra.friendshipRepo(), infra.directShareRepo(),
+                infra.mediaRepo(), infra.txManager(), infra.clock());
         BatchRemoveWatchlistItemsUseCase batchRemoveItems = new BatchRemoveWatchlistItemsUseCase(
-                infra.watchlistRepo(), infra.txManager(), infra.clock());
+                infra.watchlistRepo(), infra.friendshipRepo(), infra.directShareRepo(),
+                infra.txManager(), infra.clock());
 
         return new WatchlistModule(
                 new ImportWatchlistUseCase(
@@ -124,9 +126,15 @@ record WatchlistModule(
                         infra.txManager(), infra.clock()),
                 new DeleteWatchlistUseCase(infra.watchlistRepo(), infra.subscriptionRepo(), infra.txManager(), infra.clock()),
                 new CreateEmptyWatchlistUseCase(infra.watchlistRepo(), infra.txManager(), infra.clock()),
-                new AddWatchlistItemUseCase(infra.watchlistRepo(), infra.mediaRepo(), infra.txManager(), infra.clock()),
-                new RemoveWatchlistItemUseCase(infra.watchlistRepo(), infra.txManager(), infra.clock()),
-                new SyncMediaWatchlistMembershipUseCase(infra.watchlistRepo(), infra.mediaRepo(), infra.txManager(), infra.clock()),
+                new AddWatchlistItemUseCase(
+                        infra.watchlistRepo(), infra.friendshipRepo(), infra.directShareRepo(),
+                        infra.mediaRepo(), infra.txManager(), infra.clock()),
+                new RemoveWatchlistItemUseCase(
+                        infra.watchlistRepo(), infra.friendshipRepo(), infra.directShareRepo(),
+                        infra.txManager(), infra.clock()),
+                new SyncMediaWatchlistMembershipUseCase(
+                        infra.watchlistRepo(), infra.friendshipRepo(), infra.directShareRepo(),
+                        infra.mediaRepo(), infra.txManager(), infra.clock()),
                 changeVisibility,
                 new SubscribeWatchlistUseCase(infra.watchlistRepo(), infra.subscriptionRepo()),
                 new UnsubscribeWatchlistUseCase(infra.subscriptionRepo()),

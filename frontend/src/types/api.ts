@@ -162,6 +162,7 @@ export interface AdminUserResponse {
 }
 
 export type WatchlistVisibility = 'PRIVATE' | 'FRIENDS' | 'PUBLIC';
+export type WatchlistShareRole = 'VIEWER' | 'EDITOR';
 
 export interface SkippedImportItemResponse {
   imdbId: string;
@@ -321,6 +322,8 @@ export interface WatchlistResponse {
   directShareCount?: number;
   roomsEnabled?: boolean;
   pendingSuggestionCount?: number;
+  canEdit?: boolean;
+  directShareRole?: WatchlistShareRole | null;
 }
 
 export type VirtualWatchlistKind = 'SEEN' | 'IN_PROGRESS' | 'REVIEWED';
@@ -475,6 +478,7 @@ export interface AdminRoomModerationResponse {
 export interface DirectShareRecipientResponse {
   userId: string;
   username: string;
+  role?: WatchlistShareRole;
   sharedAt: string;
 }
 

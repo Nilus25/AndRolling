@@ -144,6 +144,140 @@ class SocialAndDirectSharingIntegrationTest extends PostgresTestBase {
         }
     }
 
+    @Test
+    void collaborativeEditorRoleLifecycleAndFailClosedAgainstPostgres() throws Exception {
+        SecuritySettings settings = new SecuritySettings(
+                false,
+                "integration-test-jwt-secret-key-at-least-32-chars",
+                "*",
+                false,
+                false,
+                1_048_576L,
+                false
+        );
+
+        MediaItem matrix = TestFixtures.movie("tt0133093", "The Matrix", "Wachowski", Genre.SCI_FI);
+        MediaItem dune = TestFixtures.movie("tt1160419", "Dune", "Villeneuve", Genre.SCI_FI);
+        MediaItem darkKnight = TestFixtures.movie("tt0468569", "The Dark Knight", "Nolan", Genre.ACTION);
+        JooqMediaItemRepository mediaRepo = new JooqMediaItemRepository(dsl, Clock.systemUTC());
+        mediaRepo.upsertAuthoritative(List.of(matrix, dune, darkKnight));
+
+        try (AppAssembler assembler = new AppAssembler(
+                jdbcUrl(),
+                dbUser(),
+                dbPassword(),
+                settings
+        )) {
+            assembler.javalin().start(0);
+            String base = "http://localhost:" + assembler.javalin().port();
+
+            HttpClient alice = newClient();
+            HttpClient bob = newClient();
+            HttpClient carol = newClient();
+
+            JsonNode aliceReg = register(alice, base, "EditorAlice", "password123");
+            JsonNode bobReg = register(bob, base, "EditorBob", "password123");
+            JsonNode carolReg = register(carol, base, "ViewerCarol", "password123");
+            String aliceId = aliceReg.get("user").get("id").asText();
+            String bobId = bobReg.get("user").get("id").asText();
+            String carolId = carolReg.get("user").get("id").asText();
+
+            assertThat(postJson(alice, base + "/api/friends/requests", "{\"identifier\":\"EditorBob\"}").statusCode())
+                    .isEqualTo(201);
+            assertThat(postJson(bob, base + "/api/friends/requests/" + aliceId + "/accept", "{}").statusCode())
+                    .isEqualTo(200);
+            assertThat(postJson(alice, base + "/api/friends/requests", "{\"identifier\":\"ViewerCarol\"}").statusCode())
+                    .isEqualTo(201);
+            assertThat(postJson(carol, base + "/api/friends/requests/" + aliceId + "/accept", "{}").statusCode())
+                    .isEqualTo(200);
+
+            String collabListId = createList(alice, base, "Friday Collab");
+            String bobOwnListId = createList(bob, base, "Bob Queue");
+            assertThat(postJson(bob, base + "/api/watchlists/" + bobOwnListId + "/items",
+                    "{\"mediaId\":\"" + darkKnight.id().value() + "\"}").statusCode()).isEqualTo(200);
+
+            assertThat(postJson(alice, base + "/api/watchlists/" + collabListId + "/direct-shares",
+                    "{\"friendUserId\":\"" + bobId + "\",\"role\":\"EDITOR\"}").statusCode()).isEqualTo(204);
+            assertThat(postJson(alice, base + "/api/watchlists/" + collabListId + "/direct-shares",
+                    "{\"friendUserId\":\"" + carolId + "\",\"role\":\"VIEWER\"}").statusCode()).isEqualTo(204);
+
+            HttpResponse<String> sharesRes = get(alice, base + "/api/watchlists/" + collabListId + "/direct-shares");
+            assertThat(sharesRes.statusCode()).isEqualTo(200);
+            JsonNode sharesJson = MAPPER.readTree(sharesRes.body());
+            assertThat(sharesJson).hasSize(2);
+
+            HttpResponse<String> bobAddRes = postJson(bob, base + "/api/watchlists/" + collabListId + "/items",
+                    "{\"mediaId\":\"" + matrix.id().value() + "\"}");
+            assertThat(bobAddRes.statusCode()).isEqualTo(200);
+            assertThat(bobAddRes.headers().firstValue("Cache-Control")).contains("no-store");
+
+            assertThat(postJson(carol, base + "/api/watchlists/" + collabListId + "/items",
+                    "{\"mediaId\":\"" + dune.id().value() + "\"}").statusCode()).isEqualTo(403);
+
+            HttpResponse<String> bobSyncRes = putJson(bob, base + "/api/media/" + dune.id().value() + "/watchlists",
+                    "{\"watchlistIds\":[\"" + collabListId + "\"]}");
+            assertThat(bobSyncRes.statusCode()).isEqualTo(200);
+            assertThat(bobSyncRes.headers().firstValue("Cache-Control")).contains("no-store");
+
+            HttpResponse<String> detailsAsBob = get(bob, base + "/api/media/" + dune.id().value() + "/details");
+            assertThat(detailsAsBob.statusCode()).isEqualTo(200);
+            assertThat(MAPPER.readTree(detailsAsBob.body()).get("userState").get("containingWatchlistIds").toString())
+                    .contains(collabListId);
+
+            HttpResponse<String> detailsAsCarol = get(carol, base + "/api/media/" + dune.id().value() + "/details");
+            assertThat(detailsAsCarol.statusCode()).isEqualTo(200);
+            assertThat(MAPPER.readTree(detailsAsCarol.body()).get("userState").get("containingWatchlistIds").toString())
+                    .doesNotContain(collabListId);
+
+            HttpResponse<String> mixerRes = postJson(bob, base + "/api/watchlists/operations/apply",
+                    "{\"mode\":\"COPY\",\"sourceA\":\"" + bobOwnListId + "\",\"targetWatchlistId\":\"" + collabListId + "\"}");
+            assertThat(mixerRes.statusCode()).isEqualTo(200);
+            assertThat(MAPPER.readTree(mixerRes.body()).get("addedMediaIds")).hasSize(1);
+
+            assertThat(delete(bob, base + "/api/watchlists/" + collabListId + "/items/" + darkKnight.id().value())
+                    .statusCode()).isEqualTo(204);
+
+            HttpResponse<String> suggestRes = postJson(carol,
+                    base + "/api/watchlists/" + collabListId + "/room/suggestions",
+                    "{\"mediaId\":\"" + darkKnight.id().value() + "\",\"note\":\"Fits great\"}");
+            assertThat(suggestRes.statusCode()).isEqualTo(201);
+            String suggestionId = MAPPER.readTree(suggestRes.body()).get("id").asText();
+
+            HttpResponse<String> bobLibRes = get(bob, base + "/api/watchlists/library");
+            assertThat(bobLibRes.statusCode()).isEqualTo(200);
+            JsonNode bobShared = MAPPER.readTree(bobLibRes.body()).get("sharedWithMe").get(0);
+            assertThat(bobShared.get("canEdit").asBoolean()).isTrue();
+            assertThat(bobShared.get("directShareRole").asText()).isEqualTo("EDITOR");
+            assertThat(bobShared.get("pendingSuggestionCount").asInt()).isEqualTo(1);
+
+            HttpResponse<String> acceptRes = patchJson(bob,
+                    base + "/api/watchlists/" + collabListId + "/room/suggestions/" + suggestionId,
+                    "{\"action\":\"ACCEPT\"}");
+            assertThat(acceptRes.statusCode()).isEqualTo(200);
+            assertThat(MAPPER.readTree(acceptRes.body()).get("addedToWatchlist").asBoolean()).isTrue();
+
+            assertThat(patchJson(bob, base + "/api/watchlists/" + collabListId, "{\"name\":\"Renamed\"}").statusCode())
+                    .isEqualTo(403);
+            assertThat(patchJson(bob, base + "/api/watchlists/" + collabListId + "/room/settings",
+                    "{\"roomsEnabled\":false}").statusCode()).isEqualTo(403);
+            assertThat(delete(bob, base + "/api/watchlists/" + collabListId).statusCode()).isEqualTo(403);
+
+            assertThat(patchJson(alice, base + "/api/watchlists/" + collabListId + "/direct-shares/" + bobId,
+                    "{\"role\":\"VIEWER\"}").statusCode()).isEqualTo(204);
+            assertThat(delete(bob, base + "/api/watchlists/" + collabListId + "/items/" + matrix.id().value())
+                    .statusCode()).isEqualTo(403);
+            HttpResponse<String> detailsAfterDowngrade = get(bob, base + "/api/media/" + dune.id().value() + "/details");
+            assertThat(MAPPER.readTree(detailsAfterDowngrade.body()).get("userState").get("containingWatchlistIds").toString())
+                    .doesNotContain(collabListId);
+
+            assertThat(patchJson(alice, base + "/api/watchlists/" + collabListId + "/direct-shares/" + bobId,
+                    "{\"role\":\"EDITOR\"}").statusCode()).isEqualTo(204);
+            assertThat(delete(alice, base + "/api/friends/" + bobId).statusCode()).isEqualTo(204);
+            assertThat(postJson(bob, base + "/api/watchlists/" + collabListId + "/items",
+                    "{\"mediaId\":\"" + matrix.id().value() + "\"}").statusCode()).isEqualTo(403);
+        }
+    }
+
     private static HttpClient newClient() {
         return HttpClient.newBuilder().cookieHandler(new CookieManager()).build();
     }

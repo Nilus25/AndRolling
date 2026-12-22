@@ -155,7 +155,9 @@ public final class WatchlistDtos {
             boolean directlyShared,
             int directShareCount,
             boolean roomsEnabled,
-            int pendingSuggestionCount
+            int pendingSuggestionCount,
+            boolean canEdit,
+            String directShareRole
     ) {
         public static WatchlistResponse from(WatchlistSummary summary) {
             return from(summary, null);
@@ -179,7 +181,9 @@ public final class WatchlistDtos {
                     summary.directlyShared(),
                     summary.directShareCount(),
                     summary.roomsEnabled(),
-                    summary.pendingSuggestionCount()
+                    summary.pendingSuggestionCount(),
+                    summary.canEdit(),
+                    summary.directShareRole() == null ? null : summary.directShareRole().name()
             );
         }
     }

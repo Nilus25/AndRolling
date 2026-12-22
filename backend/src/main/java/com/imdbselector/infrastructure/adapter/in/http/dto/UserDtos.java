@@ -224,8 +224,12 @@ public final class UserDtos {
 
     public record BackupDirectWatchlistShareDto(
             String watchlistName,
-            String recipientUsername
+            String recipientUsername,
+            String role
     ) {
+        public BackupDirectWatchlistShareDto(String watchlistName, String recipientUsername) {
+            this(watchlistName, recipientUsername, null);
+        }
     }
 
     public record BackupRoomCommentDto(
@@ -371,7 +375,10 @@ public final class UserDtos {
             }
 
             List<BackupDirectWatchlistShareDto> directShares = data.directWatchlistShares().stream()
-                    .map(share -> new BackupDirectWatchlistShareDto(share.watchlistName(), share.recipientUsername()))
+                    .map(share -> new BackupDirectWatchlistShareDto(
+                            share.watchlistName(),
+                            share.recipientUsername(),
+                            share.role().name()))
                     .toList();
 
             List<BackupRoomCommentDto> roomComments = data.roomComments().stream()
@@ -550,7 +557,7 @@ public final class UserDtos {
                     : directWatchlistShares.stream()
                             .filter(s -> s != null)
                             .map(s -> new UserBackupDocument.DirectWatchlistShareEntry(
-                                    s.watchlistName(), s.recipientUsername()))
+                                    s.watchlistName(), s.recipientUsername(), s.role()))
                             .toList();
 
             List<UserBackupDocument.RoomCommentEntry> mappedRoomComments = roomComments == null

@@ -11,6 +11,7 @@ import com.imdbselector.domain.valueobject.TagLink;
 import com.imdbselector.domain.valueobject.TagSlug;
 import com.imdbselector.domain.valueobject.UserTagVote;
 import com.imdbselector.domain.valueobject.WatchlistId;
+import com.imdbselector.domain.valueobject.WatchlistShareRole;
 import com.imdbselector.domain.valueobject.WatchlistSuggestionId;
 
 import java.time.Instant;
@@ -162,8 +163,16 @@ public record UserExportData(
 
     public record DirectShareExport(
             String watchlistName,
-            String recipientUsername
+            String recipientUsername,
+            WatchlistShareRole role
     ) {
+        public DirectShareExport(String watchlistName, String recipientUsername) {
+            this(watchlistName, recipientUsername, WatchlistShareRole.VIEWER);
+        }
+
+        public DirectShareExport {
+            role = role == null ? WatchlistShareRole.VIEWER : role;
+        }
     }
 
     public record RoomCommentExport(

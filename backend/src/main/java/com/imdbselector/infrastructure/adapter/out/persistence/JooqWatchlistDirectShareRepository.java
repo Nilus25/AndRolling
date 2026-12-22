@@ -4,6 +4,7 @@ import com.imdbselector.application.port.out.WatchlistDirectShareRepository;
 import com.imdbselector.domain.model.DirectWatchlistShare;
 import com.imdbselector.domain.valueobject.UserId;
 import com.imdbselector.domain.valueobject.WatchlistId;
+import com.imdbselector.domain.valueobject.WatchlistShareRole;
 import com.imdbselector.infrastructure.jooq.tables.records.WatchlistDirectSharesRecord;
 import org.jooq.DSLContext;
 import org.jooq.Field;
@@ -15,6 +16,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.UUID;
 
 import static com.imdbselector.infrastructure.jooq.Tables.WATCHLIST_DIRECT_SHARES;
@@ -37,6 +39,22 @@ public final class JooqWatchlistDirectShareRepository implements WatchlistDirect
                         .where(WATCHLIST_DIRECT_SHARES.WATCHLIST_ID.eq(watchlistId.value())
                                 .and(WATCHLIST_DIRECT_SHARES.RECIPIENT_USER_ID.eq(recipientUserId.value())))
         );
+    }
+
+    @Override
+    public Optional<WatchlistShareRole> findRole(WatchlistId watchlistId, UserId recipientUserId) {
+        if (watchlistId == null || recipientUserId == null) {
+            return Optional.empty();
+        }
+        String rawRole = dsl.select(WATCHLIST_DIRECT_SHARES.ROLE)
+                .from(WATCHLIST_DIRECT_SHARES)
+                .where(WATCHLIST_DIRECT_SHARES.WATCHLIST_ID.eq(watchlistId.value())
+                        .and(WATCHLIST_DIRECT_SHARES.RECIPIENT_USER_ID.eq(recipientUserId.value())))
+                .fetchOne(WATCHLIST_DIRECT_SHARES.ROLE);
+        if (rawRole == null) {
+            return Optional.empty();
+        }
+        return Optional.of(WatchlistShareRole.fromStringOrDefault(rawRole, WatchlistShareRole.VIEWER));
     }
 
     @Override
@@ -89,10 +107,24 @@ public final class JooqWatchlistDirectShareRepository implements WatchlistDirect
                 .set(WATCHLIST_DIRECT_SHARES.WATCHLIST_ID, share.watchlistId().value())
                 .set(WATCHLIST_DIRECT_SHARES.RECIPIENT_USER_ID, share.recipientUserId().value())
                 .set(WATCHLIST_DIRECT_SHARES.SHARED_BY_USER_ID, share.sharedByUserId().value())
+                .set(WATCHLIST_DIRECT_SHARES.ROLE, share.role().name())
                 .set(WATCHLIST_DIRECT_SHARES.SHARED_AT, share.sharedAt().atOffset(ZoneOffset.UTC))
                 .onConflict(WATCHLIST_DIRECT_SHARES.WATCHLIST_ID, WATCHLIST_DIRECT_SHARES.RECIPIENT_USER_ID)
-                .doNothing()
+                .doUpdate()
+                .set(WATCHLIST_DIRECT_SHARES.ROLE, share.role().name())
                 .execute();
+    }
+
+    @Override
+    public boolean updateRole(WatchlistId watchlistId, UserId recipientUserId, WatchlistShareRole role) {
+        Objects.requireNonNull(watchlistId, "watchlistId must not be null");
+        Objects.requireNonNull(recipientUserId, "recipientUserId must not be null");
+        Objects.requireNonNull(role, "role must not be null");
+        return dsl.update(WATCHLIST_DIRECT_SHARES)
+                .set(WATCHLIST_DIRECT_SHARES.ROLE, role.name())
+                .where(WATCHLIST_DIRECT_SHARES.WATCHLIST_ID.eq(watchlistId.value())
+                        .and(WATCHLIST_DIRECT_SHARES.RECIPIENT_USER_ID.eq(recipientUserId.value())))
+                .execute() > 0;
     }
 
     @Override
@@ -139,6 +171,7 @@ public final class JooqWatchlistDirectShareRepository implements WatchlistDirect
                 new WatchlistId(record.getWatchlistId()),
                 new UserId(record.getRecipientUserId()),
                 new UserId(record.getSharedByUserId()),
+                WatchlistShareRole.fromStringOrDefault(record.getRole(), WatchlistShareRole.VIEWER),
                 record.getSharedAt().toInstant()
         );
     }

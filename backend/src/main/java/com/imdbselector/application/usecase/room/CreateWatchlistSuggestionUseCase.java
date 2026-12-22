@@ -139,7 +139,8 @@ public final class CreateWatchlistSuggestionUseCase {
 
         String authorName = userRepository.findNamesByIds(Set.of(actorId)).getOrDefault(actorId, "Unknown");
         boolean actorIsAdmin = isAdmin(actorId);
-        boolean canModerate = preCheck.official() ? actorIsAdmin : (preCheck.isOwnedBy(actorId) || actorIsAdmin);
+        boolean canEdit = WatchlistAccess.canEdit(preCheck, friendshipRepository, directShareRepository, actorId);
+        boolean canModerate = preCheck.official() ? actorIsAdmin : (canEdit || actorIsAdmin);
         return new WatchlistRoomView.SuggestionItemView(
                 saved.id(),
                 saved.watchlistId(),

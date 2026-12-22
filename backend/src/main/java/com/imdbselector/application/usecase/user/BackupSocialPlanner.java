@@ -15,6 +15,7 @@ import com.imdbselector.domain.model.Watchlist;
 import com.imdbselector.domain.valueobject.FriendCode;
 import com.imdbselector.domain.valueobject.UserId;
 import com.imdbselector.domain.valueobject.WatchlistId;
+import com.imdbselector.domain.valueobject.WatchlistShareRole;
 
 import java.time.Instant;
 import java.util.ArrayList;
@@ -34,7 +35,8 @@ final class BackupSocialPlanner {
 
     record DirectShareTarget(
             String watchlistNameKey,
-            UserId recipientUserId
+            UserId recipientUserId,
+            WatchlistShareRole role
     ) {
     }
 
@@ -158,7 +160,7 @@ final class BackupSocialPlanner {
             plannedWatchlistNames.add(action.name().toLowerCase(Locale.ROOT));
         }
 
-        Set<String> existingShareKeys = new HashSet<>();
+        Map<String, WatchlistShareRole> existingShareRoleByKey = new HashMap<>();
         Map<WatchlistId, String> ownedNameById = new HashMap<>();
         for (Map.Entry<String, WatchlistId> entry : ownedByLowerName.entrySet()) {
             ownedNameById.put(entry.getValue(), entry.getKey());
@@ -166,7 +168,7 @@ final class BackupSocialPlanner {
         for (DirectWatchlistShare share : directShareRepository.findBySharedBy(actorId)) {
             String listKey = ownedNameById.get(share.watchlistId());
             if (listKey != null) {
-                existingShareKeys.add(listKey + "|" + share.recipientUserId().value());
+                existingShareRoleByKey.put(listKey + "|" + share.recipientUserId().value(), share.role());
             }
         }
 
@@ -181,6 +183,13 @@ final class BackupSocialPlanner {
                 directSharesSkipped++;
                 continue;
             }
+            WatchlistShareRole desiredRole;
+            try {
+                desiredRole = WatchlistShareRole.fromStringOrDefault(entry.role(), WatchlistShareRole.VIEWER);
+            } catch (IllegalArgumentException ex) {
+                directSharesSkipped++;
+                continue;
+            }
             String listKey = entry.watchlistName().trim().toLowerCase(Locale.ROOT);
             String recipientKey = entry.recipientUsername().trim().toLowerCase(Locale.ROOT);
             UserId recipientId = acceptedFriendIdByLowerName.get(recipientKey);
@@ -189,10 +198,14 @@ final class BackupSocialPlanner {
                 continue;
             }
             String dedupKey = listKey + "|" + recipientId.value();
-            if (existingShareKeys.contains(dedupKey) || !plannedShareKeys.add(dedupKey)) {
+            if (!plannedShareKeys.add(dedupKey)) {
                 continue;
             }
-            directSharesToAdd.add(new DirectShareTarget(listKey, recipientId));
+            WatchlistShareRole existingRole = existingShareRoleByKey.get(dedupKey);
+            if (existingRole != null && (!overwriteConflicts || existingRole == desiredRole)) {
+                continue;
+            }
+            directSharesToAdd.add(new DirectShareTarget(listKey, recipientId, desiredRole));
         }
 
         return new SocialPlan(
@@ -241,6 +254,7 @@ final class BackupSocialPlanner {
                             watchlistId,
                             target.recipientUserId(),
                             actorId,
+                            target.role(),
                             now
                     ));
                 }

@@ -1,8 +1,9 @@
 package com.imdbselector.application.usecase.watchlist;
 
+import com.imdbselector.application.port.out.FriendshipRepository;
 import com.imdbselector.application.port.out.TransactionPort;
+import com.imdbselector.application.port.out.WatchlistDirectShareRepository;
 import com.imdbselector.application.port.out.WatchlistRepository;
-import com.imdbselector.domain.exception.ForbiddenException;
 import com.imdbselector.domain.exception.UnauthorizedException;
 import com.imdbselector.domain.model.Watchlist;
 import com.imdbselector.domain.valueobject.MediaId;
@@ -18,6 +19,8 @@ public final class BatchRemoveWatchlistItemsUseCase {
     public static final int MAX_BATCH_SIZE = 10_000;
 
     private final WatchlistRepository watchlistRepository;
+    private final FriendshipRepository friendshipRepository;
+    private final WatchlistDirectShareRepository directShareRepository;
     private final TransactionPort transactionPort;
     private final Clock clock;
 
@@ -26,7 +29,19 @@ public final class BatchRemoveWatchlistItemsUseCase {
             TransactionPort transactionPort,
             Clock clock
     ) {
+        this(watchlistRepository, null, null, transactionPort, clock);
+    }
+
+    public BatchRemoveWatchlistItemsUseCase(
+            WatchlistRepository watchlistRepository,
+            FriendshipRepository friendshipRepository,
+            WatchlistDirectShareRepository directShareRepository,
+            TransactionPort transactionPort,
+            Clock clock
+    ) {
         this.watchlistRepository = Objects.requireNonNull(watchlistRepository);
+        this.friendshipRepository = friendshipRepository;
+        this.directShareRepository = directShareRepository;
         this.transactionPort = Objects.requireNonNull(transactionPort);
         this.clock = Objects.requireNonNull(clock);
     }
@@ -49,12 +64,15 @@ public final class BatchRemoveWatchlistItemsUseCase {
 
         List<MediaId> distinctIds = List.copyOf(new LinkedHashSet<>(rawMediaIds));
         return transactionPort.inTransaction(() -> {
-            Watchlist target = WatchlistAccess.findOwnedOrThrow(watchlistRepository, actorId, watchlistId);
-            if (target.official()) {
-                throw new ForbiddenException("Official watchlists cannot be modified via user endpoints");
-            }
+            WatchlistAccess.findEditableOrThrow(
+                    watchlistRepository,
+                    friendshipRepository,
+                    directShareRepository,
+                    actorId,
+                    watchlistId
+            );
             List<MediaId> removedIds = watchlistRepository.removeItems(watchlistId, distinctIds, clock.instant());
-            Watchlist updated = WatchlistAccess.findOwnedOrThrow(watchlistRepository, actorId, watchlistId);
+            Watchlist updated = WatchlistAccess.findOrThrow(watchlistRepository, watchlistId);
             return new BatchWatchlistItemsResult(watchlistId, removedIds, updated.mediaItemIds().size());
         });
     }

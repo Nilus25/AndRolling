@@ -11,6 +11,7 @@ import com.imdbselector.domain.valueobject.UserId;
 import com.imdbselector.domain.valueobject.WatchlistDiff;
 import com.imdbselector.domain.valueobject.WatchlistId;
 import com.imdbselector.domain.valueobject.WatchlistName;
+import com.imdbselector.domain.valueobject.WatchlistShareRole;
 import com.imdbselector.domain.valueobject.WatchlistVisibility;
 
 import java.time.Instant;
@@ -140,6 +141,16 @@ public final class Watchlist {
 
     public boolean canBeDirectlySharedBy(UserId actorId) {
         return !official && !isDeleted() && isOwnedBy(actorId);
+    }
+
+    public boolean canBeEditedBy(UserId userId, boolean isFriendOfOwner, WatchlistShareRole directShareRole) {
+        if (official || isDeleted() || userId == null) {
+            return false;
+        }
+        if (isOwnedBy(userId)) {
+            return true;
+        }
+        return isFriendOfOwner && directShareRole == WatchlistShareRole.EDITOR;
     }
 
     public void replaceItems(List<MediaId> newMediaItemIds, Instant updatedAt) {

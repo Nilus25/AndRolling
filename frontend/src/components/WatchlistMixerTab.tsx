@@ -164,12 +164,23 @@ export function WatchlistMixerTab({
     virtualLists.find((v) => v.id !== defaultSourceA)?.id ??
     '';
 
+  const editableSharedTargets = useMemo(
+    () => sharedWithMeLists.filter((w) => !w.official && Boolean(w.canEdit)),
+    [sharedWithMeLists],
+  );
+  const allEditableTargets = useMemo(
+    () => [...mineLists, ...editableSharedTargets],
+    [editableSharedTargets, mineLists],
+  );
+
   const [mode, setMode] = useState<WatchlistOperationMode>(preset?.mode ?? 'COPY');
   const [sourceA, setSourceA] = useState<string>(defaultSourceA);
   const [sourceB, setSourceB] = useState<string>(defaultSourceB);
   const [targetKind, setTargetKind] = useState<'new' | 'existing'>('new');
   const [newWatchlistName, setNewWatchlistName] = useState<string>('');
-  const [targetWatchlistId, setTargetWatchlistId] = useState<string>(mineLists[0]?.id ?? '');
+  const [targetWatchlistId, setTargetWatchlistId] = useState<string>(
+    mineLists[0]?.id ?? editableSharedTargets[0]?.id ?? '',
+  );
 
   const [preview, setPreview] = useState<WatchlistOperationPreviewResponse | null>(null);
   const [previewTab, setPreviewTab] = useState<'new' | 'duplicates'>('new');
@@ -211,10 +222,10 @@ export function WatchlistMixerTab({
   }, [preset]);
 
   useEffect(() => {
-    if (targetKind === 'existing' && !targetWatchlistId && mineLists.length > 0) {
-      setTargetWatchlistId(mineLists[0].id);
+    if (targetKind === 'existing' && !targetWatchlistId && allEditableTargets.length > 0) {
+      setTargetWatchlistId(allEditableTargets[0].id);
     }
-  }, [mineLists, targetKind, targetWatchlistId]);
+  }, [allEditableTargets, targetKind, targetWatchlistId]);
 
   const virtualLabel = useCallback(
     (kind: VirtualWatchlistKind) => {
@@ -651,7 +662,7 @@ export function WatchlistMixerTab({
               aria-label={t('mixer.newListPlaceholder')}
               className="min-w-[200px] flex-1 rounded border border-[#FF1E8A]/45 bg-[#090118] px-2.5 py-1.5 text-xs text-white placeholder-pink-300/45 focus:border-[#00E5FF] focus:outline-none"
             />
-          ) : mineLists.length === 0 ? (
+          ) : allEditableTargets.length === 0 ? (
             <p className="flex-1 text-[11px] text-pink-200/75">{t('mixer.noOwnedTargets')}</p>
           ) : (
             <div className="relative min-w-[200px] flex-1">
@@ -665,11 +676,32 @@ export function WatchlistMixerTab({
                 className="w-full appearance-none rounded border border-[#FF1E8A]/45 bg-[#090118] py-1.5 pl-2.5 pr-8 text-xs text-white focus:border-[#00E5FF] focus:outline-none"
               >
                 <option value="">{t('mixer.selectTarget')}</option>
-                {mineLists.map((list) => (
-                  <option key={list.id} value={list.id}>
-                    {list.name} ({formatNumber(list.itemCount)})
-                  </option>
-                ))}
+                {editableSharedTargets.length > 0 ? (
+                  <>
+                    {mineLists.length > 0 && (
+                      <optgroup label={t('mixer.groupMineTargets')}>
+                        {mineLists.map((list) => (
+                          <option key={list.id} value={list.id}>
+                            {list.name} ({formatNumber(list.itemCount)})
+                          </option>
+                        ))}
+                      </optgroup>
+                    )}
+                    <optgroup label={t('mixer.groupCollaborativeTargets')}>
+                      {editableSharedTargets.map((list) => (
+                        <option key={list.id} value={list.id}>
+                          {list.name} ({t('library.byOwnerInline', { owner: list.ownerName })}) ({formatNumber(list.itemCount)})
+                        </option>
+                      ))}
+                    </optgroup>
+                  </>
+                ) : (
+                  mineLists.map((list) => (
+                    <option key={list.id} value={list.id}>
+                      {list.name} ({formatNumber(list.itemCount)})
+                    </option>
+                  ))
+                )}
               </select>
               <ChevronDown
                 className="pointer-events-none absolute right-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-pink-300"

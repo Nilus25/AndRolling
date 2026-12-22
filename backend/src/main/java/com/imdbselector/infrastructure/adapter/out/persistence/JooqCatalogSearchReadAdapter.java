@@ -30,6 +30,7 @@ import java.util.UUID;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
+import static com.imdbselector.infrastructure.jooq.Tables.FRIENDSHIPS;
 import static com.imdbselector.infrastructure.jooq.Tables.GENRES;
 import static com.imdbselector.infrastructure.jooq.Tables.MEDIA_COLLECTIONS;
 import static com.imdbselector.infrastructure.jooq.Tables.MEDIA_CREDITS;
@@ -43,6 +44,7 @@ import static com.imdbselector.infrastructure.jooq.Tables.TAGS;
 import static com.imdbselector.infrastructure.jooq.Tables.TITLE_TAGS;
 import static com.imdbselector.infrastructure.jooq.Tables.USER_MEDIA_RATINGS;
 import static com.imdbselector.infrastructure.jooq.Tables.WATCHLISTS;
+import static com.imdbselector.infrastructure.jooq.Tables.WATCHLIST_DIRECT_SHARES;
 import static com.imdbselector.infrastructure.jooq.Tables.WATCHLIST_ITEMS;
 
 public final class JooqCatalogSearchReadAdapter implements CatalogSearchReadPort {
@@ -672,13 +674,31 @@ public final class JooqCatalogSearchReadAdapter implements CatalogSearchReadPort
             return Map.of();
         }
         List<UUID> rawMediaIds = mediaIds.stream().map(MediaId::value).toList();
+        UUID actorRawId = ownerId.value();
+        Condition isOwner = WATCHLISTS.OWNER_USER_ID.eq(actorRawId);
+        Condition isAcceptedFriendEditor = DSL.exists(
+                dsl.selectOne()
+                        .from(WATCHLIST_DIRECT_SHARES)
+                        .join(FRIENDSHIPS).on(
+                                FRIENDSHIPS.STATUS.eq("ACCEPTED")
+                                        .and(
+                                                FRIENDSHIPS.USER_LOW_ID.eq(WATCHLISTS.OWNER_USER_ID)
+                                                        .and(FRIENDSHIPS.USER_HIGH_ID.eq(actorRawId))
+                                                        .or(FRIENDSHIPS.USER_LOW_ID.eq(actorRawId)
+                                                                .and(FRIENDSHIPS.USER_HIGH_ID.eq(WATCHLISTS.OWNER_USER_ID)))
+                                        )
+                        )
+                        .where(WATCHLIST_DIRECT_SHARES.WATCHLIST_ID.eq(WATCHLISTS.ID))
+                        .and(WATCHLIST_DIRECT_SHARES.RECIPIENT_USER_ID.eq(actorRawId))
+                        .and(WATCHLIST_DIRECT_SHARES.ROLE.eq("EDITOR"))
+        );
         Result<? extends Record> rows = dsl.select(WATCHLIST_ITEMS.MEDIA_ID, WATCHLISTS.ID)
                 .from(WATCHLIST_ITEMS)
                 .join(WATCHLISTS).on(WATCHLISTS.ID.eq(WATCHLIST_ITEMS.WATCHLIST_ID))
-                .where(WATCHLISTS.OWNER_USER_ID.eq(ownerId.value()))
-                .and(WATCHLISTS.DELETED_AT.isNull())
+                .where(WATCHLISTS.DELETED_AT.isNull())
                 .and(WATCHLISTS.IS_OFFICIAL.isFalse())
                 .and(WATCHLIST_ITEMS.MEDIA_ID.in(rawMediaIds))
+                .and(isOwner.or(isAcceptedFriendEditor))
                 .orderBy(WATCHLISTS.NAME.asc())
                 .fetch();
 
