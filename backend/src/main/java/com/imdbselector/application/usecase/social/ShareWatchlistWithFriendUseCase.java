@@ -51,9 +51,7 @@ public final class ShareWatchlistWithFriendUseCase {
         }
         transactionPort.inTransaction(() -> {
             Watchlist watchlist = WatchlistAccess.findOwnedOrThrow(watchlistRepository, actorId, watchlistId);
-            if (!watchlist.canBeDirectlySharedBy(actorId)) {
-                throw new ForbiddenException("Official or deleted watchlists cannot be directly shared");
-            }
+            validateShareable(watchlist, actorId, effectiveRole);
             if (!friendshipRepository.areFriends(actorId, friendUserId)) {
                 throw new ForbiddenException("You can only share watchlists with accepted friends");
             }
@@ -77,9 +75,7 @@ public final class ShareWatchlistWithFriendUseCase {
         }
         transactionPort.inTransaction(() -> {
             Watchlist watchlist = WatchlistAccess.findOwnedOrThrow(watchlistRepository, actorId, watchlistId);
-            if (!watchlist.canBeDirectlySharedBy(actorId)) {
-                throw new ForbiddenException("Official or deleted watchlists cannot be directly shared");
-            }
+            validateShareable(watchlist, actorId, role);
             if (!friendshipRepository.areFriends(actorId, friendUserId)) {
                 throw new ForbiddenException("You can only share watchlists with accepted friends");
             }
@@ -88,5 +84,17 @@ public final class ShareWatchlistWithFriendUseCase {
                 throw new ResourceNotFoundException("Direct share not found for recipient: " + friendUserId.value());
             }
         });
+    }
+
+    private static void validateShareable(Watchlist watchlist, UserId actorId, WatchlistShareRole role) {
+        if (!watchlist.canBeDirectlySharedBy(actorId)) {
+            if (watchlist.isLiveLinked() && watchlist.liveDefinition().containsVirtualSource()) {
+                throw new ForbiddenException("Live-linked watchlists with personal virtual sources cannot be shared");
+            }
+            throw new ForbiddenException("Official or deleted watchlists cannot be directly shared");
+        }
+        if (watchlist.isLiveLinked() && role == WatchlistShareRole.EDITOR) {
+            throw new ForbiddenException("Live-linked watchlists can only be shared with Viewer access");
+        }
     }
 }

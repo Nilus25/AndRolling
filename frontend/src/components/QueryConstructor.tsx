@@ -44,6 +44,7 @@ import {
   unquote,
   updateChipRaw,
   validateQuerySyntaxDetailed,
+  type AutocompleteWatchlistOption,
   type QueryAutocompleteSuggestion,
   type QueryChip,
 } from '../utils/query';
@@ -53,6 +54,7 @@ interface QueryConstructorProps {
   metadata: FilterMetadata | null;
   flavor: QueryFlavor;
   isGuest?: boolean;
+  availableWatchlists?: readonly AutocompleteWatchlistOption[];
   onChange: (nextQuery: string) => void;
 }
 
@@ -90,6 +92,7 @@ const TEXT_FIELD_OPTIONS = [
   { value: 'cert', en: 'cert: · Age rating (PG-13, R)', ca: 'cert: · Classificació (PG-13, R)' },
   { value: 'status', en: 'status: · Series status (Ended)', ca: 'status: · Estat sèrie (Ended)' },
   { value: 'awards', en: 'awards: · Awards & noms', ca: 'awards: · Premis i nominacions' },
+  { value: 'list', en: 'list: · Watchlist membership', ca: 'list: · Pertinença a llista' },
 ] as const;
 
 type TextFieldOption = (typeof TEXT_FIELD_OPTIONS)[number]['value'];
@@ -232,6 +235,7 @@ export const QueryConstructor = memo(function QueryConstructor({
   metadata,
   flavor,
   isGuest = false,
+  availableWatchlists,
   onChange,
 }: QueryConstructorProps) {
   const { t, locale } = useI18n();
@@ -283,10 +287,22 @@ export const QueryConstructor = memo(function QueryConstructor({
       flavor,
       locale,
       isGuest,
+      availableWatchlists,
       includeEmpty: manualAutocomplete,
       limit: 8,
     });
-  }, [open, autocompleteOpen, query, cursorPos, metadata, flavor, locale, isGuest, manualAutocomplete]);
+  }, [
+    open,
+    autocompleteOpen,
+    query,
+    cursorPos,
+    metadata,
+    flavor,
+    locale,
+    isGuest,
+    availableWatchlists,
+    manualAutocomplete,
+  ]);
 
   const boundedSuggestionIdx =
     suggestions.length > 0 ? Math.min(activeSuggestionIdx, suggestions.length - 1) : 0;
@@ -694,6 +710,10 @@ export const QueryConstructor = memo(function QueryConstructor({
                   <span className="text-[#00E5FF]">subscriptions</span> ·{' '}
                   <span className="text-[#9B6BFF]">started</span> ·{' '}
                   <span className="text-[#F5D0FE]">rated</span>
+                </div>
+                <div className="rounded bg-[#061326] p-1.5 sm:col-span-2">
+                  <span className="text-[#00E5FF]">list:&quot;Favorites&quot;</span> ·{' '}
+                  <span className="text-[#FF6B8A]">-list:watched</span>
                 </div>
               </div>
               <div className="flex justify-end">

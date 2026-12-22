@@ -47,6 +47,8 @@ final class WatchlistOperationSourceResolver {
     private final UserRepository userRepository;
     private final ReviewRepository reviewRepository;
     private final MediaFilterLookupPort mediaFilterLookupPort;
+    private final LiveWatchlistResolver liveWatchlistResolver;
+    private final AccessibleWatchlistReferenceResolver listReferenceResolver;
     private final RegionCode defaultWatchRegion;
     private final ScoreSourcePreference scoreSourcePreference;
 
@@ -61,6 +63,8 @@ final class WatchlistOperationSourceResolver {
             UserRepository userRepository,
             ReviewRepository reviewRepository,
             MediaFilterLookupPort mediaFilterLookupPort,
+            LiveWatchlistResolver liveWatchlistResolver,
+            AccessibleWatchlistReferenceResolver listReferenceResolver,
             RegionCode defaultWatchRegion,
             ScoreSourcePreference scoreSourcePreference
     ) {
@@ -74,6 +78,17 @@ final class WatchlistOperationSourceResolver {
         this.userRepository = Objects.requireNonNull(userRepository);
         this.reviewRepository = reviewRepository;
         this.mediaFilterLookupPort = mediaFilterLookupPort;
+        this.liveWatchlistResolver = liveWatchlistResolver != null
+                ? liveWatchlistResolver
+                : new LiveWatchlistResolver(
+                        watchlistRepository,
+                        friendshipRepository,
+                        directShareRepository,
+                        virtualWatchlistReadPort,
+                        userRepository,
+                        watchlistQueryReadPort
+                );
+        this.listReferenceResolver = listReferenceResolver;
         this.defaultWatchRegion = defaultWatchRegion == null ? RegionCode.of("ES") : defaultWatchRegion;
         this.scoreSourcePreference = scoreSourcePreference == null ? ScoreSourcePreference.OMDB : scoreSourcePreference;
     }
@@ -125,10 +140,33 @@ final class WatchlistOperationSourceResolver {
 
     private List<MediaId> resolveRawSource(UserId actorId, WatchlistTarget source) {
         return switch (source) {
-            case WatchlistTarget.Persisted persisted -> WatchlistAccess.findViewableOrThrow(
-                    watchlistRepository, friendshipRepository, directShareRepository, actorId, persisted.id()).mediaItemIds();
+            case WatchlistTarget.Persisted persisted -> {
+                Watchlist watchlist = WatchlistAccess.findViewableOrThrow(
+                        watchlistRepository, friendshipRepository, directShareRepository, actorId, persisted.id());
+                yield watchlist.isLiveLinked()
+                        ? liveWatchlistResolver.resolveMediaIds(watchlist, actorId)
+                        : watchlist.mediaItemIds();
+            }
             case WatchlistTarget.Virtual virtual ->
                     virtualWatchlistReadPort.findMediaIds(actorId, virtual.kind());
+            case WatchlistTarget.Dynamic dynamic ->
+                    liveWatchlistResolver.resolveTargetMediaIds(dynamic, actorId);
+            case WatchlistTarget.Empty ignored -> List.of();
+        };
+    }
+
+    private WatchlistTarget resolveSqlTarget(UserId actorId, WatchlistTarget source) {
+        return switch (source) {
+            case WatchlistTarget.Persisted persisted -> {
+                Watchlist watchlist = WatchlistAccess.findViewableOrThrow(
+                        watchlistRepository, friendshipRepository, directShareRepository, actorId, persisted.id());
+                yield watchlist.isLiveLinked()
+                        ? liveWatchlistResolver.resolve(watchlist.liveDefinition(), actorId).effectiveTarget()
+                        : persisted;
+            }
+            case WatchlistTarget.Virtual virtual -> virtual;
+            case WatchlistTarget.Dynamic dynamic -> dynamic;
+            case WatchlistTarget.Empty empty -> empty;
         };
     }
 
@@ -137,7 +175,6 @@ final class WatchlistOperationSourceResolver {
             WatchlistTarget source,
             FilterCriteria criteria
     ) {
-        List<MediaId> rawSourceIds = resolveRawSource(actorId, source);
         FilterCriteria effectiveCriteria = criteria == null ? FilterCriteria.unfiltered() : criteria;
         boolean needUserLookup = effectiveCriteria.watchRegion() == null
                 || (effectiveCriteria.subscriptions().isEmpty()
@@ -152,23 +189,32 @@ final class WatchlistOperationSourceResolver {
                 : actor.map(User::subscriptions).orElse(Set.of());
 
         if (watchlistQueryReadPort != null) {
+            WatchlistTarget sqlTarget = resolveSqlTarget(actorId, source);
+            Map<String, WatchlistTarget> resolvedListTargets = listReferenceResolver == null
+                    ? Map.of()
+                    : listReferenceResolver.resolveForSql(effectiveCriteria, actorId);
             return watchlistQueryReadPort.queryMatchingMediaIds(
-                    source,
+                    sqlTarget,
                     actorId,
                     effectiveCriteria,
                     effectiveRegion,
                     effectiveSubscriptions,
                     scoreSourcePreference,
-                    MAX_RESULT_ITEMS + 1
+                    MAX_RESULT_ITEMS + 1,
+                    resolvedListTargets
             );
         }
 
+        List<MediaId> rawSourceIds = resolveRawSource(actorId, source);
         List<MediaItem> items = mediaItemRepository.findByIds(rawSourceIds);
         Set<MediaId> seenIds = actor.map(User::seenMediaIds).orElse(Set.of());
         Set<MediaId> inProgressIds = actor.map(User::inProgressMediaIds).orElse(Set.of());
         Set<MediaId> ratedIds = reviewRepository == null
                 ? Set.of()
                 : reviewRepository.findUserRatingsByUser(actorId).keySet();
+        Map<String, Set<MediaId>> resolvedListMediaIds = listReferenceResolver == null
+                ? Map.of()
+                : listReferenceResolver.resolveForDomain(effectiveCriteria, actorId);
         Map<MediaId, MediaFilterSignals> signalsByMediaId = FilterSignalRequirements.loadSignalsIfNeeded(
                 mediaFilterLookupPort, items, effectiveCriteria, actor.orElse(null), effectiveRegion);
         List<MediaItem> filtered = Watchlist.filterItems(
@@ -178,7 +224,8 @@ final class WatchlistOperationSourceResolver {
                 inProgressIds,
                 ratedIds,
                 scoreSourcePreference,
-                signalsByMediaId
+                signalsByMediaId,
+                resolvedListMediaIds
         );
         return filtered.stream()
                 .map(MediaItem::id)

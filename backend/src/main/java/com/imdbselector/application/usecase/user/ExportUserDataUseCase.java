@@ -23,6 +23,8 @@ import com.imdbselector.domain.model.UserMediaRating;
 import com.imdbselector.domain.model.Watchlist;
 import com.imdbselector.domain.model.WatchlistComment;
 import com.imdbselector.domain.model.WatchlistSuggestion;
+import com.imdbselector.domain.valueobject.LiveWatchlistDefinition;
+import com.imdbselector.domain.valueobject.LiveWatchlistSource;
 import com.imdbselector.domain.valueobject.MediaId;
 import com.imdbselector.domain.valueobject.TagLink;
 import com.imdbselector.domain.valueobject.UserId;
@@ -236,19 +238,108 @@ public final class ExportUserDataUseCase {
                 .filter(Objects::nonNull)
                 .toList();
 
+        Set<WatchlistId> liveSourceIds = new LinkedHashSet<>();
+        for (Watchlist w : owned) {
+            if (w.isLiveLinked()) {
+                liveSourceIds.addAll(w.liveDefinition().persistedSourceIds());
+            }
+        }
+        Map<WatchlistId, Watchlist> liveSourceById = liveSourceIds.isEmpty()
+                ? Map.of()
+                : watchlistRepository.findByIds(liveSourceIds).stream()
+                        .collect(Collectors.toMap(Watchlist::id, w -> w, (a, b) -> a));
+        Map<UserId, String> liveSourceOwnerNames = liveSourceById.isEmpty()
+                ? Map.of()
+                : WatchlistAccess.ownerNamesMap(userRepository, List.copyOf(liveSourceById.values()));
+        Set<UserId> exportFriendIds = friendshipRepository == null
+                ? Set.of()
+                : friendshipRepository.findAcceptedFriendIds(userId);
+        Set<WatchlistId> exportDirectShareIds = directShareRepository == null
+                ? Set.of()
+                : directShareRepository.findByRecipient(userId).stream()
+                        .map(DirectWatchlistShare::watchlistId)
+                        .collect(Collectors.toSet());
+
         List<UserExportData.OwnedWatchlistExport> ownedExports = owned.stream()
-                .map(w -> new UserExportData.OwnedWatchlistExport(
-                        w,
-                        w.mediaItemIds().stream()
-                                .map(mediaById::get)
-                                .filter(Objects::nonNull)
-                                .toList(),
-                        pinnedIds.contains(w.id()),
-                        tagsByWatchlist.getOrDefault(w.id(), List.of()).stream()
-                                .map(Tag::slug)
-                                .toList(),
-                        linksByWatchlist.getOrDefault(w.id(), List.of())
-                ))
+                .map(w -> {
+                    if (w.isLiveLinked()) {
+                        LiveWatchlistDefinition def = w.liveDefinition();
+                        List<UserExportData.LiveSourceExport> exportedSources = new ArrayList<>(def.sources().size());
+                        for (LiveWatchlistSource source : def.sources()) {
+                            switch (source) {
+                                case LiveWatchlistSource.Virtual virtual -> exportedSources.add(
+                                        new UserExportData.LiveSourceExport(
+                                                "VIRTUAL",
+                                                null,
+                                                null,
+                                                null,
+                                                virtual.kind()
+                                        ));
+                                case LiveWatchlistSource.Persisted persisted -> {
+                                    Watchlist target = liveSourceById.get(persisted.watchlistId());
+                                    boolean viewable = target != null
+                                            && !target.isDeleted()
+                                            && target.canBeViewedBy(
+                                                    userId,
+                                                    target.ownerUserId() != null && exportFriendIds.contains(target.ownerUserId()),
+                                                    exportDirectShareIds.contains(target.id())
+                                            );
+                                    if (viewable) {
+                                        String srcOwnerName = target.official()
+                                                ? SeedOfficialWatchlistsUseCase.OFFICIAL_CURATOR_USERNAME
+                                                : liveSourceOwnerNames.getOrDefault(target.ownerUserId(), user.name());
+                                        exportedSources.add(new UserExportData.LiveSourceExport(
+                                                "PERSISTED",
+                                                target.id(),
+                                                target.name(),
+                                                srcOwnerName,
+                                                null
+                                        ));
+                                    } else {
+                                        exportedSources.add(new UserExportData.LiveSourceExport(
+                                                "PERSISTED",
+                                                null,
+                                                null,
+                                                null,
+                                                null
+                                        ));
+                                    }
+                                }
+                                case LiveWatchlistSource.Missing ignored -> exportedSources.add(
+                                        new UserExportData.LiveSourceExport(
+                                                "PERSISTED",
+                                                null,
+                                                null,
+                                                null,
+                                                null
+                                        ));
+                            }
+                        }
+                        return new UserExportData.OwnedWatchlistExport(
+                                w,
+                                List.of(),
+                                pinnedIds.contains(w.id()),
+                                tagsByWatchlist.getOrDefault(w.id(), List.of()).stream()
+                                        .map(Tag::slug)
+                                        .toList(),
+                                linksByWatchlist.getOrDefault(w.id(), List.of()),
+                                def.operator(),
+                                exportedSources
+                        );
+                    }
+                    return new UserExportData.OwnedWatchlistExport(
+                            w,
+                            w.mediaItemIds().stream()
+                                    .map(mediaById::get)
+                                    .filter(Objects::nonNull)
+                                    .toList(),
+                            pinnedIds.contains(w.id()),
+                            tagsByWatchlist.getOrDefault(w.id(), List.of()).stream()
+                                    .map(Tag::slug)
+                                    .toList(),
+                            linksByWatchlist.getOrDefault(w.id(), List.of())
+                    );
+                })
                 .toList();
 
         List<UserExportData.SubscribedWatchlistSummary> subscriptionSummaries = subscribed.stream()

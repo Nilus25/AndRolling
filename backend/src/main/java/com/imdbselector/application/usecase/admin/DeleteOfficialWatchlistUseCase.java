@@ -49,6 +49,7 @@ public final class DeleteOfficialWatchlistUseCase {
                 roomRepository.deleteAllByWatchlistId(watchlist.id());
             }
             subscriptionRepository.deleteByWatchlistId(watchlist.id());
+            watchlistRepository.detachDeletedSourceWatchlist(watchlist.id());
             watchlistRepository.deleteById(watchlist.id());
         });
     }

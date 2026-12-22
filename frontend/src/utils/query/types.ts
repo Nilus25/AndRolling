@@ -128,7 +128,8 @@ export type QueryAutocompleteCategory =
   | 'language'
   | 'certification'
   | 'status'
-  | 'tag';
+  | 'tag'
+  | 'list';
 
 export interface QueryAutocompleteSuggestion {
   id: string;
@@ -246,6 +247,9 @@ export const TEXT_FIELDS = new Set([
   'award',
   'oscar',
   'oscars',
+  'list',
+  'watchlist',
+  'in_list',
 ]);
 
 export const MEDIA_TYPE_FIELD_NAMES = new Set(['type', 'mediatype', 'media_type']);

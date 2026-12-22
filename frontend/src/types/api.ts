@@ -163,6 +163,27 @@ export interface AdminUserResponse {
 
 export type WatchlistVisibility = 'PRIVATE' | 'FRIENDS' | 'PUBLIC';
 export type WatchlistShareRole = 'VIEWER' | 'EDITOR';
+export type LiveWatchlistOperator = 'UNION' | 'INTERSECTION' | 'DIFFERENCE';
+
+export interface LiveWatchlistSourceResponse {
+  kind: 'PERSISTED' | 'VIRTUAL' | 'UNAVAILABLE';
+  id: string | null;
+  label: string | null;
+  ownerName: string | null;
+  available: boolean;
+}
+
+export interface CreateLiveWatchlistRequest {
+  name: string;
+  operator: LiveWatchlistOperator;
+  sources: string[];
+  visibility?: WatchlistVisibility;
+}
+
+export interface UpdateLiveWatchlistRequest {
+  operator: LiveWatchlistOperator;
+  sources: string[];
+}
 
 export interface SkippedImportItemResponse {
   imdbId: string;
@@ -324,6 +345,10 @@ export interface WatchlistResponse {
   pendingSuggestionCount?: number;
   canEdit?: boolean;
   directShareRole?: WatchlistShareRole | null;
+  liveLinked?: boolean;
+  liveOperator?: LiveWatchlistOperator | null;
+  liveSources?: LiveWatchlistSourceResponse[];
+  unavailableSourceCount?: number;
 }
 
 export type VirtualWatchlistKind = 'SEEN' | 'IN_PROGRESS' | 'REVIEWED';
@@ -542,6 +567,7 @@ export interface PagedWatchlistItemsResponse {
   unseenCount: number;
   avgRating: number | null;
   topGenre: string | null;
+  unavailableSourceCount?: number;
 }
 
 export interface SelectionResponse {
@@ -823,6 +849,8 @@ export interface FilterState {
   onlyOnMySubscriptions?: boolean;
   watchRegion?: string;
   subscriptions?: UserSubscription[];
+  includeLists?: string[];
+  excludeLists?: string[];
 }
 
 export type WatchlistOperationMode =
@@ -858,6 +886,8 @@ export interface FilterCriteriaRequest {
   onlyOnMySubscriptions: boolean;
   watchRegion: string | null;
   subscriptions: UserSubscription[];
+  includeLists?: string[];
+  excludeLists?: string[];
 }
 
 export type FilterSliceRequest = FilterCriteriaRequest;

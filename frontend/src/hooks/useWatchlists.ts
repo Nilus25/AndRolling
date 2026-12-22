@@ -3,7 +3,9 @@ import { api, type ApiClient } from '../api/client';
 import { clearCreatorReviewCache } from './useFriends';
 import { rowCountBucket, telemetry } from '../telemetry';
 import type {
+  CreateLiveWatchlistRequest,
   PublicWatchlistHitResponse,
+  UpdateLiveWatchlistRequest,
   VirtualWatchlistResponse,
   WatchlistImportReportResponse,
   WatchlistLibraryResponse,
@@ -336,6 +338,37 @@ export function useWatchlists({
     [apiClient, handleFailure, onError, refreshWatchlists],
   );
 
+  const createLiveWatchlist = useCallback(
+    async (req: CreateLiveWatchlistRequest): Promise<WatchlistResponse | null> => {
+      onError(null);
+      try {
+        const created = await apiClient.createLiveWatchlist(req);
+        await refreshWatchlists();
+        setSelectedWatchlistId(created.id);
+        return created;
+      } catch (err: unknown) {
+        handleFailure(err);
+        return null;
+      }
+    },
+    [apiClient, handleFailure, onError, refreshWatchlists],
+  );
+
+  const updateLiveWatchlist = useCallback(
+    async (id: string, req: UpdateLiveWatchlistRequest): Promise<WatchlistResponse | null> => {
+      onError(null);
+      try {
+        const updated = await apiClient.updateLiveWatchlist(id, req);
+        await refreshWatchlists();
+        return updated;
+      } catch (err: unknown) {
+        handleFailure(err);
+        return null;
+      }
+    },
+    [apiClient, handleFailure, onError, refreshWatchlists],
+  );
+
   const addWatchlistItem = useCallback(
     async (watchlistId: string, mediaId: string): Promise<boolean> => {
       onError(null);
@@ -450,6 +483,8 @@ export function useWatchlists({
       unpinWatchlist,
       setWatchlistTags,
       createEmptyWatchlist,
+      createLiveWatchlist,
+      updateLiveWatchlist,
       addWatchlistItem,
       removeWatchlistItem,
       syncMediaWatchlists,
@@ -485,6 +520,8 @@ export function useWatchlists({
       unpinWatchlist,
       setWatchlistTags,
       createEmptyWatchlist,
+      createLiveWatchlist,
+      updateLiveWatchlist,
       addWatchlistItem,
       removeWatchlistItem,
       syncMediaWatchlists,

@@ -423,6 +423,11 @@ export function WatchlistTreeSelector({
       >
         <ListVideo className={`h-3.5 w-3.5 shrink-0 ${theme.icon}`} aria-hidden="true" />
         <span className="min-w-0 flex-1 truncate">{label}</span>
+        {w.liveLinked && (
+          <span className="shrink-0 rounded border border-[#00E5FF]/50 bg-[#061326] px-1.5 py-0.25 text-[10px] font-bold text-[#00E5FF]">
+            {t('library.liveBadge')}
+          </span>
+        )}
         {!w.owned && !w.official && w.canEdit && (
           <span className="shrink-0 rounded border border-[#39FF14]/50 bg-[#39FF14]/15 px-1.5 py-0.25 text-[10px] font-bold text-[#39FF14]">
             {t('library.editorBadge')}

@@ -20,6 +20,9 @@ import com.imdbselector.domain.model.WatchlistSuggestion;
 import com.imdbselector.domain.valueobject.FriendCode;
 import com.imdbselector.domain.valueobject.Genre;
 import com.imdbselector.domain.valueobject.ImdbId;
+import com.imdbselector.domain.valueobject.LiveWatchlistDefinition;
+import com.imdbselector.domain.valueobject.LiveWatchlistOperator;
+import com.imdbselector.domain.valueobject.LiveWatchlistSource;
 import com.imdbselector.domain.valueobject.MediaId;
 import com.imdbselector.domain.valueobject.MediaType;
 import com.imdbselector.domain.valueobject.MetadataSource;
@@ -37,6 +40,7 @@ import com.imdbselector.domain.valueobject.TagSlug;
 import com.imdbselector.domain.valueobject.TitleRef;
 import com.imdbselector.domain.valueobject.UserSubscription;
 import com.imdbselector.domain.valueobject.UserTagVote;
+import com.imdbselector.domain.valueobject.VirtualWatchlistKind;
 import com.imdbselector.domain.valueobject.WatchlistId;
 import com.imdbselector.domain.valueobject.WatchlistName;
 import com.imdbselector.domain.valueobject.WatchlistOperationMode;
@@ -726,5 +730,135 @@ class AccountBackupRoundTripTest {
                     assertThat(v.vote()).isEqualTo((short) 1);
                     assertThat(v.tagLabel()).isEqualTo("Sci-Fi Noir");
                 });
+    }
+
+    @Test
+    void f42LiveLinkedWatchlistsRoundTripPreservesSourcesAndFailsClosedOnInaccessibleTargets() throws Exception {
+        InMemoryUserRepository userRepo = new InMemoryUserRepository();
+        InMemoryMediaItemRepository mediaRepo = new InMemoryMediaItemRepository();
+        InMemoryWatchlistRepository watchlistRepo = new InMemoryWatchlistRepository();
+        InMemoryWatchlistSubscriptionRepository subRepo = new InMemoryWatchlistSubscriptionRepository();
+        InMemoryWatchlistPinRepository pinRepo = new InMemoryWatchlistPinRepository();
+        InMemoryWatchlistTagRepository tagRepo = new InMemoryWatchlistTagRepository();
+        InMemoryReviewRepository reviewRepo = new InMemoryReviewRepository();
+        InMemoryUserTagVoteRepository tagVoteRepo = new InMemoryUserTagVoteRepository();
+        InMemoryFriendshipRepository friendshipRepo = new InMemoryFriendshipRepository();
+        InMemoryWatchlistDirectShareRepository directShareRepo = new InMemoryWatchlistDirectShareRepository();
+        InMemoryWatchlistRoomRepository roomRepo = new InMemoryWatchlistRoomRepository();
+        NoopTransactionPort tx = new NoopTransactionPort();
+
+        MediaItem matrix = MediaItem.builder(MediaId.random(), "The Matrix", MediaType.MOVIE)
+                .imdbId(new ImdbId("tt0133093")).tmdbId(603L).releaseYear(new ReleaseYear(1999))
+                .genres(Set.of(Genre.SCI_FI)).source(MetadataSource.TMDB).build();
+        MediaItem dune = MediaItem.builder(MediaId.random(), "Dune", MediaType.MOVIE)
+                .imdbId(new ImdbId("tt1160419")).tmdbId(438631L).releaseYear(new ReleaseYear(2021))
+                .genres(Set.of(Genre.SCI_FI)).source(MetadataSource.TMDB).build();
+        mediaRepo.upsertAuthoritative(List.of(matrix, dune));
+
+        User alice = User.register("alice_f42", "hash", T0);
+        User curator = User.register("curator_f42", "hash", T0);
+        User rebuilt = User.register("rebuilt_f42", "hash", T0);
+        userRepo.save(alice);
+        userRepo.save(curator);
+        userRepo.save(rebuilt);
+
+        Watchlist aliceStatic = Watchlist.create(alice.id(), "Alice Core", List.of(matrix.id()), T0);
+        Watchlist curatorPublic = Watchlist.create(curator.id(), "Curator Public", List.of(dune.id()), T0);
+        curatorPublic.changeVisibility(WatchlistVisibility.PUBLIC, "CURPUB1", T0);
+        Watchlist curatorPrivate = Watchlist.create(curator.id(), "Curator Secret", List.of(matrix.id()), T0);
+        watchlistRepo.save(aliceStatic);
+        watchlistRepo.save(curatorPublic);
+        watchlistRepo.save(curatorPrivate);
+
+        LiveWatchlistDefinition unionDef = new LiveWatchlistDefinition(
+                LiveWatchlistOperator.UNION,
+                List.of(
+                        new LiveWatchlistSource.Persisted(aliceStatic.id()),
+                        new LiveWatchlistSource.Persisted(curatorPublic.id())
+                ));
+        Watchlist liveUnion = Watchlist.createLiveLinked(
+                alice.id(), "Live Union", unionDef, WatchlistVisibility.PUBLIC, T0);
+        LiveWatchlistDefinition virtualDef = new LiveWatchlistDefinition(
+                LiveWatchlistOperator.DIFFERENCE,
+                List.of(
+                        new LiveWatchlistSource.Persisted(aliceStatic.id()),
+                        new LiveWatchlistSource.Virtual(VirtualWatchlistKind.SEEN)
+                ));
+        Watchlist liveVirtual = Watchlist.createLiveLinked(
+                alice.id(), "Live Unseen", virtualDef, WatchlistVisibility.PRIVATE, T0);
+        watchlistRepo.save(liveUnion);
+        watchlistRepo.save(liveVirtual);
+
+        ExportUserDataUseCase exportUseCase = new ExportUserDataUseCase(
+                userRepo, watchlistRepo, subRepo, mediaRepo, reviewRepo, pinRepo, tagRepo, tagVoteRepo,
+                friendshipRepo, directShareRepo, roomRepo, FIXED_CLOCK);
+        UserExportData exported = exportUseCase.execute(alice.id());
+        String json = MAPPER.writeValueAsString(UserDtos.UserExportResponse.from(exported));
+        UserBackupDocument doc = MAPPER.readValue(json, UserDtos.UserBackupImportPayload.class).toDocument();
+
+        UserBackupDocument.WatchlistEntry forgedExternalLive = new UserBackupDocument.WatchlistEntry(
+                "Forged External Live",
+                "PUBLIC",
+                false,
+                List.of(),
+                List.of(),
+                List.of(),
+                Boolean.TRUE,
+                "UNION",
+                List.of(
+                        new UserBackupDocument.LiveSourceEntry("OWNED", null, "Alice Core", null, null),
+                        new UserBackupDocument.LiveSourceEntry("EXTERNAL", curatorPrivate.id().value(), null, null, null)
+                )
+        );
+        List<UserBackupDocument.WatchlistEntry> allEntries = new java.util.ArrayList<>(doc.watchlists());
+        allEntries.add(forgedExternalLive);
+        UserBackupDocument augmented = new UserBackupDocument(
+                doc.schemaVersion(),
+                doc.exportedAt(),
+                doc.username(),
+                doc.friendCode(),
+                doc.preferences(),
+                doc.watchProgress(),
+                doc.ratings(),
+                doc.reviews(),
+                allEntries,
+                doc.subscribedWatchlists(),
+                doc.tagVotes(),
+                doc.friends(),
+                doc.directWatchlistShares(),
+                doc.roomComments(),
+                doc.roomSuggestions(),
+                doc.roomSuggestionVotes()
+        );
+
+        ImportUserDataUseCase importUseCase = new ImportUserDataUseCase(
+                userRepo, watchlistRepo, subRepo, pinRepo, tagRepo, reviewRepo, tagVoteRepo,
+                friendshipRepo, directShareRepo, roomRepo, mediaRepo, null, tx, FIXED_CLOCK);
+        AccountImportReport report = importUseCase.execute(rebuilt.id(), augmented, false);
+        assertThat(report.watchlistsToCreate()).isEqualTo(4);
+
+        Watchlist restoredCore = watchlistRepo.findByOwnerAndName(rebuilt.id(), "Alice Core").orElseThrow();
+        Watchlist restoredUnion = watchlistRepo.findByOwnerAndName(rebuilt.id(), "Live Union").orElseThrow();
+        assertThat(restoredUnion.isLiveLinked()).isTrue();
+        assertThat(restoredUnion.liveDefinition().operator()).isEqualTo(LiveWatchlistOperator.UNION);
+        assertThat(restoredUnion.liveDefinition().sources()).containsExactly(
+                new LiveWatchlistSource.Persisted(restoredCore.id()),
+                new LiveWatchlistSource.Persisted(curatorPublic.id())
+        );
+
+        Watchlist restoredVirtual = watchlistRepo.findByOwnerAndName(rebuilt.id(), "Live Unseen").orElseThrow();
+        assertThat(restoredVirtual.isLiveLinked()).isTrue();
+        assertThat(restoredVirtual.visibility()).isEqualTo(WatchlistVisibility.PRIVATE);
+        assertThat(restoredVirtual.liveDefinition().sources()).containsExactly(
+                new LiveWatchlistSource.Persisted(restoredCore.id()),
+                new LiveWatchlistSource.Virtual(VirtualWatchlistKind.SEEN)
+        );
+
+        Watchlist restoredForged = watchlistRepo.findByOwnerAndName(rebuilt.id(), "Forged External Live").orElseThrow();
+        assertThat(restoredForged.isLiveLinked()).isTrue();
+        assertThat(restoredForged.liveDefinition().sources()).containsExactly(
+                new LiveWatchlistSource.Persisted(restoredCore.id()),
+                new LiveWatchlistSource.Missing()
+        );
     }
 }

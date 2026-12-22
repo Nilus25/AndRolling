@@ -212,19 +212,21 @@ export function ShareWatchlistWithFriendsPanel({
                   >
                     {t('friends.roleViewer')}
                   </button>
-                  <button
-                    type="button"
-                    disabled={busy}
-                    aria-pressed={activeRole === 'EDITOR'}
-                    onClick={() => void setFriendRole(friend, 'EDITOR')}
-                    className={`rounded px-2 py-0.5 text-[11px] font-semibold transition disabled:opacity-40 ${
-                      activeRole === 'EDITOR'
-                        ? 'bg-[#39FF14]/20 text-[#39FF14]'
-                        : 'text-pink-200/70 hover:text-[#39FF14]'
-                    }`}
-                  >
-                    {t('friends.roleEditor')}
-                  </button>
+                  {!watchlist.liveLinked && (
+                    <button
+                      type="button"
+                      disabled={busy}
+                      aria-pressed={activeRole === 'EDITOR'}
+                      onClick={() => void setFriendRole(friend, 'EDITOR')}
+                      className={`rounded px-2 py-0.5 text-[11px] font-semibold transition disabled:opacity-40 ${
+                        activeRole === 'EDITOR'
+                          ? 'bg-[#39FF14]/20 text-[#39FF14]'
+                          : 'text-pink-200/70 hover:text-[#39FF14]'
+                      }`}
+                    >
+                      {t('friends.roleEditor')}
+                    </button>
+                  )}
                 </div>
               </div>
             );

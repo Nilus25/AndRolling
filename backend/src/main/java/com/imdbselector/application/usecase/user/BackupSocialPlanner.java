@@ -241,23 +241,27 @@ final class BackupSocialPlanner {
             }
         }
         if (directShareRepository != null && !plan.directSharesToAdd().isEmpty()) {
-            Map<String, WatchlistId> ownedByLowerName = new HashMap<>();
+            Map<String, Watchlist> ownedByLowerName = new HashMap<>();
             for (Watchlist owned : watchlistRepository.findByOwner(actorId)) {
                 if (!owned.isDeleted() && !owned.official()) {
-                    ownedByLowerName.put(owned.name().toLowerCase(Locale.ROOT), owned.id());
+                    ownedByLowerName.put(owned.name().toLowerCase(Locale.ROOT), owned);
                 }
             }
             for (DirectShareTarget target : plan.directSharesToAdd()) {
-                WatchlistId watchlistId = ownedByLowerName.get(target.watchlistNameKey());
-                if (watchlistId != null) {
-                    directShareRepository.share(new DirectWatchlistShare(
-                            watchlistId,
-                            target.recipientUserId(),
-                            actorId,
-                            target.role(),
-                            now
-                    ));
+                Watchlist owned = ownedByLowerName.get(target.watchlistNameKey());
+                if (owned == null || !owned.canBeDirectlySharedBy(actorId)) {
+                    continue;
                 }
+                if (owned.isLiveLinked() && target.role() == WatchlistShareRole.EDITOR) {
+                    continue;
+                }
+                directShareRepository.share(new DirectWatchlistShare(
+                        owned.id(),
+                        target.recipientUserId(),
+                        actorId,
+                        target.role(),
+                        now
+                ));
             }
         }
     }

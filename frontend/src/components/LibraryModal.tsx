@@ -31,10 +31,13 @@ import type { useFriends } from '../hooks/useFriends';
 import { usePublicWatchlistSearch } from '../hooks/usePublicWatchlistSearch';
 import { useScrollCue } from '../hooks/useScrollCue';
 import type {
+  CreateLiveWatchlistRequest,
   FilterMetadata,
   FilterState,
+  LiveWatchlistOperator,
   PublicWatchlistHitResponse,
   QueryFlavor,
+  UpdateLiveWatchlistRequest,
   VirtualWatchlistKind,
   VirtualWatchlistResponse,
   WatchlistLibraryResponse,
@@ -45,6 +48,7 @@ import type {
   WatchlistTagResponse,
   WatchlistVisibility,
 } from '../types/api';
+import type { AutocompleteWatchlistOption } from '../utils/query';
 import { CLIPBOARD_RESET_MS } from '../utils/constants';
 import { buildTagTree, countNodeLists, type TagTreeNode } from '../utils/watchlistTagTree';
 import { ConfirmDialog } from './ui/ConfirmDialog';
@@ -101,10 +105,13 @@ interface LibraryModalProps {
   queryFlavor?: QueryFlavor;
   effectiveWatchRegion?: string;
   subscriptionCount?: number;
+  availableWatchlists?: readonly AutocompleteWatchlistOption[];
   onFilterChange?: (next: FilterState) => void;
   onFilterReset?: () => void;
   onOpenWatchSettings?: () => void;
   onApplyWatchlistOperation?: (req: WatchlistOperationRequest) => Promise<WatchlistOperationApplyResponse | null>;
+  onCreateLiveWatchlist?: (req: CreateLiveWatchlistRequest) => Promise<WatchlistResponse | null>;
+  onUpdateLiveWatchlist?: (id: string, req: UpdateLiveWatchlistRequest) => Promise<WatchlistResponse | null>;
   closeDisabled?: boolean;
   apiClient?: ApiClient;
 }
@@ -144,10 +151,13 @@ export function LibraryModal({
   queryFlavor,
   effectiveWatchRegion,
   subscriptionCount,
+  availableWatchlists,
   onFilterChange,
   onFilterReset,
   onOpenWatchSettings,
   onApplyWatchlistOperation,
+  onCreateLiveWatchlist,
+  onUpdateLiveWatchlist,
   closeDisabled = false,
   apiClient = api,
 }: LibraryModalProps) {
@@ -176,6 +186,10 @@ export function LibraryModal({
   const [renameDraft, setRenameDraft] = useState('');
   const [taggingId, setTaggingId] = useState<string | null>(null);
   const [sharingId, setSharingId] = useState<string | null>(null);
+  const [editingLiveId, setEditingLiveId] = useState<string | null>(null);
+  const [liveEditOperator, setLiveEditOperator] = useState<LiveWatchlistOperator>('UNION');
+  const [liveEditSources, setLiveEditSources] = useState<string[]>([]);
+  const [savingLiveEdit, setSavingLiveEdit] = useState(false);
   const [mobileSettingsTarget, setMobileSettingsTarget] = useState<{
     id: string;
     canEdit: boolean;
@@ -438,12 +452,120 @@ export function LibraryModal({
     }
   };
 
+  const liveOperatorLabel = (operator: LiveWatchlistOperator | null | undefined) => {
+    if (operator === 'UNION') return t('library.liveOperatorUnion');
+    if (operator === 'INTERSECTION') return t('library.liveOperatorIntersection');
+    if (operator === 'DIFFERENCE') return t('library.liveOperatorDifference');
+    return '';
+  };
+
+  const startEditingLive = (list: WatchlistResponse) => {
+    if (editingLiveId === list.id) {
+      setEditingLiveId(null);
+      return;
+    }
+    setRenamingId(null);
+    setTaggingId(null);
+    setSharingId(null);
+    setEditingLiveId(list.id);
+    setLiveEditOperator(list.liveOperator ?? 'UNION');
+    const initialSources = (list.liveSources ?? [])
+      .map((src) => src.id ?? '')
+      .filter((val) => val.length > 0);
+    while (initialSources.length < 2) {
+      initialSources.push('');
+    }
+    setLiveEditSources(initialSources.slice(0, 5));
+  };
+
+  const saveLiveEdit = async (list: WatchlistResponse) => {
+    if (!onUpdateLiveWatchlist || savingLiveEdit) return;
+    const maxAllowed = liveEditOperator === 'DIFFERENCE' ? 2 : 5;
+    const trimmed = liveEditSources.slice(0, maxAllowed);
+    if (trimmed.length < 2 || trimmed.some((s) => !s)) return;
+    if (new Set(trimmed).size !== trimmed.length) return;
+    setSavingLiveEdit(true);
+    try {
+      const updated = await onUpdateLiveWatchlist(list.id, {
+        operator: liveEditOperator,
+        sources: trimmed,
+      });
+      if (updated) {
+        setEditingLiveId(null);
+      }
+    } finally {
+      setSavingLiveEdit(false);
+    }
+  };
+
+  const renderLiveSourceOptions = (excludeWatchlistId: string) => {
+    const mineStatic = mineLists.filter((w) => !w.liveLinked && w.id !== excludeWatchlistId);
+    const sharedStatic = sharedWithMeLists.filter((w) => !w.liveLinked);
+    const subStatic = subscribedLists.filter((w) => !w.liveLinked);
+    const officialStatic = officialLists.filter((w) => !w.liveLinked);
+    return (
+      <>
+        <option value="">{t('mixer.selectSource')}</option>
+        {mineStatic.length > 0 && (
+          <optgroup label={t('mixer.groupMine')}>
+            {mineStatic.map((w) => (
+              <option key={w.id} value={w.id}>
+                {w.name} ({formatNumber(w.itemCount)})
+              </option>
+            ))}
+          </optgroup>
+        )}
+        {sharedStatic.length > 0 && (
+          <optgroup label={t('mixer.groupSharedWithMe')}>
+            {sharedStatic.map((w) => (
+              <option key={w.id} value={w.id}>
+                {w.name} ({w.ownerName} · {formatNumber(w.itemCount)})
+              </option>
+            ))}
+          </optgroup>
+        )}
+        {subStatic.length > 0 && (
+          <optgroup label={t('mixer.groupFollowed')}>
+            {subStatic.map((w) => (
+              <option key={w.id} value={w.id}>
+                {w.name} ({formatNumber(w.itemCount)})
+              </option>
+            ))}
+          </optgroup>
+        )}
+        {officialStatic.length > 0 && (
+          <optgroup label={t('mixer.groupOfficial')}>
+            {officialStatic.map((w) => (
+              <option key={w.id} value={w.id}>
+                {translateWatchlistName(w.name, true)} ({formatNumber(w.itemCount)})
+              </option>
+            ))}
+          </optgroup>
+        )}
+        {effectiveVirtual.length > 0 && (
+          <optgroup label={t('mixer.groupVirtual')}>
+            {effectiveVirtual.map((v) => (
+              <option key={v.id} value={v.id}>
+                {virtualLabel(v.kind)} ({formatNumber(v.itemCount)})
+              </option>
+            ))}
+          </optgroup>
+        )}
+      </>
+    );
+  };
+
   const renderWatchlistRow = (list: WatchlistResponse, canEdit: boolean, canPin: boolean) => {
     const isSelected = selectedWatchlistId === list.id;
     const isPinned = Boolean(list.pinned);
     const isRenaming = renamingId === list.id;
     const isTagging = taggingId === list.id;
     const isSharing = sharingId === list.id;
+    const isEditingLive = editingLiveId === list.id;
+    const isLive = Boolean(list.liveLinked);
+    const hasVirtualLiveSource = Boolean(
+      isLive && list.liveSources?.some((s) => s.kind === 'VIRTUAL'),
+    );
     const shareCount = list.directShareCount ?? 0;
 
     return (
@@ -505,6 +627,17 @@ export function LibraryModal({
                 <span className="shrink-0 font-mono text-xs text-purple-300/80">
                   ({formatNumber(list.itemCount)})
                 </span>
+                {isLive && (
+                  <span className="inline-flex shrink-0 items-center gap-1 rounded border border-[#00E5FF]/55 bg-[#061326] px-1.5 py-0.5 text-[10px] font-bold text-[#00E5FF]">
+                    <Link2 className="h-2.5 w-2.5" aria-hidden="true" />
+                    <span>{t('library.liveBadge')}</span>
+                    {list.liveOperator && (
+                      <span className="font-normal text-cyan-200/85">
+                        · {liveOperatorLabel(list.liveOperator)}
+                      </span>
+                    )}
+                  </span>
+                )}
                 {!list.owned && !list.official && list.ownerName && (
                   <span className="shrink-0 text-[11px] font-normal text-pink-200/75">
                     {t('library.byOwnerInline', { owner: list.ownerName })}
@@ -619,7 +752,7 @@ export function LibraryModal({
           )}
           {canEdit && (
             <>
-              {onUpdateWatchlistCsv && (
+              {onUpdateWatchlistCsv && !isLive && (
                 <button
                   type="button"
                   onClick={() => triggerUpdateCsv(list.id)}
@@ -629,6 +762,23 @@ export function LibraryModal({
                 >
                   <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
                   <span className="hidden sm:inline">CSV</span>
+                </button>
+              )}
+              {isLive && onUpdateLiveWatchlist && (
+                <button
+                  type="button"
+                  onClick={() => startEditingLive(list)}
+                  aria-expanded={isEditingLive}
+                  title={t('library.editLiveSourcesAction')}
+                  aria-label={`${t('library.editLiveSourcesAction')}: ${list.name}`}
+                  className={`inline-flex items-center gap-1.5 rounded border px-2.5 py-1.5 text-xs font-semibold transition ${
+                    isEditingLive
+                      ? 'border-[#00E5FF] bg-[#00E5FF]/20 text-[#00E5FF]'
+                      : 'border-[#00E5FF]/45 text-[#00E5FF] hover:border-[#00E5FF] hover:bg-[#00E5FF]/15'
+                  }`}
+                >
+                  <Link2 className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span className="hidden sm:inline">{t('library.editLiveSourcesAction')}</span>
                 </button>
               )}
               <button
@@ -651,7 +801,7 @@ export function LibraryModal({
                 <Tag className="h-3.5 w-3.5" aria-hidden="true" />
                 <span className="hidden sm:inline">{t('library.tagsAction')}</span>
               </button>
-              {friendsState && (
+              {friendsState && !hasVirtualLiveSource && (
                 <button
                   type="button"
                   onClick={() => toggleSharing(list)}
@@ -692,13 +842,16 @@ export function LibraryModal({
               <div className="flex items-center gap-1.5">
                 {(['PRIVATE', 'FRIENDS', 'PUBLIC'] as const).map((vis) => {
                   const active = list.visibility === vis;
+                  const blockedByVirtual = hasVirtualLiveSource && vis !== 'PRIVATE';
                   return (
                     <button
                       key={vis}
                       type="button"
+                      disabled={blockedByVirtual}
+                      title={blockedByVirtual ? t('library.liveVirtualPrivateOnly') : undefined}
                       aria-pressed={active}
                       onClick={() => void onChangeVisibility(list.id, vis)}
-                      className={`inline-flex items-center gap-1.5 rounded px-2.5 py-1.5 font-bold transition ${
+                      className={`inline-flex items-center gap-1.5 rounded px-2.5 py-1.5 font-bold transition disabled:cursor-not-allowed disabled:opacity-40 ${
                         active ? 'bg-[#FF2A85] text-white' : 'bg-[#090118]/70 text-pink-200/75 hover:text-white'
                       }`}
                     >
@@ -727,6 +880,129 @@ export function LibraryModal({
                   <span>{copiedId === list.id ? t('watchlist.copied') : list.shareCode}</span>
                 </button>
               )}
+          </div>
+        )}
+
+        {isLive && (list.liveSources?.length ?? 0) > 0 && !isEditingLive && (
+          <div className="mt-1.5 flex flex-wrap items-center gap-1">
+            {list.liveSources?.map((src, idx) => (
+              <span
+                key={`${list.id}-src-${idx}`}
+                className={`rounded border px-1.5 py-0.5 text-[10px] ${
+                  src.available
+                    ? 'border-[#00E5FF]/35 bg-[#061326] text-cyan-200'
+                    : 'border-[#FF9E44]/45 bg-[#2A1405]/80 text-amber-200'
+                }`}
+              >
+                {src.available
+                  ? src.kind === 'VIRTUAL' && src.id?.startsWith('virtual:')
+                    ? virtualLabel(src.id.slice('virtual:'.length) as VirtualWatchlistKind)
+                    : (src.label ?? t('library.liveUnavailableSource'))
+                  : t('library.liveUnavailableSource')}
+              </span>
+            ))}
+          </div>
+        )}
+
+        {isEditingLive && onUpdateLiveWatchlist && (
+          <div className="mt-2 space-y-2 rounded border border-[#00E5FF]/45 bg-[#061326]/90 p-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="text-[11px] font-bold uppercase tracking-wider text-[#00E5FF]">
+                {t('library.liveSourcesHeading')}
+              </span>
+              <div className="flex gap-1">
+                {(['UNION', 'INTERSECTION', 'DIFFERENCE'] as const).map((op) => (
+                  <button
+                    key={op}
+                    type="button"
+                    aria-pressed={liveEditOperator === op}
+                    onClick={() => {
+                      setLiveEditOperator(op);
+                      if (op === 'DIFFERENCE') {
+                        setLiveEditSources((prev) => prev.slice(0, 2));
+                      }
+                    }}
+                    className={`rounded border px-2 py-0.5 text-[10px] font-bold transition ${
+                      liveEditOperator === op
+                        ? 'border-[#00E5FF] bg-[#00E5FF]/20 text-[#00E5FF]'
+                        : 'border-cyan-500/30 text-cyan-200/75 hover:text-white'
+                    }`}
+                  >
+                    {liveOperatorLabel(op)}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="space-y-1.5">
+              {liveEditSources
+                .slice(0, liveEditOperator === 'DIFFERENCE' ? 2 : 5)
+                .map((srcVal, idx) => (
+                  <div key={`${list.id}-edit-src-${idx}`} className="flex items-center gap-1.5">
+                    <select
+                      aria-label={t('mixer.sourceNLabel', { index: idx + 1 })}
+                      value={srcVal}
+                      onChange={(e) => {
+                        const next = [...liveEditSources];
+                        next[idx] = e.target.value;
+                        setLiveEditSources(next);
+                      }}
+                      className="flex-1 rounded border border-[#00E5FF]/40 bg-[#090118] px-2 py-1 text-xs text-white focus:border-[#00E5FF] focus:outline-none"
+                    >
+                      {renderLiveSourceOptions(list.id)}
+                    </select>
+                    {liveEditOperator !== 'DIFFERENCE' && liveEditSources.length > 2 && (
+                      <button
+                        type="button"
+                        aria-label={t('mixer.removeSource')}
+                        onClick={() =>
+                          setLiveEditSources((prev) => prev.filter((_, itemIdx) => itemIdx !== idx))
+                        }
+                        className="rounded border border-[#FF2E54]/45 p-1 text-[#FF2E54] hover:bg-[#FF2E54] hover:text-white"
+                      >
+                        <Trash2 className="h-3 w-3" aria-hidden="true" />
+                      </button>
+                    )}
+                  </div>
+                ))}
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+              {liveEditOperator !== 'DIFFERENCE' && liveEditSources.length < 5 ? (
+                <button
+                  type="button"
+                  onClick={() => setLiveEditSources((prev) => [...prev, ''])}
+                  className="inline-flex items-center gap-1 rounded border border-[#00E5FF]/45 px-2 py-1 text-[11px] font-bold text-[#00E5FF] hover:bg-[#00E5FF]/15"
+                >
+                  <Plus className="h-3 w-3" aria-hidden="true" />
+                  <span>{t('mixer.addSource')}</span>
+                </button>
+              ) : (
+                <span />
+              )}
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => setEditingLiveId(null)}
+                  className="rounded border border-purple-500/40 px-2.5 py-1 text-[11px] font-bold text-purple-200 hover:text-white"
+                >
+                  {t('common.cancel')}
+                </button>
+                <button
+                  type="button"
+                  disabled={
+                    savingLiveEdit ||
+                    liveEditSources.slice(0, liveEditOperator === 'DIFFERENCE' ? 2 : 5).some((s) => !s) ||
+                    new Set(liveEditSources.slice(0, liveEditOperator === 'DIFFERENCE' ? 2 : 5)).size !==
+                      liveEditSources.slice(0, liveEditOperator === 'DIFFERENCE' ? 2 : 5).length
+                  }
+                  onClick={() => void saveLiveEdit(list)}
+                  className="rounded bg-[#00E5FF] px-3 py-1 text-[11px] font-extrabold text-[#061326] transition hover:brightness-110 disabled:opacity-40"
+                >
+                  {t('library.saveLiveSourcesAction')}
+                </button>
+              </div>
+            </div>
           </div>
         )}
 
@@ -1312,11 +1588,13 @@ export function LibraryModal({
             queryFlavor={queryFlavor}
             effectiveWatchRegion={effectiveWatchRegion}
             subscriptionCount={subscriptionCount}
+            availableWatchlists={availableWatchlists}
             onFilterChange={onFilterChange}
             onFilterReset={onFilterReset}
             onOpenWatchSettings={onOpenWatchSettings}
             onFiltersModalOpenChange={setMixerFiltersOpen}
             onApplyOperation={onApplyWatchlistOperation}
+            onCreateLiveWatchlist={onCreateLiveWatchlist}
             onAppliedClose={onClose}
             apiClient={apiClient}
           />

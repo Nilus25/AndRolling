@@ -2,6 +2,7 @@ import { memo } from 'react';
 import { ArrowLeft, SlidersHorizontal, X } from 'lucide-react';
 import { useI18n } from '../i18n';
 import type { FilterMetadata, FilterState, QueryFlavor } from '../types/api';
+import type { AutocompleteWatchlistOption } from '../utils/query';
 import { FilterControls } from './FilterPanel';
 import { Modal } from './ui/Modal';
 
@@ -14,6 +15,7 @@ interface FilterCriteriaModalProps {
   isGuest?: boolean;
   effectiveWatchRegion?: string;
   subscriptionCount?: number;
+  availableWatchlists?: readonly AutocompleteWatchlistOption[];
   closeDisabled?: boolean;
   maxWidthClass?: string;
   showReset?: boolean;
@@ -34,6 +36,7 @@ export const FilterCriteriaModal = memo(function FilterCriteriaModal({
   isGuest = false,
   effectiveWatchRegion,
   subscriptionCount,
+  availableWatchlists,
   closeDisabled = false,
   maxWidthClass = 'max-w-3xl',
   showReset = true,
@@ -105,6 +108,7 @@ export const FilterCriteriaModal = memo(function FilterCriteriaModal({
           isGuest={isGuest}
           effectiveWatchRegion={effectiveWatchRegion}
           subscriptionCount={subscriptionCount}
+          availableWatchlists={availableWatchlists}
           onOpenWatchSettings={onOpenWatchSettings}
           onChange={onChange}
         />

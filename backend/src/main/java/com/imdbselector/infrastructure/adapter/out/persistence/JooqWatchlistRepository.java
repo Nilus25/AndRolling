@@ -4,10 +4,15 @@ import com.imdbselector.application.port.out.WatchlistReadRepository;
 import com.imdbselector.application.port.out.WatchlistRepository;
 import com.imdbselector.application.port.out.WatchlistSummaryProjection;
 import com.imdbselector.domain.model.Watchlist;
+import com.imdbselector.domain.valueobject.LiveWatchlistDefinition;
+import com.imdbselector.domain.valueobject.LiveWatchlistOperator;
+import com.imdbselector.domain.valueobject.LiveWatchlistSource;
 import com.imdbselector.domain.valueobject.MediaId;
 import com.imdbselector.domain.valueobject.UserId;
+import com.imdbselector.domain.valueobject.VirtualWatchlistKind;
 import com.imdbselector.domain.valueobject.WatchlistId;
 import com.imdbselector.domain.valueobject.WatchlistVisibility;
+import com.imdbselector.infrastructure.jooq.tables.records.WatchlistLiveSourcesRecord;
 import com.imdbselector.infrastructure.jooq.tables.records.WatchlistsRecord;
 import org.jooq.Condition;
 import org.jooq.DSLContext;
@@ -15,7 +20,7 @@ import org.jooq.Field;
 import org.jooq.InsertValuesStep3;
 import org.jooq.Query;
 import org.jooq.Record1;
-import org.jooq.Record10;
+import org.jooq.Record11;
 import org.jooq.impl.DSL;
 import com.imdbselector.infrastructure.jooq.tables.records.WatchlistItemsRecord;
 
@@ -24,6 +29,7 @@ import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -34,6 +40,7 @@ import java.util.stream.Collectors;
 
 import static com.imdbselector.infrastructure.jooq.Tables.WATCHLISTS;
 import static com.imdbselector.infrastructure.jooq.Tables.WATCHLIST_ITEMS;
+import static com.imdbselector.infrastructure.jooq.Tables.WATCHLIST_LIVE_SOURCES;
 
 public final class JooqWatchlistRepository implements WatchlistRepository, WatchlistReadRepository {
     private static final int BATCH_SIZE = 500;
@@ -118,7 +125,7 @@ public final class JooqWatchlistRepository implements WatchlistRepository, Watch
 
     private List<WatchlistSummaryProjection> querySummaries(Condition condition) {
         Field<Integer> itemCountField = DSL.count(WATCHLIST_ITEMS.MEDIA_ID).as("item_count");
-        List<Record10<UUID, UUID, String, String, String, OffsetDateTime, OffsetDateTime, Integer, Boolean, Boolean>> rows = dsl
+        List<Record11<UUID, UUID, String, String, String, OffsetDateTime, OffsetDateTime, Integer, Boolean, Boolean, String>> rows = dsl
                 .select(
                         WATCHLISTS.ID,
                         WATCHLISTS.OWNER_USER_ID,
@@ -129,7 +136,8 @@ public final class JooqWatchlistRepository implements WatchlistRepository, Watch
                         WATCHLISTS.UPDATED_AT,
                         itemCountField,
                         WATCHLISTS.IS_OFFICIAL,
-                        WATCHLISTS.ROOMS_ENABLED
+                        WATCHLISTS.ROOMS_ENABLED,
+                        WATCHLISTS.LIVE_OPERATOR
                 )
                 .from(WATCHLISTS)
                 .leftJoin(WATCHLIST_ITEMS).on(WATCHLIST_ITEMS.WATCHLIST_ID.eq(WATCHLISTS.ID))
@@ -149,7 +157,8 @@ public final class JooqWatchlistRepository implements WatchlistRepository, Watch
                         r.get(WATCHLISTS.CREATED_AT).toInstant(),
                         r.get(WATCHLISTS.UPDATED_AT).toInstant(),
                         Boolean.TRUE.equals(r.get(WATCHLISTS.IS_OFFICIAL)),
-                        !Boolean.FALSE.equals(r.get(WATCHLISTS.ROOMS_ENABLED))
+                        !Boolean.FALSE.equals(r.get(WATCHLISTS.ROOMS_ENABLED)),
+                        LiveWatchlistOperator.tryFromString(r.get(WATCHLISTS.LIVE_OPERATOR)).orElse(null)
                 ))
                 .toList();
     }
@@ -209,9 +218,18 @@ public final class JooqWatchlistRepository implements WatchlistRepository, Watch
                         r -> r.get(WATCHLIST_ITEMS.WATCHLIST_ID),
                         Collectors.mapping(r -> new MediaId(r.get(WATCHLIST_ITEMS.MEDIA_ID)), Collectors.toList())
                 ));
+        List<UUID> liveIds = rows.stream()
+                .filter(r -> r.getLiveOperator() != null)
+                .map(WatchlistsRecord::getId)
+                .toList();
+        Map<UUID, List<LiveWatchlistSource>> liveSourcesByWatchlist = fetchLiveSourcesByWatchlistIds(liveIds);
 
         return rows.stream()
-                .map(r -> mapRecord(r, itemsByWatchlist.getOrDefault(r.getId(), List.of())))
+                .map(r -> mapRecord(
+                        r,
+                        itemsByWatchlist.getOrDefault(r.getId(), List.of()),
+                        liveSourcesByWatchlist.getOrDefault(r.getId(), List.of())
+                ))
                 .toList();
     }
 
@@ -219,16 +237,55 @@ public final class JooqWatchlistRepository implements WatchlistRepository, Watch
         if (record == null) {
             return Optional.empty();
         }
-        List<MediaId> ids = dsl.select(WATCHLIST_ITEMS.MEDIA_ID)
-                .from(WATCHLIST_ITEMS)
-                .where(WATCHLIST_ITEMS.WATCHLIST_ID.eq(record.getId()))
-                .fetch(r -> new MediaId(r.value1()));
-        return Optional.of(mapRecord(record, ids));
+        List<MediaId> ids = record.getLiveOperator() != null
+                ? List.of()
+                : dsl.select(WATCHLIST_ITEMS.MEDIA_ID)
+                        .from(WATCHLIST_ITEMS)
+                        .where(WATCHLIST_ITEMS.WATCHLIST_ID.eq(record.getId()))
+                        .fetch(r -> new MediaId(r.value1()));
+        List<LiveWatchlistSource> liveSources = record.getLiveOperator() == null
+                ? List.of()
+                : fetchLiveSourcesByWatchlistIds(List.of(record.getId())).getOrDefault(record.getId(), List.of());
+        return Optional.of(mapRecord(record, ids, liveSources));
     }
 
-    private Watchlist mapRecord(WatchlistsRecord r, List<MediaId> ids) {
+    private Map<UUID, List<LiveWatchlistSource>> fetchLiveSourcesByWatchlistIds(Collection<UUID> watchlistIds) {
+        if (watchlistIds == null || watchlistIds.isEmpty()) {
+            return Map.of();
+        }
+        List<WatchlistLiveSourcesRecord> rows = dsl.selectFrom(WATCHLIST_LIVE_SOURCES)
+                .where(WATCHLIST_LIVE_SOURCES.WATCHLIST_ID.in(watchlistIds))
+                .orderBy(WATCHLIST_LIVE_SOURCES.WATCHLIST_ID.asc(), WATCHLIST_LIVE_SOURCES.POSITION.asc())
+                .fetch();
+        Map<UUID, List<LiveWatchlistSource>> result = new HashMap<>();
+        for (WatchlistLiveSourcesRecord row : rows) {
+            result.computeIfAbsent(row.getWatchlistId(), ignored -> new ArrayList<>())
+                    .add(mapLiveSourceRecord(row));
+        }
+        return result;
+    }
+
+    private static LiveWatchlistSource mapLiveSourceRecord(WatchlistLiveSourcesRecord row) {
+        if ("VIRTUAL".equalsIgnoreCase(row.getSourceKind())) {
+            return new LiveWatchlistSource.Virtual(VirtualWatchlistKind.valueOf(row.getSourceVirtualKind()));
+        }
+        UUID sourceWatchlistId = row.getSourceWatchlistId();
+        if (sourceWatchlistId == null) {
+            return LiveWatchlistSource.MISSING;
+        }
+        return new LiveWatchlistSource.Persisted(new WatchlistId(sourceWatchlistId));
+    }
+
+    private Watchlist mapRecord(WatchlistsRecord r, List<MediaId> ids, List<LiveWatchlistSource> liveSources) {
         UUID ownerUuid = r.getOwnerUserId();
         OffsetDateTime deleted = r.getDeletedAt();
+        LiveWatchlistDefinition liveDefinition = null;
+        if (r.getLiveOperator() != null && !liveSources.isEmpty()) {
+            liveDefinition = new LiveWatchlistDefinition(
+                    LiveWatchlistOperator.fromString(r.getLiveOperator()),
+                    liveSources
+            );
+        }
         return new Watchlist(
                 new WatchlistId(r.getId()),
                 ownerUuid == null ? null : new UserId(ownerUuid),
@@ -240,8 +297,40 @@ public final class JooqWatchlistRepository implements WatchlistRepository, Watch
                 r.getUpdatedAt().toInstant(),
                 Boolean.TRUE.equals(r.getIsOfficial()),
                 deleted == null ? null : deleted.toInstant(),
-                !Boolean.FALSE.equals(r.getRoomsEnabled())
+                !Boolean.FALSE.equals(r.getRoomsEnabled()),
+                liveDefinition
         );
+    }
+
+    @Override
+    public Map<WatchlistId, LiveWatchlistDefinition> findLiveDefinitionsByWatchlistIds(Collection<WatchlistId> ids) {
+        if (ids == null || ids.isEmpty()) {
+            return Map.of();
+        }
+        List<UUID> rawIds = ids.stream().filter(Objects::nonNull).map(WatchlistId::value).distinct().toList();
+        if (rawIds.isEmpty()) {
+            return Map.of();
+        }
+        Map<UUID, String> operatorsById = dsl.select(WATCHLISTS.ID, WATCHLISTS.LIVE_OPERATOR)
+                .from(WATCHLISTS)
+                .where(WATCHLISTS.ID.in(rawIds))
+                .and(WATCHLISTS.LIVE_OPERATOR.isNotNull())
+                .fetchMap(WATCHLISTS.ID, WATCHLISTS.LIVE_OPERATOR);
+        if (operatorsById.isEmpty()) {
+            return Map.of();
+        }
+        Map<UUID, List<LiveWatchlistSource>> sourcesById = fetchLiveSourcesByWatchlistIds(operatorsById.keySet());
+        Map<WatchlistId, LiveWatchlistDefinition> definitions = new HashMap<>();
+        for (Map.Entry<UUID, String> entry : operatorsById.entrySet()) {
+            List<LiveWatchlistSource> sources = sourcesById.getOrDefault(entry.getKey(), List.of());
+            if (!sources.isEmpty()) {
+                definitions.put(
+                        new WatchlistId(entry.getKey()),
+                        new LiveWatchlistDefinition(LiveWatchlistOperator.fromString(entry.getValue()), sources)
+                );
+            }
+        }
+        return Map.copyOf(definitions);
     }
 
     @Override
@@ -267,6 +356,10 @@ public final class JooqWatchlistRepository implements WatchlistRepository, Watch
             OffsetDateTime deleted = watchlist.deletedAt() == null ? null : watchlist.deletedAt().atOffset(ZoneOffset.UTC);
             UUID ownerUuid = watchlist.ownerUserId() == null ? null : watchlist.ownerUserId().value();
 
+            String liveOperator = watchlist.isLiveLinked()
+                    ? watchlist.liveDefinition().operator().name()
+                    : null;
+
             tx.insertInto(WATCHLISTS)
                     .set(WATCHLISTS.ID, watchlist.id().value())
                     .set(WATCHLISTS.OWNER_USER_ID, ownerUuid)
@@ -275,6 +368,7 @@ public final class JooqWatchlistRepository implements WatchlistRepository, Watch
                     .set(WATCHLISTS.SHARE_CODE, watchlist.shareCode())
                     .set(WATCHLISTS.IS_OFFICIAL, watchlist.official())
                     .set(WATCHLISTS.ROOMS_ENABLED, watchlist.roomsEnabled())
+                    .set(WATCHLISTS.LIVE_OPERATOR, liveOperator)
                     .set(WATCHLISTS.CREATED_AT, created)
                     .set(WATCHLISTS.UPDATED_AT, updated)
                     .set(WATCHLISTS.DELETED_AT, deleted)
@@ -285,27 +379,64 @@ public final class JooqWatchlistRepository implements WatchlistRepository, Watch
                     .set(WATCHLISTS.SHARE_CODE, watchlist.shareCode())
                     .set(WATCHLISTS.IS_OFFICIAL, watchlist.official())
                     .set(WATCHLISTS.ROOMS_ENABLED, watchlist.roomsEnabled())
+                    .set(WATCHLISTS.LIVE_OPERATOR, liveOperator)
                     .set(WATCHLISTS.UPDATED_AT, updated)
                     .set(WATCHLISTS.DELETED_AT, deleted)
                     .execute();
+
+            tx.deleteFrom(WATCHLIST_LIVE_SOURCES)
+                    .where(WATCHLIST_LIVE_SOURCES.WATCHLIST_ID.eq(watchlist.id().value()))
+                    .execute();
+
+            if (watchlist.isLiveLinked()) {
+                List<LiveWatchlistSource> sources = watchlist.liveDefinition().sources();
+                for (int i = 0; i < sources.size(); i++) {
+                    LiveWatchlistSource source = sources.get(i);
+                    switch (source) {
+                        case LiveWatchlistSource.Persisted persisted -> tx.insertInto(WATCHLIST_LIVE_SOURCES)
+                                .set(WATCHLIST_LIVE_SOURCES.WATCHLIST_ID, watchlist.id().value())
+                                .set(WATCHLIST_LIVE_SOURCES.POSITION, (short) i)
+                                .set(WATCHLIST_LIVE_SOURCES.SOURCE_KIND, "PERSISTED")
+                                .set(WATCHLIST_LIVE_SOURCES.SOURCE_WATCHLIST_ID, persisted.watchlistId().value())
+                                .setNull(WATCHLIST_LIVE_SOURCES.SOURCE_VIRTUAL_KIND)
+                                .execute();
+                        case LiveWatchlistSource.Virtual virtual -> tx.insertInto(WATCHLIST_LIVE_SOURCES)
+                                .set(WATCHLIST_LIVE_SOURCES.WATCHLIST_ID, watchlist.id().value())
+                                .set(WATCHLIST_LIVE_SOURCES.POSITION, (short) i)
+                                .set(WATCHLIST_LIVE_SOURCES.SOURCE_KIND, "VIRTUAL")
+                                .setNull(WATCHLIST_LIVE_SOURCES.SOURCE_WATCHLIST_ID)
+                                .set(WATCHLIST_LIVE_SOURCES.SOURCE_VIRTUAL_KIND, virtual.kind().name())
+                                .execute();
+                        case LiveWatchlistSource.Missing ignored -> tx.insertInto(WATCHLIST_LIVE_SOURCES)
+                                .set(WATCHLIST_LIVE_SOURCES.WATCHLIST_ID, watchlist.id().value())
+                                .set(WATCHLIST_LIVE_SOURCES.POSITION, (short) i)
+                                .set(WATCHLIST_LIVE_SOURCES.SOURCE_KIND, "PERSISTED")
+                                .setNull(WATCHLIST_LIVE_SOURCES.SOURCE_WATCHLIST_ID)
+                                .setNull(WATCHLIST_LIVE_SOURCES.SOURCE_VIRTUAL_KIND)
+                                .execute();
+                    }
+                }
+            }
 
             tx.deleteFrom(WATCHLIST_ITEMS)
                     .where(WATCHLIST_ITEMS.WATCHLIST_ID.eq(watchlist.id().value()))
                     .execute();
 
-            List<Query> insertQueries = new ArrayList<>(watchlist.mediaItemIds().size());
-            for (MediaId mediaId : watchlist.mediaItemIds()) {
-                insertQueries.add(
-                        tx.insertInto(WATCHLIST_ITEMS)
-                                .set(WATCHLIST_ITEMS.WATCHLIST_ID, watchlist.id().value())
-                                .set(WATCHLIST_ITEMS.MEDIA_ID, mediaId.value())
-                                .set(WATCHLIST_ITEMS.ADDED_AT, updated)
-                                .onConflictDoNothing()
-                );
-            }
-            for (int start = 0; start < insertQueries.size(); start += BATCH_SIZE) {
-                int end = Math.min(start + BATCH_SIZE, insertQueries.size());
-                tx.batch(insertQueries.subList(start, end)).execute();
+            if (!watchlist.isLiveLinked()) {
+                List<Query> insertQueries = new ArrayList<>(watchlist.mediaItemIds().size());
+                for (MediaId mediaId : watchlist.mediaItemIds()) {
+                    insertQueries.add(
+                            tx.insertInto(WATCHLIST_ITEMS)
+                                    .set(WATCHLIST_ITEMS.WATCHLIST_ID, watchlist.id().value())
+                                    .set(WATCHLIST_ITEMS.MEDIA_ID, mediaId.value())
+                                    .set(WATCHLIST_ITEMS.ADDED_AT, updated)
+                                    .onConflictDoNothing()
+                    );
+                }
+                for (int start = 0; start < insertQueries.size(); start += BATCH_SIZE) {
+                    int end = Math.min(start + BATCH_SIZE, insertQueries.size());
+                    tx.batch(insertQueries.subList(start, end)).execute();
+                }
             }
         });
         return watchlist;
@@ -526,12 +657,28 @@ public final class JooqWatchlistRepository implements WatchlistRepository, Watch
                         .from(WATCHLISTS)
                         .where(WATCHLISTS.ID.eq(watchlistId.value()))
                         .and(WATCHLISTS.IS_OFFICIAL.isFalse())
+                        .and(WATCHLISTS.LIVE_OPERATOR.isNull())
                         .and(WATCHLISTS.DELETED_AT.isNull())
         );
     }
 
     @Override
+    public void detachDeletedSourceWatchlist(WatchlistId sourceWatchlistId) {
+        if (sourceWatchlistId == null) {
+            return;
+        }
+        dsl.update(WATCHLIST_LIVE_SOURCES)
+                .setNull(WATCHLIST_LIVE_SOURCES.SOURCE_WATCHLIST_ID)
+                .where(WATCHLIST_LIVE_SOURCES.SOURCE_WATCHLIST_ID.eq(sourceWatchlistId.value()))
+                .execute();
+    }
+
+    @Override
     public void deleteById(WatchlistId id) {
+        detachDeletedSourceWatchlist(id);
+        dsl.deleteFrom(WATCHLIST_LIVE_SOURCES)
+                .where(WATCHLIST_LIVE_SOURCES.WATCHLIST_ID.eq(id.value()))
+                .execute();
         dsl.deleteFrom(WATCHLIST_ITEMS)
                 .where(WATCHLIST_ITEMS.WATCHLIST_ID.eq(id.value()))
                 .execute();

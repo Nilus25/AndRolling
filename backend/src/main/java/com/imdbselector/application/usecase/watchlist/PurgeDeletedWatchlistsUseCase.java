@@ -94,6 +94,7 @@ public final class PurgeDeletedWatchlistsUseCase {
                     directShareRepository.deleteByWatchlistId(id);
                 }
                 subscriptionRepository.deleteByWatchlistId(id);
+                watchlistRepository.detachDeletedSourceWatchlist(id);
                 watchlistRepository.deleteById(id);
             });
             purged++;

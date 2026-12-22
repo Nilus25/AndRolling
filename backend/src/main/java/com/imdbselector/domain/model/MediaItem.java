@@ -180,6 +180,8 @@ public record MediaItem(
                 && matchesKeywords(effective, effectiveSignals)
                 && matchesQuickSearch(effective, effectiveSignals)
                 && matchesStarted(effective, effectiveContext.inProgress())
+                && matchesIncludedLists(effective, effectiveContext)
+                && matchesExcludedLists(effective, effectiveContext)
                 && matchesQuery(effective, effectiveContext);
     }
 
@@ -355,6 +357,30 @@ public record MediaItem(
 
     private boolean matchesStarted(FilterCriteria criteria, boolean inProgress) {
         return !criteria.startedOnly() || inProgress;
+    }
+
+    private boolean matchesIncludedLists(FilterCriteria criteria, MediaEvaluationContext context) {
+        if (criteria.includeLists().isEmpty()) {
+            return true;
+        }
+        for (String ref : criteria.includeLists()) {
+            if (context.isInResolvedList(ref, id)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private boolean matchesExcludedLists(FilterCriteria criteria, MediaEvaluationContext context) {
+        if (criteria.excludeLists().isEmpty()) {
+            return true;
+        }
+        for (String ref : criteria.excludeLists()) {
+            if (context.isInResolvedList(ref, id)) {
+                return false;
+            }
+        }
+        return true;
     }
 
     private boolean matchesQuery(FilterCriteria criteria, MediaEvaluationContext context) {

@@ -29,6 +29,7 @@ public final class UpdateWatchlistMetadataUseCase {
     private final SetWatchlistTagsUseCase setTags;
     private final SetWatchlistRoomsEnabledUseCase setRoomsEnabled;
     private final WatchlistRoomRepository roomRepository;
+    private final LiveWatchlistResolver liveWatchlistResolver;
     private final TransactionPort transactionPort;
 
     public UpdateWatchlistMetadataUseCase(
@@ -51,6 +52,7 @@ public final class UpdateWatchlistMetadataUseCase {
                 setTags,
                 null,
                 null,
+                null,
                 transactionPort
         );
     }
@@ -67,6 +69,34 @@ public final class UpdateWatchlistMetadataUseCase {
             WatchlistRoomRepository roomRepository,
             TransactionPort transactionPort
     ) {
+        this(
+                watchlistRepository,
+                pinRepository,
+                tagRepository,
+                userRepository,
+                renameWatchlist,
+                changeVisibility,
+                setTags,
+                setRoomsEnabled,
+                roomRepository,
+                null,
+                transactionPort
+        );
+    }
+
+    public UpdateWatchlistMetadataUseCase(
+            WatchlistRepository watchlistRepository,
+            WatchlistPinRepository pinRepository,
+            WatchlistTagRepository tagRepository,
+            UserRepository userRepository,
+            RenameWatchlistUseCase renameWatchlist,
+            ChangeWatchlistVisibilityUseCase changeVisibility,
+            SetWatchlistTagsUseCase setTags,
+            SetWatchlistRoomsEnabledUseCase setRoomsEnabled,
+            WatchlistRoomRepository roomRepository,
+            LiveWatchlistResolver liveWatchlistResolver,
+            TransactionPort transactionPort
+    ) {
         this.watchlistRepository = Objects.requireNonNull(watchlistRepository);
         this.pinRepository = Objects.requireNonNull(pinRepository);
         this.tagRepository = Objects.requireNonNull(tagRepository);
@@ -76,6 +106,7 @@ public final class UpdateWatchlistMetadataUseCase {
         this.setTags = Objects.requireNonNull(setTags);
         this.setRoomsEnabled = setRoomsEnabled;
         this.roomRepository = roomRepository;
+        this.liveWatchlistResolver = liveWatchlistResolver;
         this.transactionPort = Objects.requireNonNull(transactionPort);
     }
 
@@ -133,8 +164,20 @@ public final class UpdateWatchlistMetadataUseCase {
             int pendingCount = roomRepository == null
                     ? 0
                     : roomRepository.countSuggestionsByWatchlist(updated.id(), SuggestionStatus.PENDING);
-            return WatchlistSummary.from(updated, true, ownerName, pinned, tags, links)
+            WatchlistSummary summary = WatchlistSummary.from(updated, true, ownerName, pinned, tags, links)
                     .withPendingSuggestionCount(pendingCount);
+            if (updated.isLiveLinked() && liveWatchlistResolver != null) {
+                LiveWatchlistResolver.ResolvedLiveWatchlist resolved =
+                        liveWatchlistResolver.resolve(updated.liveDefinition(), actorId);
+                int itemCount = liveWatchlistResolver.countItems(resolved, updated.liveDefinition(), actorId);
+                summary = summary.withLiveMetadata(
+                        updated.liveDefinition().operator(),
+                        resolved.sourceViews(),
+                        itemCount,
+                        resolved.unavailableSourceCount()
+                );
+            }
+            return summary;
         });
     }
 }

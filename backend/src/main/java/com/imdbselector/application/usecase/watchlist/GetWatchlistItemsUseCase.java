@@ -53,6 +53,8 @@ public final class GetWatchlistItemsUseCase {
     private final MediaFilterLookupPort mediaFilterLookupPort;
     private final WatchlistQueryReadPort watchlistQueryReadPort;
     private final CatalogSearchReadPort catalogSearchReadPort;
+    private final LiveWatchlistResolver liveWatchlistResolver;
+    private final AccessibleWatchlistReferenceResolver listReferenceResolver;
     private final RegionCode defaultWatchRegion;
     private final ScoreSourcePreference scoreSourcePreference;
 
@@ -81,6 +83,8 @@ public final class GetWatchlistItemsUseCase {
                 mediaFilterLookupPort,
                 watchlistQueryReadPort,
                 catalogSearchReadPort,
+                null,
+                null,
                 defaultWatchRegion,
                 scoreSourcePreference
         );
@@ -101,6 +105,42 @@ public final class GetWatchlistItemsUseCase {
             RegionCode defaultWatchRegion,
             ScoreSourcePreference scoreSourcePreference
     ) {
+        this(
+                watchlistRepository,
+                subscriptionRepository,
+                friendshipRepository,
+                directShareRepository,
+                mediaItemRepository,
+                userRepository,
+                reviewRepository,
+                virtualWatchlistReadPort,
+                mediaFilterLookupPort,
+                watchlistQueryReadPort,
+                catalogSearchReadPort,
+                null,
+                null,
+                defaultWatchRegion,
+                scoreSourcePreference
+        );
+    }
+
+    public GetWatchlistItemsUseCase(
+            WatchlistRepository watchlistRepository,
+            WatchlistSubscriptionRepository subscriptionRepository,
+            FriendshipRepository friendshipRepository,
+            WatchlistDirectShareRepository directShareRepository,
+            MediaItemRepository mediaItemRepository,
+            UserRepository userRepository,
+            ReviewRepository reviewRepository,
+            VirtualWatchlistReadPort virtualWatchlistReadPort,
+            MediaFilterLookupPort mediaFilterLookupPort,
+            WatchlistQueryReadPort watchlistQueryReadPort,
+            CatalogSearchReadPort catalogSearchReadPort,
+            LiveWatchlistResolver liveWatchlistResolver,
+            AccessibleWatchlistReferenceResolver listReferenceResolver,
+            RegionCode defaultWatchRegion,
+            ScoreSourcePreference scoreSourcePreference
+    ) {
         this.watchlistRepository = Objects.requireNonNull(watchlistRepository);
         this.subscriptionRepository = Objects.requireNonNull(subscriptionRepository);
         this.friendshipRepository = friendshipRepository;
@@ -112,6 +152,17 @@ public final class GetWatchlistItemsUseCase {
         this.mediaFilterLookupPort = mediaFilterLookupPort;
         this.watchlistQueryReadPort = watchlistQueryReadPort;
         this.catalogSearchReadPort = catalogSearchReadPort;
+        this.liveWatchlistResolver = liveWatchlistResolver != null
+                ? liveWatchlistResolver
+                : new LiveWatchlistResolver(
+                        watchlistRepository,
+                        friendshipRepository,
+                        directShareRepository,
+                        virtualWatchlistReadPort,
+                        userRepository,
+                        watchlistQueryReadPort
+                );
+        this.listReferenceResolver = listReferenceResolver;
         this.defaultWatchRegion = defaultWatchRegion == null ? RegionCode.of("ES") : defaultWatchRegion;
         this.scoreSourcePreference = Objects.requireNonNull(scoreSourcePreference);
     }
@@ -143,8 +194,12 @@ public final class GetWatchlistItemsUseCase {
             case WatchlistTarget.Persisted persisted -> {
                 Watchlist watchlist = WatchlistAccess.findViewableOrThrow(
                         watchlistRepository, friendshipRepository, directShareRepository, actorId, persisted.id());
-                targetMediaIds = watchlist.mediaItemIds();
-                addedAtByMediaId = watchlistRepository.findAddedAtByWatchlist(persisted.id());
+                if (watchlist.isLiveLinked()) {
+                    targetMediaIds = liveWatchlistResolver.resolveMediaIds(watchlist, actorId);
+                } else {
+                    targetMediaIds = watchlist.mediaItemIds();
+                    addedAtByMediaId = watchlistRepository.findAddedAtByWatchlist(persisted.id());
+                }
             }
             case WatchlistTarget.Virtual virtual -> {
                 if (actorId == null) {
@@ -156,6 +211,8 @@ public final class GetWatchlistItemsUseCase {
                 targetMediaIds = virtualWatchlistReadPort.findMediaIds(actorId, virtual.kind());
                 addedAtByMediaId = synthesizeVirtualRecencyOrder(targetMediaIds);
             }
+            case WatchlistTarget.Dynamic dynamic -> targetMediaIds = liveWatchlistResolver.resolveTargetMediaIds(dynamic, actorId);
+            case WatchlistTarget.Empty ignored -> targetMediaIds = List.of();
         }
         List<MediaItem> items = mediaItemRepository.findByIds(targetMediaIds);
         java.util.Optional<User> actor = actorId == null
@@ -170,6 +227,9 @@ public final class GetWatchlistItemsUseCase {
                 ? reviewRepository.findLastWatchedDatesByUser(actorId)
                 : Map.of();
         FilterCriteria effectiveCriteria = actorId == null && criteria != null ? criteria.forGuest() : criteria;
+        Map<String, Set<MediaId>> resolvedListMediaIds = listReferenceResolver == null
+                ? Map.of()
+                : listReferenceResolver.resolveForDomain(effectiveCriteria, actorId);
         Map<MediaId, MediaFilterSignals> signalsByMediaId = FilterSignalRequirements.loadSignalsIfNeeded(
                 mediaFilterLookupPort, items, effectiveCriteria, actor.orElse(null), defaultWatchRegion);
 
@@ -180,7 +240,8 @@ public final class GetWatchlistItemsUseCase {
                 inProgressIds,
                 userRatings.keySet(),
                 scoreSourcePreference,
-                signalsByMediaId);
+                signalsByMediaId,
+                resolvedListMediaIds);
 
         final Map<MediaId, Instant> addedAtLookup = addedAtByMediaId;
         List<WatchlistItemView> views = filtered.stream()
@@ -254,6 +315,17 @@ public final class GetWatchlistItemsUseCase {
             );
         }
 
+        int unavailableSourceCount = 0;
+        if (target instanceof WatchlistTarget.Persisted persisted) {
+            Watchlist watchlist = WatchlistAccess.findViewableOrThrow(
+                    watchlistRepository, friendshipRepository, directShareRepository, actorId, persisted.id());
+            if (watchlist.isLiveLinked()) {
+                unavailableSourceCount = liveWatchlistResolver
+                        .resolve(watchlist.liveDefinition(), actorId)
+                        .unavailableSourceCount();
+            }
+        }
+
         List<WatchlistItemView> allSorted = execute(actorId, target, criteria, sortBy, sortDirection);
         int totalItems = allSorted.size();
         int totalPages = totalItems == 0 ? 0 : (int) Math.ceil((double) totalItems / size);
@@ -276,7 +348,8 @@ public final class GetWatchlistItemsUseCase {
                         hasMore,
                         stats.unseenCount(),
                         stats.avgRating(),
-                        stats.topGenre()
+                        stats.topGenre(),
+                        unavailableSourceCount
                 )
         );
     }
@@ -302,7 +375,8 @@ public final class GetWatchlistItemsUseCase {
                 result.hasMore(),
                 result.unseenCount(),
                 result.avgRating(),
-                result.topGenre()
+                result.topGenre(),
+                result.unavailableSourceCount()
         );
     }
 
@@ -315,18 +389,35 @@ public final class GetWatchlistItemsUseCase {
             int page,
             int size
     ) {
+        WatchlistTarget effectiveTarget = target;
+        int unavailableSourceCount = 0;
         switch (target) {
-            case WatchlistTarget.Persisted persisted -> WatchlistAccess.findViewableOrThrow(
-                    watchlistRepository, friendshipRepository, directShareRepository, actorId, persisted.id());
+            case WatchlistTarget.Persisted persisted -> {
+                Watchlist watchlist = WatchlistAccess.findViewableOrThrow(
+                        watchlistRepository, friendshipRepository, directShareRepository, actorId, persisted.id());
+                if (watchlist.isLiveLinked()) {
+                    LiveWatchlistResolver.ResolvedLiveWatchlist resolved =
+                            liveWatchlistResolver.resolve(watchlist.liveDefinition(), actorId);
+                    effectiveTarget = resolved.effectiveTarget();
+                    unavailableSourceCount = resolved.unavailableSourceCount();
+                }
+            }
             case WatchlistTarget.Virtual ignored -> {
                 if (actorId == null) {
                     throw new UnauthorizedException("Authentication required for virtual watchlists");
                 }
             }
+            case WatchlistTarget.Dynamic ignored -> {
+            }
+            case WatchlistTarget.Empty ignored -> {
+            }
         }
         FilterCriteria effectiveCriteria = actorId == null && criteria != null
                 ? criteria.forGuest()
                 : (criteria == null ? FilterCriteria.unfiltered() : criteria);
+        Map<String, WatchlistTarget> resolvedListTargets = listReferenceResolver == null
+                ? Map.of()
+                : listReferenceResolver.resolveForSql(effectiveCriteria, actorId);
         boolean needUserLookup = actorId != null
                 && (effectiveCriteria.watchRegion() == null
                 || (effectiveCriteria.subscriptions().isEmpty()
@@ -345,7 +436,7 @@ public final class GetWatchlistItemsUseCase {
                 ? SortBy.DEFAULT
                 : (sortBy == null ? SortBy.DEFAULT : sortBy);
         return watchlistQueryReadPort.queryPage(
-                target,
+                effectiveTarget,
                 actorId,
                 effectiveCriteria,
                 effectiveRegion,
@@ -354,7 +445,8 @@ public final class GetWatchlistItemsUseCase {
                 sortDirection,
                 scoreSourcePreference,
                 page,
-                size
-        );
+                size,
+                resolvedListTargets
+        ).withUnavailableSourceCount(unavailableSourceCount);
     }
 }

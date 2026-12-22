@@ -103,6 +103,9 @@ export function MobileWatchlistSettings({
   );
 
   const isPinned = Boolean(list.pinned);
+  const hasVirtualLiveSource = Boolean(
+    list.liveLinked && list.liveSources?.some((s) => s.kind === 'VIRTUAL'),
+  );
   const trimmedRename = renameDraft.trim();
   const canSubmitRename = Boolean(trimmedRename) && trimmedRename !== list.name && !savingRename;
 
@@ -203,13 +206,16 @@ export function MobileWatchlistSettings({
             <div className="flex flex-col gap-1.5">
               {(['PRIVATE', 'FRIENDS', 'PUBLIC'] as const).map((vis) => {
                 const active = list.visibility === vis;
+                const blockedByVirtual = hasVirtualLiveSource && vis !== 'PRIVATE';
                 return (
                   <button
                     key={vis}
                     type="button"
+                    disabled={blockedByVirtual}
+                    title={blockedByVirtual ? t('library.liveVirtualPrivateOnly') : undefined}
                     aria-pressed={active}
                     onClick={() => void onChangeVisibility(list.id, vis)}
-                    className={`flex w-full items-center justify-between rounded border px-3 py-2.5 text-sm font-bold transition ${
+                    className={`flex w-full items-center justify-between rounded border px-3 py-2.5 text-sm font-bold transition disabled:cursor-not-allowed disabled:opacity-40 ${
                       active
                         ? 'border-[#FF2A85] bg-[#FF2A85] text-white'
                         : 'border-pink-500/30 bg-[#14062B]/70 text-pink-200/85 hover:border-[#FF5CA8] hover:text-white'
@@ -245,7 +251,7 @@ export function MobileWatchlistSettings({
           </div>
         )}
 
-        {canEdit && friends && (
+        {canEdit && friends && !hasVirtualLiveSource && (
           <ShareWatchlistWithFriendsPanel
             watchlist={list}
             friends={friends}
@@ -310,7 +316,7 @@ export function MobileWatchlistSettings({
               )}
               <span>{cloned ? t('library.clonedAction') : t('library.cloneAction')}</span>
             </button>
-            {canEdit && onUpdateWatchlistCsv && (
+            {canEdit && onUpdateWatchlistCsv && !list.liveLinked && (
               <button
                 type="button"
                 onClick={() => onUpdateWatchlistCsv(list.id)}

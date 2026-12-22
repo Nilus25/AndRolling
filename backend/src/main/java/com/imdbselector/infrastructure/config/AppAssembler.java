@@ -71,7 +71,7 @@ public final class AppAssembler implements AutoCloseable {
         AuthAndUserModule authAndUser = AuthAndUserModule.create(infra);
         WatchlistModule watchlists = WatchlistModule.create(infra);
         SocialModule social = SocialModule.create(infra);
-        CatalogAndSeoModule catalogAndSeo = CatalogAndSeoModule.create(infra);
+        CatalogAndSeoModule catalogAndSeo = CatalogAndSeoModule.create(infra, watchlists.listReferenceResolver());
         CommunityTagModule communityTags = CommunityTagModule.create(infra);
         RoomModule rooms = RoomModule.create(infra, catalogAndSeo);
         AdminAndTelemetryModule adminAndTelemetry = AdminAndTelemetryModule.create(

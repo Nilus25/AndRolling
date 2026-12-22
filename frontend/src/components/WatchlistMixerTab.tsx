@@ -6,18 +6,23 @@ import {
   ChevronDown,
   Filter,
   Layers,
+  Link2,
+  Plus,
   Search,
   SlidersHorizontal,
   Sparkles,
   Star,
+  Trash2,
   X,
 } from 'lucide-react';
 import { api, toFilterCriteriaRequest, type ApiClient } from '../api/client';
 import { useI18n } from '../i18n';
 import { useScrollCue } from '../hooks/useScrollCue';
 import type {
+  CreateLiveWatchlistRequest,
   FilterMetadata,
   FilterState,
+  LiveWatchlistOperator,
   PreviewMediaItemResponse,
   QueryFlavor,
   VirtualWatchlistKind,
@@ -28,6 +33,7 @@ import type {
   WatchlistOperationRequest,
   WatchlistResponse,
 } from '../types/api';
+import type { AutocompleteWatchlistOption } from '../utils/query';
 import { EMPTY_WATCHLISTS, VIRTUAL_OVERSCAN } from '../utils/constants';
 import { getErrorMessage, isAbortError } from '../utils/errors';
 import { countActiveFilters } from '../utils/filterCount';
@@ -54,11 +60,13 @@ interface WatchlistMixerTabProps {
   queryFlavor?: QueryFlavor;
   effectiveWatchRegion?: string;
   subscriptionCount?: number;
+  availableWatchlists?: readonly AutocompleteWatchlistOption[];
   onFilterChange?: (next: FilterState) => void;
   onFilterReset?: () => void;
   onOpenWatchSettings?: () => void;
   onFiltersModalOpenChange?: (open: boolean) => void;
   onApplyOperation: (req: WatchlistOperationRequest) => Promise<WatchlistOperationApplyResponse | null>;
+  onCreateLiveWatchlist?: (req: CreateLiveWatchlistRequest) => Promise<WatchlistResponse | null>;
   onAppliedClose?: () => void;
   apiClient?: ApiClient;
 }
@@ -138,11 +146,13 @@ export function WatchlistMixerTab({
   queryFlavor = 'NETFLIX_AND_CHILL',
   effectiveWatchRegion,
   subscriptionCount = 0,
+  availableWatchlists,
   onFilterChange,
   onFilterReset,
   onOpenWatchSettings,
   onFiltersModalOpenChange,
   onApplyOperation,
+  onCreateLiveWatchlist,
   onAppliedClose,
   apiClient = api,
 }: WatchlistMixerTabProps) {
@@ -164,22 +174,27 @@ export function WatchlistMixerTab({
     virtualLists.find((v) => v.id !== defaultSourceA)?.id ??
     '';
 
+  const staticMineLists = useMemo(
+    () => mineLists.filter((w) => !w.liveLinked),
+    [mineLists],
+  );
   const editableSharedTargets = useMemo(
-    () => sharedWithMeLists.filter((w) => !w.official && Boolean(w.canEdit)),
+    () => sharedWithMeLists.filter((w) => !w.official && !w.liveLinked && Boolean(w.canEdit)),
     [sharedWithMeLists],
   );
   const allEditableTargets = useMemo(
-    () => [...mineLists, ...editableSharedTargets],
-    [editableSharedTargets, mineLists],
+    () => [...staticMineLists, ...editableSharedTargets],
+    [editableSharedTargets, staticMineLists],
   );
 
   const [mode, setMode] = useState<WatchlistOperationMode>(preset?.mode ?? 'COPY');
   const [sourceA, setSourceA] = useState<string>(defaultSourceA);
   const [sourceB, setSourceB] = useState<string>(defaultSourceB);
-  const [targetKind, setTargetKind] = useState<'new' | 'existing'>('new');
+  const [extraLiveSources, setExtraLiveSources] = useState<string[]>([]);
+  const [targetKind, setTargetKind] = useState<'new' | 'existing' | 'live'>('new');
   const [newWatchlistName, setNewWatchlistName] = useState<string>('');
   const [targetWatchlistId, setTargetWatchlistId] = useState<string>(
-    mineLists[0]?.id ?? editableSharedTargets[0]?.id ?? '',
+    staticMineLists[0]?.id ?? editableSharedTargets[0]?.id ?? '',
   );
 
   const [preview, setPreview] = useState<WatchlistOperationPreviewResponse | null>(null);
@@ -200,6 +215,36 @@ export function WatchlistMixerTab({
 
   const requiresSecondSource =
     mode === 'UNION' || mode === 'INTERSECTION' || mode === 'DIFFERENCE';
+  const supportsLiveTarget = requiresSecondSource && Boolean(onCreateLiveWatchlist);
+  const isLiveTarget = targetKind === 'live' && supportsLiveTarget;
+  const maxLiveSources = mode === 'DIFFERENCE' ? 2 : 5;
+
+  const liveSourceList = useMemo(() => {
+    const base = [sourceA, sourceB];
+    if (mode === 'DIFFERENCE') {
+      return base;
+    }
+    return [...base, ...extraLiveSources].slice(0, maxLiveSources);
+  }, [extraLiveSources, maxLiveSources, mode, sourceA, sourceB]);
+
+  const liveSourceIdsSet = useMemo(() => {
+    const nonEmpty = liveSourceList.filter((s) => s.length > 0);
+    return new Set(nonEmpty);
+  }, [liveSourceList]);
+
+  const hasVirtualLiveSource = useMemo(
+    () => liveSourceList.some((s) => s.startsWith('virtual:')),
+    [liveSourceList],
+  );
+
+  const canCreateLive =
+    isLiveTarget &&
+    !applying &&
+    newWatchlistName.trim().length > 0 &&
+    liveSourceList.every((s) => s.length > 0) &&
+    liveSourceIdsSet.size === liveSourceList.length &&
+    liveSourceList.length >= 2 &&
+    liveSourceList.length <= maxLiveSources;
 
   useEffect(() => {
     onFiltersModalOpenChange?.(filtersModalOpen);
@@ -302,6 +347,14 @@ export function WatchlistMixerTab({
 
   const handleModeChange = (nextMode: WatchlistOperationMode) => {
     setMode(nextMode);
+    if (nextMode !== 'UNION' && nextMode !== 'INTERSECTION' && nextMode !== 'DIFFERENCE') {
+      if (targetKind === 'live') {
+        setTargetKind('new');
+      }
+      setExtraLiveSources([]);
+    } else if (nextMode === 'DIFFERENCE') {
+      setExtraLiveSources([]);
+    }
     setPreview(null);
     setExcludedIds(new Set());
     setError(null);
@@ -435,56 +488,86 @@ export function WatchlistMixerTab({
     }
   };
 
-  const renderSourceOptions = () => (
-    <>
-      <option value="">{t('mixer.selectSource')}</option>
-      {mineLists.length > 0 && (
-        <optgroup label={t('mixer.groupMine')}>
-          {mineLists.map((list) => (
-            <option key={list.id} value={list.id}>
-              {list.name} ({formatNumber(list.itemCount)})
-            </option>
-          ))}
-        </optgroup>
-      )}
-      {sharedWithMeLists.length > 0 && (
-        <optgroup label={t('mixer.groupSharedWithMe')}>
-          {sharedWithMeLists.map((list) => (
-            <option key={list.id} value={list.id}>
-              {list.name} ({list.ownerName} · {formatNumber(list.itemCount)})
-            </option>
-          ))}
-        </optgroup>
-      )}
-      {subscribedLists.length > 0 && (
-        <optgroup label={t('mixer.groupFollowed')}>
-          {subscribedLists.map((list) => (
-            <option key={list.id} value={list.id}>
-              {list.name} ({formatNumber(list.itemCount)})
-            </option>
-          ))}
-        </optgroup>
-      )}
-      {officialLists.length > 0 && (
-        <optgroup label={t('mixer.groupOfficial')}>
-          {officialLists.map((list) => (
-            <option key={list.id} value={list.id}>
-              {translateWatchlistName(list.name, true)} ({formatNumber(list.itemCount)})
-            </option>
-          ))}
-        </optgroup>
-      )}
-      {virtualLists.length > 0 && (
-        <optgroup label={t('mixer.groupVirtual')}>
-          {virtualLists.map((list) => (
-            <option key={list.id} value={list.id}>
-              {virtualLabel(list.kind)} ({formatNumber(list.itemCount)})
-            </option>
-          ))}
-        </optgroup>
-      )}
-    </>
-  );
+  const handleCreateLive = async () => {
+    if (!canCreateLive || !onCreateLiveWatchlist) return;
+    setApplying(true);
+    setError(null);
+    try {
+      const created = await onCreateLiveWatchlist({
+        name: newWatchlistName.trim(),
+        operator: mode as LiveWatchlistOperator,
+        sources: liveSourceList,
+      });
+      if (created) {
+        onAppliedClose?.();
+      }
+    } catch (err: unknown) {
+      setError(getErrorMessage(err));
+    } finally {
+      setApplying(false);
+    }
+  };
+
+  const renderSourceOptions = (excludeLive = false) => {
+    const mineOptions = excludeLive ? mineLists.filter((w) => !w.liveLinked) : mineLists;
+    const sharedOptions = excludeLive
+      ? sharedWithMeLists.filter((w) => !w.liveLinked)
+      : sharedWithMeLists;
+    const subOptions = excludeLive ? subscribedLists.filter((w) => !w.liveLinked) : subscribedLists;
+    const officialOptions = excludeLive
+      ? officialLists.filter((w) => !w.liveLinked)
+      : officialLists;
+    return (
+      <>
+        <option value="">{t('mixer.selectSource')}</option>
+        {mineOptions.length > 0 && (
+          <optgroup label={t('mixer.groupMine')}>
+            {mineOptions.map((list) => (
+              <option key={list.id} value={list.id}>
+                {list.name} ({formatNumber(list.itemCount)})
+              </option>
+            ))}
+          </optgroup>
+        )}
+        {sharedOptions.length > 0 && (
+          <optgroup label={t('mixer.groupSharedWithMe')}>
+            {sharedOptions.map((list) => (
+              <option key={list.id} value={list.id}>
+                {list.name} ({list.ownerName} · {formatNumber(list.itemCount)})
+              </option>
+            ))}
+          </optgroup>
+        )}
+        {subOptions.length > 0 && (
+          <optgroup label={t('mixer.groupFollowed')}>
+            {subOptions.map((list) => (
+              <option key={list.id} value={list.id}>
+                {list.name} ({formatNumber(list.itemCount)})
+              </option>
+            ))}
+          </optgroup>
+        )}
+        {officialOptions.length > 0 && (
+          <optgroup label={t('mixer.groupOfficial')}>
+            {officialOptions.map((list) => (
+              <option key={list.id} value={list.id}>
+                {translateWatchlistName(list.name, true)} ({formatNumber(list.itemCount)})
+              </option>
+            ))}
+          </optgroup>
+        )}
+        {virtualLists.length > 0 && (
+          <optgroup label={t('mixer.groupVirtual')}>
+            {virtualLists.map((list) => (
+              <option key={list.id} value={list.id}>
+                {virtualLabel(list.kind)} ({formatNumber(list.itemCount)})
+              </option>
+            ))}
+          </optgroup>
+        )}
+      </>
+    );
+  };
 
   const modeHintKey =
     mode === 'COPY'
@@ -541,7 +624,7 @@ export function WatchlistMixerTab({
               }}
               className="w-full appearance-none rounded border border-[#FF1E8A]/45 bg-[#090118] py-1.5 pl-2.5 pr-8 text-xs text-white focus:border-[#00E5FF] focus:outline-none"
             >
-              {renderSourceOptions()}
+              {renderSourceOptions(isLiveTarget)}
             </select>
             <ChevronDown
               className="pointer-events-none absolute right-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-pink-300"
@@ -580,7 +663,7 @@ export function WatchlistMixerTab({
                 }}
                 className="w-full appearance-none rounded border border-[#FF1E8A]/45 bg-[#090118] py-1.5 pl-2.5 pr-8 text-xs text-white focus:border-[#00E5FF] focus:outline-none"
               >
-                {renderSourceOptions()}
+                {renderSourceOptions(isLiveTarget)}
               </select>
               <ChevronDown
                 className="pointer-events-none absolute right-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-pink-300"
@@ -614,12 +697,64 @@ export function WatchlistMixerTab({
         )}
       </div>
 
+      {isLiveTarget && mode !== 'DIFFERENCE' && (
+        <div className="space-y-2">
+          {extraLiveSources.map((srcId, idx) => (
+            <div key={`extra-live-${idx}`} className="flex items-end gap-2">
+              <div className="flex-1">
+                <label className="mb-1 block text-[11px] font-bold uppercase tracking-wider text-pink-200">
+                  {t('mixer.sourceNLabel', { index: idx + 3 })}
+                </label>
+                <div className="relative">
+                  <select
+                    aria-label={t('mixer.sourceNLabel', { index: idx + 3 })}
+                    value={srcId}
+                    onChange={(e) => {
+                      const next = [...extraLiveSources];
+                      next[idx] = e.target.value;
+                      setExtraLiveSources(next);
+                    }}
+                    className="w-full appearance-none rounded border border-[#FF1E8A]/45 bg-[#090118] py-1.5 pl-2.5 pr-8 text-xs text-white focus:border-[#00E5FF] focus:outline-none"
+                  >
+                    {renderSourceOptions(true)}
+                  </select>
+                  <ChevronDown
+                    className="pointer-events-none absolute right-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-pink-300"
+                    aria-hidden="true"
+                  />
+                </div>
+              </div>
+              <button
+                type="button"
+                aria-label={t('mixer.removeSource')}
+                onClick={() =>
+                  setExtraLiveSources((prev) => prev.filter((_, itemIndex) => itemIndex !== idx))
+                }
+                className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded border border-[#FF2E54]/45 text-[#FF2E54] transition hover:bg-[#FF2E54] hover:text-white"
+              >
+                <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+              </button>
+            </div>
+          ))}
+          {liveSourceList.length < maxLiveSources && (
+            <button
+              type="button"
+              onClick={() => setExtraLiveSources((prev) => [...prev, ''])}
+              className="inline-flex items-center gap-1 rounded border border-[#00E5FF]/50 bg-[#061326] px-2.5 py-1 text-[11px] font-bold text-[#00E5FF] transition hover:bg-[#00E5FF]/15"
+            >
+              <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>{t('mixer.addSource')}</span>
+            </button>
+          )}
+        </div>
+      )}
+
       <div className="rounded border border-[#FF1E8A]/35 bg-[#090118]/75 p-2.5 space-y-2">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <span className="text-[11px] font-bold uppercase tracking-wider text-pink-200">
             {t('mixer.targetLabel')}
           </span>
-          <div className="flex gap-1.5">
+          <div className="flex flex-wrap gap-1.5">
             <button
               type="button"
               onClick={() => {
@@ -648,11 +783,34 @@ export function WatchlistMixerTab({
             >
               {t('mixer.targetExisting')}
             </button>
+            {supportsLiveTarget && (
+              <button
+                type="button"
+                onClick={() => {
+                  setTargetKind('live');
+                  setPreview(null);
+                  if (mineLists.some((w) => w.id === sourceA && w.liveLinked)) {
+                    setSourceA(staticMineLists[0]?.id ?? '');
+                  }
+                  if (mineLists.some((w) => w.id === sourceB && w.liveLinked)) {
+                    setSourceB(staticMineLists.find((w) => w.id !== sourceA)?.id ?? '');
+                  }
+                }}
+                className={`inline-flex items-center gap-1 rounded border px-2.5 py-1 text-[11px] font-bold transition ${
+                  isLiveTarget
+                    ? 'border-[#00E5FF] bg-[#00E5FF]/20 text-[#00E5FF]'
+                    : 'border-[#00E5FF]/40 text-cyan-200/80 hover:border-[#00E5FF] hover:text-[#00E5FF]'
+                }`}
+              >
+                <Link2 className="h-3 w-3" aria-hidden="true" />
+                <span>{t('mixer.targetLive')}</span>
+              </button>
+            )}
           </div>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          {targetKind === 'new' ? (
+          {targetKind === 'new' || isLiveTarget ? (
             <input
               type="text"
               value={newWatchlistName}
@@ -678,9 +836,9 @@ export function WatchlistMixerTab({
                 <option value="">{t('mixer.selectTarget')}</option>
                 {editableSharedTargets.length > 0 ? (
                   <>
-                    {mineLists.length > 0 && (
+                    {staticMineLists.length > 0 && (
                       <optgroup label={t('mixer.groupMineTargets')}>
-                        {mineLists.map((list) => (
+                        {staticMineLists.map((list) => (
                           <option key={list.id} value={list.id}>
                             {list.name} ({formatNumber(list.itemCount)})
                           </option>
@@ -696,7 +854,7 @@ export function WatchlistMixerTab({
                     </optgroup>
                   </>
                 ) : (
-                  mineLists.map((list) => (
+                  staticMineLists.map((list) => (
                     <option key={list.id} value={list.id}>
                       {list.name} ({formatNumber(list.itemCount)})
                     </option>
@@ -710,16 +868,37 @@ export function WatchlistMixerTab({
             </div>
           )}
 
-          <button
-            type="button"
-            disabled={!sourceA || (requiresSecondSource && !sourceB) || previewLoading}
-            onClick={() => void runPreview()}
-            className="inline-flex shrink-0 items-center gap-1.5 rounded border-2 border-[#00E5FF]/80 bg-[#061326] px-3 py-1.5 text-xs font-bold text-[#00E5FF] transition hover:bg-[#00E5FF] hover:text-[#061326] disabled:opacity-40"
-          >
-            <Layers className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>{t('mixer.previewButton')}</span>
-          </button>
+          {isLiveTarget ? (
+            <button
+              type="button"
+              disabled={!canCreateLive}
+              onClick={() => void handleCreateLive()}
+              className="inline-flex shrink-0 items-center gap-1.5 rounded border-2 border-[#00E5FF] bg-[#00E5FF] px-3.5 py-1.5 text-xs font-extrabold text-[#061326] transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-40"
+            >
+              <Link2 className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>{t('mixer.liveCreateButton')}</span>
+            </button>
+          ) : (
+            <button
+              type="button"
+              disabled={!sourceA || (requiresSecondSource && !sourceB) || previewLoading}
+              onClick={() => void runPreview()}
+              className="inline-flex shrink-0 items-center gap-1.5 rounded border-2 border-[#00E5FF]/80 bg-[#061326] px-3 py-1.5 text-xs font-bold text-[#00E5FF] transition hover:bg-[#00E5FF] hover:text-[#061326] disabled:opacity-40"
+            >
+              <Layers className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>{t('mixer.previewButton')}</span>
+            </button>
+          )}
         </div>
+
+        {isLiveTarget && (
+          <div className="space-y-1 text-[11px] text-cyan-200/85">
+            <p>{t('mixer.liveDepthHint')}</p>
+            {hasVirtualLiveSource && (
+              <p className="text-amber-200/90">{t('mixer.liveVirtualPrivateHint')}</p>
+            )}
+          </div>
+        )}
       </div>
 
       {error && (
@@ -728,7 +907,7 @@ export function WatchlistMixerTab({
         </p>
       )}
 
-      {!preview && !previewLoading && (
+      {!isLiveTarget && !preview && !previewLoading && (
         <div className="rounded border border-dashed border-[#FF1E8A]/30 bg-[#090118]/50 px-3 py-5 text-center text-xs text-purple-200/75">
           {t('mixer.noPreviewYet')}
         </div>
@@ -902,6 +1081,7 @@ export function WatchlistMixerTab({
           isGuest={false}
           effectiveWatchRegion={effectiveWatchRegion}
           subscriptionCount={subscriptionCount}
+          availableWatchlists={availableWatchlists}
           maxWidthClass="max-w-2xl"
           showReset={Boolean(onFilterReset)}
           onOpenWatchSettings={onOpenWatchSettings}

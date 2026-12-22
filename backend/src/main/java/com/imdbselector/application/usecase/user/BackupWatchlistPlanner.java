@@ -1,19 +1,27 @@
 package com.imdbselector.application.usecase.user;
 
+import com.imdbselector.application.port.out.FriendshipRepository;
+import com.imdbselector.application.port.out.WatchlistDirectShareRepository;
 import com.imdbselector.application.port.out.WatchlistPinRepository;
 import com.imdbselector.application.port.out.WatchlistRepository;
 import com.imdbselector.application.port.out.WatchlistTagRepository;
 import com.imdbselector.application.usecase.catalog.CatalogMediaResolution;
+import com.imdbselector.application.usecase.user.UserBackupDocument.LiveSourceEntry;
 import com.imdbselector.application.usecase.user.UserBackupDocument.TagLinkEntry;
 import com.imdbselector.application.usecase.user.UserBackupDocument.WatchlistEntry;
+import com.imdbselector.domain.model.DirectWatchlistShare;
 import com.imdbselector.domain.model.MediaItem;
 import com.imdbselector.domain.model.Tag;
 import com.imdbselector.domain.model.Watchlist;
+import com.imdbselector.domain.valueobject.LiveWatchlistDefinition;
+import com.imdbselector.domain.valueobject.LiveWatchlistOperator;
+import com.imdbselector.domain.valueobject.LiveWatchlistSource;
 import com.imdbselector.domain.valueobject.MediaId;
 import com.imdbselector.domain.valueobject.TagLink;
 import com.imdbselector.domain.valueobject.TagSlug;
 import com.imdbselector.domain.valueobject.TitleRef;
 import com.imdbselector.domain.valueobject.UserId;
+import com.imdbselector.domain.valueobject.VirtualWatchlistKind;
 import com.imdbselector.domain.valueobject.WatchlistId;
 import com.imdbselector.domain.valueobject.WatchlistName;
 import com.imdbselector.domain.valueobject.WatchlistPin;
@@ -23,6 +31,7 @@ import com.imdbselector.domain.valueobject.WatchlistVisibility;
 import java.security.SecureRandom;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.HexFormat;
 import java.util.LinkedHashMap;
@@ -30,7 +39,9 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 final class BackupWatchlistPlanner {
     private static final SecureRandom RANDOM = new SecureRandom();
@@ -51,6 +62,8 @@ final class BackupWatchlistPlanner {
         private final WatchlistTagHierarchy tagHierarchy;
         private final boolean pinRequested;
         private final boolean roomsEnabled;
+        private final LiveWatchlistOperator liveOperator;
+        private final List<LiveSourceEntry> liveSources;
         private boolean pinGranted;
 
         WatchlistAction(
@@ -61,7 +74,9 @@ final class BackupWatchlistPlanner {
                 List<MediaId> finalItems,
                 WatchlistTagHierarchy tagHierarchy,
                 boolean pinRequested,
-                boolean roomsEnabled
+                boolean roomsEnabled,
+                LiveWatchlistOperator liveOperator,
+                List<LiveSourceEntry> liveSources
         ) {
             this.kind = kind;
             this.existingWatchlist = existingWatchlist;
@@ -71,6 +86,20 @@ final class BackupWatchlistPlanner {
             this.tagHierarchy = tagHierarchy;
             this.pinRequested = pinRequested;
             this.roomsEnabled = roomsEnabled;
+            this.liveOperator = liveOperator;
+            this.liveSources = liveSources == null ? List.of() : List.copyOf(liveSources);
+        }
+
+        boolean isLiveLinked() {
+            return liveOperator != null;
+        }
+
+        LiveWatchlistOperator liveOperator() {
+            return liveOperator;
+        }
+
+        List<LiveSourceEntry> liveSources() {
+            return liveSources;
         }
 
         WatchlistActionKind kind() {
@@ -153,20 +182,46 @@ final class BackupWatchlistPlanner {
         int toMerge = 0;
         int toOverwrite = 0;
 
+        List<WatchlistEntry> orderedEntries = new ArrayList<>(entries.size());
         for (WatchlistEntry entry : entries) {
-            if (entry == null) {
-                continue;
+            if (entry != null && !entry.isLiveLinked()) {
+                orderedEntries.add(entry);
             }
+        }
+        for (WatchlistEntry entry : entries) {
+            if (entry != null && entry.isLiveLinked()) {
+                orderedEntries.add(entry);
+            }
+        }
+
+        for (WatchlistEntry entry : orderedEntries) {
             String validatedName = WatchlistName.of(entry.name()).value();
             String lowerName = validatedName.toLowerCase(Locale.ROOT);
             WatchlistVisibility targetVisibility = parseVisibility(entry.visibility());
 
+            LiveWatchlistOperator parsedLiveOperator = null;
+            List<LiveSourceEntry> liveSourceEntries = List.of();
+            if (entry.isLiveLinked()) {
+                Optional<LiveWatchlistOperator> maybeOp = LiveWatchlistOperator.tryFromString(entry.liveOperator());
+                if (maybeOp.isEmpty()) {
+                    continue;
+                }
+                parsedLiveOperator = maybeOp.get();
+                liveSourceEntries = entry.liveSources();
+                if (liveSourceEntries.size() < parsedLiveOperator.minSources()
+                        || liveSourceEntries.size() > parsedLiveOperator.maxSources()) {
+                    continue;
+                }
+            }
+
             List<MediaId> incomingItems = new ArrayList<>();
-            Set<MediaId> seenIncoming = new LinkedHashSet<>();
-            for (TitleRef itemRef : entry.items()) {
-                MediaItem resolved = itemRef == null ? null : resolvedByKey.get(CatalogMediaResolution.keyFor(itemRef));
-                if (resolved != null && seenIncoming.add(resolved.id())) {
-                    incomingItems.add(resolved.id());
+            if (parsedLiveOperator == null) {
+                Set<MediaId> seenIncoming = new LinkedHashSet<>();
+                for (TitleRef itemRef : entry.items()) {
+                    MediaItem resolved = itemRef == null ? null : resolvedByKey.get(CatalogMediaResolution.keyFor(itemRef));
+                    if (resolved != null && seenIncoming.add(resolved.id())) {
+                        incomingItems.add(resolved.id());
+                    }
                 }
             }
 
@@ -194,10 +249,15 @@ final class BackupWatchlistPlanner {
                         incomingItems,
                         hierarchy,
                         entry.pinned(),
-                        entry.effectiveRoomsEnabled()
+                        entry.effectiveRoomsEnabled(),
+                        parsedLiveOperator,
+                        liveSourceEntries
                 ));
                 toCreate++;
             } else if (existing != null) {
+                if (existing.isLiveLinked() != (parsedLiveOperator != null)) {
+                    continue;
+                }
                 if (overwriteConflicts) {
                     WatchlistTagHierarchy hierarchy = buildSafeHierarchy(incomingSlugs, incomingLinks);
                     actions.add(new WatchlistAction(
@@ -208,7 +268,9 @@ final class BackupWatchlistPlanner {
                             incomingItems,
                             hierarchy,
                             entry.pinned(),
-                            entry.effectiveRoomsEnabled()
+                            entry.effectiveRoomsEnabled(),
+                            parsedLiveOperator,
+                            liveSourceEntries
                     ));
                     toOverwrite++;
                 } else {
@@ -230,10 +292,12 @@ final class BackupWatchlistPlanner {
                             existing,
                             existing.name(),
                             existing.visibility(),
-                            List.copyOf(mergedSet),
+                            parsedLiveOperator != null ? List.of() : List.copyOf(mergedSet),
                             hierarchy,
                             entry.pinned(),
-                            existing.roomsEnabled()
+                            existing.roomsEnabled(),
+                            parsedLiveOperator,
+                            liveSourceEntries
                     ));
                     toMerge++;
                 }
@@ -248,42 +312,126 @@ final class BackupWatchlistPlanner {
             WatchlistRepository watchlistRepository,
             WatchlistTagRepository tagRepository,
             WatchlistPinRepository pinRepository,
+            FriendshipRepository friendshipRepository,
+            WatchlistDirectShareRepository directShareRepository,
             Instant now
     ) {
+        Map<String, Watchlist> ownedStaticByLowerName = new HashMap<>();
+        for (Watchlist existing : watchlistRepository.findByOwner(actorId)) {
+            if (!existing.isDeleted() && !existing.isLiveLinked()) {
+                ownedStaticByLowerName.put(existing.name().trim().toLowerCase(Locale.ROOT), existing);
+            }
+        }
+        Set<UserId> friendIds = friendshipRepository == null
+                ? Set.of()
+                : friendshipRepository.findAcceptedFriendIds(actorId);
+        Set<WatchlistId> directShareIds = directShareRepository == null
+                ? Set.of()
+                : directShareRepository.findByRecipient(actorId).stream()
+                        .map(DirectWatchlistShare::watchlistId)
+                        .collect(Collectors.toSet());
+
         for (WatchlistAction action : watchlistPlan.actions()) {
             Watchlist saved;
-            if (action.kind() == WatchlistActionKind.CREATE) {
-                String shareCode = action.targetVisibility() == WatchlistVisibility.PUBLIC
-                        ? generateUniqueShareCode(watchlistRepository)
-                        : null;
-                Watchlist created = new Watchlist(
-                        WatchlistId.random(),
+            if (action.isLiveLinked()) {
+                Optional<LiveWatchlistDefinition> resolvedDefOpt = resolveBackupLiveDefinition(
                         actorId,
-                        action.name(),
-                        action.targetVisibility(),
-                        shareCode,
-                        action.finalItems(),
-                        now,
-                        now,
-                        false,
-                        null,
-                        action.roomsEnabled()
+                        action.liveOperator(),
+                        action.liveSources(),
+                        ownedStaticByLowerName,
+                        watchlistRepository,
+                        friendIds,
+                        directShareIds
                 );
-                saved = watchlistRepository.save(created);
-            } else {
-                Watchlist existing = action.existingWatchlist();
-                existing.replaceItems(action.finalItems(), now);
-                if (action.kind() == WatchlistActionKind.OVERWRITE) {
-                    String nextShareCode = switch (action.targetVisibility()) {
-                        case PRIVATE, FRIENDS -> null;
-                        case PUBLIC -> existing.shareCode() != null
-                                ? existing.shareCode()
-                                : generateUniqueShareCode(watchlistRepository);
-                    };
-                    existing.changeVisibility(action.targetVisibility(), nextShareCode, now);
-                    existing.setRoomsEnabled(action.roomsEnabled(), now);
+                if (resolvedDefOpt.isEmpty()) {
+                    continue;
                 }
-                saved = watchlistRepository.save(existing);
+                LiveWatchlistDefinition liveDef = resolvedDefOpt.get();
+                WatchlistVisibility safeVisibility = liveDef.containsVirtualSource()
+                        ? WatchlistVisibility.PRIVATE
+                        : action.targetVisibility();
+                if (action.kind() == WatchlistActionKind.CREATE) {
+                    String shareCode = safeVisibility == WatchlistVisibility.PUBLIC
+                            ? generateUniqueShareCode(watchlistRepository)
+                            : null;
+                    Watchlist created = new Watchlist(
+                            WatchlistId.random(),
+                            actorId,
+                            action.name(),
+                            safeVisibility,
+                            shareCode,
+                            List.of(),
+                            now,
+                            now,
+                            false,
+                            null,
+                            action.roomsEnabled(),
+                            liveDef
+                    );
+                    saved = watchlistRepository.save(created);
+                } else {
+                    Watchlist existing = action.existingWatchlist();
+                    if (action.kind() == WatchlistActionKind.OVERWRITE) {
+                        String nextShareCode = switch (safeVisibility) {
+                            case PRIVATE, FRIENDS -> null;
+                            case PUBLIC -> existing.shareCode() != null
+                                    ? existing.shareCode()
+                                    : generateUniqueShareCode(watchlistRepository);
+                        };
+                        Watchlist updated = new Watchlist(
+                                existing.id(),
+                                existing.ownerUserId(),
+                                existing.name(),
+                                safeVisibility,
+                                nextShareCode,
+                                List.of(),
+                                existing.createdAt(),
+                                now,
+                                false,
+                                null,
+                                action.roomsEnabled(),
+                                liveDef
+                        );
+                        saved = watchlistRepository.save(updated);
+                    } else {
+                        saved = existing;
+                    }
+                }
+            } else {
+                if (action.kind() == WatchlistActionKind.CREATE) {
+                    String shareCode = action.targetVisibility() == WatchlistVisibility.PUBLIC
+                            ? generateUniqueShareCode(watchlistRepository)
+                            : null;
+                    Watchlist created = new Watchlist(
+                            WatchlistId.random(),
+                            actorId,
+                            action.name(),
+                            action.targetVisibility(),
+                            shareCode,
+                            action.finalItems(),
+                            now,
+                            now,
+                            false,
+                            null,
+                            action.roomsEnabled()
+                    );
+                    saved = watchlistRepository.save(created);
+                } else {
+                    Watchlist existing = action.existingWatchlist();
+                    existing.replaceItems(action.finalItems(), now);
+                    if (action.kind() == WatchlistActionKind.OVERWRITE) {
+                        String nextShareCode = switch (action.targetVisibility()) {
+                            case PRIVATE, FRIENDS -> null;
+                            case PUBLIC -> existing.shareCode() != null
+                                    ? existing.shareCode()
+                                    : generateUniqueShareCode(watchlistRepository);
+                        };
+                        existing.changeVisibility(action.targetVisibility(), nextShareCode, now);
+                        existing.setRoomsEnabled(action.roomsEnabled(), now);
+                    }
+                    saved = watchlistRepository.save(existing);
+                }
+                ownedStaticByLowerName.put(saved.name().trim().toLowerCase(Locale.ROOT), saved);
             }
 
             if (tagRepository != null && action.tagHierarchy() != null) {
@@ -295,6 +443,60 @@ final class BackupWatchlistPlanner {
             if (pinRepository != null && action.shouldPin()) {
                 pinRepository.pin(new WatchlistPin(actorId, saved.id(), now));
             }
+        }
+    }
+
+    private static Optional<LiveWatchlistDefinition> resolveBackupLiveDefinition(
+            UserId actorId,
+            LiveWatchlistOperator operator,
+            List<LiveSourceEntry> entries,
+            Map<String, Watchlist> ownedStaticByLowerName,
+            WatchlistRepository watchlistRepository,
+            Set<UserId> friendIds,
+            Set<WatchlistId> directShareIds
+    ) {
+        List<LiveWatchlistSource> resolved = new ArrayList<>(entries.size());
+        for (LiveSourceEntry entry : entries) {
+            if (entry == null) {
+                resolved.add(LiveWatchlistSource.MISSING);
+                continue;
+            }
+            if ("VIRTUAL".equalsIgnoreCase(entry.kind()) && entry.virtualKind() != null) {
+                try {
+                    resolved.add(new LiveWatchlistSource.Virtual(
+                            VirtualWatchlistKind.valueOf(entry.virtualKind().trim().toUpperCase(Locale.ROOT))));
+                } catch (IllegalArgumentException ex) {
+                    return Optional.empty();
+                }
+                continue;
+            }
+            Watchlist matched = null;
+            if (entry.watchlistName() != null && !entry.watchlistName().isBlank()) {
+                matched = ownedStaticByLowerName.get(entry.watchlistName().trim().toLowerCase(Locale.ROOT));
+            }
+            if (matched == null && entry.watchlistId() != null) {
+                Optional<Watchlist> candidateOpt = watchlistRepository.findById(new WatchlistId(entry.watchlistId()));
+                if (candidateOpt.isPresent()) {
+                    Watchlist candidate = candidateOpt.get();
+                    boolean isFriend = candidate.ownerUserId() != null && friendIds.contains(candidate.ownerUserId());
+                    boolean directlyShared = directShareIds.contains(candidate.id());
+                    if (!candidate.isDeleted()
+                            && !candidate.isLiveLinked()
+                            && candidate.canBeViewedBy(actorId, isFriend, directlyShared)) {
+                        matched = candidate;
+                    }
+                }
+            }
+            if (matched != null) {
+                resolved.add(new LiveWatchlistSource.Persisted(matched.id()));
+            } else {
+                resolved.add(LiveWatchlistSource.MISSING);
+            }
+        }
+        try {
+            return Optional.of(new LiveWatchlistDefinition(operator, resolved));
+        } catch (IllegalArgumentException ex) {
+            return Optional.empty();
         }
     }
 

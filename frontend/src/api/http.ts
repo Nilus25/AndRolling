@@ -87,6 +87,16 @@ export function buildFilterParams(
       filter.subscriptions.map((s) => `${s.providerId}:${s.regionCode}`).join(','),
     );
   }
+  if (filter.includeLists && filter.includeLists.length > 0) {
+    for (const ref of filter.includeLists) {
+      if (ref.trim()) params.append('includeLists', ref.trim());
+    }
+  }
+  if (filter.excludeLists && filter.excludeLists.length > 0) {
+    for (const ref of filter.excludeLists) {
+      if (ref.trim()) params.append('excludeLists', ref.trim());
+    }
+  }
   if (quickSearch && quickSearch.trim()) params.set('quickSearch', quickSearch.trim());
   if (sortBy && sortBy !== 'DEFAULT') {
     params.set('sortBy', sortBy);
@@ -130,6 +140,8 @@ export function toFilterCriteriaRequest(filter: FilterState, quickSearch?: strin
       providerId: s.providerId,
       regionCode: s.regionCode,
     })),
+    includeLists: filter.includeLists ?? [],
+    excludeLists: filter.excludeLists ?? [],
   };
 }
 

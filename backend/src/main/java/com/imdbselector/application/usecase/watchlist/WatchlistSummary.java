@@ -3,6 +3,7 @@ package com.imdbselector.application.usecase.watchlist;
 import com.imdbselector.application.port.out.WatchlistSummaryProjection;
 import com.imdbselector.domain.model.Tag;
 import com.imdbselector.domain.model.Watchlist;
+import com.imdbselector.domain.valueobject.LiveWatchlistOperator;
 import com.imdbselector.domain.valueobject.TagLink;
 import com.imdbselector.domain.valueobject.WatchlistId;
 import com.imdbselector.domain.valueobject.WatchlistShareRole;
@@ -29,8 +30,62 @@ public record WatchlistSummary(
         boolean roomsEnabled,
         int pendingSuggestionCount,
         boolean canEdit,
-        WatchlistShareRole directShareRole
+        WatchlistShareRole directShareRole,
+        boolean liveLinked,
+        LiveWatchlistOperator liveOperator,
+        List<LiveWatchlistResolver.LiveSourceView> liveSources,
+        int unavailableSourceCount
 ) {
+    public WatchlistSummary {
+        liveSources = liveSources == null ? List.of() : List.copyOf(liveSources);
+        unavailableSourceCount = Math.max(0, unavailableSourceCount);
+    }
+
+    public WatchlistSummary(
+            WatchlistId id,
+            String name,
+            int itemCount,
+            Instant updatedAt,
+            boolean owned,
+            String ownerName,
+            WatchlistVisibility visibility,
+            String shareCode,
+            boolean official,
+            boolean pinned,
+            List<Tag> tags,
+            List<TagLink> tagLinks,
+            boolean directlyShared,
+            int directShareCount,
+            boolean roomsEnabled,
+            int pendingSuggestionCount,
+            boolean canEdit,
+            WatchlistShareRole directShareRole
+    ) {
+        this(
+                id,
+                name,
+                itemCount,
+                updatedAt,
+                owned,
+                ownerName,
+                visibility,
+                shareCode,
+                official,
+                pinned,
+                tags,
+                tagLinks,
+                directlyShared,
+                directShareCount,
+                roomsEnabled,
+                pendingSuggestionCount,
+                canEdit,
+                directShareRole,
+                false,
+                null,
+                List.of(),
+                0
+        );
+    }
     public WatchlistSummary(
             WatchlistId id,
             String name,
@@ -184,8 +239,12 @@ public record WatchlistSummary(
                 0,
                 watchlist.roomsEnabled(),
                 0,
-                owned && !watchlist.official(),
-                null
+                owned && !watchlist.official() && !watchlist.isLiveLinked(),
+                null,
+                watchlist.isLiveLinked(),
+                watchlist.isLiveLinked() ? watchlist.liveDefinition().operator() : null,
+                List.of(),
+                0
         );
     }
 
@@ -228,8 +287,12 @@ public record WatchlistSummary(
                 0,
                 projection.roomsEnabled(),
                 0,
-                owned && !projection.official(),
-                null
+                owned && !projection.official() && !projection.isLiveLinked(),
+                null,
+                projection.isLiveLinked(),
+                projection.liveOperator(),
+                List.of(),
+                0
         );
     }
 
@@ -267,7 +330,7 @@ public record WatchlistSummary(
                 directlyShared,
                 directShareCount,
                 pendingSuggestionCount,
-                owned && !projection.official(),
+                owned && !projection.official() && !projection.isLiveLinked(),
                 directlyShared ? WatchlistShareRole.VIEWER : null
         );
     }
@@ -302,8 +365,12 @@ public record WatchlistSummary(
                 directShareCount,
                 projection.roomsEnabled(),
                 Math.max(0, pendingSuggestionCount),
-                canEdit,
-                directShareRole
+                canEdit && !projection.isLiveLinked(),
+                directShareRole,
+                projection.isLiveLinked(),
+                projection.liveOperator(),
+                List.of(),
+                0
         );
     }
 
@@ -326,7 +393,11 @@ public record WatchlistSummary(
                 roomsEnabled,
                 Math.max(0, nextPendingSuggestionCount),
                 canEdit,
-                directShareRole
+                directShareRole,
+                liveLinked,
+                liveOperator,
+                liveSources,
+                unavailableSourceCount
         );
     }
 
@@ -352,8 +423,44 @@ public record WatchlistSummary(
                 directShareCount,
                 roomsEnabled,
                 pendingSuggestionCount,
-                nextCanEdit,
-                nextDirectShareRole
+                nextCanEdit && !liveLinked,
+                nextDirectShareRole,
+                liveLinked,
+                liveOperator,
+                liveSources,
+                unavailableSourceCount
+        );
+    }
+
+    public WatchlistSummary withLiveMetadata(
+            LiveWatchlistOperator nextOperator,
+            List<LiveWatchlistResolver.LiveSourceView> nextSources,
+            int nextItemCount,
+            int nextUnavailableSourceCount
+    ) {
+        return new WatchlistSummary(
+                id,
+                name,
+                Math.max(0, nextItemCount),
+                updatedAt,
+                owned,
+                ownerName,
+                visibility,
+                shareCode,
+                official,
+                pinned,
+                tags,
+                tagLinks,
+                directlyShared,
+                directShareCount,
+                roomsEnabled,
+                pendingSuggestionCount,
+                false,
+                directShareRole,
+                true,
+                nextOperator,
+                nextSources == null ? List.of() : List.copyOf(nextSources),
+                Math.max(0, nextUnavailableSourceCount)
         );
     }
 }

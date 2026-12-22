@@ -14,6 +14,7 @@ import type {
   CatalogSyncReportResponse,
   CatalogTypeFilter,
   CommunityTagOptionResponse,
+  CreateLiveWatchlistRequest,
   DirectShareRecipientResponse,
   FilterMetadata,
   FilterState,
@@ -38,6 +39,7 @@ import type {
   SuggestionStatus,
   TelemetryRange,
   TelemetrySummaryResponse,
+  UpdateLiveWatchlistRequest,
   UpsertReviewRequest,
   UserDetailsResponse,
   UserResponse,
@@ -133,6 +135,8 @@ export interface ApiClient {
     vote: -1 | 0 | 1,
   ): Promise<VoteTitleTagResponse>;
   createEmptyWatchlist(name: string): Promise<WatchlistResponse>;
+  createLiveWatchlist(payload: CreateLiveWatchlistRequest): Promise<WatchlistResponse>;
+  updateLiveWatchlist(watchlistId: string, payload: UpdateLiveWatchlistRequest): Promise<WatchlistResponse>;
   addWatchlistItem(watchlistId: string, mediaId: string): Promise<{ added: boolean }>;
   removeWatchlistItem(watchlistId: string, mediaId: string): Promise<void>;
   getMediaReviews(mediaId: string, signal?: AbortSignal): Promise<MediaReviewsResponse>;

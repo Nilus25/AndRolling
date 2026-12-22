@@ -10,6 +10,13 @@ import {
   type QueryAutocompleteSuggestion,
 } from './types';
 
+export interface AutocompleteWatchlistOption {
+  id: string;
+  name: string;
+  ownerName?: string;
+  official?: boolean;
+}
+
 export interface AutocompleteContext {
   query: string;
   cursor: number;
@@ -17,6 +24,7 @@ export interface AutocompleteContext {
   flavor: QueryFlavor;
   locale: Locale;
   isGuest?: boolean;
+  availableWatchlists?: readonly AutocompleteWatchlistOption[];
   includeEmpty?: boolean;
   limit?: number;
 }
@@ -59,6 +67,7 @@ const FIELD_DICTIONARY: readonly FieldDictionaryEntry[] = [
   { key: 'status', insertText: 'status:', category: 'textField', en: 'Series status (Ended)', ca: 'Estat de la sèrie (Ended)' },
   { key: 'awards', insertText: 'awards:', category: 'textField', en: 'Awards or nominations', ca: 'Premis o nominacions' },
   { key: 'title', insertText: 'title:', category: 'textField', en: 'Title text', ca: 'Text al títol' },
+  { key: 'list', insertText: 'list:', category: 'textField', en: 'In watchlist (or -list: to exclude)', ca: 'A la llista (o -list: per excloure)' },
   { key: 'keyword', insertText: 'keyword:', category: 'textField', en: 'General keyword', ca: 'Paraula clau general' },
   { key: 'genre', insertText: 'genre:', category: 'textField', en: 'Specific genre', ca: 'Gènere concret' },
   { key: 'type', insertText: 'type:', category: 'textField', en: 'Specific format (Movie, TV Series)', ca: 'Format concret (Movie, TV Series)' },
@@ -116,6 +125,7 @@ export function getQueryAutocompleteSuggestions({
   flavor,
   locale,
   isGuest = false,
+  availableWatchlists = [],
   includeEmpty = false,
   limit = 8,
 }: AutocompleteContext): QueryAutocompleteSuggestion[] {
@@ -125,7 +135,7 @@ export function getQueryAutocompleteSuggestions({
   const fieldValueMatch = before.match(/([a-zA-Z_-]+)\s*[:=]\s*("?)([a-zA-Z0-9_ -]*)$/);
   if (fieldValueMatch) {
     const [fullMatch, rawField, quoteChar, rawVal] = fieldValueMatch;
-    const field = normalizeFieldKey(rawField);
+    const field = normalizeFieldKey(rawField.replace(/^-+/, ''));
     const valOffsetInMatch = fullMatch.length - rawVal.length - quoteChar.length;
     const replaceStart = safeCursor - (fullMatch.length - valOffsetInMatch);
     const replaceEnd =
@@ -243,10 +253,56 @@ export function getQueryAutocompleteSuggestions({
       return rankAndSlice(items, valLower, limit);
     }
 
+    if (field === 'list' || field === 'watchlist' || field === 'in_list') {
+      const items: QueryAutocompleteSuggestion[] = [];
+      const seenLabels = new Set<string>();
+      for (const wl of availableWatchlists) {
+        const key = wl.name.trim().toLowerCase();
+        if (!key || seenLabels.has(key)) continue;
+        seenLabels.add(key);
+        items.push({
+          id: `list:${wl.id}`,
+          category: 'list',
+          label: wl.name,
+          description: wl.official
+            ? locale === 'ca'
+              ? 'Llista oficial'
+              : 'Official list'
+            : wl.ownerName
+              ? wl.ownerName
+              : locale === 'ca'
+                ? 'Llista'
+                : 'Watchlist',
+          insertText: formatTerm(wl.name),
+          replaceStart,
+          replaceEnd,
+        });
+      }
+      if (!isGuest) {
+        const virtualOptions: { slug: string; en: string; ca: string }[] = [
+          { slug: 'watched', en: 'Watched (virtual list)', ca: 'Vistes (llista virtual)' },
+          { slug: 'in-progress', en: 'In progress (virtual list)', ca: 'En curs (llista virtual)' },
+          { slug: 'reviewed', en: 'Reviewed (virtual list)', ca: 'Ressenyades (llista virtual)' },
+        ];
+        for (const v of virtualOptions) {
+          items.push({
+            id: `list:virtual:${v.slug}`,
+            category: 'list',
+            label: v.slug,
+            description: v[locale],
+            insertText: v.slug,
+            replaceStart,
+            replaceEnd,
+          });
+        }
+      }
+      return rankAndSlice(items, valLower, limit);
+    }
+
     return [];
   }
 
-  const wordMatch = before.match(/(?:^|[\s(])([a-zA-Z_][a-zA-Z0-9_-]*)$/);
+  const wordMatch = before.match(/(?:^|[\s(-])([a-zA-Z_][a-zA-Z0-9_-]*)$/);
   const wordPrefix = wordMatch ? wordMatch[1] : '';
   if (!wordPrefix && !includeEmpty) {
     return [];

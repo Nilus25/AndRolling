@@ -16,7 +16,9 @@ import { useI18n } from '../i18n';
 import { telemetry } from '../telemetry';
 import type {
   CatalogSearchItemResponse,
+  CreateLiveWatchlistRequest,
   MediaItemResponse,
+  UpdateLiveWatchlistRequest,
   WatchlistOperationApplyResponse,
   WatchlistOperationRequest,
   WatchlistResponse,
@@ -78,7 +80,10 @@ export function useWatchlistMembershipActions({
   }, []);
 
   const ownedWatchlists = useMemo(
-    () => watchlistsState.watchlists.filter((w) => !w.official && (w.owned || Boolean(w.canEdit))),
+    () =>
+      watchlistsState.watchlists.filter(
+        (w) => !w.official && !w.liveLinked && (w.owned || Boolean(w.canEdit)),
+      ),
     [watchlistsState.watchlists],
   );
   const selectedOwnedWatchlist = useMemo(
@@ -655,6 +660,38 @@ export function useWatchlistMembershipActions({
     [isGuest, pushUndo, t, watchlistsState],
   );
 
+  const handleCreateLiveWatchlistWithUndo = useCallback(
+    async (req: CreateLiveWatchlistRequest): Promise<WatchlistResponse | null> => {
+      const created = await watchlistsState.createLiveWatchlist(req);
+      if (!created) return null;
+      onResetPicked();
+      router.pushNav({ watchlistId: created.id }, { watchlistName: created.name });
+      if (!isGuest) {
+        pushUndo({
+          label: t('undo.createdLiveWatchlist', { name: created.name }),
+          undo: async () => {
+            await watchlistsState.deleteWatchlist(created.id, onResetPicked);
+          },
+          redo: async () => {
+            await watchlistsState.restoreWatchlist(created.id);
+          },
+        });
+      }
+      return created;
+    },
+    [isGuest, onResetPicked, pushUndo, router, t, watchlistsState],
+  );
+
+  const handleUpdateLiveWatchlist = useCallback(
+    async (id: string, req: UpdateLiveWatchlistRequest): Promise<WatchlistResponse | null> => {
+      const updated = await watchlistsState.updateLiveWatchlist(id, req);
+      if (!updated) return null;
+      reloadActiveWatchlistIfAffected([id]);
+      return updated;
+    },
+    [reloadActiveWatchlistIfAffected, watchlistsState],
+  );
+
   const handleSetTagsWithUndo = useCallback(
     async (
       id: string,
@@ -699,6 +736,8 @@ export function useWatchlistMembershipActions({
       handleToggleCatalogItemInWatchlist,
       handleToggleCatalogItemSeen,
       handleApplyWatchlistOperationWithUndo,
+      handleCreateLiveWatchlistWithUndo,
+      handleUpdateLiveWatchlist,
       handleDeleteWatchlistWithUndo,
       handleRenameWatchlistWithUndo,
       handlePinWatchlistWithUndo,
@@ -707,6 +746,8 @@ export function useWatchlistMembershipActions({
     [
       catalogWatchlistOverrides,
       handleApplyWatchlistOperationWithUndo,
+      handleCreateLiveWatchlistWithUndo,
+      handleUpdateLiveWatchlist,
       handleDeleteWatchlistWithUndo,
       handleOpenCatalogWatchlistPicker,
       handleOpenMediaWatchlistPicker,

@@ -44,7 +44,9 @@ final class HttpRateLimiters {
                 .register(
                         app,
                         "/api/watchlists",
+                        "/api/watchlists/live",
                         "/api/watchlists/{watchlistId}",
+                        "/api/watchlists/{watchlistId}/live",
                         "/api/watchlists/{watchlistId}/subscribe",
                         "/api/watchlists/{watchlistId}/direct-shares",
                         "/api/watchlists/{watchlistId}/direct-shares/me",

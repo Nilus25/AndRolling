@@ -90,6 +90,9 @@ public final class CreateWatchlistSuggestionUseCase {
         if (!preCheck.roomsEnabled()) {
             throw new ForbiddenException("This watchlist room is closed");
         }
+        if (preCheck.isLiveLinked()) {
+            throw new ForbiddenException("Suggestions are disabled on live-linked watchlists");
+        }
 
         MediaId resolvedMediaId = resolveMediaId(actorId, mediaId, tmdbId, mediaType);
         MediaItem media = mediaItemRepository.findById(resolvedMediaId)
@@ -106,6 +109,9 @@ public final class CreateWatchlistSuggestionUseCase {
             );
             if (!watchlist.roomsEnabled()) {
                 throw new ForbiddenException("This watchlist room is closed");
+            }
+            if (watchlist.isLiveLinked()) {
+                throw new ForbiddenException("Suggestions are disabled on live-linked watchlists");
             }
             if (watchlist.mediaItemIds().contains(resolvedMediaId)) {
                 throw new DuplicateResourceException("This title is already in the watchlist");

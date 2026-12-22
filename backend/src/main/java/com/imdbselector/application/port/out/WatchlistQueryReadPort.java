@@ -12,11 +12,9 @@ import com.imdbselector.domain.valueobject.UserSubscription;
 import com.imdbselector.domain.valueobject.WatchlistTarget;
 
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
-/**
- * Outbound read port for pushing watchlist filtering, sorting, statistics, and pagination into SQL.
- */
 public interface WatchlistQueryReadPort {
     PagedWatchlistItems queryPage(
             WatchlistTarget target,
@@ -28,8 +26,49 @@ public interface WatchlistQueryReadPort {
             SortDirection sortDirection,
             ScoreSourcePreference scoreSourcePreference,
             int page,
-            int size
+            int size,
+            Map<String, WatchlistTarget> resolvedListTargets
     );
+
+    default PagedWatchlistItems queryPage(
+            WatchlistTarget target,
+            UserId actorId,
+            FilterCriteria criteria,
+            RegionCode effectiveWatchRegion,
+            Set<UserSubscription> effectiveSubscriptions,
+            SortBy sortBy,
+            SortDirection sortDirection,
+            ScoreSourcePreference scoreSourcePreference,
+            int page,
+            int size
+    ) {
+        return queryPage(
+                target,
+                actorId,
+                criteria,
+                effectiveWatchRegion,
+                effectiveSubscriptions,
+                sortBy,
+                sortDirection,
+                scoreSourcePreference,
+                page,
+                size,
+                Map.of()
+        );
+    }
+
+    default List<MediaId> queryMatchingMediaIds(
+            WatchlistTarget target,
+            UserId actorId,
+            FilterCriteria criteria,
+            RegionCode effectiveWatchRegion,
+            Set<UserSubscription> effectiveSubscriptions,
+            ScoreSourcePreference scoreSourcePreference,
+            int maxResults,
+            Map<String, WatchlistTarget> resolvedListTargets
+    ) {
+        return List.of();
+    }
 
     default List<MediaId> queryMatchingMediaIds(
             WatchlistTarget target,
@@ -40,6 +79,19 @@ public interface WatchlistQueryReadPort {
             ScoreSourcePreference scoreSourcePreference,
             int maxResults
     ) {
-        return List.of();
+        return queryMatchingMediaIds(
+                target,
+                actorId,
+                criteria,
+                effectiveWatchRegion,
+                effectiveSubscriptions,
+                scoreSourcePreference,
+                maxResults,
+                Map.of()
+        );
+    }
+
+    default int countTargetItems(WatchlistTarget target, UserId actorId) {
+        return 0;
     }
 }

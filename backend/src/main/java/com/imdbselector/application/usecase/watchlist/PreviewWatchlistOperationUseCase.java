@@ -75,6 +75,40 @@ public final class PreviewWatchlistOperationUseCase {
             RegionCode defaultWatchRegion,
             ScoreSourcePreference scoreSourcePreference
     ) {
+        this(
+                watchlistRepository,
+                subscriptionRepository,
+                friendshipRepository,
+                directShareRepository,
+                virtualWatchlistReadPort,
+                watchlistQueryReadPort,
+                mediaItemRepository,
+                userRepository,
+                reviewRepository,
+                mediaFilterLookupPort,
+                null,
+                null,
+                defaultWatchRegion,
+                scoreSourcePreference
+        );
+    }
+
+    public PreviewWatchlistOperationUseCase(
+            WatchlistRepository watchlistRepository,
+            WatchlistSubscriptionRepository subscriptionRepository,
+            FriendshipRepository friendshipRepository,
+            WatchlistDirectShareRepository directShareRepository,
+            VirtualWatchlistReadPort virtualWatchlistReadPort,
+            WatchlistQueryReadPort watchlistQueryReadPort,
+            MediaItemRepository mediaItemRepository,
+            UserRepository userRepository,
+            ReviewRepository reviewRepository,
+            MediaFilterLookupPort mediaFilterLookupPort,
+            LiveWatchlistResolver liveWatchlistResolver,
+            AccessibleWatchlistReferenceResolver listReferenceResolver,
+            RegionCode defaultWatchRegion,
+            ScoreSourcePreference scoreSourcePreference
+    ) {
         this.mediaItemRepository = Objects.requireNonNull(mediaItemRepository);
         this.sourceResolver = new WatchlistOperationSourceResolver(
                 watchlistRepository,
@@ -87,6 +121,8 @@ public final class PreviewWatchlistOperationUseCase {
                 userRepository,
                 reviewRepository,
                 mediaFilterLookupPort,
+                liveWatchlistResolver,
+                listReferenceResolver,
                 defaultWatchRegion,
                 scoreSourcePreference
         );

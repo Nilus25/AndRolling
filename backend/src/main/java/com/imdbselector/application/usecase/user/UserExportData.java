@@ -5,11 +5,13 @@ import com.imdbselector.domain.model.Review;
 import com.imdbselector.domain.model.User;
 import com.imdbselector.domain.model.UserMediaRating;
 import com.imdbselector.domain.model.Watchlist;
+import com.imdbselector.domain.valueobject.LiveWatchlistOperator;
 import com.imdbselector.domain.valueobject.MediaId;
 import com.imdbselector.domain.valueobject.SuggestionStatus;
 import com.imdbselector.domain.valueobject.TagLink;
 import com.imdbselector.domain.valueobject.TagSlug;
 import com.imdbselector.domain.valueobject.UserTagVote;
+import com.imdbselector.domain.valueobject.VirtualWatchlistKind;
 import com.imdbselector.domain.valueobject.WatchlistId;
 import com.imdbselector.domain.valueobject.WatchlistShareRole;
 import com.imdbselector.domain.valueobject.WatchlistSuggestionId;
@@ -133,21 +135,43 @@ public record UserExportData(
         this(exportedAt, user, seenMovies, inProgressItems, ownedWatchlists, subscriptions, reviews, ratings, tagVotes, mediaById, List.of(), List.of());
     }
 
+    public record LiveSourceExport(
+            String kind,
+            WatchlistId watchlistId,
+            String watchlistName,
+            String ownerName,
+            VirtualWatchlistKind virtualKind
+    ) {
+    }
+
     public record OwnedWatchlistExport(
             Watchlist watchlist,
             List<MediaItem> items,
             boolean pinned,
             List<TagSlug> tags,
-            List<TagLink> tagLinks
+            List<TagLink> tagLinks,
+            LiveWatchlistOperator liveOperator,
+            List<LiveSourceExport> liveSources
     ) {
         public OwnedWatchlistExport(Watchlist watchlist, List<MediaItem> items) {
-            this(watchlist, items, false, List.of(), List.of());
+            this(watchlist, items, false, List.of(), List.of(), null, List.of());
+        }
+
+        public OwnedWatchlistExport(
+                Watchlist watchlist,
+                List<MediaItem> items,
+                boolean pinned,
+                List<TagSlug> tags,
+                List<TagLink> tagLinks
+        ) {
+            this(watchlist, items, pinned, tags, tagLinks, null, List.of());
         }
 
         public OwnedWatchlistExport {
             items = items == null ? List.of() : List.copyOf(items);
             tags = tags == null ? List.of() : List.copyOf(tags);
             tagLinks = tagLinks == null ? List.of() : List.copyOf(tagLinks);
+            liveSources = liveSources == null ? List.of() : List.copyOf(liveSources);
         }
     }
 

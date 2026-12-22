@@ -6,6 +6,8 @@ export function countActiveFilters(filter: FilterState, isGuest = false): number
   const certifications = filter.certifications ?? EMPTY_STRING_ARRAY;
   const originalLanguages = filter.originalLanguages ?? EMPTY_STRING_ARRAY;
   const seriesStatuses = filter.seriesStatuses ?? EMPTY_STRING_ARRAY;
+  const includeLists = filter.includeLists ?? EMPTY_STRING_ARRAY;
+  const excludeLists = filter.excludeLists ?? EMPTY_STRING_ARRAY;
   const onlyOnMySubscriptions = filter.onlyOnMySubscriptions ?? false;
 
   return (
@@ -28,6 +30,8 @@ export function countActiveFilters(filter: FilterState, isGuest = false): number
     originCountries.length +
     certifications.length +
     originalLanguages.length +
-    seriesStatuses.length
+    seriesStatuses.length +
+    includeLists.length +
+    excludeLists.length
   );
 }

@@ -1,5 +1,6 @@
 package com.imdbselector.application.port.out;
 
+import com.imdbselector.domain.valueobject.LiveWatchlistOperator;
 import com.imdbselector.domain.valueobject.UserId;
 import com.imdbselector.domain.valueobject.WatchlistId;
 import com.imdbselector.domain.valueobject.WatchlistVisibility;
@@ -16,8 +17,24 @@ public record WatchlistSummaryProjection(
         Instant createdAt,
         Instant updatedAt,
         boolean official,
-        boolean roomsEnabled
+        boolean roomsEnabled,
+        LiveWatchlistOperator liveOperator
 ) {
+    public WatchlistSummaryProjection(
+            WatchlistId id,
+            UserId ownerUserId,
+            String name,
+            WatchlistVisibility visibility,
+            String shareCode,
+            int itemCount,
+            Instant createdAt,
+            Instant updatedAt,
+            boolean official,
+            boolean roomsEnabled
+    ) {
+        this(id, ownerUserId, name, visibility, shareCode, itemCount, createdAt, updatedAt, official, roomsEnabled, null);
+    }
+
     public WatchlistSummaryProjection(
             WatchlistId id,
             UserId ownerUserId,
@@ -29,7 +46,7 @@ public record WatchlistSummaryProjection(
             Instant updatedAt,
             boolean official
     ) {
-        this(id, ownerUserId, name, visibility, shareCode, itemCount, createdAt, updatedAt, official, true);
+        this(id, ownerUserId, name, visibility, shareCode, itemCount, createdAt, updatedAt, official, true, null);
     }
 
     public WatchlistSummaryProjection(
@@ -42,8 +59,13 @@ public record WatchlistSummaryProjection(
             Instant createdAt,
             Instant updatedAt
     ) {
-        this(id, ownerUserId, name, visibility, shareCode, itemCount, createdAt, updatedAt, false, true);
+        this(id, ownerUserId, name, visibility, shareCode, itemCount, createdAt, updatedAt, false, true, null);
     }
+
+    public boolean isLiveLinked() {
+        return liveOperator != null;
+    }
+
     public boolean isOwnedBy(UserId userId) {
         return userId != null && ownerUserId != null && ownerUserId.equals(userId);
     }
