@@ -1,7 +1,10 @@
 import type {
+  AttachTitleTagResponse,
   CatalogBrowseResponse,
   CatalogSearchResponse,
+  CommunityTagOptionResponse,
   MediaDetailsResponse,
+  VoteTitleTagResponse,
 } from '../types/api';
 import { buildFilterParams, request } from './http';
 import type { ApiClient } from './types';
@@ -11,7 +14,10 @@ type MediaApiKeys =
   | 'browseCatalog'
   | 'searchCatalog'
   | 'resolveTmdbMedia'
-  | 'syncMediaWatchlists';
+  | 'syncMediaWatchlists'
+  | 'searchCommunityTags'
+  | 'attachTitleTag'
+  | 'voteTitleTag';
 
 export const mediaApi: Pick<ApiClient, MediaApiKeys> = {
   getMediaDetails: (mediaId, region, signal) => {
@@ -72,4 +78,28 @@ export const mediaApi: Pick<ApiClient, MediaApiKeys> = {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ watchlistIds }),
     }),
+
+  searchCommunityTags: (query, limit = 10, signal) => {
+    const params = new URLSearchParams();
+    if (query.trim()) params.set('q', query.trim());
+    params.set('limit', String(limit));
+    return request<CommunityTagOptionResponse[]>(`/api/tags/community?${params.toString()}`, { signal });
+  },
+
+  attachTitleTag: (mediaId, payload) =>
+    request<AttachTitleTagResponse>(`/api/media/${encodeURIComponent(mediaId)}/tags`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    }),
+
+  voteTitleTag: (mediaId, slug, vote) =>
+    request<VoteTitleTagResponse>(
+      `/api/media/${encodeURIComponent(mediaId)}/tags/${encodeURIComponent(slug)}/vote`,
+      {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ vote }),
+      },
+    ),
 };

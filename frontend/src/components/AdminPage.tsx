@@ -23,10 +23,19 @@ const AdminTelemetryPanel = lazy(() =>
 const AdminRoomModerationPanel = lazy(() =>
   import('./AdminRoomModerationPanel').then((m) => ({ default: m.AdminRoomModerationPanel })),
 );
+const AdminCommunityTagsPanel = lazy(() =>
+  import('./AdminCommunityTagsPanel').then((m) => ({ default: m.AdminCommunityTagsPanel })),
+);
 
 export type AdminTab = 'operations' | 'telemetry';
 
-type AdminPanelKey = 'overview' | 'officials' | 'curatedTags' | 'users' | 'roomModeration';
+type AdminPanelKey =
+  | 'overview'
+  | 'officials'
+  | 'curatedTags'
+  | 'communityTags'
+  | 'users'
+  | 'roomModeration';
 
 const ADMIN_PANELS_STORAGE_KEY = 'androlling:admin-panels';
 
@@ -34,6 +43,7 @@ const DEFAULT_OPEN_PANELS: Record<AdminPanelKey, boolean> = {
   overview: false,
   officials: false,
   curatedTags: false,
+  communityTags: false,
   users: false,
   roomModeration: false,
 };
@@ -50,6 +60,7 @@ function loadSavedOpenPanels(): Record<AdminPanelKey, boolean> {
       overview: typeof parsed.overview === 'boolean' ? parsed.overview : false,
       officials: typeof parsed.officials === 'boolean' ? parsed.officials : false,
       curatedTags: typeof parsed.curatedTags === 'boolean' ? parsed.curatedTags : false,
+      communityTags: typeof parsed.communityTags === 'boolean' ? parsed.communityTags : false,
       users: typeof parsed.users === 'boolean' ? parsed.users : false,
       roomModeration: typeof parsed.roomModeration === 'boolean' ? parsed.roomModeration : false,
     };
@@ -1048,6 +1059,39 @@ export function AdminPage({
                   }
                 >
                   <AdminRoomModerationPanel
+                    apiClient={apiClient}
+                    onNotice={setNotice}
+                    onError={setError}
+                  />
+                </Suspense>
+              )}
+            </section>
+
+            <section className="space-y-3 rounded border border-slate-700 bg-slate-900/50 p-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <button
+                  type="button"
+                  aria-expanded={openPanels.communityTags}
+                  onClick={() => togglePanel('communityTags')}
+                  className="inline-flex items-center gap-1.5 text-left text-sm font-semibold uppercase tracking-wider text-slate-300 hover:text-white"
+                >
+                  {openPanels.communityTags ? (
+                    <ChevronDown className="h-4 w-4 shrink-0 text-slate-400" aria-hidden="true" />
+                  ) : (
+                    <ChevronRight className="h-4 w-4 shrink-0 text-slate-400" aria-hidden="true" />
+                  )}
+                  <span>{t('admin.communityTagsHeading')}</span>
+                </button>
+              </div>
+              {openPanels.communityTags && (
+                <Suspense
+                  fallback={
+                    <p className="py-3 text-xs text-slate-400">
+                      Loading community tags panel...
+                    </p>
+                  }
+                >
+                  <AdminCommunityTagsPanel
                     apiClient={apiClient}
                     onNotice={setNotice}
                     onError={setError}

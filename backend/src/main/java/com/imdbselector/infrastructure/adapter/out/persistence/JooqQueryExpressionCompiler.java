@@ -266,7 +266,10 @@ final class JooqQueryExpressionCompiler {
                         .from(TITLE_TAGS)
                         .innerJoin(TAGS).on(TAGS.ID.eq(TITLE_TAGS.TAG_ID))
                         .where(TITLE_TAGS.MEDIA_ID.eq(MEDIA_ITEMS.ID))
-                        .and(TAGS.LABEL.likeIgnoreCase(pattern, '\\'))
+                        .and(TAGS.BLOCKED.isFalse())
+                        .and(TITLE_TAGS.VOTE_SCORE.ge(0))
+                        .and(TAGS.LABEL.likeIgnoreCase(pattern, '\\')
+                                .or(TAGS.SLUG.likeIgnoreCase(pattern, '\\')))
         );
     }
 

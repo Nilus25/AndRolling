@@ -260,8 +260,12 @@ public record UserBackupDocument(
     public record TagVoteEntry(
             TitleRef media,
             String tagSlug,
+            String tagLabel,
             short vote
     ) {
+        public TagVoteEntry(TitleRef media, String tagSlug, short vote) {
+            this(media, tagSlug, null, vote);
+        }
     }
 
     public record DirectWatchlistShareEntry(

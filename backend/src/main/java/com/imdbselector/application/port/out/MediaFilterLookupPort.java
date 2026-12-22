@@ -34,4 +34,8 @@ public interface MediaFilterLookupPort {
     Set<String> listAvailableCertifications();
 
     Set<String> listAvailableSeriesStatuses();
+
+    default List<String> listPopularCommunityTagLabels(int limit) {
+        return List.of();
+    }
 }

@@ -177,9 +177,10 @@ public final class JooqWatchlistTagRepository implements WatchlistTagRepository 
     public List<Tag> searchAvailableTags(String query, int limit) {
         String normalized = query == null ? "" : query.trim().toLowerCase(Locale.ROOT);
         if (normalized.isEmpty()) {
-            return dsl.select(TAGS.ID, TAGS.SLUG, TAGS.LABEL, TAGS.SOURCE, TAGS.TMDB_KEYWORD_ID, TAGS.CURATED)
+            return dsl.select(TAGS.ID, TAGS.SLUG, TAGS.LABEL, TAGS.SOURCE, TAGS.TMDB_KEYWORD_ID, TAGS.CURATED, TAGS.BLOCKED)
                     .from(TAGS)
                     .where(TAGS.CURATED.isTrue())
+                    .and(TAGS.BLOCKED.isFalse())
                     .orderBy(TAGS.LABEL.asc())
                     .limit(limit)
                     .fetch(JooqWatchlistTagRepository::mapTag);
@@ -187,10 +188,11 @@ public final class JooqWatchlistTagRepository implements WatchlistTagRepository 
         String escaped = escapeLike(normalized);
         String contains = "%" + escaped + "%";
         String prefix = escaped + "%";
-        Condition matchCondition = DSL.lower(TAGS.LABEL).like(contains, '\\')
-                .or(DSL.lower(TAGS.SLUG).like(contains, '\\'));
+        Condition matchCondition = TAGS.BLOCKED.isFalse()
+                .and(DSL.lower(TAGS.LABEL).like(contains, '\\')
+                        .or(DSL.lower(TAGS.SLUG).like(contains, '\\')));
 
-        return dsl.select(TAGS.ID, TAGS.SLUG, TAGS.LABEL, TAGS.SOURCE, TAGS.TMDB_KEYWORD_ID, TAGS.CURATED)
+        return dsl.select(TAGS.ID, TAGS.SLUG, TAGS.LABEL, TAGS.SOURCE, TAGS.TMDB_KEYWORD_ID, TAGS.CURATED, TAGS.BLOCKED)
                 .from(TAGS)
                 .where(matchCondition)
                 .orderBy(
@@ -208,9 +210,10 @@ public final class JooqWatchlistTagRepository implements WatchlistTagRepository 
 
     @Override
     public List<Tag> findCuratedTags() {
-        return dsl.select(TAGS.ID, TAGS.SLUG, TAGS.LABEL, TAGS.SOURCE, TAGS.TMDB_KEYWORD_ID, TAGS.CURATED)
+        return dsl.select(TAGS.ID, TAGS.SLUG, TAGS.LABEL, TAGS.SOURCE, TAGS.TMDB_KEYWORD_ID, TAGS.CURATED, TAGS.BLOCKED)
                 .from(TAGS)
                 .where(TAGS.CURATED.isTrue())
+                .and(TAGS.BLOCKED.isFalse())
                 .orderBy(TAGS.LABEL.asc())
                 .fetch(JooqWatchlistTagRepository::mapTag);
     }
@@ -258,7 +261,7 @@ public final class JooqWatchlistTagRepository implements WatchlistTagRepository 
     }
 
     private Tag findTagBySlugOrThrow(TagSlug slug) {
-        Tag found = dsl.select(TAGS.ID, TAGS.SLUG, TAGS.LABEL, TAGS.SOURCE, TAGS.TMDB_KEYWORD_ID, TAGS.CURATED)
+        Tag found = dsl.select(TAGS.ID, TAGS.SLUG, TAGS.LABEL, TAGS.SOURCE, TAGS.TMDB_KEYWORD_ID, TAGS.CURATED, TAGS.BLOCKED)
                 .from(TAGS)
                 .where(TAGS.SLUG.eq(slug.value()))
                 .fetchOne(JooqWatchlistTagRepository::mapTag);
@@ -270,13 +273,15 @@ public final class JooqWatchlistTagRepository implements WatchlistTagRepository 
 
     static Tag mapTag(Record r) {
         Boolean curated = r.get(TAGS.CURATED);
+        Boolean blocked = r.field(TAGS.BLOCKED) == null ? Boolean.FALSE : r.get(TAGS.BLOCKED);
         return new Tag(
                 new TagId(r.get(TAGS.ID)),
                 TagSlug.of(r.get(TAGS.SLUG)),
                 r.get(TAGS.LABEL),
                 TagOrigin.valueOf(r.get(TAGS.SOURCE)),
                 r.get(TAGS.TMDB_KEYWORD_ID),
-                Boolean.TRUE.equals(curated)
+                Boolean.TRUE.equals(curated),
+                Boolean.TRUE.equals(blocked)
         );
     }
 

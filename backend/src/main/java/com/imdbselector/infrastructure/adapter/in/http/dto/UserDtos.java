@@ -214,8 +214,12 @@ public final class UserDtos {
     public record BackupTagVoteDto(
             TitleRefDto media,
             String tagSlug,
+            String tagLabel,
             short vote
     ) {
+        public BackupTagVoteDto(TitleRefDto media, String tagSlug, short vote) {
+            this(media, tagSlug, null, vote);
+        }
     }
 
     public record BackupDirectWatchlistShareDto(
@@ -357,7 +361,12 @@ public final class UserDtos {
             for (UserTagVote tagVote : data.tagVotes()) {
                 MediaItem item = mediaLookup.get(tagVote.mediaId());
                 if (item != null) {
-                    tagVotes.add(new BackupTagVoteDto(TitleRefDto.from(item), tagVote.tagSlug().value(), tagVote.vote()));
+                    tagVotes.add(new BackupTagVoteDto(
+                            TitleRefDto.from(item),
+                            tagVote.tagSlug().value(),
+                            tagVote.tagLabel(),
+                            tagVote.vote()
+                    ));
                 }
             }
 
@@ -526,7 +535,7 @@ public final class UserDtos {
                     : tagVotes.stream()
                             .filter(v -> v != null && v.media() != null)
                             .map(v -> new UserBackupDocument.TagVoteEntry(
-                                    v.media().toDomain(), v.tagSlug(), v.vote()))
+                                    v.media().toDomain(), v.tagSlug(), v.tagLabel(), v.vote()))
                             .toList();
 
             List<String> mappedFriends = friends == null

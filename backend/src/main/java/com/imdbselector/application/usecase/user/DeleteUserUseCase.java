@@ -1,5 +1,6 @@
 package com.imdbselector.application.usecase.user;
 
+import com.imdbselector.application.port.out.CommunityTagRepository;
 import com.imdbselector.application.port.out.FriendshipRepository;
 import com.imdbselector.application.port.out.ReviewRepository;
 import com.imdbselector.application.port.out.TransactionPort;
@@ -23,6 +24,7 @@ public final class DeleteUserUseCase {
     private final FriendshipRepository friendshipRepository;
     private final WatchlistDirectShareRepository directShareRepository;
     private final WatchlistRoomRepository roomRepository;
+    private final CommunityTagRepository communityTagRepository;
     private final TransactionPort transactionPort;
 
     public DeleteUserUseCase(
@@ -31,7 +33,7 @@ public final class DeleteUserUseCase {
             WatchlistSubscriptionRepository subscriptionRepository,
             TransactionPort transactionPort
     ) {
-        this(userRepository, watchlistRepository, subscriptionRepository, null, null, null, null, transactionPort);
+        this(userRepository, watchlistRepository, subscriptionRepository, null, null, null, null, null, transactionPort);
     }
 
     public DeleteUserUseCase(
@@ -41,7 +43,7 @@ public final class DeleteUserUseCase {
             ReviewRepository reviewRepository,
             TransactionPort transactionPort
     ) {
-        this(userRepository, watchlistRepository, subscriptionRepository, reviewRepository, null, null, null, transactionPort);
+        this(userRepository, watchlistRepository, subscriptionRepository, reviewRepository, null, null, null, null, transactionPort);
     }
 
     public DeleteUserUseCase(
@@ -53,7 +55,7 @@ public final class DeleteUserUseCase {
             WatchlistDirectShareRepository directShareRepository,
             TransactionPort transactionPort
     ) {
-        this(userRepository, watchlistRepository, subscriptionRepository, reviewRepository, friendshipRepository, directShareRepository, null, transactionPort);
+        this(userRepository, watchlistRepository, subscriptionRepository, reviewRepository, friendshipRepository, directShareRepository, null, null, transactionPort);
     }
 
     public DeleteUserUseCase(
@@ -66,6 +68,20 @@ public final class DeleteUserUseCase {
             WatchlistRoomRepository roomRepository,
             TransactionPort transactionPort
     ) {
+        this(userRepository, watchlistRepository, subscriptionRepository, reviewRepository, friendshipRepository, directShareRepository, roomRepository, null, transactionPort);
+    }
+
+    public DeleteUserUseCase(
+            UserRepository userRepository,
+            WatchlistRepository watchlistRepository,
+            WatchlistSubscriptionRepository subscriptionRepository,
+            ReviewRepository reviewRepository,
+            FriendshipRepository friendshipRepository,
+            WatchlistDirectShareRepository directShareRepository,
+            WatchlistRoomRepository roomRepository,
+            CommunityTagRepository communityTagRepository,
+            TransactionPort transactionPort
+    ) {
         this.userRepository = Objects.requireNonNull(userRepository);
         this.watchlistRepository = Objects.requireNonNull(watchlistRepository);
         this.subscriptionRepository = Objects.requireNonNull(subscriptionRepository);
@@ -73,6 +89,7 @@ public final class DeleteUserUseCase {
         this.friendshipRepository = friendshipRepository;
         this.directShareRepository = directShareRepository;
         this.roomRepository = roomRepository;
+        this.communityTagRepository = communityTagRepository;
         this.transactionPort = Objects.requireNonNull(transactionPort);
     }
 
@@ -83,6 +100,9 @@ public final class DeleteUserUseCase {
 
             if (reviewRepository != null) {
                 reviewRepository.deleteAllByUserAndAdjustAggregates(userId);
+            }
+            if (communityTagRepository != null) {
+                communityTagRepository.deleteAllVotesByUserAndAdjustScores(userId);
             }
             if (roomRepository != null) {
                 roomRepository.deleteAllByUserAndAdjustVoteCounts(userId);

@@ -229,6 +229,20 @@ export function getQueryAutocompleteSuggestions({
       return rankAndSlice(items, valLower, limit);
     }
 
+    if (field === 'tag' || field === 'tags' || field === 'topic' || field === 'theme') {
+      const tags = metadata?.popularTags ?? [];
+      const items: QueryAutocompleteSuggestion[] = tags.map((tagSlug) => ({
+        id: `tag:${tagSlug}`,
+        category: 'tag',
+        label: tagSlug,
+        description: locale === 'ca' ? 'Etiqueta comunitària' : 'Community tag',
+        insertText: formatTerm(tagSlug),
+        replaceStart,
+        replaceEnd,
+      }));
+      return rankAndSlice(items, valLower, limit);
+    }
+
     return [];
   }
 

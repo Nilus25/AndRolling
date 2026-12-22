@@ -15,12 +15,12 @@ import {
   Play,
   Projector,
   Star,
-  Tag,
   Tv,
   Users,
   X,
 } from 'lucide-react';
 import { BookmarkActionIcon } from './ui/BookmarkActionIcon';
+import { TitleTagsSection } from './TitleTagsSection';
 import { isIgnoredStudioName } from '../constants/catalogFilters';
 import { WatchlistMembershipPicker } from './WatchlistMembershipPicker';
 import { api, type ApiClient } from '../api/client';
@@ -35,6 +35,7 @@ import {
   EMPTY_STRING_ARRAY,
   EMPTY_STUDIOS,
   EMPTY_SUBSCRIPTIONS,
+  EMPTY_TITLE_TAGS,
   EMPTY_WATCHLISTS,
 } from '../utils/constants';
 import { ScrollCue } from './ui/ScrollCue';
@@ -193,15 +194,29 @@ export function TitleViewerModal({
   apiClient = api,
 }: TitleViewerModalProps) {
   const { locale, t, translateGenre, translateMediaType, formatDate } = useI18n();
-  const triggerFieldSearch = (field: string, value: string) => {
-    const query = formatFieldQuery(field, value);
-    if (!query) return;
-    if (onSearchCatalogField) {
-      onSearchCatalogField(query);
-      return;
-    }
-    onClose();
-  };
+  const triggerFieldSearch = useCallback(
+    (field: string, value: string) => {
+      const query = formatFieldQuery(field, value);
+      if (!query) return;
+      if (onSearchCatalogField) {
+        onSearchCatalogField(query);
+        return;
+      }
+      onClose();
+    },
+    [onClose, onSearchCatalogField],
+  );
+  const handleBrowseTag = useCallback(
+    (slug: string) => {
+      if (onSearchCatalogField) {
+        triggerFieldSearch('tag', slug);
+      } else {
+        onSelectTag?.(slug);
+        onClose();
+      }
+    },
+    [onClose, onSearchCatalogField, onSelectTag, triggerFieldSearch],
+  );
   const [activeRegion, setActiveRegion] = useState<string | undefined>(watchRegion);
   const { details, loading, error } = useMediaDetails(item.id, activeRegion);
   const showCreatorReview = Boolean(
@@ -1561,33 +1576,14 @@ export function TitleViewerModal({
             </section>
           )}
 
-          {details?.tags && details.tags.length > 0 && (
-            <section className="space-y-1.5">
-              <h3 className="inline-flex items-center gap-1.5 font-mono text-[10px] font-bold uppercase tracking-widest text-purple-300/75">
-                <Tag className="h-3 w-3" aria-hidden="true" />
-                <span>{t('titleViewer.tagsHeading')}</span>
-              </h3>
-              <div className="scrollbar-none flex max-h-28 flex-wrap gap-1.5 overflow-y-auto pr-1">
-                {details.tags.map((tag) => (
-                  <button
-                    key={tag.slug}
-                    type="button"
-                    title={t('titleViewer.tooltip.tag', { slug: tag.slug })}
-                    onClick={() => {
-                      if (onSearchCatalogField) {
-                        triggerFieldSearch('tag', tag.slug);
-                      } else {
-                        onSelectTag?.(tag.slug);
-                        onClose();
-                      }
-                    }}
-                    className="rounded border border-purple-400/35 bg-[#1B0938] px-2.5 py-1 text-[11px] font-semibold text-purple-100 transition hover:border-[#00E5FF] hover:text-[#00E5FF]"
-                  >
-                    {tag.label.replace(/\b\p{L}/gu, (c) => c.toUpperCase())}
-                  </button>
-                ))}
-              </div>
-            </section>
+          {details && (
+            <TitleTagsSection
+              mediaId={activeItem.id}
+              tags={details.tags ?? EMPTY_TITLE_TAGS}
+              isGuest={isGuest}
+              onBrowseTag={handleBrowseTag}
+              apiClient={apiClient}
+            />
           )}
 
           {!loading && error && (

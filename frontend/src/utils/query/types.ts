@@ -127,7 +127,8 @@ export type QueryAutocompleteCategory =
   | 'country'
   | 'language'
   | 'certification'
-  | 'status';
+  | 'status'
+  | 'tag';
 
 export interface QueryAutocompleteSuggestion {
   id: string;

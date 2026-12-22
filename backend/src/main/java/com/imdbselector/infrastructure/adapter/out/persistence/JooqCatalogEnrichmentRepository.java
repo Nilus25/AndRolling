@@ -430,7 +430,10 @@ public final class JooqCatalogEnrichmentRepository implements CatalogEnrichmentR
                                 .set(TITLE_TAGS.MEDIA_ID, mediaUuid)
                                 .set(TITLE_TAGS.TAG_ID, tagId)
                                 .set(TITLE_TAGS.VOTE_SCORE, 0)
-                                .onConflictDoNothing()
+                                .set(TITLE_TAGS.ADDED_BY, "SYSTEM")
+                                .onConflict(TITLE_TAGS.MEDIA_ID, TITLE_TAGS.TAG_ID)
+                                .doUpdate()
+                                .set(TITLE_TAGS.ADDED_BY, "SYSTEM")
                 );
             }
         }

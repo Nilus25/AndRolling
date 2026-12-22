@@ -19,6 +19,7 @@ import com.imdbselector.infrastructure.adapter.out.persistence.JooqCatalogEnrich
 import com.imdbselector.infrastructure.adapter.out.persistence.JooqCatalogSearchReadAdapter;
 import com.imdbselector.infrastructure.adapter.out.persistence.JooqCatalogSeoReadAdapter;
 import com.imdbselector.infrastructure.adapter.out.persistence.JooqCatalogSyncStateRepository;
+import com.imdbselector.infrastructure.adapter.out.persistence.JooqCommunityTagRepository;
 import com.imdbselector.infrastructure.adapter.out.persistence.JooqFriendshipRepository;
 import com.imdbselector.infrastructure.adapter.out.persistence.JooqMediaFilterLookupAdapter;
 import com.imdbselector.infrastructure.adapter.out.persistence.JooqMediaItemRepository;
@@ -62,6 +63,7 @@ record InfrastructureModule(
         JooqWatchlistSubscriptionRepository subscriptionRepo,
         JooqWatchlistPinRepository pinRepo,
         JooqWatchlistTagRepository tagRepo,
+        JooqCommunityTagRepository communityTagRepo,
         JooqFriendshipRepository friendshipRepo,
         JooqWatchlistDirectShareRepository directShareRepo,
         JooqWatchlistRoomRepository roomRepo,
@@ -105,6 +107,7 @@ record InfrastructureModule(
         JooqWatchlistSubscriptionRepository subscriptionRepo = new JooqWatchlistSubscriptionRepository(dsl, clock);
         JooqWatchlistPinRepository pinRepo = new JooqWatchlistPinRepository(dsl);
         JooqWatchlistTagRepository tagRepo = new JooqWatchlistTagRepository(dsl);
+        JooqCommunityTagRepository communityTagRepo = new JooqCommunityTagRepository(dsl);
         JooqFriendshipRepository friendshipRepo = new JooqFriendshipRepository(dsl);
         JooqWatchlistDirectShareRepository directShareRepo = new JooqWatchlistDirectShareRepository(dsl);
         JooqWatchlistRoomRepository roomRepo = new JooqWatchlistRoomRepository(dsl);
@@ -168,6 +171,7 @@ record InfrastructureModule(
                 subscriptionRepo,
                 pinRepo,
                 tagRepo,
+                communityTagRepo,
                 friendshipRepo,
                 directShareRepo,
                 roomRepo,

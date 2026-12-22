@@ -17,7 +17,8 @@ public final class MetadataDtos {
             List<String> originCountries,
             List<String> originalLanguages,
             List<String> certifications,
-            List<String> seriesStatuses
+            List<String> seriesStatuses,
+            List<String> popularTags
     ) {
         public static FilterMetadataResponse from(GetFilterMetadataUseCase.FilterMetadata metadata) {
             return new FilterMetadataResponse(
@@ -27,7 +28,8 @@ public final class MetadataDtos {
                     metadata.originCountries(),
                     metadata.originalLanguages(),
                     metadata.certifications(),
-                    metadata.seriesStatuses()
+                    metadata.seriesStatuses(),
+                    metadata.popularTags()
             );
         }
     }

@@ -203,16 +203,24 @@ public final class JooqCatalogEnrichmentReadAdapter implements CatalogEnrichment
                         TAGS.SOURCE,
                         TAGS.TMDB_KEYWORD_ID,
                         TAGS.CURATED,
-                        TITLE_TAGS.VOTE_SCORE
+                        TAGS.BLOCKED,
+                        TITLE_TAGS.VOTE_SCORE,
+                        TITLE_TAGS.ADDED_BY
                 )
                 .from(TITLE_TAGS)
                 .join(TAGS).on(TAGS.ID.eq(TITLE_TAGS.TAG_ID))
                 .where(TITLE_TAGS.MEDIA_ID.eq(mediaUuid))
-                .orderBy(TITLE_TAGS.VOTE_SCORE.desc(), TAGS.LABEL.asc())
+                .and(TAGS.BLOCKED.isFalse())
+                .and(TITLE_TAGS.VOTE_SCORE.ge(0))
+                .orderBy(TITLE_TAGS.VOTE_SCORE.desc(), TAGS.CURATED.desc(), TAGS.LABEL.asc())
                 .fetch(r -> {
                     Tag tag = JooqWatchlistTagRepository.mapTag(r);
                     Integer score = r.get(TITLE_TAGS.VOTE_SCORE);
-                    return new CommunityTag(tag, score == null ? 0 : score);
+                    String rawAddedBy = r.get(TITLE_TAGS.ADDED_BY);
+                    com.imdbselector.domain.valueobject.TagOrigin addedBy = rawAddedBy == null || rawAddedBy.isBlank()
+                            ? tag.origin()
+                            : com.imdbselector.domain.valueobject.TagOrigin.valueOf(rawAddedBy);
+                    return new CommunityTag(tag, score == null ? 0 : score, addedBy);
                 });
     }
 }

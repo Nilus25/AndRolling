@@ -1,13 +1,19 @@
 import type {
   AccountImportReportResponse,
+  AdminCommunityTagsResponse,
+  AdminMergeTagsResponse,
   AdminOverviewResponse,
   AdminRoomModerationResponse,
+  AdminTagSourceFilter,
+  AdminTagStatusFilter,
   AdminUserResponse,
+  AttachTitleTagResponse,
   BatchWatchlistItemsResponse,
   CatalogBrowseResponse,
   CatalogSearchResponse,
   CatalogSyncReportResponse,
   CatalogTypeFilter,
+  CommunityTagOptionResponse,
   DirectShareRecipientResponse,
   FilterMetadata,
   FilterState,
@@ -37,6 +43,7 @@ import type {
   UserResponse,
   UserRole,
   UserSubscription,
+  VoteTitleTagResponse,
   VoteToggleResponse,
   WatchProviderOption,
   WatchStatus,
@@ -110,6 +117,20 @@ export interface ApiClient {
     signal?: AbortSignal,
   ): Promise<MediaDetailsResponse>;
   syncMediaWatchlists(mediaId: string, watchlistIds: string[]): Promise<{ watchlistIds: string[] }>;
+  searchCommunityTags(
+    query: string,
+    limit?: number,
+    signal?: AbortSignal,
+  ): Promise<CommunityTagOptionResponse[]>;
+  attachTitleTag(
+    mediaId: string,
+    payload: { slug?: string; label?: string },
+  ): Promise<AttachTitleTagResponse>;
+  voteTitleTag(
+    mediaId: string,
+    slug: string,
+    vote: -1 | 0 | 1,
+  ): Promise<VoteTitleTagResponse>;
   createEmptyWatchlist(name: string): Promise<WatchlistResponse>;
   addWatchlistItem(watchlistId: string, mediaId: string): Promise<{ added: boolean }>;
   removeWatchlistItem(watchlistId: string, mediaId: string): Promise<void>;
@@ -282,4 +303,18 @@ export interface ApiClient {
     suggestionId: string,
     action: SuggestionResolutionAction,
   ): Promise<ResolveSuggestionResponse>;
+  listAdminCommunityTags(
+    options?: {
+      source?: AdminTagSourceFilter;
+      status?: AdminTagStatusFilter;
+      q?: string;
+      limit?: number;
+      offset?: number;
+    },
+    signal?: AbortSignal,
+  ): Promise<AdminCommunityTagsResponse>;
+  unlinkAdminTitleTag(mediaId: string, slug: string): Promise<void>;
+  setAdminTagBlocked(slug: string, blocked: boolean): Promise<WatchlistTagResponse>;
+  deleteAdminCommunityTag(slug: string): Promise<void>;
+  mergeAdminCommunityTags(sourceSlug: string, targetSlug: string): Promise<AdminMergeTagsResponse>;
 }
