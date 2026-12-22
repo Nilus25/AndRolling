@@ -96,7 +96,7 @@ record AdminAndTelemetryModule(
                 new AddCuratedTagAdminUseCase(infra.userRepo(), infra.tagRepo(), infra.txManager()),
                 new SetTagCuratedAdminUseCase(infra.userRepo(), infra.tagRepo(), infra.txManager()),
                 new DeleteOfficialWatchlistUseCase(
-                        infra.userRepo(), infra.watchlistRepo(), infra.subscriptionRepo(), infra.roomRepo(), infra.txManager()),
+                        infra.userRepo(), infra.watchlistRepo(), infra.subscriptionRepo(), infra.roomRepo(), infra.likeRepo(), infra.txManager()),
                 new ReseedOfficialWatchlistsUseCase(infra.userRepo(), watchlistModule.seedOfficialWatchlists()),
                 new TriggerCatalogSyncAdminUseCase(infra.userRepo(), catalogModule.syncMediaCatalog()),
                 new RecordTelemetryEventUseCase(infra.telemetryRepo(), infra.clock()),

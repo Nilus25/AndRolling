@@ -117,6 +117,8 @@ function createMockApiClient(overrides: Partial<ApiClient> = {}): ApiClient {
     deleteWatchlist: vi.fn(),
     getWatchlistLibrary: vi.fn(),
     searchPublicWatchlists: vi.fn(),
+    getPublicTagTree: vi.fn(),
+    toggleWatchlistLike: vi.fn(),
     searchWatchlistTags: vi.fn(),
     renameWatchlist: vi.fn(),
     restoreWatchlist: vi.fn(),

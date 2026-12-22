@@ -26,12 +26,52 @@ public record UserBackupDocument(
         List<DirectWatchlistShareEntry> directWatchlistShares,
         List<RoomCommentEntry> roomComments,
         List<RoomSuggestionEntry> roomSuggestions,
-        List<RoomSuggestionVoteEntry> roomSuggestionVotes
+        List<RoomSuggestionVoteEntry> roomSuggestionVotes,
+        List<LikedWatchlistEntry> likedWatchlists
 ) {
     public static final int SUPPORTED_SCHEMA_VERSION = 2;
     public static final int MAX_WATCHLISTS = 200;
     public static final int MAX_ENTRIES_PER_SECTION = 20_000;
     public static final int MAX_STREAMING_SUBSCRIPTIONS = 100;
+
+    public UserBackupDocument(
+            int schemaVersion,
+            Instant exportedAt,
+            String username,
+            String friendCode,
+            Preferences preferences,
+            List<ProgressEntry> watchProgress,
+            List<RatingEntry> ratings,
+            List<ReviewEntry> reviews,
+            List<WatchlistEntry> watchlists,
+            List<SubscribedWatchlistEntry> subscribedWatchlists,
+            List<TagVoteEntry> tagVotes,
+            List<String> friends,
+            List<DirectWatchlistShareEntry> directWatchlistShares,
+            List<RoomCommentEntry> roomComments,
+            List<RoomSuggestionEntry> roomSuggestions,
+            List<RoomSuggestionVoteEntry> roomSuggestionVotes
+    ) {
+        this(
+                schemaVersion,
+                exportedAt,
+                username,
+                friendCode,
+                preferences,
+                watchProgress,
+                ratings,
+                reviews,
+                watchlists,
+                subscribedWatchlists,
+                tagVotes,
+                friends,
+                directWatchlistShares,
+                roomComments,
+                roomSuggestions,
+                roomSuggestionVotes,
+                List.of()
+        );
+    }
 
     public UserBackupDocument(
             int schemaVersion,
@@ -112,6 +152,7 @@ public record UserBackupDocument(
         roomComments = roomComments == null ? List.of() : List.copyOf(roomComments);
         roomSuggestions = roomSuggestions == null ? List.of() : List.copyOf(roomSuggestions);
         roomSuggestionVotes = roomSuggestionVotes == null ? List.of() : List.copyOf(roomSuggestionVotes);
+        likedWatchlists = likedWatchlists == null ? List.of() : List.copyOf(likedWatchlists);
     }
 
     public void validateBounds() {
@@ -155,6 +196,10 @@ public record UserBackupDocument(
         if (roomSuggestionVotes.size() > MAX_ENTRIES_PER_SECTION) {
             throw new IllegalArgumentException(
                     "Backup exceeds maximum roomSuggestionVotes count of " + MAX_ENTRIES_PER_SECTION);
+        }
+        if (likedWatchlists.size() > MAX_ENTRIES_PER_SECTION) {
+            throw new IllegalArgumentException(
+                    "Backup exceeds maximum likedWatchlists count of " + MAX_ENTRIES_PER_SECTION);
         }
         if (preferences != null && preferences.subscriptions() != null
                 && preferences.subscriptions().size() > MAX_STREAMING_SUBSCRIPTIONS) {
@@ -331,6 +376,14 @@ public record UserBackupDocument(
             UUID suggestionId,
             UUID watchlistId,
             TitleRef media
+    ) {
+    }
+
+    public record LikedWatchlistEntry(
+            UUID watchlistId,
+            String watchlistName,
+            String ownerName,
+            Instant likedAt
     ) {
     }
 }

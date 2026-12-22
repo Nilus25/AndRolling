@@ -20,7 +20,7 @@ import org.jooq.Field;
 import org.jooq.InsertValuesStep3;
 import org.jooq.Query;
 import org.jooq.Record1;
-import org.jooq.Record11;
+import org.jooq.Record12;
 import org.jooq.impl.DSL;
 import com.imdbselector.infrastructure.jooq.tables.records.WatchlistItemsRecord;
 
@@ -125,7 +125,7 @@ public final class JooqWatchlistRepository implements WatchlistRepository, Watch
 
     private List<WatchlistSummaryProjection> querySummaries(Condition condition) {
         Field<Integer> itemCountField = DSL.count(WATCHLIST_ITEMS.MEDIA_ID).as("item_count");
-        List<Record11<UUID, UUID, String, String, String, OffsetDateTime, OffsetDateTime, Integer, Boolean, Boolean, String>> rows = dsl
+        List<Record12<UUID, UUID, String, String, String, OffsetDateTime, OffsetDateTime, Integer, Boolean, Boolean, String, Integer>> rows = dsl
                 .select(
                         WATCHLISTS.ID,
                         WATCHLISTS.OWNER_USER_ID,
@@ -137,7 +137,8 @@ public final class JooqWatchlistRepository implements WatchlistRepository, Watch
                         itemCountField,
                         WATCHLISTS.IS_OFFICIAL,
                         WATCHLISTS.ROOMS_ENABLED,
-                        WATCHLISTS.LIVE_OPERATOR
+                        WATCHLISTS.LIVE_OPERATOR,
+                        WATCHLISTS.LIKE_COUNT
                 )
                 .from(WATCHLISTS)
                 .leftJoin(WATCHLIST_ITEMS).on(WATCHLIST_ITEMS.WATCHLIST_ID.eq(WATCHLISTS.ID))
@@ -158,7 +159,8 @@ public final class JooqWatchlistRepository implements WatchlistRepository, Watch
                         r.get(WATCHLISTS.UPDATED_AT).toInstant(),
                         Boolean.TRUE.equals(r.get(WATCHLISTS.IS_OFFICIAL)),
                         !Boolean.FALSE.equals(r.get(WATCHLISTS.ROOMS_ENABLED)),
-                        LiveWatchlistOperator.tryFromString(r.get(WATCHLISTS.LIVE_OPERATOR)).orElse(null)
+                        LiveWatchlistOperator.tryFromString(r.get(WATCHLISTS.LIVE_OPERATOR)).orElse(null),
+                        r.get(WATCHLISTS.LIKE_COUNT) == null ? 0 : r.get(WATCHLISTS.LIKE_COUNT)
                 ))
                 .toList();
     }

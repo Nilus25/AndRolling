@@ -8,6 +8,7 @@ import com.imdbselector.application.port.out.TransactionPort;
 import com.imdbselector.application.port.out.UserRepository;
 import com.imdbselector.application.port.out.UserTagVoteRepository;
 import com.imdbselector.application.port.out.WatchlistDirectShareRepository;
+import com.imdbselector.application.port.out.WatchlistLikeRepository;
 import com.imdbselector.application.port.out.WatchlistPinRepository;
 import com.imdbselector.application.port.out.WatchlistRepository;
 import com.imdbselector.application.port.out.WatchlistRoomRepository;
@@ -27,6 +28,7 @@ import com.imdbselector.application.usecase.user.BackupRoomPlanner.RoomPlan;
 import com.imdbselector.application.usecase.user.BackupSocialPlanner.SocialPlan;
 import com.imdbselector.application.usecase.user.BackupWatchlistPlanner.WatchlistAction;
 import com.imdbselector.application.usecase.user.BackupWatchlistPlanner.WatchlistImportPlan;
+import com.imdbselector.application.usecase.user.UserBackupDocument.LikedWatchlistEntry;
 import com.imdbselector.application.usecase.user.UserBackupDocument.ProgressEntry;
 import com.imdbselector.application.usecase.user.UserBackupDocument.RatingEntry;
 import com.imdbselector.application.usecase.user.UserBackupDocument.ReviewEntry;
@@ -39,21 +41,26 @@ import com.imdbselector.domain.exception.ResourceNotFoundException;
 import com.imdbselector.domain.model.MediaItem;
 import com.imdbselector.domain.model.Review;
 import com.imdbselector.domain.model.User;
+import com.imdbselector.domain.model.Watchlist;
 import com.imdbselector.domain.valueobject.TitleRef;
 import com.imdbselector.domain.valueobject.UserId;
 import com.imdbselector.domain.valueobject.UserTagVote;
 import com.imdbselector.domain.valueobject.WatchlistId;
 import com.imdbselector.domain.valueobject.WatchlistPin;
+import com.imdbselector.domain.valueobject.WatchlistVisibility;
 
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 public final class ImportUserDataUseCase {
     private final UserRepository userRepository;
@@ -66,6 +73,7 @@ public final class ImportUserDataUseCase {
     private final FriendshipRepository friendshipRepository;
     private final WatchlistDirectShareRepository directShareRepository;
     private final WatchlistRoomRepository roomRepository;
+    private final WatchlistLikeRepository likeRepository;
     private final MediaItemRepository mediaItemRepository;
     private final MediaCatalogLookupPort catalogLookup;
     private final TransactionPort transactionPort;
@@ -151,6 +159,42 @@ public final class ImportUserDataUseCase {
             TransactionPort transactionPort,
             Clock clock
     ) {
+        this(
+                userRepository,
+                watchlistRepository,
+                subscriptionRepository,
+                pinRepository,
+                tagRepository,
+                reviewRepository,
+                tagVoteRepository,
+                friendshipRepository,
+                directShareRepository,
+                roomRepository,
+                null,
+                mediaItemRepository,
+                catalogLookup,
+                transactionPort,
+                clock
+        );
+    }
+
+    public ImportUserDataUseCase(
+            UserRepository userRepository,
+            WatchlistRepository watchlistRepository,
+            WatchlistSubscriptionRepository subscriptionRepository,
+            WatchlistPinRepository pinRepository,
+            WatchlistTagRepository tagRepository,
+            ReviewRepository reviewRepository,
+            UserTagVoteRepository tagVoteRepository,
+            FriendshipRepository friendshipRepository,
+            WatchlistDirectShareRepository directShareRepository,
+            WatchlistRoomRepository roomRepository,
+            WatchlistLikeRepository likeRepository,
+            MediaItemRepository mediaItemRepository,
+            MediaCatalogLookupPort catalogLookup,
+            TransactionPort transactionPort,
+            Clock clock
+    ) {
         this.userRepository = Objects.requireNonNull(userRepository);
         this.watchlistRepository = Objects.requireNonNull(watchlistRepository);
         this.subscriptionRepository = Objects.requireNonNull(subscriptionRepository);
@@ -161,6 +205,7 @@ public final class ImportUserDataUseCase {
         this.friendshipRepository = friendshipRepository;
         this.directShareRepository = directShareRepository;
         this.roomRepository = roomRepository;
+        this.likeRepository = likeRepository;
         this.mediaItemRepository = Objects.requireNonNull(mediaItemRepository);
         this.catalogLookup = catalogLookup;
         this.transactionPort = Objects.requireNonNull(transactionPort);
@@ -293,6 +338,8 @@ public final class ImportUserDataUseCase {
             }
         }
 
+        List<LikedWatchlistTarget> likedWatchlistsToAdd = planLikedWatchlists(actorId, document.likedWatchlists(), now);
+
         AccountImportReport report = new AccountImportReport(
                 dryRun,
                 overwriteConflicts,
@@ -320,6 +367,7 @@ public final class ImportUserDataUseCase {
                 roomPlan.suggestionsToAdd().size(),
                 roomPlan.votesToAdd().size(),
                 roomPlan.skippedCount(),
+                likedWatchlistsToAdd.size(),
                 resolution.unresolvedTitles()
         );
 
@@ -334,8 +382,45 @@ public final class ImportUserDataUseCase {
                 existingWatchlistsToPin,
                 tagVotePlan,
                 socialPlan,
-                roomPlan
+                roomPlan,
+                likedWatchlistsToAdd
         );
+    }
+
+    private List<LikedWatchlistTarget> planLikedWatchlists(
+            UserId actorId,
+            List<LikedWatchlistEntry> entries,
+            Instant now
+    ) {
+        if (likeRepository == null || entries == null || entries.isEmpty()) {
+            return List.of();
+        }
+        Map<WatchlistId, Instant> requestedById = new LinkedHashMap<>();
+        for (LikedWatchlistEntry entry : entries) {
+            if (entry == null || entry.watchlistId() == null) {
+                continue;
+            }
+            WatchlistId id = new WatchlistId(entry.watchlistId());
+            requestedById.putIfAbsent(id, entry.likedAt() == null ? now : entry.likedAt());
+        }
+        if (requestedById.isEmpty()) {
+            return List.of();
+        }
+        Map<WatchlistId, Watchlist> existingById = watchlistRepository.findByIds(requestedById.keySet()).stream()
+                .filter(w -> !w.isDeleted() && w.visibility() == WatchlistVisibility.PUBLIC)
+                .collect(Collectors.toMap(Watchlist::id, w -> w, (a, b) -> a));
+        if (existingById.isEmpty()) {
+            return List.of();
+        }
+        Set<WatchlistId> alreadyLiked = likeRepository.findLikedWatchlistIds(actorId, existingById.keySet());
+        List<LikedWatchlistTarget> toAdd = new ArrayList<>();
+        for (Map.Entry<WatchlistId, Instant> entry : requestedById.entrySet()) {
+            WatchlistId id = entry.getKey();
+            if (existingById.containsKey(id) && !alreadyLiked.contains(id)) {
+                toAdd.add(new LikedWatchlistTarget(id, entry.getValue()));
+            }
+        }
+        return List.copyOf(toAdd);
     }
 
     private void applyPlan(User actor, RestorePlan plan) {
@@ -425,6 +510,12 @@ public final class ImportUserDataUseCase {
                 roomRepository,
                 now
         );
+
+        if (likeRepository != null && !plan.likedWatchlistsToAdd().isEmpty()) {
+            for (LikedWatchlistTarget target : plan.likedWatchlistsToAdd()) {
+                likeRepository.addLikeIdempotent(actorId, target.watchlistId(), target.likedAt());
+            }
+        }
     }
 
     private static List<TitleRef> collectTitleRefs(UserBackupDocument document) {
@@ -471,6 +562,9 @@ public final class ImportUserDataUseCase {
         return refs;
     }
 
+    private record LikedWatchlistTarget(WatchlistId watchlistId, Instant likedAt) {
+    }
+
     private record RestorePlan(
             AccountImportReport report,
             PreferencePlan preferencePlan,
@@ -482,7 +576,8 @@ public final class ImportUserDataUseCase {
             List<WatchlistId> existingWatchlistsToPin,
             TagVotePlan tagVotePlan,
             SocialPlan socialPlan,
-            RoomPlan roomPlan
+            RoomPlan roomPlan,
+            List<LikedWatchlistTarget> likedWatchlistsToAdd
     ) {
     }
 }

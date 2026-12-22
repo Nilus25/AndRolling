@@ -56,6 +56,7 @@ import com.imdbselector.testdoubles.InMemoryReviewRepository;
 import com.imdbselector.testdoubles.InMemoryUserRepository;
 import com.imdbselector.testdoubles.InMemoryUserTagVoteRepository;
 import com.imdbselector.testdoubles.InMemoryWatchlistDirectShareRepository;
+import com.imdbselector.testdoubles.InMemoryWatchlistLikeRepository;
 import com.imdbselector.testdoubles.InMemoryWatchlistPinRepository;
 import com.imdbselector.testdoubles.InMemoryWatchlistRepository;
 import com.imdbselector.testdoubles.InMemoryWatchlistRoomRepository;
@@ -860,5 +861,68 @@ class AccountBackupRoundTripTest {
                 new LiveWatchlistSource.Persisted(restoredCore.id()),
                 new LiveWatchlistSource.Missing()
         );
+    }
+
+    @Test
+    void f43LikedWatchlistsRoundTripReappliesPublicLikesAndFailsClosedOnPrivateOrDeleted() throws Exception {
+        InMemoryUserRepository userRepo = new InMemoryUserRepository();
+        InMemoryMediaItemRepository mediaRepo = new InMemoryMediaItemRepository();
+        InMemoryWatchlistRepository watchlistRepo = new InMemoryWatchlistRepository();
+        InMemoryWatchlistSubscriptionRepository subRepo = new InMemoryWatchlistSubscriptionRepository();
+        InMemoryWatchlistPinRepository pinRepo = new InMemoryWatchlistPinRepository();
+        InMemoryWatchlistTagRepository tagRepo = new InMemoryWatchlistTagRepository();
+        InMemoryReviewRepository reviewRepo = new InMemoryReviewRepository();
+        InMemoryUserTagVoteRepository tagVoteRepo = new InMemoryUserTagVoteRepository();
+        InMemoryFriendshipRepository friendshipRepo = new InMemoryFriendshipRepository();
+        InMemoryWatchlistDirectShareRepository directShareRepo = new InMemoryWatchlistDirectShareRepository();
+        InMemoryWatchlistRoomRepository roomRepo = new InMemoryWatchlistRoomRepository();
+        InMemoryWatchlistLikeRepository likeRepo = new InMemoryWatchlistLikeRepository();
+        NoopTransactionPort tx = new NoopTransactionPort();
+
+        User alice = User.register("alice_f43", "hash", T0);
+        User curator = User.register("curator_f43", "hash", T0);
+        User rebuilt = User.register("rebuilt_f43", "hash", T0);
+        userRepo.save(alice);
+        userRepo.save(curator);
+        userRepo.save(rebuilt);
+
+        Watchlist publicCommunity = Watchlist.create(curator.id(), "Community Gems", List.of(), T0);
+        publicCommunity.changeVisibility(WatchlistVisibility.PUBLIC, "PUBGEM1", T0);
+        Watchlist officialList = Watchlist.createOfficial(curator.id(), "Official Top", List.of(), T0);
+        Watchlist laterPrivate = Watchlist.create(curator.id(), "Turned Private", List.of(), T0);
+        laterPrivate.changeVisibility(WatchlistVisibility.PUBLIC, "PRIVL8R", T0);
+        watchlistRepo.save(publicCommunity);
+        watchlistRepo.save(officialList);
+        watchlistRepo.save(laterPrivate);
+
+        likeRepo.toggleLike(alice.id(), publicCommunity.id(), T0);
+        likeRepo.toggleLike(alice.id(), officialList.id(), T0);
+        likeRepo.toggleLike(alice.id(), laterPrivate.id(), T0);
+
+        ExportUserDataUseCase exportUseCase = new ExportUserDataUseCase(
+                userRepo, watchlistRepo, subRepo, mediaRepo, reviewRepo, pinRepo, tagRepo, tagVoteRepo,
+                friendshipRepo, directShareRepo, roomRepo, likeRepo, FIXED_CLOCK);
+        UserExportData exported = exportUseCase.execute(alice.id());
+        String json = MAPPER.writeValueAsString(UserDtos.UserExportResponse.from(exported));
+        UserBackupDocument doc = MAPPER.readValue(json, UserDtos.UserBackupImportPayload.class).toDocument();
+
+        assertThat(doc.likedWatchlists()).hasSize(3);
+
+        laterPrivate.changeVisibility(WatchlistVisibility.PRIVATE, null, T0.plusSeconds(30));
+        watchlistRepo.save(laterPrivate);
+
+        ImportUserDataUseCase importUseCase = new ImportUserDataUseCase(
+                userRepo, watchlistRepo, subRepo, pinRepo, tagRepo, reviewRepo, tagVoteRepo,
+                friendshipRepo, directShareRepo, roomRepo, likeRepo, mediaRepo, null, tx, FIXED_CLOCK);
+
+        AccountImportReport firstReport = importUseCase.execute(rebuilt.id(), doc, false);
+        assertThat(firstReport.likedWatchlistsAdded()).isEqualTo(2);
+        assertThat(likeRepo.findLikedWatchlistIds(
+                rebuilt.id(),
+                List.of(publicCommunity.id(), officialList.id(), laterPrivate.id())
+        )).containsExactlyInAnyOrder(publicCommunity.id(), officialList.id());
+
+        AccountImportReport secondReport = importUseCase.execute(rebuilt.id(), doc, false);
+        assertThat(secondReport.likedWatchlistsAdded()).isEqualTo(0);
     }
 }

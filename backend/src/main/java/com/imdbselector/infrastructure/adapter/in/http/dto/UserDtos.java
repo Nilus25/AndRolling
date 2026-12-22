@@ -283,6 +283,14 @@ public final class UserDtos {
     ) {
     }
 
+    public record BackupLikedWatchlistDto(
+            UUID watchlistId,
+            String watchlistName,
+            String ownerName,
+            Instant likedAt
+    ) {
+    }
+
     public record UserExportResponse(
             int schemaVersion,
             Instant exportedAt,
@@ -299,7 +307,8 @@ public final class UserDtos {
             List<BackupDirectWatchlistShareDto> directWatchlistShares,
             List<BackupRoomCommentDto> roomComments,
             List<BackupRoomSuggestionDto> roomSuggestions,
-            List<BackupRoomSuggestionVoteDto> roomSuggestionVotes
+            List<BackupRoomSuggestionVoteDto> roomSuggestionVotes,
+            List<BackupLikedWatchlistDto> likedWatchlists
     ) {
         public static UserExportResponse from(UserExportData data) {
             User user = data.user();
@@ -454,6 +463,15 @@ public final class UserDtos {
                 }
             }
 
+            List<BackupLikedWatchlistDto> likedWatchlists = data.likedWatchlists().stream()
+                    .map(like -> new BackupLikedWatchlistDto(
+                            like.watchlistId().value(),
+                            like.watchlistName(),
+                            like.ownerName(),
+                            like.likedAt()
+                    ))
+                    .toList();
+
             return new UserExportResponse(
                     UserBackupDocument.SUPPORTED_SCHEMA_VERSION,
                     data.exportedAt(),
@@ -470,7 +488,8 @@ public final class UserDtos {
                     directShares,
                     roomComments,
                     List.copyOf(roomSuggestions),
-                    List.copyOf(roomSuggestionVotes)
+                    List.copyOf(roomSuggestionVotes),
+                    likedWatchlists
             );
         }
     }
@@ -491,7 +510,8 @@ public final class UserDtos {
             List<BackupDirectWatchlistShareDto> directWatchlistShares,
             List<BackupRoomCommentDto> roomComments,
             List<BackupRoomSuggestionDto> roomSuggestions,
-            List<BackupRoomSuggestionVoteDto> roomSuggestionVotes
+            List<BackupRoomSuggestionVoteDto> roomSuggestionVotes,
+            List<BackupLikedWatchlistDto> likedWatchlists
     ) {
         public UserBackupDocument toDocument() {
             UserBackupDocument.Preferences mappedPrefs = preferences == null
@@ -647,6 +667,18 @@ public final class UserDtos {
                             ))
                             .toList();
 
+            List<UserBackupDocument.LikedWatchlistEntry> mappedLikedWatchlists = likedWatchlists == null
+                    ? List.of()
+                    : likedWatchlists.stream()
+                            .filter(like -> like != null && like.watchlistId() != null)
+                            .map(like -> new UserBackupDocument.LikedWatchlistEntry(
+                                    like.watchlistId(),
+                                    like.watchlistName(),
+                                    like.ownerName(),
+                                    like.likedAt()
+                            ))
+                            .toList();
+
             return new UserBackupDocument(
                     schemaVersion,
                     exportedAt,
@@ -663,7 +695,8 @@ public final class UserDtos {
                     mappedDirectShares,
                     mappedRoomComments,
                     mappedRoomSuggestions,
-                    mappedRoomVotes
+                    mappedRoomVotes,
+                    mappedLikedWatchlists
             );
         }
 
@@ -703,6 +736,7 @@ public final class UserDtos {
             int roomSuggestionsAdded,
             int roomVotesAdded,
             int roomItemsSkipped,
+            int likedWatchlistsAdded,
             List<TitleRefDto> unresolvedTitles
     ) {
         public static AccountImportReportResponse from(AccountImportReport report) {
@@ -733,6 +767,7 @@ public final class UserDtos {
                     report.roomSuggestionsAdded(),
                     report.roomVotesAdded(),
                     report.roomItemsSkipped(),
+                    report.likedWatchlistsAdded(),
                     report.unresolvedTitles().stream().map(TitleRefDto::from).toList()
             );
         }

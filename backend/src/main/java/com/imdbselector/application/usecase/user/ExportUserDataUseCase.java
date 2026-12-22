@@ -6,6 +6,7 @@ import com.imdbselector.application.port.out.ReviewRepository;
 import com.imdbselector.application.port.out.UserRepository;
 import com.imdbselector.application.port.out.UserTagVoteRepository;
 import com.imdbselector.application.port.out.WatchlistDirectShareRepository;
+import com.imdbselector.application.port.out.WatchlistLikeRepository;
 import com.imdbselector.application.port.out.WatchlistPinRepository;
 import com.imdbselector.application.port.out.WatchlistRepository;
 import com.imdbselector.application.port.out.WatchlistRoomRepository;
@@ -58,6 +59,7 @@ public final class ExportUserDataUseCase {
     private final FriendshipRepository friendshipRepository;
     private final WatchlistDirectShareRepository directShareRepository;
     private final WatchlistRoomRepository roomRepository;
+    private final WatchlistLikeRepository likeRepository;
     private final Clock clock;
 
     public ExportUserDataUseCase(
@@ -151,6 +153,38 @@ public final class ExportUserDataUseCase {
             WatchlistRoomRepository roomRepository,
             Clock clock
     ) {
+        this(
+                userRepository,
+                watchlistRepository,
+                subscriptionRepository,
+                mediaItemRepository,
+                reviewRepository,
+                watchlistPinRepository,
+                watchlistTagRepository,
+                userTagVoteRepository,
+                friendshipRepository,
+                directShareRepository,
+                roomRepository,
+                null,
+                clock
+        );
+    }
+
+    public ExportUserDataUseCase(
+            UserRepository userRepository,
+            WatchlistRepository watchlistRepository,
+            WatchlistSubscriptionRepository subscriptionRepository,
+            MediaItemRepository mediaItemRepository,
+            ReviewRepository reviewRepository,
+            WatchlistPinRepository watchlistPinRepository,
+            WatchlistTagRepository watchlistTagRepository,
+            UserTagVoteRepository userTagVoteRepository,
+            FriendshipRepository friendshipRepository,
+            WatchlistDirectShareRepository directShareRepository,
+            WatchlistRoomRepository roomRepository,
+            WatchlistLikeRepository likeRepository,
+            Clock clock
+    ) {
         this.userRepository = Objects.requireNonNull(userRepository);
         this.watchlistRepository = Objects.requireNonNull(watchlistRepository);
         this.subscriptionRepository = Objects.requireNonNull(subscriptionRepository);
@@ -162,6 +196,7 @@ public final class ExportUserDataUseCase {
         this.friendshipRepository = friendshipRepository;
         this.directShareRepository = directShareRepository;
         this.roomRepository = roomRepository;
+        this.likeRepository = likeRepository;
         this.clock = Objects.requireNonNull(clock);
     }
 
@@ -415,6 +450,8 @@ public final class ExportUserDataUseCase {
                 ))
                 .toList();
 
+        List<UserExportData.LikedWatchlistExport> likedWatchlistExports = exportLikedWatchlists(userId);
+
         return new UserExportData(
                 clock.instant(),
                 user,
@@ -430,8 +467,47 @@ public final class ExportUserDataUseCase {
                 directShares,
                 roomCommentExports,
                 roomSuggestionExports,
-                roomVoteExports
+                roomVoteExports,
+                likedWatchlistExports
         );
+    }
+
+    private List<UserExportData.LikedWatchlistExport> exportLikedWatchlists(UserId userId) {
+        if (likeRepository == null) {
+            return List.of();
+        }
+        List<WatchlistLikeRepository.LikedWatchlistRecord> likedRecords = likeRepository.findLikedWatchlistsByUser(userId);
+        if (likedRecords.isEmpty()) {
+            return List.of();
+        }
+        List<WatchlistId> likedIds = likedRecords.stream()
+                .map(WatchlistLikeRepository.LikedWatchlistRecord::watchlistId)
+                .distinct()
+                .toList();
+        Map<WatchlistId, Watchlist> watchlistsById = watchlistRepository.findByIds(likedIds).stream()
+                .filter(w -> !w.isDeleted() && w.visibility() == WatchlistVisibility.PUBLIC)
+                .collect(Collectors.toMap(Watchlist::id, w -> w, (a, b) -> a));
+        if (watchlistsById.isEmpty()) {
+            return List.of();
+        }
+        Map<UserId, String> ownerNames = WatchlistAccess.ownerNamesMap(userRepository, List.copyOf(watchlistsById.values()));
+        List<UserExportData.LikedWatchlistExport> exports = new ArrayList<>(watchlistsById.size());
+        for (WatchlistLikeRepository.LikedWatchlistRecord record : likedRecords) {
+            Watchlist wl = watchlistsById.get(record.watchlistId());
+            if (wl == null) {
+                continue;
+            }
+            String ownerName = wl.official()
+                    ? SeedOfficialWatchlistsUseCase.OFFICIAL_CURATOR_USERNAME
+                    : ownerNames.getOrDefault(wl.ownerUserId(), "Unknown");
+            exports.add(new UserExportData.LikedWatchlistExport(
+                    wl.id(),
+                    wl.name(),
+                    ownerName,
+                    record.likedAt()
+            ));
+        }
+        return List.copyOf(exports);
     }
 
     private List<String> exportFriendUsernames(UserId userId) {

@@ -6,7 +6,9 @@ public record LibrarySearchQuery(
         String query,
         TagSlug tagSlug,
         int limit,
-        int offset
+        int offset,
+        PublicWatchlistSort sort,
+        PublicSearchCursor cursor
 ) {
     public static final int MIN_QUERY_LENGTH = 2;
     public static final int MAX_QUERY_LENGTH = 64;
@@ -32,6 +34,20 @@ public record LibrarySearchQuery(
         if (offset < 0 || offset > MAX_OFFSET) {
             throw new IllegalArgumentException("Search offset must be between 0 and " + MAX_OFFSET);
         }
+        PublicWatchlistSort resolvedSort = sort == null ? PublicWatchlistSort.MOST_LIKED : sort;
+        if (cursor != null && cursor.sort() != resolvedSort) {
+            throw new IllegalArgumentException("Search cursor does not match requested sort order");
+        }
         query = normalizedQuery;
+        sort = resolvedSort;
+    }
+
+    public LibrarySearchQuery(
+            String query,
+            TagSlug tagSlug,
+            int limit,
+            int offset
+    ) {
+        this(query, tagSlug, limit, offset, PublicWatchlistSort.MOST_LIKED, null);
     }
 }

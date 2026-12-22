@@ -788,6 +788,20 @@ export const CA_TRANSLATIONS: Record<TranslationKey, string> = {
   'mixer.liveVirtualPrivateHint': 'Enllaçar una llista virtual personal manté aquesta llista en viu com a privada.',
   'undo.createdLiveWatchlist': 'S’ha creat la llista en viu "{name}"',
   'room.liveSuggestionsDisabled': 'Els suggeriments estan desactivats en llistes en viu perquè els títols s’actualitzen automàticament des de les fonts enllaçades.',
+  'library.sortLabel': 'Ordena les llistes públiques',
+  'library.sortMostLiked': 'Més agradades',
+  'library.sortMostFollowed': 'Més seguides',
+  'library.sortNewest': 'Més recents',
+  'library.browseByTagHeading': 'Explora per etiqueta',
+  'library.browseByTagEmpty': 'Encara no hi ha etiquetes públiques.',
+  'library.clearTagFilter': 'Neteja el filtre d’etiqueta',
+  'library.likeAction': 'M’agrada aquesta llista',
+  'library.unlikeAction': 'Treu el m’agrada',
+  'library.likesCount': '{count} m’agrada',
+  'library.likeGuestHint': 'Inicia sessió per marcar m’agrada a llistes públiques.',
+  'browser.likeListAction': 'Marca m’agrada a aquesta llista',
+  'browser.unlikeListAction': 'Treu el m’agrada d’aquesta llista',
+  'browser.likesCountLabel': '{count} m’agrada',
 };
 
 export const CA_GENRES: Record<string, string> = {

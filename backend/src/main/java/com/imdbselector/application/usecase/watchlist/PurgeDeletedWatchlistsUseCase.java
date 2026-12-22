@@ -2,6 +2,7 @@ package com.imdbselector.application.usecase.watchlist;
 
 import com.imdbselector.application.port.out.TransactionPort;
 import com.imdbselector.application.port.out.WatchlistDirectShareRepository;
+import com.imdbselector.application.port.out.WatchlistLikeRepository;
 import com.imdbselector.application.port.out.WatchlistPinRepository;
 import com.imdbselector.application.port.out.WatchlistRepository;
 import com.imdbselector.application.port.out.WatchlistRoomRepository;
@@ -22,6 +23,7 @@ public final class PurgeDeletedWatchlistsUseCase {
     private final WatchlistTagRepository tagRepository;
     private final WatchlistDirectShareRepository directShareRepository;
     private final WatchlistRoomRepository roomRepository;
+    private final WatchlistLikeRepository likeRepository;
     private final TransactionPort transactionPort;
     private final Clock clock;
     private final Duration retention;
@@ -62,12 +64,39 @@ public final class PurgeDeletedWatchlistsUseCase {
             Clock clock,
             Duration retention
     ) {
+        this(
+                watchlistRepository,
+                subscriptionRepository,
+                pinRepository,
+                tagRepository,
+                directShareRepository,
+                roomRepository,
+                null,
+                transactionPort,
+                clock,
+                retention
+        );
+    }
+
+    public PurgeDeletedWatchlistsUseCase(
+            WatchlistRepository watchlistRepository,
+            WatchlistSubscriptionRepository subscriptionRepository,
+            WatchlistPinRepository pinRepository,
+            WatchlistTagRepository tagRepository,
+            WatchlistDirectShareRepository directShareRepository,
+            WatchlistRoomRepository roomRepository,
+            WatchlistLikeRepository likeRepository,
+            TransactionPort transactionPort,
+            Clock clock,
+            Duration retention
+    ) {
         this.watchlistRepository = Objects.requireNonNull(watchlistRepository);
         this.subscriptionRepository = Objects.requireNonNull(subscriptionRepository);
         this.pinRepository = Objects.requireNonNull(pinRepository);
         this.tagRepository = Objects.requireNonNull(tagRepository);
         this.directShareRepository = directShareRepository;
         this.roomRepository = roomRepository;
+        this.likeRepository = likeRepository;
         this.transactionPort = Objects.requireNonNull(transactionPort);
         this.clock = Objects.requireNonNull(clock);
         if (retention == null || retention.isNegative() || retention.isZero()) {
@@ -92,6 +121,9 @@ public final class PurgeDeletedWatchlistsUseCase {
                 }
                 if (directShareRepository != null) {
                     directShareRepository.deleteByWatchlistId(id);
+                }
+                if (likeRepository != null) {
+                    likeRepository.deleteByWatchlistId(id);
                 }
                 subscriptionRepository.deleteByWatchlistId(id);
                 watchlistRepository.detachDeletedSourceWatchlist(id);

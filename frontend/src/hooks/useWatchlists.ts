@@ -260,11 +260,57 @@ export function useWatchlists({
         official: hit.official,
         pinned: false,
         tags: hit.tags,
+        liveLinked: Boolean(hit.liveLinked),
+        liveOperator: hit.liveOperator ?? null,
+        likeCount: hit.likeCount ?? 0,
+        likedByMe: Boolean(hit.likedByMe),
       };
       return [...prev, synthetic];
     });
     setSelectedWatchlistId(hit.id);
   }, []);
+
+  const syncWatchlistLike = useCallback((id: string, liked: boolean, likeCount: number) => {
+    const patch = (list: WatchlistResponse[]) =>
+      list.map((w) => (w.id === id ? { ...w, likedByMe: liked, likeCount } : w));
+    setWatchlists((prev) => patch(prev));
+    setPublicWatchlists((prev) => patch(prev));
+    setLibrary((prev) =>
+      prev
+        ? {
+            ...prev,
+            mine: patch(prev.mine),
+            sharedWithMe: prev.sharedWithMe ? patch(prev.sharedWithMe) : undefined,
+            subscribed: patch(prev.subscribed),
+            official: patch(prev.official),
+          }
+        : prev,
+    );
+  }, []);
+
+  const toggleWatchlistLike = useCallback(
+    async (id: string): Promise<boolean> => {
+      if (isGuest) return false;
+      const current =
+        watchlists.find((w) => w.id === id) ?? publicWatchlists.find((w) => w.id === id);
+      const prevLiked = Boolean(current?.likedByMe);
+      const prevCount = current?.likeCount ?? 0;
+      const optimisticLiked = !prevLiked;
+      const optimisticCount = Math.max(0, prevCount + (optimisticLiked ? 1 : -1));
+      syncWatchlistLike(id, optimisticLiked, optimisticCount);
+      onError(null);
+      try {
+        const res = await apiClient.toggleWatchlistLike(id);
+        syncWatchlistLike(id, res.liked, res.likeCount);
+        return true;
+      } catch (err: unknown) {
+        syncWatchlistLike(id, prevLiked, prevCount);
+        handleFailure(err);
+        return false;
+      }
+    },
+    [apiClient, handleFailure, isGuest, onError, publicWatchlists, syncWatchlistLike, watchlists],
+  );
 
   const renameWatchlist = useCallback(
     (id: string, name: string) =>
@@ -488,6 +534,8 @@ export function useWatchlists({
       addWatchlistItem,
       removeWatchlistItem,
       syncMediaWatchlists,
+      syncWatchlistLike,
+      toggleWatchlistLike,
       resetWatchlists,
     }),
     [
@@ -525,6 +573,8 @@ export function useWatchlists({
       addWatchlistItem,
       removeWatchlistItem,
       syncMediaWatchlists,
+      syncWatchlistLike,
+      toggleWatchlistLike,
       resetWatchlists,
     ],
   );

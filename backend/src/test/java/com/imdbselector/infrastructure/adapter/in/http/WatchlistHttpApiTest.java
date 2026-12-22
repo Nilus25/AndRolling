@@ -166,11 +166,15 @@ class WatchlistHttpApiTest {
         ChangeWatchlistVisibilityUseCase changeVisibility = new ChangeWatchlistVisibilityUseCase(
                 wlRepo, noopTx, clock);
         SetWatchlistTagsUseCase setTags = new SetWatchlistTagsUseCase(wlRepo, tagRepo, noopTx);
+        com.imdbselector.application.port.out.PublicWatchlistSearchPort emptySearchPort =
+                (query, viewerId) -> new com.imdbselector.application.port.out.PublicWatchlistSearchPort.PublicWatchlistSearchPage(
+                        List.of(), List.of(), false);
         new WatchlistLibraryController(
                 new GetWatchlistLibraryUseCase(wlRepo, subRepo, pinRepo, tagRepo, virtualPort, userRepo),
-                new com.imdbselector.application.usecase.watchlist.SearchPublicWatchlistsUseCase(
-                        query -> new com.imdbselector.application.port.out.PublicWatchlistSearchPort.PublicWatchlistSearchPage(
-                                List.of(), List.of(), false)),
+                new com.imdbselector.application.usecase.watchlist.SearchPublicWatchlistsUseCase(emptySearchPort),
+                new com.imdbselector.application.usecase.watchlist.GetPublicTagTreeUseCase(emptySearchPort),
+                new com.imdbselector.application.usecase.watchlist.ToggleWatchlistLikeUseCase(
+                        wlRepo, new com.imdbselector.testdoubles.InMemoryWatchlistLikeRepository(), noopTx, clock),
                 new UpdateWatchlistMetadataUseCase(
                         wlRepo, pinRepo, tagRepo, userRepo, renameWatchlist, changeVisibility, setTags, noopTx),
                 new RestoreWatchlistUseCase(wlRepo, pinRepo, tagRepo, userRepo, noopTx, clock),
@@ -407,11 +411,15 @@ class WatchlistHttpApiTest {
         ChangeWatchlistVisibilityUseCase changeVisibility = new ChangeWatchlistVisibilityUseCase(
                 wlRepo, noopTx, clock);
         SetWatchlistTagsUseCase setTags = new SetWatchlistTagsUseCase(wlRepo, tagRepo, noopTx);
+        com.imdbselector.application.port.out.PublicWatchlistSearchPort emptySearchPort =
+                (query, viewerId) -> new com.imdbselector.application.port.out.PublicWatchlistSearchPort.PublicWatchlistSearchPage(
+                        List.of(), List.of(), false);
         new WatchlistLibraryController(
                 new GetWatchlistLibraryUseCase(wlRepo, subRepo, pinRepo, tagRepo, virtualPort, userRepo),
-                new com.imdbselector.application.usecase.watchlist.SearchPublicWatchlistsUseCase(
-                        query -> new com.imdbselector.application.port.out.PublicWatchlistSearchPort.PublicWatchlistSearchPage(
-                                List.of(), List.of(), false)),
+                new com.imdbselector.application.usecase.watchlist.SearchPublicWatchlistsUseCase(emptySearchPort),
+                new com.imdbselector.application.usecase.watchlist.GetPublicTagTreeUseCase(emptySearchPort),
+                new com.imdbselector.application.usecase.watchlist.ToggleWatchlistLikeUseCase(
+                        wlRepo, new com.imdbselector.testdoubles.InMemoryWatchlistLikeRepository(), noopTx, clock),
                 new UpdateWatchlistMetadataUseCase(
                         wlRepo, pinRepo, tagRepo, userRepo, renameWatchlist, changeVisibility, setTags, noopTx),
                 new RestoreWatchlistUseCase(wlRepo, pinRepo, tagRepo, userRepo, noopTx, clock),

@@ -1,8 +1,10 @@
 import type {
   BatchWatchlistItemsResponse,
   PagedWatchlistItemsResponse,
+  PublicTagTreeNodeResponse,
   PublicWatchlistSearchResponse,
   SelectionResponse,
+  ToggleWatchlistLikeResponse,
   WatchlistImportPreviewResponse,
   WatchlistLibraryResponse,
   WatchlistOperationApplyResponse,
@@ -35,6 +37,8 @@ type WatchlistApiKeys =
   | 'deleteWatchlist'
   | 'getWatchlistLibrary'
   | 'searchPublicWatchlists'
+  | 'getPublicTagTree'
+  | 'toggleWatchlistLike'
   | 'searchWatchlistTags'
   | 'renameWatchlist'
   | 'restoreWatchlist'
@@ -177,16 +181,29 @@ export const watchlistApi: Pick<ApiClient, WatchlistApiKeys> = {
   getWatchlistLibrary: (signal) =>
     request<WatchlistLibraryResponse>('/api/watchlists/library', { signal }),
 
-  searchPublicWatchlists: (q, tag, limit = 20, offset = 0, signal) => {
+  searchPublicWatchlists: (q, tag, limit = 20, offset = 0, signal, options) => {
     const params = new URLSearchParams();
     if (q.trim()) params.set('q', q.trim());
     if (tag && tag.trim()) params.set('tag', tag.trim());
+    if (options?.sort) params.set('sort', options.sort);
     params.set('limit', String(limit));
-    params.set('offset', String(offset));
+    if (options?.cursor) {
+      params.set('cursor', options.cursor);
+    } else {
+      params.set('offset', String(offset));
+    }
     return request<PublicWatchlistSearchResponse>(`/api/watchlists/public/search?${params.toString()}`, {
       signal,
     });
   },
+
+  getPublicTagTree: (signal) =>
+    request<PublicTagTreeNodeResponse[]>('/api/watchlists/public/tag-tree', { signal }),
+
+  toggleWatchlistLike: (watchlistId) =>
+    request<ToggleWatchlistLikeResponse>(`/api/watchlists/${encodeURIComponent(watchlistId)}/like`, {
+      method: 'POST',
+    }),
 
   searchWatchlistTags: (query, limit = 10, signal) => {
     const params = new URLSearchParams();
