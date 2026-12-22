@@ -5,11 +5,13 @@ import com.imdbselector.application.port.out.UserRepository;
 import com.imdbselector.application.port.out.WatchlistDirectShareRepository;
 import com.imdbselector.application.port.out.WatchlistPinRepository;
 import com.imdbselector.application.port.out.WatchlistReadRepository;
+import com.imdbselector.application.port.out.WatchlistRepository;
 import com.imdbselector.application.port.out.WatchlistSubscriptionRepository;
 import com.imdbselector.application.port.out.WatchlistSummaryProjection;
 import com.imdbselector.application.port.out.WatchlistTagRepository;
 import com.imdbselector.domain.model.DirectWatchlistShare;
 import com.imdbselector.domain.model.Tag;
+import com.imdbselector.domain.valueobject.LiveWatchlistDefinition;
 import com.imdbselector.domain.valueobject.TagLink;
 import com.imdbselector.domain.valueobject.UserId;
 import com.imdbselector.domain.valueobject.WatchlistId;
@@ -34,13 +36,15 @@ public final class ListAccessibleWatchlistsUseCase {
     private final WatchlistTagRepository tagRepository;
     private final FriendshipRepository friendshipRepository;
     private final WatchlistDirectShareRepository directShareRepository;
+    private final WatchlistRepository watchlistRepository;
+    private final LiveWatchlistResolver liveWatchlistResolver;
 
     public ListAccessibleWatchlistsUseCase(
             WatchlistReadRepository watchlistReadRepository,
             WatchlistSubscriptionRepository subscriptionRepository,
             UserRepository userRepository
     ) {
-        this(watchlistReadRepository, subscriptionRepository, userRepository, null, null, null, null);
+        this(watchlistReadRepository, subscriptionRepository, userRepository, null, null, null, null, null, null);
     }
 
     public ListAccessibleWatchlistsUseCase(
@@ -50,7 +54,7 @@ public final class ListAccessibleWatchlistsUseCase {
             WatchlistPinRepository pinRepository,
             WatchlistTagRepository tagRepository
     ) {
-        this(watchlistReadRepository, subscriptionRepository, userRepository, pinRepository, tagRepository, null, null);
+        this(watchlistReadRepository, subscriptionRepository, userRepository, pinRepository, tagRepository, null, null, null, null);
     }
 
     public ListAccessibleWatchlistsUseCase(
@@ -62,6 +66,30 @@ public final class ListAccessibleWatchlistsUseCase {
             FriendshipRepository friendshipRepository,
             WatchlistDirectShareRepository directShareRepository
     ) {
+        this(
+                watchlistReadRepository,
+                subscriptionRepository,
+                userRepository,
+                pinRepository,
+                tagRepository,
+                friendshipRepository,
+                directShareRepository,
+                null,
+                null
+        );
+    }
+
+    public ListAccessibleWatchlistsUseCase(
+            WatchlistReadRepository watchlistReadRepository,
+            WatchlistSubscriptionRepository subscriptionRepository,
+            UserRepository userRepository,
+            WatchlistPinRepository pinRepository,
+            WatchlistTagRepository tagRepository,
+            FriendshipRepository friendshipRepository,
+            WatchlistDirectShareRepository directShareRepository,
+            WatchlistRepository watchlistRepository,
+            LiveWatchlistResolver liveWatchlistResolver
+    ) {
         this.watchlistReadRepository = Objects.requireNonNull(watchlistReadRepository);
         this.subscriptionRepository = Objects.requireNonNull(subscriptionRepository);
         this.userRepository = Objects.requireNonNull(userRepository);
@@ -69,6 +97,8 @@ public final class ListAccessibleWatchlistsUseCase {
         this.tagRepository = tagRepository;
         this.friendshipRepository = friendshipRepository;
         this.directShareRepository = directShareRepository;
+        this.watchlistRepository = watchlistRepository;
+        this.liveWatchlistResolver = liveWatchlistResolver;
     }
 
     public List<WatchlistSummary> execute(UserId userId) {
@@ -129,36 +159,82 @@ public final class ListAccessibleWatchlistsUseCase {
                 ? Map.of()
                 : tagRepository.findTagLinksByWatchlistIds(allIds);
 
+        List<WatchlistId> liveIds = combined.stream()
+                .filter(WatchlistSummaryProjection::isLiveLinked)
+                .map(WatchlistSummaryProjection::id)
+                .distinct()
+                .toList();
+        Map<WatchlistId, LiveWatchlistDefinition> liveDefinitions =
+                watchlistRepository == null || liveWatchlistResolver == null || liveIds.isEmpty()
+                        ? Map.of()
+                        : watchlistRepository.findLiveDefinitionsByWatchlistIds(liveIds);
+        Map<WatchlistId, LiveWatchlistResolver.ResolvedLiveWatchlist> resolvedLiveById =
+                liveDefinitions.isEmpty()
+                        ? Map.of()
+                        : liveWatchlistResolver.resolveBatch(liveDefinitions, userId);
+
         List<WatchlistSummary> result = new ArrayList<>(combined.size());
         for (WatchlistSummaryProjection p : owned) {
-            result.add(WatchlistSummary.from(
-                    p,
-                    true,
-                    ownerNames.getOrDefault(p.ownerUserId(), "You"),
-                    pinnedIds.contains(p.id()),
-                    tagsByList.getOrDefault(p.id(), List.of()),
-                    tagLinksByList.getOrDefault(p.id(), List.of())));
+            result.add(enrichLiveSummary(
+                    WatchlistSummary.from(
+                            p,
+                            true,
+                            ownerNames.getOrDefault(p.ownerUserId(), "You"),
+                            pinnedIds.contains(p.id()),
+                            tagsByList.getOrDefault(p.id(), List.of()),
+                            tagLinksByList.getOrDefault(p.id(), List.of())),
+                    liveDefinitions,
+                    resolvedLiveById,
+                    userId));
         }
         for (WatchlistSummaryProjection p : externalById.values()) {
             WatchlistShareRole shareRole = directShareRoleByWatchlist.get(p.id());
             boolean isCollaboratorEditor = shareRole == WatchlistShareRole.EDITOR
                     && !p.official()
+                    && !p.isLiveLinked()
                     && p.ownerUserId() != null
                     && friendIds.contains(p.ownerUserId());
-            result.add(WatchlistSummary.from(
-                    p,
-                    false,
-                    ownerNames.getOrDefault(p.ownerUserId(), "Unknown"),
-                    pinnedIds.contains(p.id()),
-                    tagsByList.getOrDefault(p.id(), List.of()),
-                    tagLinksByList.getOrDefault(p.id(), List.of()),
-                    shareRole != null,
-                    0,
-                    0,
-                    isCollaboratorEditor,
-                    shareRole));
+            result.add(enrichLiveSummary(
+                    WatchlistSummary.from(
+                            p,
+                            false,
+                            ownerNames.getOrDefault(p.ownerUserId(), "Unknown"),
+                            pinnedIds.contains(p.id()),
+                            tagsByList.getOrDefault(p.id(), List.of()),
+                            tagLinksByList.getOrDefault(p.id(), List.of()),
+                            shareRole != null,
+                            0,
+                            0,
+                            isCollaboratorEditor,
+                            shareRole),
+                    liveDefinitions,
+                    resolvedLiveById,
+                    userId));
         }
         result.sort(Comparator.comparing(WatchlistSummary::pinned).reversed());
         return result;
+    }
+
+    private WatchlistSummary enrichLiveSummary(
+            WatchlistSummary summary,
+            Map<WatchlistId, LiveWatchlistDefinition> liveDefinitions,
+            Map<WatchlistId, LiveWatchlistResolver.ResolvedLiveWatchlist> resolvedLiveById,
+            UserId actorId
+    ) {
+        if (!summary.liveLinked() || liveWatchlistResolver == null) {
+            return summary;
+        }
+        LiveWatchlistDefinition definition = liveDefinitions.get(summary.id());
+        LiveWatchlistResolver.ResolvedLiveWatchlist resolved = resolvedLiveById.get(summary.id());
+        if (definition == null || resolved == null) {
+            return summary;
+        }
+        int itemCount = liveWatchlistResolver.countItems(resolved, definition, actorId);
+        return summary.withLiveMetadata(
+                definition.operator(),
+                resolved.sourceViews(),
+                itemCount,
+                resolved.unavailableSourceCount()
+        );
     }
 }

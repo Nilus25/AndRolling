@@ -2,12 +2,14 @@ package com.imdbselector.infrastructure.config;
 
 import com.imdbselector.application.usecase.room.SetWatchlistRoomsEnabledUseCase;
 import com.imdbselector.application.usecase.selection.SelectRandomMediaUseCase;
+import com.imdbselector.application.usecase.watchlist.AccessibleWatchlistReferenceResolver;
 import com.imdbselector.application.usecase.watchlist.AddWatchlistItemUseCase;
 import com.imdbselector.application.usecase.watchlist.BatchAddWatchlistItemsUseCase;
 import com.imdbselector.application.usecase.watchlist.BatchRemoveWatchlistItemsUseCase;
 import com.imdbselector.application.usecase.watchlist.ChangeWatchlistVisibilityUseCase;
 import com.imdbselector.application.usecase.watchlist.CloneWatchlistUseCase;
 import com.imdbselector.application.usecase.watchlist.CreateEmptyWatchlistUseCase;
+import com.imdbselector.application.usecase.watchlist.CreateLiveWatchlistUseCase;
 import com.imdbselector.application.usecase.watchlist.DeleteWatchlistUseCase;
 import com.imdbselector.application.usecase.watchlist.ExecuteWatchlistOperationUseCase;
 import com.imdbselector.application.usecase.watchlist.ExportWatchlistCsvUseCase;
@@ -16,6 +18,7 @@ import com.imdbselector.application.usecase.watchlist.GetWatchlistLibraryUseCase
 import com.imdbselector.application.usecase.watchlist.ImportWatchlistUseCase;
 import com.imdbselector.application.usecase.watchlist.ListAccessibleWatchlistsUseCase;
 import com.imdbselector.application.usecase.watchlist.ListPublicWatchlistsUseCase;
+import com.imdbselector.application.usecase.watchlist.LiveWatchlistResolver;
 import com.imdbselector.application.usecase.watchlist.PatchWatchlistItemsUseCase;
 import com.imdbselector.application.usecase.watchlist.PinWatchlistUseCase;
 import com.imdbselector.application.usecase.watchlist.PreviewWatchlistImportUseCase;
@@ -31,6 +34,7 @@ import com.imdbselector.application.usecase.watchlist.SetWatchlistTagsUseCase;
 import com.imdbselector.application.usecase.watchlist.SubscribeWatchlistUseCase;
 import com.imdbselector.application.usecase.watchlist.SyncMediaWatchlistMembershipUseCase;
 import com.imdbselector.application.usecase.watchlist.UnsubscribeWatchlistUseCase;
+import com.imdbselector.application.usecase.watchlist.UpdateLiveWatchlistUseCase;
 import com.imdbselector.application.usecase.watchlist.UpdateWatchlistMetadataUseCase;
 import com.imdbselector.application.usecase.watchlist.UpdateWatchlistUseCase;
 import com.imdbselector.domain.model.CinemaRoulette;
@@ -77,11 +81,29 @@ record WatchlistModule(
         PatchWatchlistItemsUseCase patchWatchlistItems,
         UpdateWatchlistMetadataUseCase updateWatchlistMetadata,
         SelectRandomMediaUseCase selectRandomMedia,
-        SeedOfficialWatchlistsUseCase seedOfficialWatchlists
+        SeedOfficialWatchlistsUseCase seedOfficialWatchlists,
+        CreateLiveWatchlistUseCase createLiveWatchlist,
+        UpdateLiveWatchlistUseCase updateLiveWatchlist,
+        LiveWatchlistResolver liveWatchlistResolver,
+        AccessibleWatchlistReferenceResolver listReferenceResolver
 ) {
     static WatchlistModule create(InfrastructureModule infra) {
         CatalogSettings catalog = infra.catalogSettings();
         CinemaRoulette roulette = new CinemaRoulette();
+        LiveWatchlistResolver liveWatchlistResolver = new LiveWatchlistResolver(
+                infra.watchlistRepo(),
+                infra.friendshipRepo(),
+                infra.directShareRepo(),
+                infra.virtualReadAdapter(),
+                infra.userRepo(),
+                infra.watchlistQueryAdapter());
+        AccessibleWatchlistReferenceResolver listReferenceResolver = new AccessibleWatchlistReferenceResolver(
+                infra.watchlistRepo(),
+                infra.watchlistRepo(),
+                infra.subscriptionRepo(),
+                infra.friendshipRepo(),
+                infra.directShareRepo(),
+                liveWatchlistResolver);
         GetWatchlistItemsUseCase getWatchlistItems = new GetWatchlistItemsUseCase(
                 infra.watchlistRepo(),
                 infra.subscriptionRepo(),
@@ -94,6 +116,8 @@ record WatchlistModule(
                 infra.mediaFilterLookupAdapter(),
                 infra.watchlistQueryAdapter(),
                 infra.catalogSearchReadAdapter(),
+                liveWatchlistResolver,
+                listReferenceResolver,
                 catalog.defaultWatchRegion(),
                 catalog.scoreSource());
 
@@ -140,14 +164,16 @@ record WatchlistModule(
                 new UnsubscribeWatchlistUseCase(infra.subscriptionRepo()),
                 new ListAccessibleWatchlistsUseCase(
                         infra.watchlistRepo(), infra.subscriptionRepo(), infra.userRepo(),
-                        infra.pinRepo(), infra.tagRepo(), infra.friendshipRepo(), infra.directShareRepo()),
+                        infra.pinRepo(), infra.tagRepo(), infra.friendshipRepo(), infra.directShareRepo(),
+                        infra.watchlistRepo(), liveWatchlistResolver),
                 new ListPublicWatchlistsUseCase(infra.watchlistRepo(), infra.userRepo(), infra.tagRepo()),
                 getWatchlistItems,
                 new ExportWatchlistCsvUseCase(getWatchlistItems, infra.csvWriter()),
                 new GetWatchlistLibraryUseCase(
                         infra.watchlistRepo(), infra.subscriptionRepo(), infra.pinRepo(),
                         infra.tagRepo(), infra.virtualReadAdapter(), infra.userRepo(),
-                        infra.friendshipRepo(), infra.directShareRepo(), infra.roomRepo()),
+                        infra.friendshipRepo(), infra.directShareRepo(), infra.roomRepo(),
+                        infra.watchlistRepo(), liveWatchlistResolver),
                 new SearchPublicWatchlistsUseCase(infra.publicSearchAdapter()),
                 renameWatchlist,
                 new RestoreWatchlistUseCase(
@@ -156,7 +182,7 @@ record WatchlistModule(
                 new CloneWatchlistUseCase(
                         infra.watchlistRepo(), infra.subscriptionRepo(), infra.friendshipRepo(),
                         infra.directShareRepo(), infra.virtualReadAdapter(),
-                        infra.userRepo(), infra.txManager(), infra.clock()),
+                        infra.userRepo(), liveWatchlistResolver, infra.txManager(), infra.clock()),
                 new PinWatchlistUseCase(
                         infra.watchlistRepo(), infra.subscriptionRepo(), infra.pinRepo(),
                         infra.friendshipRepo(), infra.directShareRepo(),
@@ -177,6 +203,8 @@ record WatchlistModule(
                         infra.userRepo(),
                         infra.reviewRepo(),
                         infra.mediaFilterLookupAdapter(),
+                        liveWatchlistResolver,
+                        listReferenceResolver,
                         catalog.defaultWatchRegion(),
                         catalog.scoreSource()),
                 new ExecuteWatchlistOperationUseCase(
@@ -190,6 +218,8 @@ record WatchlistModule(
                         infra.userRepo(),
                         infra.reviewRepo(),
                         infra.mediaFilterLookupAdapter(),
+                        liveWatchlistResolver,
+                        listReferenceResolver,
                         infra.txManager(),
                         infra.clock(),
                         catalog.defaultWatchRegion(),
@@ -202,6 +232,7 @@ record WatchlistModule(
                         renameWatchlist, changeVisibility, setTags,
                         new SetWatchlistRoomsEnabledUseCase(infra.watchlistRepo(), infra.userRepo(), infra.txManager(), infra.clock()),
                         infra.roomRepo(),
+                        liveWatchlistResolver,
                         infra.txManager()),
                 new SelectRandomMediaUseCase(
                         infra.watchlistRepo(),
@@ -213,6 +244,8 @@ record WatchlistModule(
                         infra.reviewRepo(),
                         infra.virtualReadAdapter(),
                         infra.mediaFilterLookupAdapter(),
+                        liveWatchlistResolver,
+                        listReferenceResolver,
                         catalog.defaultWatchRegion(),
                         infra.txManager(),
                         roulette,
@@ -227,7 +260,27 @@ record WatchlistModule(
                         infra.catalogLookup(),
                         infra.externalCatalogConfigured(),
                         infra.txManager(),
-                        infra.clock())
+                        infra.clock()),
+                new CreateLiveWatchlistUseCase(
+                        infra.watchlistRepo(),
+                        infra.friendshipRepo(),
+                        infra.directShareRepo(),
+                        infra.userRepo(),
+                        liveWatchlistResolver,
+                        infra.txManager(),
+                        infra.clock()),
+                new UpdateLiveWatchlistUseCase(
+                        infra.watchlistRepo(),
+                        infra.friendshipRepo(),
+                        infra.directShareRepo(),
+                        infra.pinRepo(),
+                        infra.tagRepo(),
+                        infra.userRepo(),
+                        liveWatchlistResolver,
+                        infra.txManager(),
+                        infra.clock()),
+                liveWatchlistResolver,
+                listReferenceResolver
         );
     }
 
@@ -247,6 +300,8 @@ record WatchlistModule(
                 createEmptyWatchlist,
                 addWatchlistItem,
                 removeWatchlistItem,
+                createLiveWatchlist,
+                updateLiveWatchlist,
                 authContext,
                 settings.maxUploadBytes()
         ).registerRoutes(app);

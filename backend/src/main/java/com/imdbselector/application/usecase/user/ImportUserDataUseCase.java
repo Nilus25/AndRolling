@@ -388,6 +388,8 @@ public final class ImportUserDataUseCase {
                 watchlistRepository,
                 tagRepository,
                 pinRepository,
+                friendshipRepository,
+                directShareRepository,
                 now
         );
 

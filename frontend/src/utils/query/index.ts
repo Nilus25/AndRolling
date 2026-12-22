@@ -41,4 +41,4 @@ export {
   chipsToPlainEnglishPreview,
   toPlainEnglishPreview,
 } from './formatter';
-export { getQueryAutocompleteSuggestions } from './autocomplete';
+export { getQueryAutocompleteSuggestions, type AutocompleteWatchlistOption } from './autocomplete';

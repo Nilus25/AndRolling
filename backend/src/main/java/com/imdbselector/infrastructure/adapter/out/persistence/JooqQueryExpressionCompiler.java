@@ -7,6 +7,7 @@ import com.imdbselector.domain.valueobject.RegionCode;
 import com.imdbselector.domain.valueobject.ScoreSourcePreference;
 import com.imdbselector.domain.valueobject.UserId;
 import com.imdbselector.domain.valueobject.UserSubscription;
+import com.imdbselector.domain.valueobject.WatchlistTarget;
 import com.imdbselector.infrastructure.jooq.tables.MediaItems;
 import org.jooq.Condition;
 import org.jooq.Field;
@@ -16,6 +17,7 @@ import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
 
 import static com.imdbselector.infrastructure.jooq.Tables.GENRES;
@@ -46,20 +48,44 @@ final class JooqQueryExpressionCompiler {
             Condition inProgressCondition,
             Condition ratedCondition
     ) {
+        return compile(
+                expression,
+                actorId,
+                preference,
+                effectiveRegion,
+                subscriptions,
+                seenCondition,
+                inProgressCondition,
+                ratedCondition,
+                Map.of()
+        );
+    }
+
+    static Condition compile(
+            QueryExpression expression,
+            UserId actorId,
+            ScoreSourcePreference preference,
+            RegionCode effectiveRegion,
+            Set<UserSubscription> subscriptions,
+            Condition seenCondition,
+            Condition inProgressCondition,
+            Condition ratedCondition,
+            Map<String, WatchlistTarget> resolvedListTargets
+    ) {
         if (expression == null) {
             return DSL.trueCondition();
         }
         return switch (expression) {
             case QueryExpression.And and -> compile(and.left(), actorId, preference, effectiveRegion, subscriptions,
-                    seenCondition, inProgressCondition, ratedCondition)
+                    seenCondition, inProgressCondition, ratedCondition, resolvedListTargets)
                     .and(compile(and.right(), actorId, preference, effectiveRegion, subscriptions,
-                            seenCondition, inProgressCondition, ratedCondition));
+                            seenCondition, inProgressCondition, ratedCondition, resolvedListTargets));
             case QueryExpression.Or or -> compile(or.left(), actorId, preference, effectiveRegion, subscriptions,
-                    seenCondition, inProgressCondition, ratedCondition)
+                    seenCondition, inProgressCondition, ratedCondition, resolvedListTargets)
                     .or(compile(or.right(), actorId, preference, effectiveRegion, subscriptions,
-                            seenCondition, inProgressCondition, ratedCondition));
+                            seenCondition, inProgressCondition, ratedCondition, resolvedListTargets));
             case QueryExpression.Not not -> compile(not.operand(), actorId, preference, effectiveRegion, subscriptions,
-                    seenCondition, inProgressCondition, ratedCondition).not();
+                    seenCondition, inProgressCondition, ratedCondition, resolvedListTargets).not();
             case QueryExpression.GenreMatch genreMatch -> DSL.exists(
                     DSL.selectOne()
                             .from(MEDIA_ITEM_GENRES)
@@ -86,6 +112,11 @@ final class JooqQueryExpressionCompiler {
                 Condition onSub = subscriptionCondition(subscriptions);
                 yield sub.expectedOnSubscription() ? onSub : onSub.not();
             }
+            case QueryExpression.ListMatch listMatch -> JooqFilterConditionBuilder.resolveListTargetCondition(
+                    listMatch.rawRef(),
+                    resolvedListTargets,
+                    actorId
+            );
         };
     }
 

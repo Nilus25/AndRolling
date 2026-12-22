@@ -423,6 +423,10 @@ const TEXT_FIELD_SPECS: readonly TextFieldRegistrySpec[] = [
     aliases: ['title'],
     format: (val, locale) => (locale === 'ca' ? `amb títol "${val}"` : `titled "${val}"`),
   },
+  {
+    aliases: ['list', 'watchlist', 'in_list'],
+    format: (val, locale) => (locale === 'ca' ? `a la llista "${val}"` : `in list "${val}"`),
+  },
 ];
 
 const TEXT_FIELD_FORMATTERS: ReadonlyMap<string, TextFieldFormatter> = new Map(

@@ -1,5 +1,6 @@
 package com.imdbselector.domain.valueobject;
 
+import java.util.Locale;
 import java.util.Optional;
 
 public enum VirtualWatchlistKind {
@@ -34,5 +35,19 @@ public enum VirtualWatchlistKind {
             }
         }
         return Optional.empty();
+    }
+
+    public static Optional<VirtualWatchlistKind> tryParseQuerySlug(String raw) {
+        if (raw == null || raw.isBlank()) {
+            return Optional.empty();
+        }
+        String normalized = raw.trim().toLowerCase(Locale.ROOT);
+        return switch (normalized) {
+            case "virtual:seen", "seen", "watched" -> Optional.of(SEEN);
+            case "virtual:in-progress", "in-progress", "in_progress", "in progress", "started" ->
+                    Optional.of(IN_PROGRESS);
+            case "virtual:reviewed", "reviewed" -> Optional.of(REVIEWED);
+            default -> Optional.empty();
+        };
     }
 }

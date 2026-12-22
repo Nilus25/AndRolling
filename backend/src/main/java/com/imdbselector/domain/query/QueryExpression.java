@@ -10,6 +10,7 @@ import com.imdbselector.domain.valueobject.SignalFacet;
 
 import java.util.Collections;
 import java.util.EnumSet;
+import java.util.LinkedHashSet;
 import java.util.Locale;
 import java.util.Objects;
 import java.util.Set;
@@ -26,11 +27,16 @@ public sealed interface QueryExpression
                 QueryExpression.StartedMatch,
                 QueryExpression.RatedMatch,
                 QueryExpression.SequelMatch,
-                QueryExpression.SubscriptionMatch {
+                QueryExpression.SubscriptionMatch,
+                QueryExpression.ListMatch {
 
     boolean evaluate(MediaItem item, MediaEvaluationContext context);
 
     default Set<SignalFacet> requiredFacets() {
+        return Set.of();
+    }
+
+    default Set<String> extractListRefs() {
         return Set.of();
     }
 
@@ -89,6 +95,18 @@ public sealed interface QueryExpression
         return Collections.unmodifiableSet(combined);
     }
 
+    private static Set<String> mergeListRefs(Set<String> left, Set<String> right) {
+        if (left.isEmpty()) {
+            return right;
+        }
+        if (right.isEmpty()) {
+            return left;
+        }
+        Set<String> combined = new LinkedHashSet<>(left);
+        combined.addAll(right);
+        return Collections.unmodifiableSet(combined);
+    }
+
     record And(QueryExpression left, QueryExpression right) implements QueryExpression {
         public And {
             Objects.requireNonNull(left, "left must not be null");
@@ -103,6 +121,11 @@ public sealed interface QueryExpression
         @Override
         public Set<SignalFacet> requiredFacets() {
             return mergeFacets(left.requiredFacets(), right.requiredFacets());
+        }
+
+        @Override
+        public Set<String> extractListRefs() {
+            return mergeListRefs(left.extractListRefs(), right.extractListRefs());
         }
 
         @Override
@@ -128,6 +151,11 @@ public sealed interface QueryExpression
         }
 
         @Override
+        public Set<String> extractListRefs() {
+            return mergeListRefs(left.extractListRefs(), right.extractListRefs());
+        }
+
+        @Override
         public int cost() {
             return left.cost() + right.cost();
         }
@@ -146,6 +174,11 @@ public sealed interface QueryExpression
         @Override
         public Set<SignalFacet> requiredFacets() {
             return operand.requiredFacets();
+        }
+
+        @Override
+        public Set<String> extractListRefs() {
+            return operand.extractListRefs();
         }
 
         @Override
@@ -377,6 +410,30 @@ public sealed interface QueryExpression
         @Override
         public int cost() {
             return 5;
+        }
+    }
+
+    record ListMatch(String rawRef) implements QueryExpression {
+        public ListMatch {
+            if (rawRef == null || rawRef.isBlank()) {
+                throw new IllegalArgumentException("Watchlist reference must not be blank");
+            }
+            rawRef = rawRef.trim();
+        }
+
+        @Override
+        public boolean evaluate(MediaItem item, MediaEvaluationContext context) {
+            return context.isInResolvedList(rawRef, item.id());
+        }
+
+        @Override
+        public Set<String> extractListRefs() {
+            return Set.of(rawRef);
+        }
+
+        @Override
+        public int cost() {
+            return 4;
         }
     }
 }

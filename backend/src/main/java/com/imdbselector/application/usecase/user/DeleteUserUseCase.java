@@ -123,6 +123,7 @@ public final class DeleteUserUseCase {
                     directShareRepository.deleteByWatchlistId(watchlist.id());
                 }
                 subscriptionRepository.deleteByWatchlistId(watchlist.id());
+                watchlistRepository.detachDeletedSourceWatchlist(watchlist.id());
                 watchlistRepository.deleteById(watchlist.id());
             }
             userRepository.deleteById(userId);

@@ -8,6 +8,7 @@ import com.imdbselector.domain.valueobject.ScoreSourcePreference;
 import com.imdbselector.domain.valueobject.UserId;
 import com.imdbselector.domain.valueobject.UserSubscription;
 import com.imdbselector.domain.valueobject.WatchlistId;
+import com.imdbselector.domain.valueobject.WatchlistTarget;
 
 import java.math.BigDecimal;
 import java.util.Collection;
@@ -180,8 +181,22 @@ public interface CatalogSearchReadPort {
             UserId actorId,
             RegionCode effectiveWatchRegion,
             Set<UserSubscription> effectiveSubscriptions,
-            ScoreSourcePreference scoreSourcePreference
+            ScoreSourcePreference scoreSourcePreference,
+            Map<String, WatchlistTarget> resolvedListTargets
     ) {
+        public CatalogFilterContext {
+            resolvedListTargets = resolvedListTargets == null ? Map.of() : Map.copyOf(resolvedListTargets);
+        }
+
+        public CatalogFilterContext(
+                FilterCriteria criteria,
+                UserId actorId,
+                RegionCode effectiveWatchRegion,
+                Set<UserSubscription> effectiveSubscriptions,
+                ScoreSourcePreference scoreSourcePreference
+        ) {
+            this(criteria, actorId, effectiveWatchRegion, effectiveSubscriptions, scoreSourcePreference, Map.of());
+        }
     }
 
     LocalBrowsePage browseLocalCatalog(MediaTypeFilter typeFilter, int offset, int limit);

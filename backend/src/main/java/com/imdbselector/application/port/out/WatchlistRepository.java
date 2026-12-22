@@ -1,6 +1,7 @@
 package com.imdbselector.application.port.out;
 
 import com.imdbselector.domain.model.Watchlist;
+import com.imdbselector.domain.valueobject.LiveWatchlistDefinition;
 import com.imdbselector.domain.valueobject.MediaId;
 import com.imdbselector.domain.valueobject.UserId;
 import com.imdbselector.domain.valueobject.WatchlistId;
@@ -146,6 +147,13 @@ public interface WatchlistRepository {
             save(watchlist);
         }
         return removed;
+    }
+
+    default void detachDeletedSourceWatchlist(WatchlistId sourceWatchlistId) {
+    }
+
+    default Map<WatchlistId, LiveWatchlistDefinition> findLiveDefinitionsByWatchlistIds(Collection<WatchlistId> ids) {
+        return Map.of();
     }
 
     void deleteById(WatchlistId id);

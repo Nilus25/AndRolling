@@ -46,6 +46,8 @@ export function loadStoredFilter(userId: string): FilterState {
       seriesStatuses: asStringArray(obj.seriesStatuses),
       excludeSequels: typeof obj.excludeSequels === 'boolean' ? obj.excludeSequels : true,
       onlyOnMySubscriptions: typeof obj.onlyOnMySubscriptions === 'boolean' ? obj.onlyOnMySubscriptions : false,
+      includeLists: asStringArray(obj.includeLists),
+      excludeLists: asStringArray(obj.excludeLists),
     };
   } catch {
     return EMPTY_FILTER;

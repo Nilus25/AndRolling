@@ -1,6 +1,8 @@
 package com.imdbselector.infrastructure.adapter.out.persistence;
 
+import com.imdbselector.application.usecase.watchlist.AccessibleWatchlistReferenceResolver;
 import com.imdbselector.application.usecase.watchlist.GetWatchlistItemsUseCase;
+import com.imdbselector.application.usecase.watchlist.LiveWatchlistResolver;
 import com.imdbselector.application.usecase.watchlist.PagedWatchlistItems;
 import com.imdbselector.application.usecase.watchlist.WatchlistItemView;
 import com.imdbselector.domain.model.CatalogEnrichment;
@@ -20,6 +22,9 @@ import com.imdbselector.domain.valueobject.FilterCriteria;
 import com.imdbselector.domain.valueobject.FranchisePlacement;
 import com.imdbselector.domain.valueobject.Genre;
 import com.imdbselector.domain.valueobject.ImdbId;
+import com.imdbselector.domain.valueobject.LiveWatchlistDefinition;
+import com.imdbselector.domain.valueobject.LiveWatchlistOperator;
+import com.imdbselector.domain.valueobject.LiveWatchlistSource;
 import com.imdbselector.domain.valueobject.MediaId;
 import com.imdbselector.domain.valueobject.MediaType;
 import com.imdbselector.domain.valueobject.MetadataSource;
@@ -515,6 +520,87 @@ class JooqWatchlistQueryAdapterIntegrationTest extends PostgresTestBase {
         assertParity(inMemoryUseCase, sqlUseCase, userId, watchlist.id(), slugTagQuery, SortBy.DEFAULT, SortDirection.DESC);
         assertThat(sqlUseCase.executePaged(userId, watchlist.id(), slugTagQuery, SortBy.DEFAULT, SortDirection.DESC, 0, 10).items())
                 .isEmpty();
+
+        JooqFriendshipRepository friendRepo = new JooqFriendshipRepository(dsl);
+        JooqWatchlistDirectShareRepository shareRepo = new JooqWatchlistDirectShareRepository(dsl);
+        LiveWatchlistResolver liveResolver = new LiveWatchlistResolver(
+                watchlistRepo, friendRepo, shareRepo, virtualRead, userRepo, queryAdapter);
+        AccessibleWatchlistReferenceResolver refResolver = new AccessibleWatchlistReferenceResolver(
+                watchlistRepo, watchlistRepo, subscriptionRepo, friendRepo, shareRepo, liveResolver);
+        GetWatchlistItemsUseCase f42InMemory = new GetWatchlistItemsUseCase(
+                watchlistRepo, subscriptionRepo, friendRepo, shareRepo, mediaRepo, userRepo, reviewRepo,
+                virtualRead, filterLookup, null, null, liveResolver, refResolver,
+                RegionCode.of("ES"), ScoreSourcePreference.OMDB);
+        GetWatchlistItemsUseCase f42Sql = new GetWatchlistItemsUseCase(
+                watchlistRepo, subscriptionRepo, friendRepo, shareRepo, mediaRepo, userRepo, reviewRepo,
+                virtualRead, filterLookup, queryAdapter, null, liveResolver, refResolver,
+                RegionCode.of("ES"), ScoreSourcePreference.OMDB);
+
+        Watchlist sourceListA = Watchlist.create(userId, "Sci-Fi Vault", List.of(item1.id(), item2.id()), FIXED_NOW);
+        Watchlist sourceListB = Watchlist.create(userId, "Recent Picks", List.of(item2.id(), item3.id()), FIXED_NOW);
+        Watchlist excludeTarget = Watchlist.create(userId, "Skip Vault", List.of(item2.id()), FIXED_NOW);
+        watchlistRepo.save(sourceListA);
+        watchlistRepo.save(sourceListB);
+        watchlistRepo.save(excludeTarget);
+
+        FilterCriteria queryListCriteria = FilterCriteria.builder()
+                .query("list:\"Sci-Fi Vault\" AND -list:\"Skip Vault\"")
+                .build();
+        assertParity(f42InMemory, f42Sql, userId, watchlist.id(), queryListCriteria, SortBy.RATING, SortDirection.DESC);
+        assertThat(f42Sql.executePaged(userId, watchlist.id(), queryListCriteria, SortBy.RATING, SortDirection.DESC, 0, 10).items())
+                .singleElement().satisfies(v -> assertThat(v.item().id()).isEqualTo(item1.id()));
+
+        FilterCriteria virtualListQuery = FilterCriteria.builder()
+                .query("list:watched")
+                .build();
+        assertParity(f42InMemory, f42Sql, userId, watchlist.id(), virtualListQuery, SortBy.DEFAULT, SortDirection.DESC);
+        assertThat(f42Sql.executePaged(userId, watchlist.id(), virtualListQuery, SortBy.DEFAULT, SortDirection.DESC, 0, 10).items())
+                .extracting(v -> v.item().id())
+                .contains(item4.id());
+
+        FilterCriteria facetCrossList = FilterCriteria.builder()
+                .includeLists(Set.of(sourceListA.id().value().toString(), sourceListB.id().value().toString()))
+                .excludeLists(Set.of(excludeTarget.id().value().toString()))
+                .build();
+        assertParity(f42InMemory, f42Sql, userId, watchlist.id(), facetCrossList, SortBy.TITLE, SortDirection.ASC);
+        assertThat(f42Sql.executePaged(userId, watchlist.id(), facetCrossList, SortBy.TITLE, SortDirection.ASC, 0, 10).items())
+                .extracting(v -> v.item().id())
+                .containsExactly(item1.id(), item3.id());
+
+        Watchlist liveUnion = Watchlist.createLiveLinked(
+                userId, "Live Union Parity",
+                new LiveWatchlistDefinition(LiveWatchlistOperator.UNION, List.of(
+                        new LiveWatchlistSource.Persisted(sourceListA.id()),
+                        new LiveWatchlistSource.Persisted(sourceListB.id()))),
+                WatchlistVisibility.PRIVATE, FIXED_NOW);
+        Watchlist liveIntersect = Watchlist.createLiveLinked(
+                userId, "Live Intersect Parity",
+                new LiveWatchlistDefinition(LiveWatchlistOperator.INTERSECTION, List.of(
+                        new LiveWatchlistSource.Persisted(sourceListA.id()),
+                        new LiveWatchlistSource.Persisted(sourceListB.id()))),
+                WatchlistVisibility.PRIVATE, FIXED_NOW);
+        Watchlist liveDiff = Watchlist.createLiveLinked(
+                userId, "Live Diff Parity",
+                new LiveWatchlistDefinition(LiveWatchlistOperator.DIFFERENCE, List.of(
+                        new LiveWatchlistSource.Persisted(sourceListA.id()),
+                        new LiveWatchlistSource.Persisted(sourceListB.id()))),
+                WatchlistVisibility.PRIVATE, FIXED_NOW);
+        watchlistRepo.save(liveUnion);
+        watchlistRepo.save(liveIntersect);
+        watchlistRepo.save(liveDiff);
+
+        assertParity(f42InMemory, f42Sql, userId, liveUnion.id(), FilterCriteria.unfiltered(), SortBy.TITLE, SortDirection.ASC);
+        assertParity(f42InMemory, f42Sql, userId, liveIntersect.id(), FilterCriteria.unfiltered(), SortBy.TITLE, SortDirection.ASC);
+        assertParity(f42InMemory, f42Sql, userId, liveDiff.id(), FilterCriteria.unfiltered(), SortBy.TITLE, SortDirection.ASC);
+        assertThat(f42Sql.executePaged(userId, liveUnion.id(), FilterCriteria.unfiltered(), SortBy.TITLE, SortDirection.ASC, 0, 10).items())
+                .extracting(v -> v.item().id())
+                .containsExactly(item1.id(), item2.id(), item3.id());
+        assertThat(f42Sql.executePaged(userId, liveIntersect.id(), FilterCriteria.unfiltered(), SortBy.TITLE, SortDirection.ASC, 0, 10).items())
+                .extracting(v -> v.item().id())
+                .containsExactly(item2.id());
+        assertThat(f42Sql.executePaged(userId, liveDiff.id(), FilterCriteria.unfiltered(), SortBy.TITLE, SortDirection.ASC, 0, 10).items())
+                .extracting(v -> v.item().id())
+                .containsExactly(item1.id());
     }
 
     private static void assertParity(

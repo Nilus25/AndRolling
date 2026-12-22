@@ -86,6 +86,44 @@ public final class ExecuteWatchlistOperationUseCase {
             RegionCode defaultWatchRegion,
             ScoreSourcePreference scoreSourcePreference
     ) {
+        this(
+                watchlistRepository,
+                subscriptionRepository,
+                friendshipRepository,
+                directShareRepository,
+                virtualWatchlistReadPort,
+                watchlistQueryReadPort,
+                mediaItemRepository,
+                userRepository,
+                reviewRepository,
+                mediaFilterLookupPort,
+                null,
+                null,
+                transactionPort,
+                clock,
+                defaultWatchRegion,
+                scoreSourcePreference
+        );
+    }
+
+    public ExecuteWatchlistOperationUseCase(
+            WatchlistRepository watchlistRepository,
+            WatchlistSubscriptionRepository subscriptionRepository,
+            FriendshipRepository friendshipRepository,
+            WatchlistDirectShareRepository directShareRepository,
+            VirtualWatchlistReadPort virtualWatchlistReadPort,
+            WatchlistQueryReadPort watchlistQueryReadPort,
+            MediaItemRepository mediaItemRepository,
+            UserRepository userRepository,
+            ReviewRepository reviewRepository,
+            MediaFilterLookupPort mediaFilterLookupPort,
+            LiveWatchlistResolver liveWatchlistResolver,
+            AccessibleWatchlistReferenceResolver listReferenceResolver,
+            TransactionPort transactionPort,
+            Clock clock,
+            RegionCode defaultWatchRegion,
+            ScoreSourcePreference scoreSourcePreference
+    ) {
         this.watchlistRepository = Objects.requireNonNull(watchlistRepository);
         this.userRepository = Objects.requireNonNull(userRepository);
         this.transactionPort = Objects.requireNonNull(transactionPort);
@@ -101,6 +139,8 @@ public final class ExecuteWatchlistOperationUseCase {
                 userRepository,
                 reviewRepository,
                 mediaFilterLookupPort,
+                liveWatchlistResolver,
+                listReferenceResolver,
                 defaultWatchRegion,
                 scoreSourcePreference
         );

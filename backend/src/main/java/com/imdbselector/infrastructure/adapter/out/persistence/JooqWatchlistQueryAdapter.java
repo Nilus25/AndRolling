@@ -8,6 +8,7 @@ import com.imdbselector.application.usecase.watchlist.WatchlistItemView;
 import com.imdbselector.domain.model.MediaItem;
 import com.imdbselector.domain.valueobject.FilterCriteria;
 import com.imdbselector.domain.valueobject.Genre;
+import com.imdbselector.domain.valueobject.LiveWatchlistOperator;
 import com.imdbselector.domain.valueobject.MatchedStreamingOffer;
 import com.imdbselector.domain.valueobject.MediaFilterSignals;
 import com.imdbselector.domain.valueobject.MediaId;
@@ -75,12 +76,16 @@ public final class JooqWatchlistQueryAdapter implements WatchlistQueryReadPort {
             SortDirection sortDirection,
             ScoreSourcePreference scoreSourcePreference,
             int page,
-            int size
+            int size,
+            Map<String, WatchlistTarget> resolvedListTargets
     ) {
         FilterCriteria effectiveCriteria = criteria == null ? FilterCriteria.unfiltered() : criteria;
         ScoreSourcePreference effectivePreference = scoreSourcePreference == null
                 ? ScoreSourcePreference.OMDB
                 : scoreSourcePreference;
+        Map<String, WatchlistTarget> effectiveListTargets = resolvedListTargets == null
+                ? Map.of()
+                : resolvedListTargets;
 
         Condition seenCondition = JooqFilterConditionBuilder.seenCondition(actorId);
         Condition inProgressCondition = JooqFilterConditionBuilder.inProgressCondition(actorId);
@@ -95,7 +100,8 @@ public final class JooqWatchlistQueryAdapter implements WatchlistQueryReadPort {
                         effectiveSubscriptions,
                         seenCondition,
                         inProgressCondition,
-                        ratedCondition
+                        ratedCondition,
+                        effectiveListTargets
                 ));
 
         Field<BigDecimal> effectiveRating = JooqQueryExpressionCompiler.effectiveRatingField(effectivePreference);
@@ -323,7 +329,8 @@ public final class JooqWatchlistQueryAdapter implements WatchlistQueryReadPort {
             RegionCode effectiveWatchRegion,
             Set<UserSubscription> effectiveSubscriptions,
             ScoreSourcePreference scoreSourcePreference,
-            int maxResults
+            int maxResults,
+            Map<String, WatchlistTarget> resolvedListTargets
     ) {
         if (maxResults <= 0) {
             return List.of();
@@ -332,6 +339,9 @@ public final class JooqWatchlistQueryAdapter implements WatchlistQueryReadPort {
         ScoreSourcePreference effectivePreference = scoreSourcePreference == null
                 ? ScoreSourcePreference.OMDB
                 : scoreSourcePreference;
+        Map<String, WatchlistTarget> effectiveListTargets = resolvedListTargets == null
+                ? Map.of()
+                : resolvedListTargets;
 
         Condition seenCondition = JooqFilterConditionBuilder.seenCondition(actorId);
         Condition inProgressCondition = JooqFilterConditionBuilder.inProgressCondition(actorId);
@@ -346,7 +356,8 @@ public final class JooqWatchlistQueryAdapter implements WatchlistQueryReadPort {
                         effectiveSubscriptions,
                         seenCondition,
                         inProgressCondition,
-                        ratedCondition
+                        ratedCondition,
+                        effectiveListTargets
                 ));
 
         Field<Boolean> isSeenExpr = actorId == null
@@ -387,41 +398,78 @@ public final class JooqWatchlistQueryAdapter implements WatchlistQueryReadPort {
         return genres;
     }
 
-    private static Condition buildTargetCondition(WatchlistTarget target, UserId actorId) {
+    @Override
+    public int countTargetItems(WatchlistTarget target, UserId actorId) {
+        if (target == null || target instanceof WatchlistTarget.Empty) {
+            return 0;
+        }
+        Integer count = dsl.selectCount()
+                .from(MEDIA_ITEMS)
+                .where(buildTargetCondition(target, actorId))
+                .fetchOne(0, Integer.class);
+        return count == null ? 0 : count;
+    }
+
+    static Condition buildTargetCondition(WatchlistTarget target, UserId actorId) {
+        if (target == null) {
+            return DSL.falseCondition();
+        }
         return switch (target) {
+            case WatchlistTarget.Empty ignored -> DSL.falseCondition();
             case WatchlistTarget.Persisted persisted -> DSL.exists(
                     DSL.selectOne()
                             .from(WATCHLIST_ITEMS)
                             .where(WATCHLIST_ITEMS.WATCHLIST_ID.eq(persisted.id().value()))
                             .and(WATCHLIST_ITEMS.MEDIA_ID.eq(MEDIA_ITEMS.ID))
             );
-            case WatchlistTarget.Virtual virtual -> switch (virtual.kind()) {
-                case SEEN -> DSL.exists(
-                        DSL.selectOne()
-                                .from(USER_SEEN_MEDIA)
-                                .where(USER_SEEN_MEDIA.USER_ID.eq(actorId.value()))
-                                .and(USER_SEEN_MEDIA.MEDIA_ID.eq(MEDIA_ITEMS.ID))
-                                .and(USER_SEEN_MEDIA.STATUS.eq(ProgressStatus.SEEN.name()))
-                );
-                case IN_PROGRESS -> DSL.exists(
-                        DSL.selectOne()
-                                .from(USER_SEEN_MEDIA)
-                                .where(USER_SEEN_MEDIA.USER_ID.eq(actorId.value()))
-                                .and(USER_SEEN_MEDIA.MEDIA_ID.eq(MEDIA_ITEMS.ID))
-                                .and(USER_SEEN_MEDIA.STATUS.eq(ProgressStatus.IN_PROGRESS.name()))
-                );
-                case REVIEWED -> DSL.exists(
-                        DSL.selectOne()
-                                .from(USER_MEDIA_RATINGS)
-                                .where(USER_MEDIA_RATINGS.USER_ID.eq(actorId.value()))
-                                .and(USER_MEDIA_RATINGS.MEDIA_ID.eq(MEDIA_ITEMS.ID))
-                ).or(DSL.exists(
-                        DSL.selectOne()
-                                .from(USER_REVIEWS)
-                                .where(USER_REVIEWS.USER_ID.eq(actorId.value()))
-                                .and(USER_REVIEWS.MEDIA_ID.eq(MEDIA_ITEMS.ID))
-                ));
-            };
+            case WatchlistTarget.Virtual virtual -> {
+                if (actorId == null) {
+                    yield DSL.falseCondition();
+                }
+                yield switch (virtual.kind()) {
+                    case SEEN -> DSL.exists(
+                            DSL.selectOne()
+                                    .from(USER_SEEN_MEDIA)
+                                    .where(USER_SEEN_MEDIA.USER_ID.eq(actorId.value()))
+                                    .and(USER_SEEN_MEDIA.MEDIA_ID.eq(MEDIA_ITEMS.ID))
+                                    .and(USER_SEEN_MEDIA.STATUS.eq(ProgressStatus.SEEN.name()))
+                    );
+                    case IN_PROGRESS -> DSL.exists(
+                            DSL.selectOne()
+                                    .from(USER_SEEN_MEDIA)
+                                    .where(USER_SEEN_MEDIA.USER_ID.eq(actorId.value()))
+                                    .and(USER_SEEN_MEDIA.MEDIA_ID.eq(MEDIA_ITEMS.ID))
+                                    .and(USER_SEEN_MEDIA.STATUS.eq(ProgressStatus.IN_PROGRESS.name()))
+                    );
+                    case REVIEWED -> DSL.exists(
+                            DSL.selectOne()
+                                    .from(USER_MEDIA_RATINGS)
+                                    .where(USER_MEDIA_RATINGS.USER_ID.eq(actorId.value()))
+                                    .and(USER_MEDIA_RATINGS.MEDIA_ID.eq(MEDIA_ITEMS.ID))
+                    ).or(DSL.exists(
+                            DSL.selectOne()
+                                    .from(USER_REVIEWS)
+                                    .where(USER_REVIEWS.USER_ID.eq(actorId.value()))
+                                    .and(USER_REVIEWS.MEDIA_ID.eq(MEDIA_ITEMS.ID))
+                    ));
+                };
+            }
+            case WatchlistTarget.Dynamic dynamic -> {
+                List<Condition> sourceConds = new ArrayList<>(dynamic.sources().size());
+                for (WatchlistTarget source : dynamic.sources()) {
+                    sourceConds.add(buildTargetCondition(source, actorId));
+                }
+                if (sourceConds.isEmpty()) {
+                    yield DSL.falseCondition();
+                }
+                yield switch (dynamic.operator()) {
+                    case UNION -> DSL.or(sourceConds);
+                    case INTERSECTION -> DSL.and(sourceConds);
+                    case DIFFERENCE -> sourceConds.size() < 2
+                            ? DSL.falseCondition()
+                            : sourceConds.get(0).and(sourceConds.get(1).not());
+                };
+            }
         };
     }
 
@@ -535,6 +583,24 @@ public final class JooqWatchlistQueryAdapter implements WatchlistQueryReadPort {
                     }
                 };
             }
+            case WatchlistTarget.Dynamic dynamic -> {
+                List<UUID> persistedIds = new ArrayList<>();
+                for (WatchlistTarget source : dynamic.sources()) {
+                    if (source instanceof WatchlistTarget.Persisted persisted) {
+                        persistedIds.add(persisted.id().value());
+                    }
+                }
+                if (persistedIds.isEmpty()) {
+                    yield DSL.inline((OffsetDateTime) null, OffsetDateTime.class);
+                }
+                yield DSL.field(
+                        DSL.select(DSL.max(WATCHLIST_ITEMS.ADDED_AT))
+                                .from(WATCHLIST_ITEMS)
+                                .where(WATCHLIST_ITEMS.WATCHLIST_ID.in(persistedIds))
+                                .and(WATCHLIST_ITEMS.MEDIA_ID.eq(MEDIA_ITEMS.ID))
+                );
+            }
+            case WatchlistTarget.Empty ignored -> DSL.inline((OffsetDateTime) null, OffsetDateTime.class);
         };
     }
 

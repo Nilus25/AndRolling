@@ -30,6 +30,7 @@ public final class CloneWatchlistUseCase {
     private final WatchlistDirectShareRepository directShareRepository;
     private final VirtualWatchlistReadPort virtualWatchlistReadPort;
     private final UserRepository userRepository;
+    private final LiveWatchlistResolver liveWatchlistResolver;
     private final TransactionPort transactionPort;
     private final Clock clock;
 
@@ -41,7 +42,7 @@ public final class CloneWatchlistUseCase {
             TransactionPort transactionPort,
             Clock clock
     ) {
-        this(watchlistRepository, subscriptionRepository, null, null, virtualWatchlistReadPort, userRepository, transactionPort, clock);
+        this(watchlistRepository, subscriptionRepository, null, null, virtualWatchlistReadPort, userRepository, null, transactionPort, clock);
     }
 
     public CloneWatchlistUseCase(
@@ -54,12 +55,46 @@ public final class CloneWatchlistUseCase {
             TransactionPort transactionPort,
             Clock clock
     ) {
+        this(
+                watchlistRepository,
+                subscriptionRepository,
+                friendshipRepository,
+                directShareRepository,
+                virtualWatchlistReadPort,
+                userRepository,
+                null,
+                transactionPort,
+                clock
+        );
+    }
+
+    public CloneWatchlistUseCase(
+            WatchlistRepository watchlistRepository,
+            WatchlistSubscriptionRepository subscriptionRepository,
+            FriendshipRepository friendshipRepository,
+            WatchlistDirectShareRepository directShareRepository,
+            VirtualWatchlistReadPort virtualWatchlistReadPort,
+            UserRepository userRepository,
+            LiveWatchlistResolver liveWatchlistResolver,
+            TransactionPort transactionPort,
+            Clock clock
+    ) {
         this.watchlistRepository = Objects.requireNonNull(watchlistRepository);
         this.subscriptionRepository = Objects.requireNonNull(subscriptionRepository);
         this.friendshipRepository = friendshipRepository;
         this.directShareRepository = directShareRepository;
         this.virtualWatchlistReadPort = Objects.requireNonNull(virtualWatchlistReadPort);
         this.userRepository = Objects.requireNonNull(userRepository);
+        this.liveWatchlistResolver = liveWatchlistResolver != null
+                ? liveWatchlistResolver
+                : new LiveWatchlistResolver(
+                        watchlistRepository,
+                        friendshipRepository,
+                        directShareRepository,
+                        virtualWatchlistReadPort,
+                        userRepository,
+                        null
+                );
         this.transactionPort = Objects.requireNonNull(transactionPort);
         this.clock = Objects.requireNonNull(clock);
     }
@@ -82,11 +117,21 @@ public final class CloneWatchlistUseCase {
                     Watchlist source = WatchlistAccess.findViewableOrThrow(
                             watchlistRepository, friendshipRepository, directShareRepository, actorId, persisted.id());
                     baseName = source.name();
-                    itemIds = source.mediaItemIds();
+                    itemIds = source.isLiveLinked()
+                            ? liveWatchlistResolver.resolveMediaIds(source, actorId)
+                            : source.mediaItemIds();
                 }
                 case WatchlistTarget.Virtual virtual -> {
                     baseName = virtual.kind().defaultDisplayName();
                     itemIds = virtualWatchlistReadPort.findMediaIds(actorId, virtual.kind());
+                }
+                case WatchlistTarget.Dynamic dynamic -> {
+                    baseName = "Live watchlist";
+                    itemIds = liveWatchlistResolver.resolveTargetMediaIds(dynamic, actorId);
+                }
+                case WatchlistTarget.Empty ignored -> {
+                    baseName = "Watchlist";
+                    itemIds = List.of();
                 }
             }
 

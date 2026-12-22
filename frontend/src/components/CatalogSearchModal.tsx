@@ -30,6 +30,7 @@ import { buildTmdbImageUrl } from '../utils/tmdb';
 import { getSearchItemKey } from '../utils/catalogSearchKeys';
 import { countActiveFilters } from '../utils/filterCount';
 import { FilterCriteriaModal } from './FilterCriteriaModal';
+import type { AutocompleteWatchlistOption } from '../utils/query';
 import { Modal } from './ui/Modal';
 import { ScrollCue } from './ui/ScrollCue';
 import { SortDropdown } from './ui/SortDropdown';
@@ -561,6 +562,17 @@ export const CatalogSearchModal = memo(function CatalogSearchModal({
 
   const isWatchlistMode = activeTab === 'watchlist';
   const showScrollCue = displayedHasMore || !atBottom;
+  const availableWatchlists = useMemo<AutocompleteWatchlistOption[]>(() => {
+    const merged = isGuest ? publicWatchlists : [...watchlists, ...publicWatchlists];
+    const seen = new Set<string>();
+    const options: AutocompleteWatchlistOption[] = [];
+    for (const wl of merged) {
+      if (seen.has(wl.id)) continue;
+      seen.add(wl.id);
+      options.push({ id: wl.id, name: wl.name, ownerName: wl.ownerName });
+    }
+    return options;
+  }, [isGuest, publicWatchlists, watchlists]);
 
   return (
     <>
@@ -1221,6 +1233,7 @@ export const CatalogSearchModal = memo(function CatalogSearchModal({
         isGuest={isGuest}
         effectiveWatchRegion={effectiveWatchRegion}
         subscriptionCount={subscriptionCount}
+        availableWatchlists={availableWatchlists}
         closeDisabled={closeDisabled}
         maxWidthClass="max-w-3xl"
         showReset={activeFilterCount > 0}

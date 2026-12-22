@@ -52,7 +52,9 @@ final class FilterCriteriaParser {
                 req.excludeSequels(),
                 req.onlyOnMySubscriptions(),
                 req.watchRegion(),
-                req.subscriptions()
+                req.subscriptions(),
+                req.includeLists(),
+                req.excludeLists()
         );
     }
 
@@ -82,7 +84,9 @@ final class FilterCriteriaParser {
                 Boolean.parseBoolean(ctx.queryParam("excludeSequels")),
                 Boolean.parseBoolean(ctx.queryParam("onlyOnMySubscriptions")),
                 ctx.queryParam("watchRegion"),
-                ctx.queryParam("subscriptions")
+                ctx.queryParam("subscriptions"),
+                collectMultiParam(ctx, "includeLists"),
+                collectMultiParam(ctx, "excludeLists")
         );
     }
 
@@ -245,6 +249,43 @@ final class FilterCriteriaParser {
             String watchRegion,
             List<UserDtos.SubscriptionDto> subscriptions
     ) {
+        return fromTypedValues(
+                minRating, maxRating, minYear, maxYear, minRuntime, maxRuntime, minVotes, maxVotes,
+                genres, mediaTypes, keywords, excludeSeen, startedOnly, query, quickSearch,
+                originCountries, certifications, originalLanguages, minSeasons, maxSeasons, seriesStatuses,
+                excludeSequels, onlyOnMySubscriptions, watchRegion, subscriptions, null, null
+        );
+    }
+
+    static FilterCriteria fromTypedValues(
+            BigDecimal minRating,
+            BigDecimal maxRating,
+            Integer minYear,
+            Integer maxYear,
+            Integer minRuntime,
+            Integer maxRuntime,
+            Integer minVotes,
+            Integer maxVotes,
+            List<String> genres,
+            List<String> mediaTypes,
+            List<String> keywords,
+            boolean excludeSeen,
+            boolean startedOnly,
+            String query,
+            String quickSearch,
+            List<String> originCountries,
+            List<String> certifications,
+            List<String> originalLanguages,
+            Integer minSeasons,
+            Integer maxSeasons,
+            List<String> seriesStatuses,
+            boolean excludeSequels,
+            boolean onlyOnMySubscriptions,
+            String watchRegion,
+            List<UserDtos.SubscriptionDto> subscriptions,
+            List<String> includeLists,
+            List<String> excludeLists
+    ) {
         Set<Genre> genreSet = genres == null
                 ? Set.of()
                 : genres.stream().map(Genre::fromLabel).collect(Collectors.toSet());
@@ -258,6 +299,8 @@ final class FilterCriteriaParser {
         RegionCode region = isBlank(watchRegion) ? null : RegionCode.of(watchRegion);
         Set<UserSubscription> subSet = parseSubscriptionDtos(subscriptions);
         String trimmedQuickSearch = isBlank(quickSearch) ? null : quickSearch.trim();
+        Set<String> includeListSet = includeLists == null ? Set.of() : new LinkedHashSet<>(includeLists);
+        Set<String> excludeListSet = excludeLists == null ? Set.of() : new LinkedHashSet<>(excludeLists);
 
         return new FilterCriteria(
                 minRating == null ? null : new Rating(minRating),
@@ -285,7 +328,9 @@ final class FilterCriteriaParser {
                 excludeSequels,
                 onlyOnMySubscriptions,
                 region,
-                subSet
+                subSet,
+                includeListSet,
+                excludeListSet
         );
     }
 
@@ -397,6 +442,43 @@ final class FilterCriteriaParser {
             String watchRegion,
             String subscriptions
     ) {
+        return fromStrings(
+                minRating, maxRating, minYear, maxYear, minRuntime, maxRuntime, minVotes, maxVotes,
+                genres, mediaTypes, keywords, excludeSeen, startedOnly, query, quickSearch,
+                originCountries, certifications, originalLanguages, minSeasons, maxSeasons, seriesStatuses,
+                excludeSequels, onlyOnMySubscriptions, watchRegion, subscriptions, List.of(), List.of()
+        );
+    }
+
+    static FilterCriteria fromStrings(
+            String minRating,
+            String maxRating,
+            String minYear,
+            String maxYear,
+            String minRuntime,
+            String maxRuntime,
+            String minVotes,
+            String maxVotes,
+            String genres,
+            String mediaTypes,
+            String keywords,
+            boolean excludeSeen,
+            boolean startedOnly,
+            String query,
+            String quickSearch,
+            String originCountries,
+            String certifications,
+            String originalLanguages,
+            String minSeasons,
+            String maxSeasons,
+            String seriesStatuses,
+            boolean excludeSequels,
+            boolean onlyOnMySubscriptions,
+            String watchRegion,
+            String subscriptions,
+            List<String> includeLists,
+            List<String> excludeLists
+    ) {
         Rating minR = isBlank(minRating) ? null : Rating.of(minRating);
         Rating maxR = isBlank(maxRating) ? null : Rating.of(maxRating);
         ReleaseYear minY = isBlank(minYear) ? null : new ReleaseYear(parseIntParam("minYear", minYear));
@@ -417,12 +499,34 @@ final class FilterCriteriaParser {
         Set<String> statusSet = Set.copyOf(splitCsv(seriesStatuses));
         RegionCode region = isBlank(watchRegion) ? null : RegionCode.of(watchRegion);
         Set<UserSubscription> subSet = parseSubscriptionsParam(subscriptions);
+        Set<String> includeListSet = includeLists == null ? Set.of() : new LinkedHashSet<>(includeLists);
+        Set<String> excludeListSet = excludeLists == null ? Set.of() : new LinkedHashSet<>(excludeLists);
 
         return new FilterCriteria(
                 minR, maxR, minY, maxY, minRt, maxRt, minV, maxV,
                 genreSet, typeSet, keywordList, excludeSeen, startedOnly, query, quickSearch, null,
                 countrySet, certSet, langSet, minS, maxS, statusSet,
-                excludeSequels, onlyOnMySubscriptions, region, subSet);
+                excludeSequels, onlyOnMySubscriptions, region, subSet, includeListSet, excludeListSet);
+    }
+
+    private static List<String> collectMultiParam(Context ctx, String paramName) {
+        List<String> values = ctx.queryParams(paramName);
+        if (values == null || values.isEmpty()) {
+            return List.of();
+        }
+        Set<String> result = new LinkedHashSet<>();
+        for (String raw : values) {
+            if (isBlank(raw)) {
+                continue;
+            }
+            for (String token : raw.split(",")) {
+                String trimmed = token.trim();
+                if (!trimmed.isEmpty()) {
+                    result.add(trimmed);
+                }
+            }
+        }
+        return List.copyOf(result);
     }
 
     private static Set<UserSubscription> parseSubscriptionDtos(List<UserDtos.SubscriptionDto> raw) {

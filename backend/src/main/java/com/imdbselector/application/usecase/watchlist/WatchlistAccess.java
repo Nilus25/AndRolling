@@ -76,7 +76,7 @@ public final class WatchlistAccess {
             return false;
         }
         if (watchlist.isOwnedBy(actorId)) {
-            return !watchlist.official() && !watchlist.isDeleted();
+            return !watchlist.official() && !watchlist.isDeleted() && !watchlist.isLiveLinked();
         }
         boolean isFriend = friendshipRepo != null
                 && watchlist.ownerUserId() != null

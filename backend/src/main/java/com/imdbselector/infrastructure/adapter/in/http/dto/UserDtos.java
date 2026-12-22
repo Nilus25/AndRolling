@@ -182,6 +182,15 @@ public final class UserDtos {
     ) {
     }
 
+    public record BackupLiveSourceDto(
+            String kind,
+            UUID watchlistId,
+            String watchlistName,
+            String ownerName,
+            String virtualKind
+    ) {
+    }
+
     public record BackupWatchlistDto(
             String name,
             String visibility,
@@ -189,7 +198,9 @@ public final class UserDtos {
             List<String> tags,
             List<BackupTagLinkDto> tagLinks,
             List<TitleRefDto> items,
-            Boolean roomsEnabled
+            Boolean roomsEnabled,
+            String liveOperator,
+            List<BackupLiveSourceDto> liveSources
     ) {
         public BackupWatchlistDto(
                 String name,
@@ -199,7 +210,19 @@ public final class UserDtos {
                 List<BackupTagLinkDto> tagLinks,
                 List<TitleRefDto> items
         ) {
-            this(name, visibility, pinned, tags, tagLinks, items, Boolean.TRUE);
+            this(name, visibility, pinned, tags, tagLinks, items, Boolean.TRUE, null, List.of());
+        }
+
+        public BackupWatchlistDto(
+                String name,
+                String visibility,
+                boolean pinned,
+                List<String> tags,
+                List<BackupTagLinkDto> tagLinks,
+                List<TitleRefDto> items,
+                Boolean roomsEnabled
+        ) {
+            this(name, visibility, pinned, tags, tagLinks, items, roomsEnabled, null, List.of());
         }
     }
 
@@ -338,6 +361,15 @@ public final class UserDtos {
             List<BackupWatchlistDto> watchlists = data.ownedWatchlists().stream()
                     .map(owned -> {
                         Watchlist wl = owned.watchlist();
+                        List<BackupLiveSourceDto> mappedLiveSources = owned.liveSources().stream()
+                                .map(src -> new BackupLiveSourceDto(
+                                        src.kind(),
+                                        src.watchlistId() == null ? null : src.watchlistId().value(),
+                                        src.watchlistName(),
+                                        src.ownerName(),
+                                        src.virtualKind() == null ? null : src.virtualKind().name()
+                                ))
+                                .toList();
                         return new BackupWatchlistDto(
                                 wl.name(),
                                 wl.visibility().name(),
@@ -347,7 +379,9 @@ public final class UserDtos {
                                         .map(link -> new BackupTagLinkDto(link.parentSlug().value(), link.childSlug().value()))
                                         .toList(),
                                 owned.items().stream().map(TitleRefDto::from).toList(),
-                                wl.roomsEnabled()
+                                wl.roomsEnabled(),
+                                owned.liveOperator() == null ? null : owned.liveOperator().name(),
+                                mappedLiveSources
                         );
                     })
                     .toList();
@@ -525,7 +559,20 @@ public final class UserDtos {
                                                     .filter(i -> i != null)
                                                     .map(TitleRefDto::toDomain)
                                                     .toList(),
-                                    w.roomsEnabled()
+                                    w.roomsEnabled(),
+                                    w.liveOperator(),
+                                    w.liveSources() == null
+                                            ? List.of()
+                                            : w.liveSources().stream()
+                                                    .filter(s -> s != null)
+                                                    .map(s -> new UserBackupDocument.LiveSourceEntry(
+                                                            s.kind(),
+                                                            s.watchlistId(),
+                                                            s.watchlistName(),
+                                                            s.ownerName(),
+                                                            s.virtualKind()
+                                                    ))
+                                                    .toList()
                             ))
                             .toList();
 

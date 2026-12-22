@@ -1,6 +1,7 @@
 package com.imdbselector.infrastructure.adapter.out.persistence;
 
 import com.imdbselector.domain.model.MediaItem;
+import com.imdbselector.domain.valueobject.MediaEvaluationContext;
 import com.imdbselector.domain.valueobject.ProgressStatus;
 import com.imdbselector.domain.valueobject.FilterCriteria;
 import com.imdbselector.domain.valueobject.Genre;
@@ -9,6 +10,7 @@ import com.imdbselector.domain.valueobject.RegionCode;
 import com.imdbselector.domain.valueobject.ScoreSourcePreference;
 import com.imdbselector.domain.valueobject.UserId;
 import com.imdbselector.domain.valueobject.UserSubscription;
+import com.imdbselector.domain.valueobject.WatchlistTarget;
 import org.jooq.Condition;
 import org.jooq.Field;
 import org.jooq.impl.DSL;
@@ -16,6 +18,7 @@ import org.jooq.impl.DSL;
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 import static com.imdbselector.infrastructure.jooq.Tables.GENRES;
@@ -77,9 +80,28 @@ final class JooqFilterConditionBuilder {
                 preference,
                 effectiveRegion,
                 subscriptions,
+                Map.of()
+        );
+    }
+
+    static Condition buildFilterCondition(
+            FilterCriteria criteria,
+            UserId actorId,
+            ScoreSourcePreference preference,
+            RegionCode effectiveRegion,
+            Set<UserSubscription> subscriptions,
+            Map<String, WatchlistTarget> resolvedListTargets
+    ) {
+        return buildFilterCondition(
+                criteria,
+                actorId,
+                preference,
+                effectiveRegion,
+                subscriptions,
                 seenCondition(actorId),
                 inProgressCondition(actorId),
-                ratedCondition(actorId)
+                ratedCondition(actorId),
+                resolvedListTargets
         );
     }
 
@@ -93,9 +115,36 @@ final class JooqFilterConditionBuilder {
             Condition inProgressCondition,
             Condition ratedCondition
     ) {
+        return buildFilterCondition(
+                criteria,
+                actorId,
+                preference,
+                effectiveRegion,
+                subscriptions,
+                seenCondition,
+                inProgressCondition,
+                ratedCondition,
+                Map.of()
+        );
+    }
+
+    static Condition buildFilterCondition(
+            FilterCriteria criteria,
+            UserId actorId,
+            ScoreSourcePreference preference,
+            RegionCode effectiveRegion,
+            Set<UserSubscription> subscriptions,
+            Condition seenCondition,
+            Condition inProgressCondition,
+            Condition ratedCondition,
+            Map<String, WatchlistTarget> resolvedListTargets
+    ) {
         if (criteria == null) {
             return DSL.trueCondition();
         }
+        Map<String, WatchlistTarget> effectiveListTargets = resolvedListTargets == null
+                ? Map.of()
+                : resolvedListTargets;
         ScoreSourcePreference effectivePreference = preference == null
                 ? ScoreSourcePreference.OMDB
                 : preference;
@@ -227,6 +276,20 @@ final class JooqFilterConditionBuilder {
             conditions.add(actorId == null ? DSL.falseCondition() : inProgressCondition);
         }
 
+        if (!criteria.includeLists().isEmpty()) {
+            List<Condition> includeConds = new ArrayList<>(criteria.includeLists().size());
+            for (String ref : criteria.includeLists()) {
+                includeConds.add(resolveListTargetCondition(ref, effectiveListTargets, actorId));
+            }
+            conditions.add(DSL.or(includeConds));
+        }
+
+        if (!criteria.excludeLists().isEmpty()) {
+            for (String ref : criteria.excludeLists()) {
+                conditions.add(resolveListTargetCondition(ref, effectiveListTargets, actorId).not());
+            }
+        }
+
         if (criteria.compiledQuery() != null) {
             conditions.add(JooqQueryExpressionCompiler.compile(
                     criteria.compiledQuery(),
@@ -236,11 +299,31 @@ final class JooqFilterConditionBuilder {
                     subscriptions,
                     seenCondition,
                     inProgressCondition,
-                    ratedCondition
+                    ratedCondition,
+                    effectiveListTargets
             ));
         }
 
         return conditions.isEmpty() ? DSL.trueCondition() : DSL.and(conditions);
+    }
+
+    static Condition resolveListTargetCondition(
+            String rawRef,
+            Map<String, WatchlistTarget> resolvedListTargets,
+            UserId actorId
+    ) {
+        if (resolvedListTargets == null || resolvedListTargets.isEmpty()) {
+            return DSL.falseCondition();
+        }
+        String key = MediaEvaluationContext.normalizeListRefKey(rawRef);
+        if (key.isEmpty()) {
+            return DSL.falseCondition();
+        }
+        WatchlistTarget target = resolvedListTargets.get(key);
+        if (target == null) {
+            return DSL.falseCondition();
+        }
+        return JooqWatchlistQueryAdapter.buildTargetCondition(target, actorId);
     }
 
     static Condition unratedCondition() {

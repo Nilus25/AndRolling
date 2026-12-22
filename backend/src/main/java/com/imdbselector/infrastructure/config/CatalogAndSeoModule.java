@@ -9,6 +9,7 @@ import com.imdbselector.application.usecase.catalog.SearchMediaCatalogUseCase;
 import com.imdbselector.application.usecase.catalog.SyncMediaCatalogUseCase;
 import com.imdbselector.application.usecase.seo.GetSitemapUseCase;
 import com.imdbselector.application.usecase.seo.RenderPublicSeoPageUseCase;
+import com.imdbselector.application.usecase.watchlist.AccessibleWatchlistReferenceResolver;
 import com.imdbselector.domain.valueobject.RegionCode;
 import com.imdbselector.domain.valueobject.ScoreSourcePreference;
 import com.imdbselector.infrastructure.adapter.in.http.AuthRequestContext;
@@ -29,7 +30,10 @@ record CatalogAndSeoModule(
         RenderPublicSeoPageUseCase renderPublicSeoPage,
         ScoreSourcePreference scoreSource
 ) {
-    static CatalogAndSeoModule create(InfrastructureModule infra) {
+    static CatalogAndSeoModule create(
+            InfrastructureModule infra,
+            AccessibleWatchlistReferenceResolver listReferenceResolver
+    ) {
         CatalogSettings catalog = infra.catalogSettings();
         SeoSettings seo = infra.seoSettings();
         RegionCode defaultWatchRegion = catalog.watchRegions().stream()
@@ -61,12 +65,14 @@ record CatalogAndSeoModule(
                 new BrowseMediaCatalogUseCase(
                         infra.catalogSearchReadAdapter(),
                         infra.userRepo(),
+                        listReferenceResolver,
                         defaultWatchRegion,
                         catalog.scoreSource()),
                 new SearchMediaCatalogUseCase(
                         infra.catalogSearchReadAdapter(),
                         infra.catalogLookup(),
                         infra.userRepo(),
+                        listReferenceResolver,
                         defaultWatchRegion,
                         catalog.scoreSource()),
                 new ResolveTmdbMediaUseCase(

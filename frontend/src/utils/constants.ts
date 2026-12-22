@@ -53,6 +53,8 @@ export const EMPTY_FILTER: FilterState = {
   seriesStatuses: [],
   excludeSequels: true,
   onlyOnMySubscriptions: false,
+  includeLists: [],
+  excludeLists: [],
 };
 
 export const EMPTY_STRING_ARRAY: string[] = [];

@@ -212,6 +212,15 @@ public record UserBackupDocument(
     ) {
     }
 
+    public record LiveSourceEntry(
+            String kind,
+            UUID watchlistId,
+            String watchlistName,
+            String ownerName,
+            String virtualKind
+    ) {
+    }
+
     public record WatchlistEntry(
             String name,
             String visibility,
@@ -219,7 +228,9 @@ public record UserBackupDocument(
             List<String> tags,
             List<TagLinkEntry> tagLinks,
             List<TitleRef> items,
-            Boolean roomsEnabled
+            Boolean roomsEnabled,
+            String liveOperator,
+            List<LiveSourceEntry> liveSources
     ) {
         public WatchlistEntry(
                 String name,
@@ -229,13 +240,30 @@ public record UserBackupDocument(
                 List<TagLinkEntry> tagLinks,
                 List<TitleRef> items
         ) {
-            this(name, visibility, pinned, tags, tagLinks, items, Boolean.TRUE);
+            this(name, visibility, pinned, tags, tagLinks, items, Boolean.TRUE, null, List.of());
+        }
+
+        public WatchlistEntry(
+                String name,
+                String visibility,
+                boolean pinned,
+                List<String> tags,
+                List<TagLinkEntry> tagLinks,
+                List<TitleRef> items,
+                Boolean roomsEnabled
+        ) {
+            this(name, visibility, pinned, tags, tagLinks, items, roomsEnabled, null, List.of());
         }
 
         public WatchlistEntry {
             tags = tags == null ? List.of() : List.copyOf(tags);
             tagLinks = tagLinks == null ? List.of() : List.copyOf(tagLinks);
             items = items == null ? List.of() : List.copyOf(items);
+            liveSources = liveSources == null ? List.of() : List.copyOf(liveSources);
+        }
+
+        public boolean isLiveLinked() {
+            return liveOperator != null && !liveOperator.isBlank();
         }
 
         public boolean effectiveRoomsEnabled() {

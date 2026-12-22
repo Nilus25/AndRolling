@@ -116,6 +116,9 @@ public final class ResolveWatchlistSuggestionUseCase {
             boolean removedFromWatchlist = false;
 
             if (action == Action.ACCEPT) {
+                if (watchlist.isLiveLinked()) {
+                    throw new ForbiddenException("Suggestions cannot be accepted into a live-linked watchlist");
+                }
                 if (!suggestion.isPending()) {
                     throw new UnprocessableEntityException("Only pending suggestions can be accepted");
                 }

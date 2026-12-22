@@ -8,6 +8,7 @@ import com.imdbselector.application.port.out.CatalogSearchReadPort.CatalogFilter
 import com.imdbselector.application.port.out.CatalogSearchReadPort.LocalSearchHit;
 import com.imdbselector.application.port.out.CatalogSearchReadPort.MediaTypeFilter;
 import com.imdbselector.application.port.out.UserRepository;
+import com.imdbselector.application.usecase.watchlist.AccessibleWatchlistReferenceResolver;
 import com.imdbselector.domain.query.CatalogScopedQueryParser;
 import com.imdbselector.domain.valueobject.FilterCriteria;
 import com.imdbselector.domain.valueobject.MediaId;
@@ -37,6 +38,7 @@ public final class SearchMediaCatalogUseCase {
     private final CatalogSearchReadPort catalogSearchReadPort;
     private final CatalogExternalSearchPort externalSearchPort;
     private final UserRepository userRepository;
+    private final AccessibleWatchlistReferenceResolver listReferenceResolver;
     private final RegionCode defaultWatchRegion;
     private final ScoreSourcePreference scoreSourcePreference;
 
@@ -44,7 +46,7 @@ public final class SearchMediaCatalogUseCase {
             CatalogSearchReadPort catalogSearchReadPort,
             CatalogExternalSearchPort externalSearchPort
     ) {
-        this(catalogSearchReadPort, externalSearchPort, null, RegionCode.of("ES"), ScoreSourcePreference.OMDB);
+        this(catalogSearchReadPort, externalSearchPort, null, null, RegionCode.of("ES"), ScoreSourcePreference.OMDB);
     }
 
     public SearchMediaCatalogUseCase(
@@ -54,9 +56,21 @@ public final class SearchMediaCatalogUseCase {
             RegionCode defaultWatchRegion,
             ScoreSourcePreference scoreSourcePreference
     ) {
+        this(catalogSearchReadPort, externalSearchPort, userRepository, null, defaultWatchRegion, scoreSourcePreference);
+    }
+
+    public SearchMediaCatalogUseCase(
+            CatalogSearchReadPort catalogSearchReadPort,
+            CatalogExternalSearchPort externalSearchPort,
+            UserRepository userRepository,
+            AccessibleWatchlistReferenceResolver listReferenceResolver,
+            RegionCode defaultWatchRegion,
+            ScoreSourcePreference scoreSourcePreference
+    ) {
         this.catalogSearchReadPort = Objects.requireNonNull(catalogSearchReadPort, "catalogSearchReadPort must not be null");
         this.externalSearchPort = Objects.requireNonNull(externalSearchPort, "externalSearchPort must not be null");
         this.userRepository = userRepository;
+        this.listReferenceResolver = listReferenceResolver;
         this.defaultWatchRegion = defaultWatchRegion == null ? RegionCode.of("ES") : defaultWatchRegion;
         this.scoreSourcePreference = scoreSourcePreference == null ? ScoreSourcePreference.OMDB : scoreSourcePreference;
     }
@@ -101,7 +115,7 @@ public final class SearchMediaCatalogUseCase {
         int limit = clampLimit(requestedLimit);
 
         CatalogFilterContext filterContext = CatalogFilterResolver.resolve(
-                filterCriteria, actorId, userRepository, defaultWatchRegion, scoreSourcePreference);
+                filterCriteria, actorId, userRepository, listReferenceResolver, defaultWatchRegion, scoreSourcePreference);
         CatalogSearchReadPort.LocalBrowsePage localPage =
                 catalogSearchReadPort.searchLocalCatalog(normalizedQuery, effectiveType, filterContext, offset, limit);
         List<LocalSearchHit> localHits = localPage.hits();

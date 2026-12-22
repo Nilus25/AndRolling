@@ -16,6 +16,7 @@ import type {
   UserSubscription,
   WatchlistResponse,
 } from '../types/api';
+import type { AutocompleteWatchlistOption } from '../utils/query';
 import { WatchlistMembershipModal } from './WatchlistMembershipPicker';
 
 const AccountModal = lazy(() =>
@@ -54,6 +55,7 @@ interface AppModalsProps {
   effectiveSubscriptions: UserSubscription[];
   filterSubscriptionRegionLabel: string;
   filterMetadata: ReturnType<typeof import('../hooks/useAuth').useAuth>['metadata'];
+  availableWatchlists?: readonly AutocompleteWatchlistOption[];
   seenSet: Set<string>;
   inProgressSet: Set<string>;
   modals: ReturnType<typeof useModalStack>;
@@ -96,6 +98,7 @@ export function AppModals({
   effectiveSubscriptions,
   filterSubscriptionRegionLabel,
   filterMetadata,
+  availableWatchlists,
   seenSet,
   inProgressSet,
   modals,
@@ -172,12 +175,17 @@ export function AppModals({
             queryFlavor={queryFlavor}
             effectiveWatchRegion={filterSubscriptionRegionLabel}
             subscriptionCount={effectiveSubscriptions.length}
+            availableWatchlists={availableWatchlists}
             onFilterChange={itemsState.setFilter}
             onFilterReset={itemsState.resetFilter}
             onOpenWatchSettings={modals.openAccountModal}
             onApplyWatchlistOperation={
               !isGuest ? membership.handleApplyWatchlistOperationWithUndo : undefined
             }
+            onCreateLiveWatchlist={
+              !isGuest ? membership.handleCreateLiveWatchlistWithUndo : undefined
+            }
+            onUpdateLiveWatchlist={!isGuest ? membership.handleUpdateLiveWatchlist : undefined}
             closeDisabled={Boolean(modals.importModalSource)}
           />
         </Suspense>

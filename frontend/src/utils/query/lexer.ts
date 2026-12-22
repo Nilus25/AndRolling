@@ -109,6 +109,13 @@ export function tokenizeRawDetailed(input: string): DetailedTokenizeResult {
         tokens.push({ type: 'NOT', text: 'NOT', raw: '!', position: i, end: i + 1 });
         i++;
       }
+    } else if (
+      c === '-' &&
+      i + 1 < len &&
+      (/[a-zA-Z_]/.test(input[i + 1]) || input[i + 1] === '"' || input[i + 1] === "'" || input[i + 1] === '(')
+    ) {
+      tokens.push({ type: 'NOT', text: 'NOT', raw: '-', position: i, end: i + 1 });
+      i++;
     } else if (c === '&' && input[i + 1] === '&') {
       tokens.push({ type: 'AND', text: 'AND', raw: '&&', position: i, end: i + 2 });
       i += 2;

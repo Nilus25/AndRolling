@@ -4,11 +4,14 @@ import com.imdbselector.application.port.out.WatchlistReadRepository;
 import com.imdbselector.application.port.out.WatchlistRepository;
 import com.imdbselector.application.port.out.WatchlistSummaryProjection;
 import com.imdbselector.domain.model.Watchlist;
+import com.imdbselector.domain.valueobject.LiveWatchlistDefinition;
+import com.imdbselector.domain.valueobject.LiveWatchlistSource;
 import com.imdbselector.domain.valueobject.UserId;
 import com.imdbselector.domain.valueobject.WatchlistId;
 import com.imdbselector.domain.valueobject.WatchlistVisibility;
 
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
 import java.util.List;
@@ -137,7 +140,63 @@ public final class InMemoryWatchlistRepository implements WatchlistRepository, W
     }
 
     @Override
+    public void detachDeletedSourceWatchlist(WatchlistId sourceWatchlistId) {
+        if (sourceWatchlistId == null) {
+            return;
+        }
+        for (Map.Entry<WatchlistId, Watchlist> entry : store.entrySet()) {
+            Watchlist existing = entry.getValue();
+            if (!existing.isLiveLinked()) {
+                continue;
+            }
+            List<LiveWatchlistSource> updatedSources = new ArrayList<>();
+            boolean changed = false;
+            for (LiveWatchlistSource source : existing.liveDefinition().sources()) {
+                if (source instanceof LiveWatchlistSource.Persisted persisted
+                        && persisted.watchlistId().equals(sourceWatchlistId)) {
+                    updatedSources.add(LiveWatchlistSource.MISSING);
+                    changed = true;
+                } else {
+                    updatedSources.add(source);
+                }
+            }
+            if (changed) {
+                entry.setValue(new Watchlist(
+                        existing.id(),
+                        existing.ownerUserId(),
+                        existing.name(),
+                        existing.visibility(),
+                        existing.shareCode(),
+                        List.of(),
+                        existing.createdAt(),
+                        existing.updatedAt(),
+                        existing.official(),
+                        existing.deletedAt(),
+                        existing.roomsEnabled(),
+                        new LiveWatchlistDefinition(existing.liveDefinition().operator(), updatedSources)
+                ));
+            }
+        }
+    }
+
+    @Override
+    public Map<WatchlistId, LiveWatchlistDefinition> findLiveDefinitionsByWatchlistIds(Collection<WatchlistId> ids) {
+        if (ids == null || ids.isEmpty()) {
+            return Map.of();
+        }
+        Map<WatchlistId, LiveWatchlistDefinition> result = new HashMap<>();
+        for (WatchlistId id : ids) {
+            Watchlist existing = store.get(id);
+            if (existing != null && !existing.isDeleted() && existing.isLiveLinked()) {
+                result.put(id, existing.liveDefinition());
+            }
+        }
+        return Map.copyOf(result);
+    }
+
+    @Override
     public void deleteById(WatchlistId id) {
+        detachDeletedSourceWatchlist(id);
         store.remove(id);
     }
 
@@ -151,7 +210,9 @@ public final class InMemoryWatchlistRepository implements WatchlistRepository, W
                 w.mediaItemIds().size(),
                 w.createdAt(),
                 w.updatedAt(),
-                w.official()
+                w.official(),
+                w.roomsEnabled(),
+                w.isLiveLinked() ? w.liveDefinition().operator() : null
         );
     }
 

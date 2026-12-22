@@ -13,6 +13,7 @@ import { ProfileBar } from './components/ProfileBar';
 import { UndoToast } from './components/UndoToast';
 import { WatchlistBar } from './components/WatchlistBar';
 import { WatchlistBrowser } from './components/WatchlistBrowser';
+import type { AutocompleteWatchlistOption } from './utils/query';
 import { BrandHeader } from './components/ui/BrandHeader';
 import { ErrorBanner } from './components/ui/ErrorBanner';
 import { PwaUpdateToast } from './components/ui/PwaUpdateToast';
@@ -182,6 +183,20 @@ export function App() {
     setWatchlistPickerTarget: modals.setWatchlistPickerTarget,
     markCatalogItemResolved: modals.markCatalogItemResolved,
   });
+
+  const availableWatchlists = useMemo<AutocompleteWatchlistOption[]>(() => {
+    const merged = isGuest
+      ? watchlistsState.publicWatchlists
+      : [...watchlistsState.watchlists, ...watchlistsState.publicWatchlists];
+    const seenIds = new Set<string>();
+    const options: AutocompleteWatchlistOption[] = [];
+    for (const wl of merged) {
+      if (seenIds.has(wl.id)) continue;
+      seenIds.add(wl.id);
+      options.push({ id: wl.id, name: wl.name, ownerName: wl.ownerName });
+    }
+    return options;
+  }, [isGuest, watchlistsState.publicWatchlists, watchlistsState.watchlists]);
 
   const onClearModalsAndOverrides = useCallback(() => {
     membership.resetCatalogWatchlistOverrides();
@@ -621,6 +636,7 @@ export function App() {
                 isGuest={isGuest}
                 effectiveWatchRegion={filterSubscriptionRegionLabel}
                 subscriptionCount={effectiveSubscriptions.length}
+                availableWatchlists={availableWatchlists}
                 candidateCount={itemsState.totalItems}
                 onOpenWatchSettings={modals.openAccountModal}
                 onChange={itemsState.setFilter}
@@ -681,6 +697,12 @@ export function App() {
                 isCollaboratorEditor={Boolean(
                   !isGuest && activeWatchlist && !activeWatchlist.owned && activeWatchlist.canEdit,
                 )}
+                liveLinked={Boolean(activeWatchlist?.liveLinked)}
+                liveOperator={activeWatchlist?.liveOperator ?? null}
+                unavailableSourceCount={Math.max(
+                  itemsState.unavailableSourceCount,
+                  activeWatchlist?.unavailableSourceCount ?? 0,
+                )}
                 items={itemsState.items}
                 totalItems={itemsState.totalItems}
                 hasMore={itemsState.hasMore}
@@ -740,6 +762,7 @@ export function App() {
         effectiveSubscriptions={effectiveSubscriptions}
         filterSubscriptionRegionLabel={filterSubscriptionRegionLabel}
         filterMetadata={auth.metadata}
+        availableWatchlists={availableWatchlists}
         seenSet={seenSet}
         inProgressSet={inProgressSet}
         modals={modals}

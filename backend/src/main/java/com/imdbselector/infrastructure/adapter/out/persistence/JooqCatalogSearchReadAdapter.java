@@ -586,7 +586,8 @@ public final class JooqCatalogSearchReadAdapter implements CatalogSearchReadPort
                 filterContext.actorId(),
                 preference,
                 filterContext.effectiveWatchRegion(),
-                filterContext.effectiveSubscriptions()
+                filterContext.effectiveSubscriptions(),
+                filterContext.resolvedListTargets()
         );
     }
 
@@ -697,6 +698,7 @@ public final class JooqCatalogSearchReadAdapter implements CatalogSearchReadPort
                 .join(WATCHLISTS).on(WATCHLISTS.ID.eq(WATCHLIST_ITEMS.WATCHLIST_ID))
                 .where(WATCHLISTS.DELETED_AT.isNull())
                 .and(WATCHLISTS.IS_OFFICIAL.isFalse())
+                .and(WATCHLISTS.LIVE_OPERATOR.isNull())
                 .and(WATCHLIST_ITEMS.MEDIA_ID.in(rawMediaIds))
                 .and(isOwner.or(isAcceptedFriendEditor))
                 .orderBy(WATCHLISTS.NAME.asc())

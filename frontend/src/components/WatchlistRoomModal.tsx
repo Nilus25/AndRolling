@@ -396,7 +396,9 @@ export function WatchlistRoomModal({
 }: WatchlistRoomModalProps) {
   const { t, locale } = useI18n();
   const titleId = useId();
-  const [activeTab, setActiveTab] = useState<'suggestions' | 'discussion'>('suggestions');
+  const [activeTab, setActiveTab] = useState<'suggestions' | 'discussion'>(
+    watchlist.liveLinked ? 'discussion' : 'suggestions',
+  );
   const [statusFilter, setStatusFilter] = useState<RoomSuggestionFilter>('PENDING');
 
   const [searchQuery, setSearchQuery] = useState('');
@@ -719,8 +721,13 @@ export function WatchlistRoomModal({
           >
             {activeTab === 'suggestions' ? (
               <>
-                {canContribute && (
-                  <form
+                {watchlist.liveLinked ? (
+                  <div className="rounded-lg border border-[#00E5FF]/35 bg-[#061326] px-3 py-2.5 text-xs text-cyan-100/90">
+                    {t('room.liveSuggestionsDisabled')}
+                  </div>
+                ) : (
+                  canContribute && (
+                    <form
                     onSubmit={handleSuggestSubmit}
                     className="space-y-2.5 rounded-lg border border-purple-500/35 bg-[#090118]/90 p-3"
                   >
@@ -832,6 +839,7 @@ export function WatchlistRoomModal({
                       </button>
                     </div>
                   </form>
+                  )
                 )}
 
                 {loading && suggestions.length === 0 ? (

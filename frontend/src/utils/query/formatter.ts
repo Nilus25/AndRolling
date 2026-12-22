@@ -192,6 +192,16 @@ function renderNode(node: PreviewNode, locale: Locale, parentType?: 'and' | 'or'
     if (node.child.type === 'leaf' && isBooleanFlagChip(node.child.chip)) {
       return formatFlagLeaf(node.child.chip, locale, true);
     }
+    if (
+      node.child.type === 'leaf' &&
+      node.child.chip.kind === 'text' &&
+      node.child.chip.field &&
+      ['list', 'watchlist', 'in_list'].includes(node.child.chip.field.toLowerCase())
+    ) {
+      return locale === 'ca'
+        ? `fora de la llista "${node.child.chip.value}"`
+        : `not in list "${node.child.chip.value}"`;
+    }
     if (node.child.type === 'not') {
       return renderNode(node.child.child, locale, parentType);
     }

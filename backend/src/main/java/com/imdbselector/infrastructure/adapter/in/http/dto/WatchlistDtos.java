@@ -3,6 +3,7 @@ package com.imdbselector.infrastructure.adapter.in.http.dto;
 import com.imdbselector.application.port.out.PublicWatchlistSearchPort;
 import com.imdbselector.application.usecase.catalog.WatchlistImportReport;
 import com.imdbselector.application.usecase.watchlist.GetWatchlistLibraryUseCase;
+import com.imdbselector.application.usecase.watchlist.LiveWatchlistResolver;
 import com.imdbselector.application.usecase.watchlist.PagedWatchlistItems;
 import com.imdbselector.application.usecase.watchlist.WatchlistImportPreview;
 import com.imdbselector.application.usecase.watchlist.WatchlistItemView;
@@ -31,6 +32,38 @@ public final class WatchlistDtos {
     }
 
     public record CreateWatchlistRequest(String name) {
+    }
+
+    public record CreateLiveWatchlistRequest(
+            String name,
+            String operator,
+            List<String> sources,
+            String visibility
+    ) {
+    }
+
+    public record UpdateLiveWatchlistRequest(
+            String operator,
+            List<String> sources
+    ) {
+    }
+
+    public record LiveWatchlistSourceResponse(
+            String kind,
+            String id,
+            String label,
+            String ownerName,
+            boolean available
+    ) {
+        public static LiveWatchlistSourceResponse from(LiveWatchlistResolver.LiveSourceView view) {
+            return new LiveWatchlistSourceResponse(
+                    view.kind(),
+                    view.id(),
+                    view.label(),
+                    view.ownerName(),
+                    view.available()
+            );
+        }
     }
 
     public record UpdateWatchlistRequest(
@@ -157,7 +190,11 @@ public final class WatchlistDtos {
             boolean roomsEnabled,
             int pendingSuggestionCount,
             boolean canEdit,
-            String directShareRole
+            String directShareRole,
+            boolean liveLinked,
+            String liveOperator,
+            List<LiveWatchlistSourceResponse> liveSources,
+            int unavailableSourceCount
     ) {
         public static WatchlistResponse from(WatchlistSummary summary) {
             return from(summary, null);
@@ -183,7 +220,11 @@ public final class WatchlistDtos {
                     summary.roomsEnabled(),
                     summary.pendingSuggestionCount(),
                     summary.canEdit(),
-                    summary.directShareRole() == null ? null : summary.directShareRole().name()
+                    summary.directShareRole() == null ? null : summary.directShareRole().name(),
+                    summary.liveLinked(),
+                    summary.liveOperator() == null ? null : summary.liveOperator().name(),
+                    summary.liveSources().stream().map(LiveWatchlistSourceResponse::from).toList(),
+                    summary.unavailableSourceCount()
             );
         }
     }
@@ -255,7 +296,8 @@ public final class WatchlistDtos {
             boolean hasMore,
             int unseenCount,
             BigDecimal avgRating,
-            String topGenre
+            String topGenre,
+            int unavailableSourceCount
     ) {
         public static PagedWatchlistItemsResponse from(PagedWatchlistItems result) {
             return from(result, ScoreSourcePreference.OMDB);
@@ -276,7 +318,8 @@ public final class WatchlistDtos {
                     result.hasMore(),
                     result.unseenCount(),
                     result.avgRating(),
-                    result.topGenre()
+                    result.topGenre(),
+                    result.unavailableSourceCount()
             );
         }
     }

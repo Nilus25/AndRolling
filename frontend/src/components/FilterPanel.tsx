@@ -10,6 +10,7 @@ import {
   getActiveTermsFromQuery,
   normalizeKey,
   toggleTermInQuery,
+  type AutocompleteWatchlistOption,
 } from '../utils/query';
 import { QueryConstructor } from './QueryConstructor';
 import { ClapperStripes } from './ui/ClapperStripes';
@@ -22,6 +23,7 @@ export interface FilterControlsProps {
   isGuest?: boolean;
   effectiveWatchRegion?: string;
   subscriptionCount?: number;
+  availableWatchlists?: readonly AutocompleteWatchlistOption[];
   onOpenWatchSettings?: () => void;
   onChange: (next: FilterState) => void;
 }
@@ -100,6 +102,7 @@ export const FilterControls = memo(function FilterControls({
   isGuest = false,
   effectiveWatchRegion = 'ES',
   subscriptionCount = 0,
+  availableWatchlists,
   onOpenWatchSettings,
   onChange,
 }: FilterControlsProps) {
@@ -110,8 +113,33 @@ export const FilterControls = memo(function FilterControls({
   const certifications = filter.certifications ?? EMPTY_STRING_ARRAY;
   const originalLanguages = filter.originalLanguages ?? EMPTY_STRING_ARRAY;
   const seriesStatuses = filter.seriesStatuses ?? EMPTY_STRING_ARRAY;
+  const includeLists = filter.includeLists ?? EMPTY_STRING_ARRAY;
+  const excludeLists = filter.excludeLists ?? EMPTY_STRING_ARRAY;
   const excludeSequels = filter.excludeSequels ?? true;
   const onlyOnMySubscriptions = filter.onlyOnMySubscriptions ?? false;
+
+  const crossListOptions = useMemo(() => {
+    const items: { value: string; label: string }[] = [];
+    const seenValues = new Set<string>();
+    if (!isGuest) {
+      const virtualOptions = [
+        { value: 'watched', label: t('watchlist.virtualSeen') },
+        { value: 'in-progress', label: t('watchlist.virtualInProgress') },
+        { value: 'reviewed', label: t('watchlist.virtualReviewed') },
+      ];
+      for (const option of virtualOptions) {
+        seenValues.add(option.value);
+        items.push(option);
+      }
+    }
+    for (const wl of availableWatchlists ?? []) {
+      const value = wl.id ?? wl.name;
+      if (!value || seenValues.has(value)) continue;
+      seenValues.add(value);
+      items.push({ value, label: wl.name });
+    }
+    return items;
+  }, [availableWatchlists, isGuest, t]);
 
   const activeQueryTerms = useMemo(
     () => getActiveTermsFromQuery(filter.query, metadata),
@@ -119,12 +147,34 @@ export const FilterControls = memo(function FilterControls({
   );
 
   const toggleArrayFilter = (
-    key: 'originCountries' | 'certifications' | 'originalLanguages' | 'seriesStatuses',
+    key:
+      | 'originCountries'
+      | 'certifications'
+      | 'originalLanguages'
+      | 'seriesStatuses'
+      | 'includeLists'
+      | 'excludeLists',
     value: string,
   ) => {
     const current = filter[key] ?? EMPTY_STRING_ARRAY;
     const exists = current.includes(value);
     const next = exists ? current.filter((v) => v !== value) : [...current, value];
+    if (key === 'includeLists' && !exists && excludeLists.includes(value)) {
+      onChange({
+        ...filter,
+        includeLists: next,
+        excludeLists: excludeLists.filter((v) => v !== value),
+      });
+      return;
+    }
+    if (key === 'excludeLists' && !exists && includeLists.includes(value)) {
+      onChange({
+        ...filter,
+        excludeLists: next,
+        includeLists: includeLists.filter((v) => v !== value),
+      });
+      return;
+    }
     onChange({ ...filter, [key]: next });
   };
 
@@ -546,6 +596,62 @@ export const FilterControls = memo(function FilterControls({
                     </div>
                   </div>
                 )}
+
+                {crossListOptions.length > 0 && (
+                  <div className="space-y-2 border-t border-purple-500/25 pt-2.5">
+                    <p className="text-[11px] text-purple-200/70">{t('filter.crossListHint')}</p>
+                    <div className="space-y-1">
+                      <p className="font-display text-[11px] font-bold text-[#00E5FF]">
+                        {t('filter.alsoInList')}
+                      </p>
+                      <FadedScrollChips itemCount={crossListOptions.length}>
+                        {crossListOptions.map((opt) => {
+                          const active = includeLists.includes(opt.value);
+                          return (
+                            <button
+                              key={`inc:${opt.value}`}
+                              type="button"
+                              aria-pressed={active}
+                              onClick={() => toggleArrayFilter('includeLists', opt.value)}
+                              className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold transition ${
+                                active
+                                  ? 'bg-[#00E5FF] text-[#090118]'
+                                  : 'border border-purple-500/40 bg-[#14062B] text-purple-200 hover:border-[#00E5FF]'
+                              }`}
+                            >
+                              {opt.label}
+                            </button>
+                          );
+                        })}
+                      </FadedScrollChips>
+                    </div>
+                    <div className="space-y-1">
+                      <p className="font-display text-[11px] font-bold text-[#FF6B8A]">
+                        {t('filter.excludeList')}
+                      </p>
+                      <FadedScrollChips itemCount={crossListOptions.length}>
+                        {crossListOptions.map((opt) => {
+                          const active = excludeLists.includes(opt.value);
+                          return (
+                            <button
+                              key={`exc:${opt.value}`}
+                              type="button"
+                              aria-pressed={active}
+                              onClick={() => toggleArrayFilter('excludeLists', opt.value)}
+                              className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold transition ${
+                                active
+                                  ? 'bg-[#FF2E54] text-white'
+                                  : 'border border-purple-500/40 bg-[#14062B] text-purple-200 hover:border-[#FF2E54]'
+                              }`}
+                            >
+                              {opt.label}
+                            </button>
+                          );
+                        })}
+                      </FadedScrollChips>
+                    </div>
+                  </div>
+                )}
               </div>
             )}
           </div>
@@ -555,6 +661,7 @@ export const FilterControls = memo(function FilterControls({
             metadata={metadata}
             flavor={flavor}
             isGuest={isGuest}
+            availableWatchlists={availableWatchlists}
             onChange={(nextQuery) => onChange({ ...filter, query: nextQuery })}
           />
     </div>
@@ -568,6 +675,7 @@ export const FilterPanel = memo(function FilterPanel({
   isGuest = false,
   effectiveWatchRegion = 'ES',
   subscriptionCount = 0,
+  availableWatchlists,
   defaultOpen = false,
   candidateCount,
   onOpenWatchSettings,
@@ -688,6 +796,7 @@ export const FilterPanel = memo(function FilterPanel({
               isGuest={isGuest}
               effectiveWatchRegion={effectiveWatchRegion}
               subscriptionCount={subscriptionCount}
+              availableWatchlists={availableWatchlists}
               onOpenWatchSettings={onOpenWatchSettings}
               onChange={onChange}
             />

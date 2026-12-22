@@ -18,6 +18,8 @@ import type { ApiClient, WatchlistPatchPayload } from './types';
 
 type WatchlistApiKeys =
   | 'createEmptyWatchlist'
+  | 'createLiveWatchlist'
+  | 'updateLiveWatchlist'
   | 'addWatchlistItem'
   | 'removeWatchlistItem'
   | 'listPublicWatchlists'
@@ -61,6 +63,20 @@ export const watchlistApi: Pick<ApiClient, WatchlistApiKeys> = {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ name }),
+    }),
+
+  createLiveWatchlist: (payload) =>
+    request<WatchlistResponse>('/api/watchlists/live', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    }),
+
+  updateLiveWatchlist: (watchlistId, payload) =>
+    request<WatchlistResponse>(`/api/watchlists/${encodeURIComponent(watchlistId)}/live`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
     }),
 
   addWatchlistItem: (watchlistId, mediaId) =>

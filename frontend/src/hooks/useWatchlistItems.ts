@@ -89,6 +89,7 @@ export function useWatchlistItems({
   const [unseenCount, setUnseenCount] = useState(0);
   const [avgRating, setAvgRating] = useState<number | null>(null);
   const [topGenre, setTopGenre] = useState<string | null>(null);
+  const [unavailableSourceCount, setUnavailableSourceCount] = useState(0);
   const [manualLoading, setManualLoading] = useState(false);
   const [settledKey, setSettledKey] = useState<string | null>(null);
   const [loadingMore, setLoadingMore] = useState(false);
@@ -105,6 +106,7 @@ export function useWatchlistItems({
       setUnseenCount(0);
       setAvgRating(null);
       setTopGenre(null);
+      setUnavailableSourceCount(0);
     }
   }
 
@@ -242,6 +244,7 @@ export function useWatchlistItems({
       setUnseenCount(0);
       setAvgRating(null);
       setTopGenre(null);
+      setUnavailableSourceCount(0);
       setManualLoading(false);
       return;
     }
@@ -274,6 +277,7 @@ export function useWatchlistItems({
       setUnseenCount(data.unseenCount);
       setAvgRating(data.avgRating);
       setTopGenre(data.topGenre);
+      setUnavailableSourceCount(data.unavailableSourceCount ?? 0);
       if (fetchKey) {
         setSettledKey(fetchKey);
       }
@@ -339,6 +343,7 @@ export function useWatchlistItems({
         setUnseenCount(data.unseenCount);
         setAvgRating(data.avgRating);
         setTopGenre(data.topGenre);
+        setUnavailableSourceCount(data.unavailableSourceCount ?? 0);
         if (fetchKey) {
           setSettledKey(fetchKey);
         }
@@ -405,6 +410,7 @@ export function useWatchlistItems({
       setUnseenCount(data.unseenCount);
       setAvgRating(data.avgRating);
       setTopGenre(data.topGenre);
+      setUnavailableSourceCount(data.unavailableSourceCount ?? 0);
     } catch (err: unknown) {
       if (epoch === fetchEpochRef.current) {
         handleFetchError(err);
@@ -622,6 +628,7 @@ export function useWatchlistItems({
     setUnseenCount(0);
     setAvgRating(null);
     setTopGenre(null);
+    setUnavailableSourceCount(0);
   }, []);
 
   const updateItemReviewSummary = useCallback(
@@ -691,6 +698,7 @@ export function useWatchlistItems({
       unseenCount,
       avgRating,
       topGenre,
+      unavailableSourceCount,
       loadingItems,
       loadingMore,
       queryValidation: immediateQueryValidation,
@@ -716,6 +724,7 @@ export function useWatchlistItems({
       unseenCount,
       avgRating,
       topGenre,
+      unavailableSourceCount,
       loadingItems,
       loadingMore,
       immediateQueryValidation,

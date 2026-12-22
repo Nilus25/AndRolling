@@ -127,6 +127,11 @@ public final class QueryParser {
         if (isMediaTypeField(lower) && isTextAssignment(peek().type())) {
             return parseMediaTypeFieldExpression();
         }
+        if (isListField(lower) && isTextAssignment(peek().type())) {
+            advance();
+            advance();
+            return new QueryExpression.ListMatch(parseValueToken());
+        }
         if (lower.equals("seen")) {
             return new QueryExpression.SeenMatch(parseBooleanFlag());
         }
@@ -191,6 +196,10 @@ public final class QueryParser {
 
     private static boolean isMediaTypeField(String lower) {
         return lower.equals("type") || lower.equals("mediatype") || lower.equals("media_type");
+    }
+
+    private static boolean isListField(String lower) {
+        return lower.equals("list") || lower.equals("watchlist") || lower.equals("in_list");
     }
 
     private ComparisonOperator parseComparisonOperator() {

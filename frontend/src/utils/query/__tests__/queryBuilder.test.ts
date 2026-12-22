@@ -298,4 +298,51 @@ describe('query builder & compiler parity', () => {
       insertText: 'cyberpunk',
     });
   });
+
+  it('supports unary minus, list: predicates, hyphenated preservation, autocomplete, and EN/CA phrasing', () => {
+    expect(validateQuerySyntax('list:"Weekend Watch" AND -list:watched AND Sci-Fi AND cert:PG-13 AND -Horror', METADATA).valid).toBe(true);
+    const chips = parseQueryChips('-list:"Weekend Watch" AND in_list:in-progress', METADATA);
+    expect(chips.map((c) => [c.kind, c.raw])).toEqual([
+      ['not', 'NOT'],
+      ['text', 'list:"Weekend Watch"'],
+      ['operator', 'AND'],
+      ['text', 'in_list:in-progress'],
+    ]);
+
+    const enPreview = toPlainEnglishPreview('list:"Weekend Watch" AND -list:Horror', METADATA, 'en');
+    expect(enPreview).toContain('In list "Weekend Watch"');
+    expect(enPreview).toContain('not in list "Horror"');
+
+    const caPreview = toPlainEnglishPreview('list:"Weekend Watch" AND -list:Horror', METADATA, 'ca');
+    expect(caPreview).toContain('A la llista "Weekend Watch"');
+    expect(caPreview).toContain('fora de la llista "Horror"');
+
+    const availableWatchlists = [
+      { id: 'w-1', name: 'Weekend Watch', ownerName: 'You' },
+      { id: 'w-2', name: 'All-Timer Movies', ownerName: 'AndRolling' },
+    ];
+    const authListSuggestions = getQueryAutocompleteSuggestions({
+      query: '-list:w',
+      cursor: 7,
+      metadata: METADATA,
+      flavor: 'NETFLIX_AND_CHILL',
+      locale: 'en',
+      isGuest: false,
+      availableWatchlists,
+    });
+    expect(authListSuggestions.some((s) => s.label === 'Weekend Watch' && s.insertText === '"Weekend Watch"')).toBe(true);
+    expect(authListSuggestions.some((s) => s.label === 'watched')).toBe(true);
+
+    const guestListSuggestions = getQueryAutocompleteSuggestions({
+      query: 'list:w',
+      cursor: 6,
+      metadata: METADATA,
+      flavor: 'NETFLIX_AND_CHILL',
+      locale: 'en',
+      isGuest: true,
+      availableWatchlists,
+    });
+    expect(guestListSuggestions.some((s) => s.label === 'Weekend Watch')).toBe(true);
+    expect(guestListSuggestions.some((s) => s.label === 'watched')).toBe(false);
+  });
 });

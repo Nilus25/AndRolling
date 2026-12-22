@@ -36,8 +36,48 @@ public record FilterCriteria(
         boolean excludeSequels,
         boolean onlyOnMySubscriptions,
         RegionCode watchRegion,
-        Set<UserSubscription> subscriptions
+        Set<UserSubscription> subscriptions,
+        Set<String> includeLists,
+        Set<String> excludeLists
 ) {
+    public static final int MAX_LIST_FILTERS = 10;
+
+    public FilterCriteria(
+            Rating minRating,
+            Rating maxRating,
+            ReleaseYear minYear,
+            ReleaseYear maxYear,
+            Integer minRuntime,
+            Integer maxRuntime,
+            Integer minVotes,
+            Integer maxVotes,
+            Set<Genre> genres,
+            Set<MediaType> mediaTypes,
+            List<String> keywords,
+            boolean excludeSeen,
+            boolean startedOnly,
+            String query,
+            String quickSearch,
+            QueryExpression compiledQuery,
+            Set<String> originCountries,
+            Set<String> certifications,
+            Set<String> originalLanguages,
+            Integer minSeasons,
+            Integer maxSeasons,
+            Set<String> seriesStatuses,
+            boolean excludeSequels,
+            boolean onlyOnMySubscriptions,
+            RegionCode watchRegion,
+            Set<UserSubscription> subscriptions
+    ) {
+        this(
+                minRating, maxRating, minYear, maxYear, minRuntime, maxRuntime, minVotes, maxVotes,
+                genres, mediaTypes, keywords, excludeSeen, startedOnly, query, quickSearch, compiledQuery,
+                originCountries, certifications, originalLanguages, minSeasons, maxSeasons, seriesStatuses,
+                excludeSequels, onlyOnMySubscriptions, watchRegion, subscriptions, Set.of(), Set.of()
+        );
+    }
+
     public FilterCriteria {
         if (minRating != null && maxRating != null && minRating.compareTo(maxRating) > 0) {
             throw new IllegalArgumentException("minRating must be <= maxRating");
@@ -94,6 +134,14 @@ public record FilterCriteria(
         subscriptions = subscriptions == null || subscriptions.isEmpty()
                 ? Set.of()
                 : Collections.unmodifiableSet(new LinkedHashSet<>(subscriptions));
+        includeLists = normalizeTrimmedSet(includeLists);
+        excludeLists = normalizeTrimmedSet(excludeLists);
+        if (includeLists.size() > MAX_LIST_FILTERS) {
+            throw new IllegalArgumentException("includeLists exceeds maximum of " + MAX_LIST_FILTERS);
+        }
+        if (excludeLists.size() > MAX_LIST_FILTERS) {
+            throw new IllegalArgumentException("excludeLists exceeds maximum of " + MAX_LIST_FILTERS);
+        }
     }
 
     public static Builder builder() {
@@ -130,7 +178,9 @@ public record FilterCriteria(
                 excludeSequels,
                 onlyOnMySubscriptions,
                 watchRegion,
-                subscriptions
+                subscriptions,
+                includeLists,
+                excludeLists
         );
     }
 
@@ -204,6 +254,8 @@ public record FilterCriteria(
         private boolean onlyOnMySubscriptions;
         private RegionCode watchRegion;
         private Set<UserSubscription> subscriptions = Set.of();
+        private Set<String> includeLists = Set.of();
+        private Set<String> excludeLists = Set.of();
 
         private Builder() {
         }
@@ -234,13 +286,15 @@ public record FilterCriteria(
         public Builder onlyOnMySubscriptions(boolean onlyOnMySubscriptions) { this.onlyOnMySubscriptions = onlyOnMySubscriptions; return this; }
         public Builder watchRegion(RegionCode watchRegion) { this.watchRegion = watchRegion; return this; }
         public Builder subscriptions(Set<UserSubscription> subscriptions) { this.subscriptions = subscriptions; return this; }
+        public Builder includeLists(Set<String> includeLists) { this.includeLists = includeLists; return this; }
+        public Builder excludeLists(Set<String> excludeLists) { this.excludeLists = excludeLists; return this; }
 
         public FilterCriteria build() {
             return new FilterCriteria(
                     minRating, maxRating, minYear, maxYear, minRuntime, maxRuntime, minVotes, maxVotes,
                     genres, mediaTypes, keywords, excludeSeen, startedOnly, query, quickSearch, compiledQuery,
                     originCountries, certifications, originalLanguages, minSeasons, maxSeasons, seriesStatuses,
-                    excludeSequels, onlyOnMySubscriptions, watchRegion, subscriptions
+                    excludeSequels, onlyOnMySubscriptions, watchRegion, subscriptions, includeLists, excludeLists
             );
         }
     }

@@ -2,13 +2,16 @@ package com.imdbselector.application.usecase.catalog;
 
 import com.imdbselector.application.port.out.CatalogSearchReadPort.CatalogFilterContext;
 import com.imdbselector.application.port.out.UserRepository;
+import com.imdbselector.application.usecase.watchlist.AccessibleWatchlistReferenceResolver;
 import com.imdbselector.domain.model.User;
 import com.imdbselector.domain.valueobject.FilterCriteria;
 import com.imdbselector.domain.valueobject.RegionCode;
 import com.imdbselector.domain.valueobject.ScoreSourcePreference;
 import com.imdbselector.domain.valueobject.UserId;
 import com.imdbselector.domain.valueobject.UserSubscription;
+import com.imdbselector.domain.valueobject.WatchlistTarget;
 
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 
@@ -20,6 +23,7 @@ final class CatalogFilterResolver {
             FilterCriteria criteria,
             UserId actorId,
             UserRepository userRepository,
+            AccessibleWatchlistReferenceResolver listReferenceResolver,
             RegionCode defaultWatchRegion,
             ScoreSourcePreference scoreSourcePreference
     ) {
@@ -44,12 +48,16 @@ final class CatalogFilterResolver {
         ScoreSourcePreference effectivePreference = scoreSourcePreference == null
                 ? ScoreSourcePreference.OMDB
                 : scoreSourcePreference;
+        Map<String, WatchlistTarget> resolvedListTargets = listReferenceResolver == null
+                ? Map.of()
+                : listReferenceResolver.resolveForSql(effectiveCriteria, actorId);
         return new CatalogFilterContext(
                 effectiveCriteria,
                 actorId,
                 effectiveRegion,
                 effectiveSubscriptions,
-                effectivePreference
+                effectivePreference,
+                resolvedListTargets
         );
     }
 }

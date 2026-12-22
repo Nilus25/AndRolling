@@ -2,20 +2,23 @@ package com.imdbselector.infrastructure.adapter.in.http;
 
 import com.imdbselector.application.usecase.watchlist.AddWatchlistItemUseCase;
 import com.imdbselector.application.usecase.watchlist.CreateEmptyWatchlistUseCase;
+import com.imdbselector.application.usecase.watchlist.CreateLiveWatchlistUseCase;
 import com.imdbselector.application.usecase.watchlist.DeleteWatchlistUseCase;
 import com.imdbselector.application.usecase.watchlist.ImportWatchlistUseCase;
 import com.imdbselector.application.usecase.watchlist.ImportWatchlistUseCase.ImportResult;
 import com.imdbselector.application.usecase.watchlist.PreviewWatchlistImportUseCase;
 import com.imdbselector.application.usecase.watchlist.PreviewWatchlistUpdateUseCase;
 import com.imdbselector.application.usecase.watchlist.RemoveWatchlistItemUseCase;
+import com.imdbselector.application.usecase.watchlist.UpdateLiveWatchlistUseCase;
 import com.imdbselector.application.usecase.watchlist.UpdateWatchlistUseCase;
 import com.imdbselector.application.usecase.watchlist.WatchlistImportPreview;
 import com.imdbselector.application.usecase.watchlist.WatchlistSummary;
-import com.imdbselector.domain.model.Watchlist;
+import com.imdbselector.domain.valueobject.LiveWatchlistOperator;
 import com.imdbselector.domain.valueobject.MediaId;
 import com.imdbselector.domain.valueobject.UserId;
 import com.imdbselector.domain.valueobject.WatchlistDiff;
 import com.imdbselector.domain.valueobject.WatchlistId;
+import com.imdbselector.domain.valueobject.WatchlistVisibility;
 import com.imdbselector.infrastructure.adapter.in.http.dto.WatchlistDtos;
 import io.javalin.Javalin;
 import io.javalin.http.Context;
@@ -34,6 +37,8 @@ public final class WatchlistCrudController {
     private final CreateEmptyWatchlistUseCase createEmptyWatchlist;
     private final AddWatchlistItemUseCase addWatchlistItem;
     private final RemoveWatchlistItemUseCase removeWatchlistItem;
+    private final CreateLiveWatchlistUseCase createLiveWatchlist;
+    private final UpdateLiveWatchlistUseCase updateLiveWatchlist;
     private final AuthRequestContext authContext;
     private final long maxUploadBytes;
 
@@ -85,6 +90,36 @@ public final class WatchlistCrudController {
             AuthRequestContext authContext,
             long maxUploadBytes
     ) {
+        this(
+                importWatchlist,
+                previewWatchlistImport,
+                previewWatchlistUpdate,
+                updateWatchlist,
+                deleteWatchlist,
+                createEmptyWatchlist,
+                addWatchlistItem,
+                removeWatchlistItem,
+                null,
+                null,
+                authContext,
+                maxUploadBytes
+        );
+    }
+
+    public WatchlistCrudController(
+            ImportWatchlistUseCase importWatchlist,
+            PreviewWatchlistImportUseCase previewWatchlistImport,
+            PreviewWatchlistUpdateUseCase previewWatchlistUpdate,
+            UpdateWatchlistUseCase updateWatchlist,
+            DeleteWatchlistUseCase deleteWatchlist,
+            CreateEmptyWatchlistUseCase createEmptyWatchlist,
+            AddWatchlistItemUseCase addWatchlistItem,
+            RemoveWatchlistItemUseCase removeWatchlistItem,
+            CreateLiveWatchlistUseCase createLiveWatchlist,
+            UpdateLiveWatchlistUseCase updateLiveWatchlist,
+            AuthRequestContext authContext,
+            long maxUploadBytes
+    ) {
         this.importWatchlist = Objects.requireNonNull(importWatchlist);
         this.previewWatchlistImport = previewWatchlistImport;
         this.previewWatchlistUpdate = Objects.requireNonNull(previewWatchlistUpdate);
@@ -93,6 +128,8 @@ public final class WatchlistCrudController {
         this.createEmptyWatchlist = createEmptyWatchlist;
         this.addWatchlistItem = addWatchlistItem;
         this.removeWatchlistItem = removeWatchlistItem;
+        this.createLiveWatchlist = createLiveWatchlist;
+        this.updateLiveWatchlist = updateLiveWatchlist;
         this.authContext = Objects.requireNonNull(authContext);
         if (maxUploadBytes <= 0) {
             throw new IllegalArgumentException("maxUploadBytes must be positive");
@@ -127,6 +164,51 @@ public final class WatchlistCrudController {
                 }
                 WatchlistSummary created = createEmptyWatchlist.execute(userId, request.name());
                 ctx.status(201).json(WatchlistDtos.WatchlistResponse.from(created));
+            });
+        }
+
+        if (createLiveWatchlist != null) {
+            app.post("/api/watchlists/live", ctx -> {
+                UserId userId = authContext.requireAuthenticatedUser(ctx);
+                ctx.header("Cache-Control", "no-store");
+                WatchlistDtos.CreateLiveWatchlistRequest request =
+                        ctx.bodyAsClass(WatchlistDtos.CreateLiveWatchlistRequest.class);
+                if (request == null) {
+                    throw new IllegalArgumentException("Request body must not be null");
+                }
+                LiveWatchlistOperator operator = LiveWatchlistOperator.fromString(request.operator());
+                WatchlistVisibility visibility = request.visibility() == null || request.visibility().isBlank()
+                        ? WatchlistVisibility.PRIVATE
+                        : WatchlistVisibility.fromString(request.visibility());
+                WatchlistSummary created = createLiveWatchlist.execute(
+                        userId,
+                        request.name(),
+                        operator,
+                        request.sources(),
+                        visibility
+                );
+                ctx.status(201).json(WatchlistDtos.WatchlistResponse.from(created));
+            });
+        }
+
+        if (updateLiveWatchlist != null) {
+            app.patch("/api/watchlists/{watchlistId}/live", ctx -> {
+                UserId userId = authContext.requireAuthenticatedUser(ctx);
+                ctx.header("Cache-Control", "no-store");
+                WatchlistId watchlistId = WatchlistId.fromString(ctx.pathParam("watchlistId"));
+                WatchlistDtos.UpdateLiveWatchlistRequest request =
+                        ctx.bodyAsClass(WatchlistDtos.UpdateLiveWatchlistRequest.class);
+                if (request == null) {
+                    throw new IllegalArgumentException("Request body must not be null");
+                }
+                LiveWatchlistOperator operator = LiveWatchlistOperator.fromString(request.operator());
+                WatchlistSummary updated = updateLiveWatchlist.execute(
+                        userId,
+                        watchlistId,
+                        operator,
+                        request.sources()
+                );
+                ctx.json(WatchlistDtos.WatchlistResponse.from(updated));
             });
         }
 

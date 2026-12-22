@@ -1,16 +1,24 @@
 import { memo, useCallback, useEffect, useRef } from 'react';
 import { useVirtualizer } from '@tanstack/react-virtual';
 import {
+  AlertTriangle,
   ChevronDown,
   Download,
   Layers,
+  Link2,
   ListVideo,
   MessageSquare,
   Search,
   X,
 } from 'lucide-react';
 import { useI18n } from '../i18n';
-import type { MediaItemResponse, SortBy, SortDirection, WatchlistItemResponse } from '../types/api';
+import type {
+  LiveWatchlistOperator,
+  MediaItemResponse,
+  SortBy,
+  SortDirection,
+  WatchlistItemResponse,
+} from '../types/api';
 import {
   PREFETCH_THRESHOLD,
   VIRTUAL_OVERSCAN,
@@ -26,6 +34,9 @@ interface WatchlistBrowserProps {
   listTitle?: string;
   listOwner?: string;
   isCollaboratorEditor?: boolean;
+  liveLinked?: boolean;
+  liveOperator?: LiveWatchlistOperator | null;
+  unavailableSourceCount?: number;
   items: WatchlistItemResponse[];
   totalItems: number;
   hasMore: boolean;
@@ -57,6 +68,9 @@ export const WatchlistBrowser = memo(function WatchlistBrowser({
   listTitle,
   listOwner,
   isCollaboratorEditor = false,
+  liveLinked = false,
+  liveOperator = null,
+  unavailableSourceCount = 0,
   items,
   totalItems,
   hasMore,
@@ -152,6 +166,14 @@ export const WatchlistBrowser = memo(function WatchlistBrowser({
   }, [items.length, totalItems, totalSize, listResetKey, updateScrollCue]);
 
   const showScrollCue = hasMore || !atBottom;
+  const liveOperatorLabel =
+    liveOperator === 'UNION'
+      ? t('library.liveOperatorUnion')
+      : liveOperator === 'INTERSECTION'
+        ? t('library.liveOperatorIntersection')
+        : liveOperator === 'DIFFERENCE'
+          ? t('library.liveOperatorDifference')
+          : null;
 
   return (
     <section className="neo-panel-orange p-4 space-y-3">
@@ -160,9 +182,20 @@ export const WatchlistBrowser = memo(function WatchlistBrowser({
           <ListVideo className="mt-0.5 h-4 w-4 shrink-0 text-[#FF9E44]" aria-hidden="true" />
           <div className="min-w-0 flex-1">
             <div className="flex items-center justify-between gap-2 font-display text-sm font-bold text-[#FF9E44]">
-              <span className="truncate" title={listTitle ?? t('browser.title')}>
-                {listTitle ?? t('browser.title')}
-              </span>
+              <div className="flex min-w-0 items-center gap-1.5">
+                <span className="truncate" title={listTitle ?? t('browser.title')}>
+                  {listTitle ?? t('browser.title')}
+                </span>
+                {liveLinked && (
+                  <span
+                    title={liveOperatorLabel ?? t('library.liveBadge')}
+                    className="inline-flex shrink-0 items-center gap-1 rounded border border-[#00E5FF]/55 bg-[#061326] px-1.5 py-0.25 font-sans text-[10px] font-bold text-[#00E5FF]"
+                  >
+                    <Link2 className="h-2.5 w-2.5" aria-hidden="true" />
+                    <span>{t('library.liveBadge')}</span>
+                  </span>
+                )}
+              </div>
               <span
                 title={`Loaded ${items.length} of ${totalItems}`}
                 className="shrink-0 rounded bg-[#FF7A00] px-2 py-0.5 text-xs font-extrabold text-[#090118]"
@@ -224,6 +257,20 @@ export const WatchlistBrowser = memo(function WatchlistBrowser({
         </div>
       </div>
 
+      {unavailableSourceCount > 0 && (
+        <div
+          role="status"
+          className="flex items-start gap-2 rounded border border-[#FF9E44]/55 bg-[#2A1405]/85 px-2.5 py-2 text-[11px] font-medium text-amber-200"
+        >
+          <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#FF9E44]" aria-hidden="true" />
+          <span>
+            {unavailableSourceCount === 1
+              ? t('library.liveUnavailableBannerOne')
+              : t('library.liveUnavailableBannerMany', { count: unavailableSourceCount })}
+          </span>
+        </div>
+      )}
+
       <div className="relative">
         <Search className="pointer-events-none absolute left-2.5 top-2 h-3.5 w-3.5 text-[#FF9E44]" aria-hidden="true" />
         <input
@@ -252,7 +299,21 @@ export const WatchlistBrowser = memo(function WatchlistBrowser({
         </p>
       ) : (
         <div className="space-y-1.5">
-          <div className="relative">
+          {unavailableSourceCount > 0 && (
+        <div
+          role="status"
+          className="flex items-start gap-2 rounded border border-[#FF9E44]/55 bg-[#2A1405]/85 px-2.5 py-2 text-[11px] font-medium text-amber-200"
+        >
+          <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#FF9E44]" aria-hidden="true" />
+          <span>
+            {unavailableSourceCount === 1
+              ? t('library.liveUnavailableBannerOne')
+              : t('library.liveUnavailableBannerMany', { count: unavailableSourceCount })}
+          </span>
+        </div>
+      )}
+
+      <div className="relative">
             <div
               ref={scrollParentRef}
               onScroll={scheduleScrollCueUpdate}

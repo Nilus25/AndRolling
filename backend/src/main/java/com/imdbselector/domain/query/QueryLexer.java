@@ -98,6 +98,7 @@ final class QueryLexer {
             case '>' -> scanGreaterThan();
             case '=' -> scanEquals();
             case '!' -> scanBang();
+            case '-' -> scanUnaryMinus();
             case '&' -> scanDouble('&', TokenType.AND, "&&");
             case '|' -> scanDouble('|', TokenType.OR, "||");
             default -> false;
@@ -149,6 +150,17 @@ final class QueryLexer {
             return true;
         }
         return addSingle(TokenType.NOT, "!");
+    }
+
+    private boolean scanUnaryMinus() {
+        if (cursor + 1 >= length) {
+            return false;
+        }
+        char next = input.charAt(cursor + 1);
+        if (isWordStart(next) || next == '"' || next == '\'' || next == '(') {
+            return addSingle(TokenType.NOT, "-");
+        }
+        return false;
     }
 
     private boolean scanDouble(char expected, TokenType type, String literal) {
