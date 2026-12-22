@@ -741,6 +741,7 @@ export const CA_TRANSLATIONS: Record<TranslationKey, string> = {
   'room.undoAcceptedLabel': 'S’ha acceptat "{title}" a la llista',
   'room.undoDismissedLabel': 'S’ha descartat el suggeriment "{title}"',
   'admin.roomModerationHeading': 'Moderació de sales',
+  'library.openButtonWithFriendRequests': 'Gestiona les llistes ({count} sol·licituds d’amistat pendents)',
 };
 
 export const CA_GENRES: Record<string, string> = {

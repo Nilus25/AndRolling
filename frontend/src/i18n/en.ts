@@ -741,6 +741,7 @@ export const EN_TRANSLATIONS: Record<TranslationKey, string> = {
   'room.undoAcceptedLabel': 'Accepted "{title}" into watchlist',
   'room.undoDismissedLabel': 'Dismissed suggestion "{title}"',
   'admin.roomModerationHeading': 'Room moderation',
+  'library.openButtonWithFriendRequests': 'Manage watchlists ({count} pending friend requests)',
 };
 
 export const EN_GENRES: Record<string, string> = {};
