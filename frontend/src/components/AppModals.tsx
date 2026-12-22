@@ -186,6 +186,7 @@ export function AppModals({
               !isGuest ? membership.handleCreateLiveWatchlistWithUndo : undefined
             }
             onUpdateLiveWatchlist={!isGuest ? membership.handleUpdateLiveWatchlist : undefined}
+            onSyncWatchlistLike={watchlistsState.syncWatchlistLike}
             closeDisabled={Boolean(modals.importModalSource)}
           />
         </Suspense>

@@ -35,7 +35,8 @@ public record UserExportData(
         List<DirectShareExport> directWatchlistShares,
         List<RoomCommentExport> roomComments,
         List<RoomSuggestionExport> roomSuggestions,
-        List<RoomSuggestionVoteExport> roomSuggestionVotes
+        List<RoomSuggestionVoteExport> roomSuggestionVotes,
+        List<LikedWatchlistExport> likedWatchlists
 ) {
     public UserExportData {
         seenMovies = seenMovies == null ? List.of() : List.copyOf(seenMovies);
@@ -51,6 +52,44 @@ public record UserExportData(
         roomComments = roomComments == null ? List.of() : List.copyOf(roomComments);
         roomSuggestions = roomSuggestions == null ? List.of() : List.copyOf(roomSuggestions);
         roomSuggestionVotes = roomSuggestionVotes == null ? List.of() : List.copyOf(roomSuggestionVotes);
+        likedWatchlists = likedWatchlists == null ? List.of() : List.copyOf(likedWatchlists);
+    }
+
+    public UserExportData(
+            Instant exportedAt,
+            User user,
+            List<MediaItem> seenMovies,
+            List<MediaItem> inProgressItems,
+            List<OwnedWatchlistExport> ownedWatchlists,
+            List<SubscribedWatchlistSummary> subscriptions,
+            List<Review> reviews,
+            List<UserMediaRating> ratings,
+            List<UserTagVote> tagVotes,
+            Map<MediaId, MediaItem> mediaById,
+            List<String> friendUsernames,
+            List<DirectShareExport> directWatchlistShares,
+            List<RoomCommentExport> roomComments,
+            List<RoomSuggestionExport> roomSuggestions,
+            List<RoomSuggestionVoteExport> roomSuggestionVotes
+    ) {
+        this(
+                exportedAt,
+                user,
+                seenMovies,
+                inProgressItems,
+                ownedWatchlists,
+                subscriptions,
+                reviews,
+                ratings,
+                tagVotes,
+                mediaById,
+                friendUsernames,
+                directWatchlistShares,
+                roomComments,
+                roomSuggestions,
+                roomSuggestionVotes,
+                List.of()
+        );
     }
 
     public UserExportData(
@@ -224,6 +263,14 @@ public record UserExportData(
             WatchlistSuggestionId suggestionId,
             WatchlistId watchlistId,
             MediaId mediaId
+    ) {
+    }
+
+    public record LikedWatchlistExport(
+            WatchlistId watchlistId,
+            String watchlistName,
+            String ownerName,
+            Instant likedAt
     ) {
     }
 }

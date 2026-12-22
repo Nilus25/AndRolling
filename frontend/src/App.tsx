@@ -23,6 +23,7 @@ import { clearCatalogBrowseCache } from './hooks/useCatalogSearch';
 import { useDetailsNavigation } from './hooks/useDetailsNavigation';
 import { clearCreatorReviewCache, useFriends } from './hooks/useFriends';
 import { clearMediaDetailsCache } from './hooks/useMediaDetails';
+import { clearPublicTagTreeCache } from './hooks/usePublicWatchlistSearch';
 import { useModalStack, type MediaReviewSummaryUpdate } from './hooks/useModalStack';
 import { usePwa } from './hooks/usePwa';
 import { useRoulette } from './hooks/useRoulette';
@@ -96,6 +97,7 @@ export function App() {
 
   useEffect(() => {
     clearUndoStack();
+    clearPublicTagTreeCache();
   }, [auth.userId, isGuest, clearUndoStack]);
 
   const buildSeenLabel = useCallback(
@@ -521,6 +523,7 @@ export function App() {
     clearMediaDetailsCache();
     clearCatalogBrowseCache();
     clearCreatorReviewCache();
+    clearPublicTagTreeCache();
     membership.resetCatalogWatchlistOverrides();
     modals.setWatchlistPickerTarget(null);
     await Promise.all([
@@ -718,6 +721,16 @@ export function App() {
                 onSaveFilteredSlice={!isGuest ? handleSaveFilteredSlice : undefined}
                 onOpenRoom={activeWatchlist ? modals.openRoomModal : undefined}
                 pendingRoomSuggestionsCount={activeWatchlist?.pendingSuggestionCount ?? 0}
+                isPublicWatchlist={activeWatchlist?.visibility === 'PUBLIC'}
+                likeCount={activeWatchlist?.likeCount ?? 0}
+                likedByMe={Boolean(activeWatchlist?.likedByMe)}
+                onToggleLike={
+                  !isGuest && activeWatchlist?.visibility === 'PUBLIC'
+                    ? () => {
+                        void watchlistsState.toggleWatchlistLike(activeWatchlist.id);
+                      }
+                    : undefined
+                }
                 onQuickSearchChange={itemsState.setQuickSearch}
                 onChangeSort={itemsState.changeSort}
                 onLoadMore={itemsState.loadMoreItems}

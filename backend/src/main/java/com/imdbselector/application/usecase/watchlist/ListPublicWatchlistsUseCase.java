@@ -1,6 +1,7 @@
 package com.imdbselector.application.usecase.watchlist;
 
 import com.imdbselector.application.port.out.UserRepository;
+import com.imdbselector.application.port.out.WatchlistLikeRepository;
 import com.imdbselector.application.port.out.WatchlistReadRepository;
 import com.imdbselector.application.port.out.WatchlistSummaryProjection;
 import com.imdbselector.application.port.out.WatchlistTagRepository;
@@ -19,12 +20,13 @@ public final class ListPublicWatchlistsUseCase {
     private final WatchlistReadRepository watchlistReadRepository;
     private final UserRepository userRepository;
     private final WatchlistTagRepository tagRepository;
+    private final WatchlistLikeRepository likeRepository;
 
     public ListPublicWatchlistsUseCase(
             WatchlistReadRepository watchlistReadRepository,
             UserRepository userRepository
     ) {
-        this(watchlistReadRepository, userRepository, null);
+        this(watchlistReadRepository, userRepository, null, null);
     }
 
     public ListPublicWatchlistsUseCase(
@@ -32,9 +34,19 @@ public final class ListPublicWatchlistsUseCase {
             UserRepository userRepository,
             WatchlistTagRepository tagRepository
     ) {
+        this(watchlistReadRepository, userRepository, tagRepository, null);
+    }
+
+    public ListPublicWatchlistsUseCase(
+            WatchlistReadRepository watchlistReadRepository,
+            UserRepository userRepository,
+            WatchlistTagRepository tagRepository,
+            WatchlistLikeRepository likeRepository
+    ) {
         this.watchlistReadRepository = Objects.requireNonNull(watchlistReadRepository);
         this.userRepository = Objects.requireNonNull(userRepository);
         this.tagRepository = tagRepository;
+        this.likeRepository = likeRepository;
     }
 
     public List<WatchlistSummary> execute(UserId userId) {
@@ -54,6 +66,9 @@ public final class ListPublicWatchlistsUseCase {
         Map<WatchlistId, List<TagLink>> tagLinksByList = tagRepository == null || watchlistIds.isEmpty()
                 ? Map.of()
                 : tagRepository.findTagLinksByWatchlistIds(watchlistIds);
+        Set<WatchlistId> likedIds = likeRepository == null || actorId == null || watchlistIds.isEmpty()
+                ? Set.of()
+                : likeRepository.findLikedWatchlistIds(actorId, watchlistIds);
         return publicWatchlists.stream()
                 .map(p -> WatchlistSummary.from(
                         p,
@@ -61,7 +76,8 @@ public final class ListPublicWatchlistsUseCase {
                         ownerNames.getOrDefault(p.ownerUserId(), "Unknown"),
                         false,
                         tagsByList.getOrDefault(p.id(), List.of()),
-                        tagLinksByList.getOrDefault(p.id(), List.of())))
+                        tagLinksByList.getOrDefault(p.id(), List.of()))
+                        .withLikes(p.likeCount(), likedIds.contains(p.id())))
                 .toList();
     }
 }

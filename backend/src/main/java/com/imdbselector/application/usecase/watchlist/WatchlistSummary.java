@@ -34,11 +34,66 @@ public record WatchlistSummary(
         boolean liveLinked,
         LiveWatchlistOperator liveOperator,
         List<LiveWatchlistResolver.LiveSourceView> liveSources,
-        int unavailableSourceCount
+        int unavailableSourceCount,
+        int likeCount,
+        boolean likedByMe
 ) {
     public WatchlistSummary {
         liveSources = liveSources == null ? List.of() : List.copyOf(liveSources);
         unavailableSourceCount = Math.max(0, unavailableSourceCount);
+        likeCount = Math.max(0, likeCount);
+    }
+
+    public WatchlistSummary(
+            WatchlistId id,
+            String name,
+            int itemCount,
+            Instant updatedAt,
+            boolean owned,
+            String ownerName,
+            WatchlistVisibility visibility,
+            String shareCode,
+            boolean official,
+            boolean pinned,
+            List<Tag> tags,
+            List<TagLink> tagLinks,
+            boolean directlyShared,
+            int directShareCount,
+            boolean roomsEnabled,
+            int pendingSuggestionCount,
+            boolean canEdit,
+            WatchlistShareRole directShareRole,
+            boolean liveLinked,
+            LiveWatchlistOperator liveOperator,
+            List<LiveWatchlistResolver.LiveSourceView> liveSources,
+            int unavailableSourceCount
+    ) {
+        this(
+                id,
+                name,
+                itemCount,
+                updatedAt,
+                owned,
+                ownerName,
+                visibility,
+                shareCode,
+                official,
+                pinned,
+                tags,
+                tagLinks,
+                directlyShared,
+                directShareCount,
+                roomsEnabled,
+                pendingSuggestionCount,
+                canEdit,
+                directShareRole,
+                liveLinked,
+                liveOperator,
+                liveSources,
+                unavailableSourceCount,
+                0,
+                false
+        );
     }
 
     public WatchlistSummary(
@@ -83,9 +138,12 @@ public record WatchlistSummary(
                 false,
                 null,
                 List.of(),
-                0
+                0,
+                0,
+                false
         );
     }
+
     public WatchlistSummary(
             WatchlistId id,
             String name,
@@ -244,7 +302,9 @@ public record WatchlistSummary(
                 watchlist.isLiveLinked(),
                 watchlist.isLiveLinked() ? watchlist.liveDefinition().operator() : null,
                 List.of(),
-                0
+                0,
+                0,
+                false
         );
     }
 
@@ -292,7 +352,9 @@ public record WatchlistSummary(
                 projection.isLiveLinked(),
                 projection.liveOperator(),
                 List.of(),
-                0
+                0,
+                projection.likeCount(),
+                false
         );
     }
 
@@ -370,7 +432,9 @@ public record WatchlistSummary(
                 projection.isLiveLinked(),
                 projection.liveOperator(),
                 List.of(),
-                0
+                0,
+                projection.likeCount(),
+                false
         );
     }
 
@@ -397,7 +461,9 @@ public record WatchlistSummary(
                 liveLinked,
                 liveOperator,
                 liveSources,
-                unavailableSourceCount
+                unavailableSourceCount,
+                likeCount,
+                likedByMe
         );
     }
 
@@ -428,7 +494,9 @@ public record WatchlistSummary(
                 liveLinked,
                 liveOperator,
                 liveSources,
-                unavailableSourceCount
+                unavailableSourceCount,
+                likeCount,
+                likedByMe
         );
     }
 
@@ -460,7 +528,38 @@ public record WatchlistSummary(
                 true,
                 nextOperator,
                 nextSources == null ? List.of() : List.copyOf(nextSources),
-                Math.max(0, nextUnavailableSourceCount)
+                Math.max(0, nextUnavailableSourceCount),
+                likeCount,
+                likedByMe
+        );
+    }
+
+    public WatchlistSummary withLikes(int nextLikeCount, boolean nextLikedByMe) {
+        return new WatchlistSummary(
+                id,
+                name,
+                itemCount,
+                updatedAt,
+                owned,
+                ownerName,
+                visibility,
+                shareCode,
+                official,
+                pinned,
+                tags,
+                tagLinks,
+                directlyShared,
+                directShareCount,
+                roomsEnabled,
+                pendingSuggestionCount,
+                canEdit,
+                directShareRole,
+                liveLinked,
+                liveOperator,
+                liveSources,
+                unavailableSourceCount,
+                Math.max(0, nextLikeCount),
+                nextLikedByMe
         );
     }
 }

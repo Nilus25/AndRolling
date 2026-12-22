@@ -788,6 +788,20 @@ export const EN_TRANSLATIONS: Record<TranslationKey, string> = {
   'mixer.liveVirtualPrivateHint': 'Linking a personal virtual list keeps this live list private.',
   'undo.createdLiveWatchlist': 'Created live list "{name}"',
   'room.liveSuggestionsDisabled': 'Suggestions are disabled on live-linked watchlists because titles update automatically from their linked sources.',
+  'library.sortLabel': 'Sort public lists',
+  'library.sortMostLiked': 'Most liked',
+  'library.sortMostFollowed': 'Most followed',
+  'library.sortNewest': 'Newest',
+  'library.browseByTagHeading': 'Browse by tag',
+  'library.browseByTagEmpty': 'No public tags yet.',
+  'library.clearTagFilter': 'Clear tag filter',
+  'library.likeAction': 'Like watchlist',
+  'library.unlikeAction': 'Remove like',
+  'library.likesCount': '{count} likes',
+  'library.likeGuestHint': 'Sign in to like public watchlists.',
+  'browser.likeListAction': 'Like this watchlist',
+  'browser.unlikeListAction': 'Remove like from this watchlist',
+  'browser.likesCountLabel': '{count} likes',
 };
 
 export const EN_GENRES: Record<string, string> = {};

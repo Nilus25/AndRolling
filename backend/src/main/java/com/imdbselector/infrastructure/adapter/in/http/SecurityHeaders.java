@@ -28,7 +28,7 @@ public final class SecurityHeaders {
                     || path.contains("/direct-shares")
                     || path.contains("/room")
                     || path.equals("/api/watchlists/live")
-                    || (path.startsWith("/api/watchlists/") && path.endsWith("/live"))
+                    || (path.startsWith("/api/watchlists/") && (path.endsWith("/live") || path.endsWith("/like")))
                     || (path.startsWith("/api/media/") && (path.contains("/tags") || path.endsWith("/watchlists")))
                     || (path.startsWith("/api/watchlists/") && path.contains("/items") && !"GET".equalsIgnoreCase(ctx.method().name()))) {
                 ctx.header("Cache-Control", "no-store");

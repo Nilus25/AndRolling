@@ -4,6 +4,7 @@ import {
   AlertTriangle,
   ChevronDown,
   Download,
+  Heart,
   Layers,
   Link2,
   ListVideo,
@@ -52,6 +53,10 @@ interface WatchlistBrowserProps {
   onSaveFilteredSlice?: () => void;
   onOpenRoom?: () => void;
   pendingRoomSuggestionsCount?: number;
+  isPublicWatchlist?: boolean;
+  likeCount?: number;
+  likedByMe?: boolean;
+  onToggleLike?: () => Promise<void> | void;
   onQuickSearchChange: (next: string) => void;
   onChangeSort: (nextSortBy: SortBy, nextSortDir: SortDirection) => void;
   onLoadMore: () => void;
@@ -86,6 +91,10 @@ export const WatchlistBrowser = memo(function WatchlistBrowser({
   onSaveFilteredSlice,
   onOpenRoom,
   pendingRoomSuggestionsCount = 0,
+  isPublicWatchlist = false,
+  likeCount = 0,
+  likedByMe = false,
+  onToggleLike,
   onQuickSearchChange,
   onChangeSort,
   onLoadMore,
@@ -97,7 +106,7 @@ export const WatchlistBrowser = memo(function WatchlistBrowser({
   onBookmarkItem,
   watchlistOverrides,
 }: WatchlistBrowserProps) {
-  const { t } = useI18n();
+  const { t, formatNumber } = useI18n();
   const scrollParentRef = useRef<HTMLDivElement | null>(null);
   const { isDragging, dragHandlers } = useDragScroll(scrollParentRef);
   const { atBottom, updateScrollCue, scheduleScrollCueUpdate } = useScrollCue({
@@ -219,33 +228,63 @@ export const WatchlistBrowser = memo(function WatchlistBrowser({
         </div>
 
         <div className="flex items-center justify-between gap-1.5">
-          {onOpenRoom ? (
-            <button
-              type="button"
-              onClick={onOpenRoom}
-              title={
-                pendingRoomSuggestionsCount > 0
-                  ? t('browser.openRoomPendingTitle', { count: pendingRoomSuggestionsCount })
-                  : t('browser.openRoomTitle')
-              }
-              aria-label={
-                pendingRoomSuggestionsCount > 0
-                  ? t('browser.openRoomPendingTitle', { count: pendingRoomSuggestionsCount })
-                  : t('browser.openRoomTitle')
-              }
-              className="inline-flex shrink-0 items-center gap-1 rounded border border-[#FF7A00]/50 bg-[#090118] px-2 py-1 text-[11px] font-bold text-orange-200/90 transition hover:border-[#FF9E44] hover:text-[#FF9E44]"
-            >
-              <MessageSquare className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-              <span>{t('browser.openRoom')}</span>
-              {pendingRoomSuggestionsCount > 0 && (
-                <span className="rounded bg-[#39FF14] px-1.5 py-0.25 font-mono text-[10px] font-extrabold text-[#090118]">
-                  {pendingRoomSuggestionsCount}
+          <div className="flex items-center gap-1.5">
+            {onOpenRoom && (
+              <button
+                type="button"
+                onClick={onOpenRoom}
+                title={
+                  pendingRoomSuggestionsCount > 0
+                    ? t('browser.openRoomPendingTitle', { count: pendingRoomSuggestionsCount })
+                    : t('browser.openRoomTitle')
+                }
+                aria-label={
+                  pendingRoomSuggestionsCount > 0
+                    ? t('browser.openRoomPendingTitle', { count: pendingRoomSuggestionsCount })
+                    : t('browser.openRoomTitle')
+                }
+                className="inline-flex shrink-0 items-center gap-1 rounded border border-[#FF7A00]/50 bg-[#090118] px-2 py-1 text-[11px] font-bold text-orange-200/90 transition hover:border-[#FF9E44] hover:text-[#FF9E44]"
+              >
+                <MessageSquare className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                <span>{t('browser.openRoom')}</span>
+                {pendingRoomSuggestionsCount > 0 && (
+                  <span className="rounded bg-[#39FF14] px-1.5 py-0.25 font-mono text-[10px] font-extrabold text-[#090118]">
+                    {pendingRoomSuggestionsCount}
+                  </span>
+                )}
+              </button>
+            )}
+            {isPublicWatchlist &&
+              (isGuest || !onToggleLike ? (
+                <span
+                  title={t('library.likeGuestHint')}
+                  aria-label={t('browser.likesCountLabel', { count: formatNumber(likeCount) })}
+                  className="inline-flex shrink-0 items-center gap-1 rounded border border-[#FF7A00]/40 bg-[#090118] px-2 py-1 font-mono text-[11px] font-bold text-orange-200/80"
+                >
+                  <Heart className="h-3 w-3 text-[#FF9E44]" aria-hidden="true" />
+                  <span>{formatNumber(likeCount)}</span>
                 </span>
-              )}
-            </button>
-          ) : (
-            <span />
-          )}
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => void onToggleLike()}
+                  aria-pressed={likedByMe}
+                  aria-label={likedByMe ? t('browser.unlikeListAction') : t('browser.likeListAction')}
+                  title={likedByMe ? t('browser.unlikeListAction') : t('browser.likeListAction')}
+                  className={`inline-flex shrink-0 items-center gap-1 rounded border px-2 py-1 font-mono text-[11px] font-bold transition ${
+                    likedByMe
+                      ? 'border-[#FF2A85] bg-[#FF2A85]/20 text-[#FF8DC7]'
+                      : 'border-[#FF7A00]/50 bg-[#090118] text-orange-200/90 hover:border-[#FF5CA8] hover:text-[#FF8DC7]'
+                  }`}
+                >
+                  <Heart
+                    className={`h-3 w-3 ${likedByMe ? 'fill-[#FF2A85] text-[#FF2A85]' : ''}`}
+                    aria-hidden="true"
+                  />
+                  <span>{formatNumber(likeCount)}</span>
+                </button>
+              ))}
+          </div>
           <SortDropdown
             sortBy={sortBy}
             sortDir={sortDir}

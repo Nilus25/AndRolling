@@ -4,6 +4,7 @@ import com.imdbselector.application.port.out.FriendshipRepository;
 import com.imdbselector.application.port.out.UserRepository;
 import com.imdbselector.application.port.out.VirtualWatchlistReadPort;
 import com.imdbselector.application.port.out.WatchlistDirectShareRepository;
+import com.imdbselector.application.port.out.WatchlistLikeRepository;
 import com.imdbselector.application.port.out.WatchlistPinRepository;
 import com.imdbselector.application.port.out.WatchlistReadRepository;
 import com.imdbselector.application.port.out.WatchlistRepository;
@@ -45,6 +46,7 @@ public final class GetWatchlistLibraryUseCase {
     private final WatchlistRoomRepository roomRepository;
     private final WatchlistRepository watchlistRepository;
     private final LiveWatchlistResolver liveWatchlistResolver;
+    private final WatchlistLikeRepository likeRepository;
 
     public GetWatchlistLibraryUseCase(
             WatchlistReadRepository watchlistReadRepository,
@@ -133,6 +135,36 @@ public final class GetWatchlistLibraryUseCase {
             WatchlistRepository watchlistRepository,
             LiveWatchlistResolver liveWatchlistResolver
     ) {
+        this(
+                watchlistReadRepository,
+                subscriptionRepository,
+                pinRepository,
+                tagRepository,
+                virtualWatchlistReadPort,
+                userRepository,
+                friendshipRepository,
+                directShareRepository,
+                roomRepository,
+                watchlistRepository,
+                liveWatchlistResolver,
+                null
+        );
+    }
+
+    public GetWatchlistLibraryUseCase(
+            WatchlistReadRepository watchlistReadRepository,
+            WatchlistSubscriptionRepository subscriptionRepository,
+            WatchlistPinRepository pinRepository,
+            WatchlistTagRepository tagRepository,
+            VirtualWatchlistReadPort virtualWatchlistReadPort,
+            UserRepository userRepository,
+            FriendshipRepository friendshipRepository,
+            WatchlistDirectShareRepository directShareRepository,
+            WatchlistRoomRepository roomRepository,
+            WatchlistRepository watchlistRepository,
+            LiveWatchlistResolver liveWatchlistResolver,
+            WatchlistLikeRepository likeRepository
+    ) {
         this.watchlistReadRepository = Objects.requireNonNull(watchlistReadRepository);
         this.subscriptionRepository = Objects.requireNonNull(subscriptionRepository);
         this.pinRepository = Objects.requireNonNull(pinRepository);
@@ -144,6 +176,7 @@ public final class GetWatchlistLibraryUseCase {
         this.roomRepository = roomRepository;
         this.watchlistRepository = watchlistRepository;
         this.liveWatchlistResolver = liveWatchlistResolver;
+        this.likeRepository = likeRepository;
     }
 
     public WatchlistLibrary execute(UserId userId) {
@@ -199,6 +232,9 @@ public final class GetWatchlistLibraryUseCase {
         official.forEach(p -> allIds.add(p.id()));
 
         Set<WatchlistId> pinnedIds = pinRepository.findPinnedWatchlistIds(userId);
+        Set<WatchlistId> likedIds = likeRepository == null || allIds.isEmpty()
+                ? Set.of()
+                : likeRepository.findLikedWatchlistIds(userId, allIds);
         Map<WatchlistId, List<Tag>> tagsByList = tagRepository.findTagsByWatchlistIds(allIds);
         Map<WatchlistId, List<TagLink>> tagLinksByList = tagRepository.findTagLinksByWatchlistIds(allIds);
 
@@ -268,7 +304,7 @@ public final class GetWatchlistLibraryUseCase {
                                 pendingSuggestionCounts.getOrDefault(p.id(), 0)),
                         liveDefinitions,
                         resolvedLiveById,
-                        userId))
+                        userId).withLikes(p.likeCount(), likedIds.contains(p.id())))
                 .sorted(Comparator.comparing(WatchlistSummary::pinned).reversed()
                         .thenComparing(WatchlistSummary::name, String.CASE_INSENSITIVE_ORDER))
                 .toList();
@@ -296,7 +332,7 @@ public final class GetWatchlistLibraryUseCase {
                                     shareRole),
                             liveDefinitions,
                             resolvedLiveById,
-                            userId);
+                            userId).withLikes(p.likeCount(), likedIds.contains(p.id()));
                 })
                 .sorted(Comparator.comparing(WatchlistSummary::pinned).reversed()
                         .thenComparing(WatchlistSummary::name, String.CASE_INSENSITIVE_ORDER))
@@ -313,7 +349,7 @@ public final class GetWatchlistLibraryUseCase {
                                 tagLinksByList.getOrDefault(p.id(), List.of())),
                         liveDefinitions,
                         resolvedLiveById,
-                        userId))
+                        userId).withLikes(p.likeCount(), likedIds.contains(p.id())))
                 .sorted(Comparator.comparing(WatchlistSummary::pinned).reversed()
                         .thenComparing(WatchlistSummary::name, String.CASE_INSENSITIVE_ORDER))
                 .toList();
@@ -328,7 +364,8 @@ public final class GetWatchlistLibraryUseCase {
                         tagLinksByList.getOrDefault(p.id(), List.of()),
                         false,
                         0,
-                        actorIsAdmin ? pendingSuggestionCounts.getOrDefault(p.id(), 0) : 0))
+                        actorIsAdmin ? pendingSuggestionCounts.getOrDefault(p.id(), 0) : 0)
+                        .withLikes(p.likeCount(), likedIds.contains(p.id())))
                 .sorted(Comparator.comparing(WatchlistSummary::pinned).reversed()
                         .thenComparing(WatchlistSummary::name, String.CASE_INSENSITIVE_ORDER))
                 .toList();

@@ -66,6 +66,7 @@ record AuthAndUserModule(
                 infra.directShareRepo(),
                 infra.roomRepo(),
                 infra.communityTagRepo(),
+                infra.likeRepo(),
                 infra.txManager());
 
         int maxLetterboxdTmdbLookups = EnvParsers.resolvePositiveInt(
@@ -112,6 +113,7 @@ record AuthAndUserModule(
                         infra.friendshipRepo(),
                         infra.directShareRepo(),
                         infra.roomRepo(),
+                        infra.likeRepo(),
                         infra.clock()),
                 new ImportUserDataUseCase(
                         infra.userRepo(),
@@ -124,6 +126,7 @@ record AuthAndUserModule(
                         infra.friendshipRepo(),
                         infra.directShareRepo(),
                         infra.roomRepo(),
+                        infra.likeRepo(),
                         infra.mediaRepo(),
                         infra.externalCatalogConfigured() ? infra.catalogLookup() : null,
                         infra.txManager(),

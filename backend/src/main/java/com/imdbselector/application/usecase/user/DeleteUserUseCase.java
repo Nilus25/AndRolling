@@ -6,6 +6,7 @@ import com.imdbselector.application.port.out.ReviewRepository;
 import com.imdbselector.application.port.out.TransactionPort;
 import com.imdbselector.application.port.out.UserRepository;
 import com.imdbselector.application.port.out.WatchlistDirectShareRepository;
+import com.imdbselector.application.port.out.WatchlistLikeRepository;
 import com.imdbselector.application.port.out.WatchlistRepository;
 import com.imdbselector.application.port.out.WatchlistRoomRepository;
 import com.imdbselector.application.port.out.WatchlistSubscriptionRepository;
@@ -25,6 +26,7 @@ public final class DeleteUserUseCase {
     private final WatchlistDirectShareRepository directShareRepository;
     private final WatchlistRoomRepository roomRepository;
     private final CommunityTagRepository communityTagRepository;
+    private final WatchlistLikeRepository likeRepository;
     private final TransactionPort transactionPort;
 
     public DeleteUserUseCase(
@@ -82,6 +84,32 @@ public final class DeleteUserUseCase {
             CommunityTagRepository communityTagRepository,
             TransactionPort transactionPort
     ) {
+        this(
+                userRepository,
+                watchlistRepository,
+                subscriptionRepository,
+                reviewRepository,
+                friendshipRepository,
+                directShareRepository,
+                roomRepository,
+                communityTagRepository,
+                null,
+                transactionPort
+        );
+    }
+
+    public DeleteUserUseCase(
+            UserRepository userRepository,
+            WatchlistRepository watchlistRepository,
+            WatchlistSubscriptionRepository subscriptionRepository,
+            ReviewRepository reviewRepository,
+            FriendshipRepository friendshipRepository,
+            WatchlistDirectShareRepository directShareRepository,
+            WatchlistRoomRepository roomRepository,
+            CommunityTagRepository communityTagRepository,
+            WatchlistLikeRepository likeRepository,
+            TransactionPort transactionPort
+    ) {
         this.userRepository = Objects.requireNonNull(userRepository);
         this.watchlistRepository = Objects.requireNonNull(watchlistRepository);
         this.subscriptionRepository = Objects.requireNonNull(subscriptionRepository);
@@ -90,6 +118,7 @@ public final class DeleteUserUseCase {
         this.directShareRepository = directShareRepository;
         this.roomRepository = roomRepository;
         this.communityTagRepository = communityTagRepository;
+        this.likeRepository = likeRepository;
         this.transactionPort = Objects.requireNonNull(transactionPort);
     }
 
@@ -107,6 +136,9 @@ public final class DeleteUserUseCase {
             if (roomRepository != null) {
                 roomRepository.deleteAllByUserAndAdjustVoteCounts(userId);
             }
+            if (likeRepository != null) {
+                likeRepository.deleteAllByUserAndAdjustLikeCounts(userId);
+            }
             if (directShareRepository != null) {
                 directShareRepository.deleteAllForUser(userId);
             }
@@ -121,6 +153,9 @@ public final class DeleteUserUseCase {
                 }
                 if (directShareRepository != null) {
                     directShareRepository.deleteByWatchlistId(watchlist.id());
+                }
+                if (likeRepository != null) {
+                    likeRepository.deleteByWatchlistId(watchlist.id());
                 }
                 subscriptionRepository.deleteByWatchlistId(watchlist.id());
                 watchlistRepository.detachDeletedSourceWatchlist(watchlist.id());

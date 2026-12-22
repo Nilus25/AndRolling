@@ -42,6 +42,7 @@ export interface AccountImportReportResponse {
   roomSuggestionsAdded?: number;
   roomVotesAdded?: number;
   roomItemsSkipped?: number;
+  likedWatchlistsAdded?: number;
   unresolvedTitles: TitleRefDto[];
 }
 
@@ -349,6 +350,8 @@ export interface WatchlistResponse {
   liveOperator?: LiveWatchlistOperator | null;
   liveSources?: LiveWatchlistSourceResponse[];
   unavailableSourceCount?: number;
+  likeCount?: number;
+  likedByMe?: boolean;
 }
 
 export type VirtualWatchlistKind = 'SEEN' | 'IN_PROGRESS' | 'REVIEWED';
@@ -515,6 +518,22 @@ export interface WatchlistCreatorReviewResponse {
   updatedAt: string | null;
 }
 
+export type PublicWatchlistSort = 'MOST_LIKED' | 'MOST_FOLLOWED' | 'NEWEST';
+
+export interface PublicTagTreeNodeResponse {
+  slug: string;
+  label: string;
+  curated: boolean;
+  watchlistCount: number;
+  children: PublicTagTreeNodeResponse[];
+}
+
+export interface ToggleWatchlistLikeResponse {
+  watchlistId: string;
+  liked: boolean;
+  likeCount: number;
+}
+
 export interface PublicWatchlistHitResponse {
   id: string;
   name: string;
@@ -524,12 +543,17 @@ export interface PublicWatchlistHitResponse {
   official: boolean;
   subscriberCount: number;
   tags: WatchlistTagResponse[];
+  likeCount?: number;
+  likedByMe?: boolean;
+  liveLinked?: boolean;
+  liveOperator?: LiveWatchlistOperator | null;
 }
 
 export interface PublicWatchlistSearchResponse {
   official: PublicWatchlistHitResponse[];
   community: PublicWatchlistHitResponse[];
   hasMore: boolean;
+  nextCursor?: string | null;
 }
 
 export interface MatchedStreamingOfferResponse {

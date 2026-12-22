@@ -29,6 +29,7 @@ final class HttpRateLimiters {
                         app,
                         "/api/watchlists/public",
                         "/api/watchlists/public/search",
+                        "/api/watchlists/public/tag-tree",
                         "/api/tags/watchlist",
                         "/api/tags/community",
                         "/api/watchlists/{watchlistId}/items",
@@ -75,7 +76,10 @@ final class HttpRateLimiters {
 
         new RateLimitFilter(
                 40, Duration.ofMinutes(1), clock, trustProxy, RateLimitFilter.DEFAULT_MAX_TRACKED_KEYS, Set.of("POST"))
-                .register(app, "/api/watchlists/{watchlistId}/room/suggestions/{suggestionId}/vote");
+                .register(
+                        app,
+                        "/api/watchlists/{watchlistId}/room/suggestions/{suggestionId}/vote",
+                        "/api/watchlists/{watchlistId}/like");
 
         new RateLimitFilter(
                 20, Duration.ofMinutes(1), clock, trustProxy, RateLimitFilter.DEFAULT_MAX_TRACKED_KEYS, Set.of("POST"))

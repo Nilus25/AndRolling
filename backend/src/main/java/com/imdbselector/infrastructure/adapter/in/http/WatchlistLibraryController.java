@@ -2,11 +2,13 @@ package com.imdbselector.infrastructure.adapter.in.http;
 
 import com.imdbselector.application.port.out.PublicWatchlistSearchPort;
 import com.imdbselector.application.usecase.watchlist.CloneWatchlistUseCase;
+import com.imdbselector.application.usecase.watchlist.GetPublicTagTreeUseCase;
 import com.imdbselector.application.usecase.watchlist.GetWatchlistLibraryUseCase;
 import com.imdbselector.application.usecase.watchlist.PinWatchlistUseCase;
 import com.imdbselector.application.usecase.watchlist.RestoreWatchlistUseCase;
 import com.imdbselector.application.usecase.watchlist.SearchPublicWatchlistsUseCase;
 import com.imdbselector.application.usecase.watchlist.SetWatchlistTagsUseCase;
+import com.imdbselector.application.usecase.watchlist.ToggleWatchlistLikeUseCase;
 import com.imdbselector.application.usecase.watchlist.UpdateWatchlistMetadataUseCase;
 import com.imdbselector.application.usecase.watchlist.WatchlistSummary;
 import com.imdbselector.domain.valueobject.UserId;
@@ -23,6 +25,8 @@ import java.util.Objects;
 public final class WatchlistLibraryController {
     private final GetWatchlistLibraryUseCase getLibrary;
     private final SearchPublicWatchlistsUseCase searchPublic;
+    private final GetPublicTagTreeUseCase getPublicTagTree;
+    private final ToggleWatchlistLikeUseCase toggleLike;
     private final UpdateWatchlistMetadataUseCase updateMetadata;
     private final RestoreWatchlistUseCase restoreWatchlist;
     private final CloneWatchlistUseCase cloneWatchlist;
@@ -33,6 +37,8 @@ public final class WatchlistLibraryController {
     public WatchlistLibraryController(
             GetWatchlistLibraryUseCase getLibrary,
             SearchPublicWatchlistsUseCase searchPublic,
+            GetPublicTagTreeUseCase getPublicTagTree,
+            ToggleWatchlistLikeUseCase toggleLike,
             UpdateWatchlistMetadataUseCase updateMetadata,
             RestoreWatchlistUseCase restoreWatchlist,
             CloneWatchlistUseCase cloneWatchlist,
@@ -42,6 +48,8 @@ public final class WatchlistLibraryController {
     ) {
         this.getLibrary = Objects.requireNonNull(getLibrary);
         this.searchPublic = Objects.requireNonNull(searchPublic);
+        this.getPublicTagTree = Objects.requireNonNull(getPublicTagTree);
+        this.toggleLike = Objects.requireNonNull(toggleLike);
         this.updateMetadata = Objects.requireNonNull(updateMetadata);
         this.restoreWatchlist = Objects.requireNonNull(restoreWatchlist);
         this.cloneWatchlist = Objects.requireNonNull(cloneWatchlist);
@@ -62,16 +70,35 @@ public final class WatchlistLibraryController {
             UserId userId = authContext.tryAuthenticatedUser(ctx).orElse(null);
             String q = ctx.queryParam("q");
             String tag = ctx.queryParam("tag");
+            String sort = ctx.queryParam("sort");
+            String cursor = ctx.queryParam("cursor");
             Integer limit = FilterCriteriaParser.parseOptionalInt("limit", ctx.queryParam("limit"));
             Integer offset = FilterCriteriaParser.parseOptionalInt("offset", ctx.queryParam("offset"));
 
-            PublicWatchlistSearchPort.PublicWatchlistSearchPage page = searchPublic.execute(q, tag, limit, offset);
+            PublicWatchlistSearchPort.PublicWatchlistSearchPage page = searchPublic.execute(
+                    userId, q, tag, sort, limit, offset, cursor);
             if (userId == null) {
                 ctx.header("Cache-Control", "public, max-age=60");
             } else {
                 ctx.header("Cache-Control", "no-store");
             }
             ctx.json(WatchlistDtos.PublicWatchlistSearchResponse.from(page));
+        });
+
+        app.get("/api/watchlists/public/tag-tree", ctx -> {
+            List<WatchlistDtos.PublicTagTreeNodeResponse> tree = getPublicTagTree.execute().stream()
+                    .map(WatchlistDtos.PublicTagTreeNodeResponse::from)
+                    .toList();
+            ctx.header("Cache-Control", "public, max-age=60");
+            ctx.json(tree);
+        });
+
+        app.post("/api/watchlists/{watchlistId}/like", ctx -> {
+            UserId userId = authContext.requireAuthenticatedUser(ctx);
+            WatchlistId watchlistId = WatchlistId.fromString(ctx.pathParam("watchlistId"));
+            ToggleWatchlistLikeUseCase.ToggleWatchlistLikeResult result = toggleLike.execute(userId, watchlistId);
+            ctx.header("Cache-Control", "no-store");
+            ctx.json(WatchlistDtos.ToggleWatchlistLikeResponse.from(result));
         });
 
         app.get("/api/tags/watchlist", ctx -> {

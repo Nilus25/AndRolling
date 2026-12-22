@@ -26,7 +26,9 @@ import type {
   MediaDetailsResponse,
   MediaReviewsResponse,
   PagedWatchlistItemsResponse,
+  PublicTagTreeNodeResponse,
   PublicWatchlistSearchResponse,
+  PublicWatchlistSort,
   QueryFlavor,
   ReviewResponse,
   ResolveSuggestionResponse,
@@ -39,6 +41,7 @@ import type {
   SuggestionStatus,
   TelemetryRange,
   TelemetrySummaryResponse,
+  ToggleWatchlistLikeResponse,
   UpdateLiveWatchlistRequest,
   UpsertReviewRequest,
   UserDetailsResponse,
@@ -234,7 +237,10 @@ export interface ApiClient {
     limit?: number,
     offset?: number,
     signal?: AbortSignal,
+    options?: { sort?: PublicWatchlistSort; cursor?: string | null },
   ): Promise<PublicWatchlistSearchResponse>;
+  getPublicTagTree(signal?: AbortSignal): Promise<PublicTagTreeNodeResponse[]>;
+  toggleWatchlistLike(watchlistId: string): Promise<ToggleWatchlistLikeResponse>;
   searchWatchlistTags(query: string, limit?: number, signal?: AbortSignal): Promise<WatchlistTagResponse[]>;
   renameWatchlist(watchlistId: string, name: string): Promise<WatchlistResponse>;
   restoreWatchlist(watchlistId: string): Promise<WatchlistResponse>;

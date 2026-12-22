@@ -31,6 +31,7 @@ import com.imdbselector.infrastructure.adapter.out.persistence.JooqUserRepositor
 import com.imdbselector.infrastructure.adapter.out.persistence.JooqUserTagVoteRepository;
 import com.imdbselector.infrastructure.adapter.out.persistence.JooqVirtualWatchlistReadAdapter;
 import com.imdbselector.infrastructure.adapter.out.persistence.JooqWatchlistDirectShareRepository;
+import com.imdbselector.infrastructure.adapter.out.persistence.JooqWatchlistLikeRepository;
 import com.imdbselector.infrastructure.adapter.out.persistence.JooqWatchlistPinRepository;
 import com.imdbselector.infrastructure.adapter.out.persistence.JooqWatchlistQueryAdapter;
 import com.imdbselector.infrastructure.adapter.out.persistence.JooqWatchlistRepository;
@@ -67,6 +68,7 @@ record InfrastructureModule(
         JooqFriendshipRepository friendshipRepo,
         JooqWatchlistDirectShareRepository directShareRepo,
         JooqWatchlistRoomRepository roomRepo,
+        JooqWatchlistLikeRepository likeRepo,
         JooqPublicWatchlistSearchAdapter publicSearchAdapter,
         JooqVirtualWatchlistReadAdapter virtualReadAdapter,
         JooqMediaFilterLookupAdapter mediaFilterLookupAdapter,
@@ -111,7 +113,8 @@ record InfrastructureModule(
         JooqFriendshipRepository friendshipRepo = new JooqFriendshipRepository(dsl);
         JooqWatchlistDirectShareRepository directShareRepo = new JooqWatchlistDirectShareRepository(dsl);
         JooqWatchlistRoomRepository roomRepo = new JooqWatchlistRoomRepository(dsl);
-        JooqPublicWatchlistSearchAdapter publicSearchAdapter = new JooqPublicWatchlistSearchAdapter(dsl, tagRepo);
+        JooqWatchlistLikeRepository likeRepo = new JooqWatchlistLikeRepository(dsl);
+        JooqPublicWatchlistSearchAdapter publicSearchAdapter = new JooqPublicWatchlistSearchAdapter(dsl, tagRepo, likeRepo);
         JooqVirtualWatchlistReadAdapter virtualReadAdapter = new JooqVirtualWatchlistReadAdapter(dsl);
         JooqMediaFilterLookupAdapter mediaFilterLookupAdapter = new JooqMediaFilterLookupAdapter(dsl);
         JooqWatchlistQueryAdapter watchlistQueryAdapter = new JooqWatchlistQueryAdapter(dsl, mediaFilterLookupAdapter);
@@ -175,6 +178,7 @@ record InfrastructureModule(
                 friendshipRepo,
                 directShareRepo,
                 roomRepo,
+                likeRepo,
                 publicSearchAdapter,
                 virtualReadAdapter,
                 mediaFilterLookupAdapter,

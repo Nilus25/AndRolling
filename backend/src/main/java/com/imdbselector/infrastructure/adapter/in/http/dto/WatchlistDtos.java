@@ -2,9 +2,11 @@ package com.imdbselector.infrastructure.adapter.in.http.dto;
 
 import com.imdbselector.application.port.out.PublicWatchlistSearchPort;
 import com.imdbselector.application.usecase.catalog.WatchlistImportReport;
+import com.imdbselector.application.usecase.watchlist.GetPublicTagTreeUseCase;
 import com.imdbselector.application.usecase.watchlist.GetWatchlistLibraryUseCase;
 import com.imdbselector.application.usecase.watchlist.LiveWatchlistResolver;
 import com.imdbselector.application.usecase.watchlist.PagedWatchlistItems;
+import com.imdbselector.application.usecase.watchlist.ToggleWatchlistLikeUseCase;
 import com.imdbselector.application.usecase.watchlist.WatchlistImportPreview;
 import com.imdbselector.application.usecase.watchlist.WatchlistItemView;
 import com.imdbselector.application.usecase.watchlist.WatchlistOperationPreview;
@@ -194,7 +196,9 @@ public final class WatchlistDtos {
             boolean liveLinked,
             String liveOperator,
             List<LiveWatchlistSourceResponse> liveSources,
-            int unavailableSourceCount
+            int unavailableSourceCount,
+            int likeCount,
+            boolean likedByMe
     ) {
         public static WatchlistResponse from(WatchlistSummary summary) {
             return from(summary, null);
@@ -224,7 +228,9 @@ public final class WatchlistDtos {
                     summary.liveLinked(),
                     summary.liveOperator() == null ? null : summary.liveOperator().name(),
                     summary.liveSources().stream().map(LiveWatchlistSourceResponse::from).toList(),
-                    summary.unavailableSourceCount()
+                    summary.unavailableSourceCount(),
+                    summary.likeCount(),
+                    summary.likedByMe()
             );
         }
     }
@@ -368,7 +374,11 @@ public final class WatchlistDtos {
             String ownerName,
             boolean official,
             int subscriberCount,
-            List<WatchlistTagResponse> tags
+            List<WatchlistTagResponse> tags,
+            int likeCount,
+            boolean likedByMe,
+            boolean liveLinked,
+            String liveOperator
     ) {
         public static PublicWatchlistHitResponse from(PublicWatchlistSearchPort.PublicWatchlistHit hit) {
             return new PublicWatchlistHitResponse(
@@ -379,7 +389,11 @@ public final class WatchlistDtos {
                     hit.ownerName(),
                     hit.official(),
                     hit.subscriberCount(),
-                    hit.tags().stream().map(WatchlistTagResponse::from).toList()
+                    hit.tags().stream().map(WatchlistTagResponse::from).toList(),
+                    hit.likeCount(),
+                    hit.likedByMe(),
+                    hit.liveLinked(),
+                    hit.liveOperator() == null ? null : hit.liveOperator().name()
             );
         }
     }
@@ -387,13 +401,47 @@ public final class WatchlistDtos {
     public record PublicWatchlistSearchResponse(
             List<PublicWatchlistHitResponse> official,
             List<PublicWatchlistHitResponse> community,
-            boolean hasMore
+            boolean hasMore,
+            String nextCursor
     ) {
         public static PublicWatchlistSearchResponse from(PublicWatchlistSearchPort.PublicWatchlistSearchPage page) {
             return new PublicWatchlistSearchResponse(
                     page.official().stream().map(PublicWatchlistHitResponse::from).toList(),
                     page.community().stream().map(PublicWatchlistHitResponse::from).toList(),
-                    page.hasMore()
+                    page.hasMore(),
+                    page.nextCursor()
+            );
+        }
+    }
+
+    public record PublicTagTreeNodeResponse(
+            String slug,
+            String label,
+            boolean curated,
+            int watchlistCount,
+            List<PublicTagTreeNodeResponse> children
+    ) {
+        public static PublicTagTreeNodeResponse from(GetPublicTagTreeUseCase.PublicTagTreeNode node) {
+            return new PublicTagTreeNodeResponse(
+                    node.tag().slug().value(),
+                    node.tag().label(),
+                    node.tag().curated(),
+                    node.watchlistCount(),
+                    node.children().stream().map(PublicTagTreeNodeResponse::from).toList()
+            );
+        }
+    }
+
+    public record ToggleWatchlistLikeResponse(
+            UUID watchlistId,
+            boolean liked,
+            int likeCount
+    ) {
+        public static ToggleWatchlistLikeResponse from(ToggleWatchlistLikeUseCase.ToggleWatchlistLikeResult result) {
+            return new ToggleWatchlistLikeResponse(
+                    result.watchlistId().value(),
+                    result.liked(),
+                    result.likeCount()
             );
         }
     }

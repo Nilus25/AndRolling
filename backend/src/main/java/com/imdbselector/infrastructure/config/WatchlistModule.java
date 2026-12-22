@@ -13,6 +13,7 @@ import com.imdbselector.application.usecase.watchlist.CreateLiveWatchlistUseCase
 import com.imdbselector.application.usecase.watchlist.DeleteWatchlistUseCase;
 import com.imdbselector.application.usecase.watchlist.ExecuteWatchlistOperationUseCase;
 import com.imdbselector.application.usecase.watchlist.ExportWatchlistCsvUseCase;
+import com.imdbselector.application.usecase.watchlist.GetPublicTagTreeUseCase;
 import com.imdbselector.application.usecase.watchlist.GetWatchlistItemsUseCase;
 import com.imdbselector.application.usecase.watchlist.GetWatchlistLibraryUseCase;
 import com.imdbselector.application.usecase.watchlist.ImportWatchlistUseCase;
@@ -33,6 +34,7 @@ import com.imdbselector.application.usecase.watchlist.SeedOfficialWatchlistsUseC
 import com.imdbselector.application.usecase.watchlist.SetWatchlistTagsUseCase;
 import com.imdbselector.application.usecase.watchlist.SubscribeWatchlistUseCase;
 import com.imdbselector.application.usecase.watchlist.SyncMediaWatchlistMembershipUseCase;
+import com.imdbselector.application.usecase.watchlist.ToggleWatchlistLikeUseCase;
 import com.imdbselector.application.usecase.watchlist.UnsubscribeWatchlistUseCase;
 import com.imdbselector.application.usecase.watchlist.UpdateLiveWatchlistUseCase;
 import com.imdbselector.application.usecase.watchlist.UpdateWatchlistMetadataUseCase;
@@ -68,6 +70,8 @@ record WatchlistModule(
         ExportWatchlistCsvUseCase exportWatchlistCsv,
         GetWatchlistLibraryUseCase getLibrary,
         SearchPublicWatchlistsUseCase searchPublic,
+        GetPublicTagTreeUseCase getPublicTagTree,
+        ToggleWatchlistLikeUseCase toggleWatchlistLike,
         RenameWatchlistUseCase renameWatchlist,
         RestoreWatchlistUseCase restoreWatchlist,
         CloneWatchlistUseCase cloneWatchlist,
@@ -165,16 +169,21 @@ record WatchlistModule(
                 new ListAccessibleWatchlistsUseCase(
                         infra.watchlistRepo(), infra.subscriptionRepo(), infra.userRepo(),
                         infra.pinRepo(), infra.tagRepo(), infra.friendshipRepo(), infra.directShareRepo(),
-                        infra.watchlistRepo(), liveWatchlistResolver),
-                new ListPublicWatchlistsUseCase(infra.watchlistRepo(), infra.userRepo(), infra.tagRepo()),
+                        infra.watchlistRepo(), liveWatchlistResolver, infra.likeRepo()),
+                new ListPublicWatchlistsUseCase(
+                        infra.watchlistRepo(), infra.userRepo(), infra.tagRepo(), infra.likeRepo()),
                 getWatchlistItems,
                 new ExportWatchlistCsvUseCase(getWatchlistItems, infra.csvWriter()),
                 new GetWatchlistLibraryUseCase(
                         infra.watchlistRepo(), infra.subscriptionRepo(), infra.pinRepo(),
                         infra.tagRepo(), infra.virtualReadAdapter(), infra.userRepo(),
                         infra.friendshipRepo(), infra.directShareRepo(), infra.roomRepo(),
-                        infra.watchlistRepo(), liveWatchlistResolver),
-                new SearchPublicWatchlistsUseCase(infra.publicSearchAdapter()),
+                        infra.watchlistRepo(), liveWatchlistResolver, infra.likeRepo()),
+                new SearchPublicWatchlistsUseCase(
+                        infra.publicSearchAdapter(), infra.watchlistRepo(), liveWatchlistResolver),
+                new GetPublicTagTreeUseCase(infra.publicSearchAdapter()),
+                new ToggleWatchlistLikeUseCase(
+                        infra.watchlistRepo(), infra.likeRepo(), infra.txManager(), infra.clock()),
                 renameWatchlist,
                 new RestoreWatchlistUseCase(
                         infra.watchlistRepo(), infra.pinRepo(), infra.tagRepo(), infra.userRepo(),
@@ -190,7 +199,7 @@ record WatchlistModule(
                 setTags,
                 new PurgeDeletedWatchlistsUseCase(
                         infra.watchlistRepo(), infra.subscriptionRepo(), infra.pinRepo(), infra.tagRepo(),
-                        infra.directShareRepo(), infra.roomRepo(), infra.txManager(), infra.clock(),
+                        infra.directShareRepo(), infra.roomRepo(), infra.likeRepo(), infra.txManager(), infra.clock(),
                         Duration.ofDays(EnvParsers.resolvePositiveLong("WATCHLIST_RETENTION_DAYS", 30L))),
                 new PreviewWatchlistOperationUseCase(
                         infra.watchlistRepo(),
@@ -324,6 +333,8 @@ record WatchlistModule(
         new WatchlistLibraryController(
                 getLibrary,
                 searchPublic,
+                getPublicTagTree,
+                toggleWatchlistLike,
                 updateWatchlistMetadata,
                 restoreWatchlist,
                 cloneWatchlist,

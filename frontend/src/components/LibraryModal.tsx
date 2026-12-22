@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useRef, useState, type ChangeEvent, type FormEvent, type KeyboardEvent } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent, type FormEvent, type KeyboardEvent } from 'react';
+import { useVirtualizer } from '@tanstack/react-virtual';
 import {
   ArrowLeft,
   Check,
@@ -8,6 +9,7 @@ import {
   Eye,
   FolderOpen,
   Globe,
+  Heart,
   Layers,
   Link2,
   ListVideo,
@@ -36,6 +38,7 @@ import type {
   FilterState,
   LiveWatchlistOperator,
   PublicWatchlistHitResponse,
+  PublicWatchlistSort,
   QueryFlavor,
   UpdateLiveWatchlistRequest,
   VirtualWatchlistKind,
@@ -56,6 +59,7 @@ import { Modal } from './ui/Modal';
 import { ScrollCue } from './ui/ScrollCue';
 import { FriendsTab } from './FriendsTab';
 import { MobileWatchlistSettings } from './MobileWatchlistSettings';
+import { PublicTagTreePanel } from './PublicTagTreePanel';
 import { ShareWatchlistWithFriendsPanel } from './ShareWatchlistWithFriendsPanel';
 import { WatchlistMixerTab, type WatchlistMixerPreset } from './WatchlistMixerTab';
 import { WatchlistTagEditor } from './WatchlistTagEditor';
@@ -112,6 +116,7 @@ interface LibraryModalProps {
   onApplyWatchlistOperation?: (req: WatchlistOperationRequest) => Promise<WatchlistOperationApplyResponse | null>;
   onCreateLiveWatchlist?: (req: CreateLiveWatchlistRequest) => Promise<WatchlistResponse | null>;
   onUpdateLiveWatchlist?: (id: string, req: UpdateLiveWatchlistRequest) => Promise<WatchlistResponse | null>;
+  onSyncWatchlistLike?: (id: string, liked: boolean, likeCount: number) => void;
   closeDisabled?: boolean;
   apiClient?: ApiClient;
 }
@@ -158,6 +163,7 @@ export function LibraryModal({
   onApplyWatchlistOperation,
   onCreateLiveWatchlist,
   onUpdateLiveWatchlist,
+  onSyncWatchlistLike,
   closeDisabled = false,
   apiClient = api,
 }: LibraryModalProps) {
@@ -313,8 +319,75 @@ export function LibraryModal({
 
   const searchState = usePublicWatchlistSearch({
     enabled: activeTab === 'search',
+    isGuest,
+    onLikeSynced: onSyncWatchlistLike,
     apiClient,
   });
+
+  const communityListScrollRef = useRef<HTMLDivElement | null>(null);
+  const observeCommunityRect = useCallback(
+    (
+      instance: { scrollElement: HTMLDivElement | null },
+      cb: (rect: { width: number; height: number }) => void,
+    ) => {
+      const el = instance.scrollElement;
+      if (!el) return;
+      const emit = () => {
+        const rect = el.getBoundingClientRect();
+        cb(
+          rect.height > 0
+            ? { width: rect.width, height: rect.height }
+            : { width: 720, height: 360 },
+        );
+      };
+      emit();
+      if (typeof ResizeObserver === 'undefined') {
+        window.addEventListener('resize', emit);
+        return () => window.removeEventListener('resize', emit);
+      }
+      const observer = new ResizeObserver(emit);
+      observer.observe(el);
+      return () => observer.disconnect();
+    },
+    [],
+  );
+
+  const communityVirtualizer = useVirtualizer({
+    count: searchState.community.length,
+    getScrollElement: () => communityListScrollRef.current,
+    estimateSize: () => 88,
+    gap: 6,
+    overscan: 4,
+    initialRect: { width: 720, height: 360 },
+    observeElementRect: observeCommunityRect,
+    getItemKey: (index) => searchState.community[index]?.id ?? index,
+  });
+
+  const virtualCommunityRows = communityVirtualizer.getVirtualItems();
+
+  useEffect(() => {
+    if (
+      activeTab !== 'search' ||
+      !searchState.hasMore ||
+      searchState.loading ||
+      searchState.loadingMore ||
+      virtualCommunityRows.length === 0
+    ) {
+      return;
+    }
+    const lastVirtual = virtualCommunityRows[virtualCommunityRows.length - 1];
+    if (lastVirtual.index >= searchState.community.length - 4) {
+      void searchState.loadMore();
+    }
+  }, [
+    activeTab,
+    searchState,
+    searchState.community.length,
+    searchState.hasMore,
+    searchState.loading,
+    searchState.loadingMore,
+    virtualCommunityRows,
+  ]);
 
   const mineLists = useMemo(
     () => library?.mine ?? watchlists.filter((w) => w.owned && !w.official),
@@ -1197,6 +1270,10 @@ export function LibraryModal({
 
   const renderSearchHit = (hit: PublicWatchlistHitResponse) => {
     const isSub = subscribedIds.has(hit.id);
+    const likedByMe = Boolean(hit.likedByMe);
+    const likeCount = hit.likeCount ?? 0;
+    const isLiking = Boolean(searchState.likingIds[hit.id]);
+    const isLive = Boolean(hit.liveLinked);
     return (
       <div
         key={hit.id}
@@ -1204,22 +1281,65 @@ export function LibraryModal({
       >
         <div className="flex items-center justify-between gap-2">
           <div className="min-w-0 flex-1">
-            <button
-              type="button"
-              onClick={() => {
-                onSelectPublicHit(hit);
-                onClose();
-              }}
-              className="truncate text-left font-bold text-white hover:text-[#FF5CA8]"
-            >
-              {translateWatchlistName(hit.name, hit.official)}
-            </button>
+            <div className="flex min-w-0 items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => {
+                  onSelectPublicHit(hit);
+                  onClose();
+                }}
+                className="truncate text-left font-bold text-white hover:text-[#FF5CA8]"
+              >
+                {translateWatchlistName(hit.name, hit.official)}
+              </button>
+              {isLive && (
+                <span className="inline-flex shrink-0 items-center gap-1 rounded border border-[#00E5FF]/55 bg-[#061326] px-1.5 py-0.5 text-[10px] font-bold text-[#00E5FF]">
+                  <Link2 className="h-2.5 w-2.5" aria-hidden="true" />
+                  <span>{t('library.liveBadge')}</span>
+                  {hit.liveOperator && (
+                    <span className="font-normal text-cyan-200/85">
+                      · {liveOperatorLabel(hit.liveOperator)}
+                    </span>
+                  )}
+                </span>
+              )}
+            </div>
             <p className="text-[11px] text-pink-200/75">
               {hit.ownerName} · {t('watchlist.itemsCount', { count: formatNumber(hit.itemCount) })} ·{' '}
               {t('library.subscribersCount', { count: formatNumber(hit.subscriberCount) })}
             </p>
           </div>
           <div className="flex shrink-0 items-center gap-1.5">
+            {isGuest ? (
+              <span
+                title={t('library.likeGuestHint')}
+                aria-label={t('library.likesCount', { count: formatNumber(likeCount) })}
+                className="inline-flex items-center gap-1 rounded border border-pink-500/30 bg-[#14062B]/70 px-2 py-1 font-mono text-[11px] text-pink-200/80"
+              >
+                <Heart className="h-3 w-3 text-[#FF5CA8]" aria-hidden="true" />
+                <span>{formatNumber(likeCount)}</span>
+              </span>
+            ) : (
+              <button
+                type="button"
+                disabled={isLiking}
+                onClick={() => void searchState.toggleLike(hit.id)}
+                aria-pressed={likedByMe}
+                aria-label={`${likedByMe ? t('library.unlikeAction') : t('library.likeAction')}: ${translateWatchlistName(hit.name, hit.official)}`}
+                title={likedByMe ? t('library.unlikeAction') : t('library.likeAction')}
+                className={`inline-flex items-center gap-1 rounded border px-2 py-1 font-mono text-[11px] font-bold transition disabled:opacity-50 ${
+                  likedByMe
+                    ? 'border-[#FF2A85] bg-[#FF2A85]/25 text-[#FF8DC7]'
+                    : 'border-pink-500/35 text-pink-200/85 hover:border-[#FF5CA8] hover:text-white'
+                }`}
+              >
+                <Heart
+                  className={`h-3 w-3 ${likedByMe ? 'fill-[#FF2A85] text-[#FF2A85]' : ''}`}
+                  aria-hidden="true"
+                />
+                <span>{formatNumber(likeCount)}</span>
+              </button>
+            )}
             <button
               type="button"
               onClick={() => {
@@ -1641,17 +1761,44 @@ export function LibraryModal({
                   className="w-full rounded border border-[#FF1E8A]/45 bg-[#090118] pl-8 pr-3 py-1.5 text-xs text-white placeholder-pink-300/45 focus:border-[#FF2A85] focus:outline-none"
                 />
               </div>
-              {searchState.tagFilter && (
-                <button
-                  type="button"
-                  onClick={() => searchState.setTagFilter(null)}
-                  className="inline-flex items-center gap-1 rounded border border-[#FF2A85] bg-[#FF1E8A]/20 px-2 py-1 text-[11px] font-bold text-[#FF8DC7]"
-                >
-                  <span>#{searchState.tagFilter}</span>
-                  <X className="h-3 w-3" />
-                </button>
-              )}
+              <div
+                role="group"
+                aria-label={t('library.sortLabel')}
+                className="inline-flex w-fit items-center gap-1 rounded border border-[#FF1E8A]/35 bg-[#090118]/80 p-0.5 text-[11px] font-bold"
+              >
+                {(
+                  [
+                    { value: 'MOST_LIKED', label: t('library.sortMostLiked') },
+                    { value: 'MOST_FOLLOWED', label: t('library.sortMostFollowed') },
+                    { value: 'NEWEST', label: t('library.sortNewest') },
+                  ] as const satisfies readonly { value: PublicWatchlistSort; label: string }[]
+                ).map((option) => {
+                  const active = searchState.sort === option.value;
+                  return (
+                    <button
+                      key={option.value}
+                      type="button"
+                      aria-pressed={active}
+                      onClick={() => searchState.setSort(option.value)}
+                      className={`rounded px-2 py-1 transition ${
+                        active
+                          ? 'bg-[#FF2A85] text-white'
+                          : 'text-pink-200/80 hover:bg-[#FF1E8A]/15 hover:text-white'
+                      }`}
+                    >
+                      {option.label}
+                    </button>
+                  );
+                })}
+              </div>
             </div>
+
+            <PublicTagTreePanel
+              nodes={searchState.tagTree}
+              loading={searchState.tagTreeLoading}
+              activeTagSlug={searchState.tagFilter}
+              onSelectTag={searchState.setTagFilter}
+            />
 
             {searchState.tooShort && (
               <p className="text-xs text-pink-200/80">{t('library.searchMinChars')}</p>
@@ -1683,9 +1830,41 @@ export function LibraryModal({
                   </h3>
                   {searchState.community.length === 0 && (!isGuest || searchState.official.length === 0) ? (
                     <p className="text-xs text-pink-200/75">{t('library.noSearchResults')}</p>
-                  ) : (
-                    <div className="space-y-1.5">{searchState.community.map(renderSearchHit)}</div>
-                  )}
+                  ) : searchState.community.length > 0 ? (
+                    <div
+                      ref={communityListScrollRef}
+                      className="max-h-[46vh] overflow-y-auto scrollbar-none pr-0.5"
+                    >
+                      <div
+                        style={{
+                          height: `${communityVirtualizer.getTotalSize()}px`,
+                          width: '100%',
+                          position: 'relative',
+                        }}
+                      >
+                        {virtualCommunityRows.map((virtualRow) => {
+                          const hit = searchState.community[virtualRow.index];
+                          if (!hit) return null;
+                          return (
+                            <div
+                              key={virtualRow.key}
+                              data-index={virtualRow.index}
+                              ref={communityVirtualizer.measureElement}
+                              style={{
+                                position: 'absolute',
+                                top: 0,
+                                left: 0,
+                                width: '100%',
+                                transform: `translateY(${virtualRow.start}px)`,
+                              }}
+                            >
+                              {renderSearchHit(hit)}
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  ) : null}
                 </div>
 
                 {searchState.hasMore && (
