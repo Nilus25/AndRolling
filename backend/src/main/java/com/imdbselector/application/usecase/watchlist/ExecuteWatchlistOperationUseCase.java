@@ -19,6 +19,7 @@ import com.imdbselector.domain.valueobject.OperationDestination;
 import com.imdbselector.domain.valueobject.RegionCode;
 import com.imdbselector.domain.valueobject.ScoreSourcePreference;
 import com.imdbselector.domain.valueobject.UserId;
+import com.imdbselector.domain.valueobject.WatchlistShareRole;
 
 import java.time.Clock;
 import java.time.Instant;
@@ -144,9 +145,14 @@ public final class ExecuteWatchlistOperationUseCase {
                     sourceResolver.authorizeExistingTarget(actorId, existing.watchlistId());
                     List<MediaId> addedIds = watchlistRepository.addItems(existing.watchlistId(), selectedIds, now);
                     int skippedDuplicates = Math.max(0, selectedIds.size() - addedIds.size());
-                    Watchlist updated = WatchlistAccess.findOwnedOrThrow(
-                            watchlistRepository, actorId, existing.watchlistId());
-                    WatchlistSummary summary = WatchlistSummary.from(updated, true, ownerName);
+                    Watchlist updated = WatchlistAccess.findOrThrow(watchlistRepository, existing.watchlistId());
+                    boolean isOwner = updated.isOwnedBy(actorId);
+                    String targetOwnerName = isOwner
+                            ? ownerName
+                            : userRepository.findNamesByIds(Set.of(updated.ownerUserId()))
+                                    .getOrDefault(updated.ownerUserId(), "Unknown");
+                    WatchlistSummary summary = WatchlistSummary.from(updated, isOwner, targetOwnerName)
+                            .withCollaboration(true, isOwner ? null : WatchlistShareRole.EDITOR, !isOwner);
                     yield new WatchlistOperationResult(summary, false, addedIds, skippedDuplicates, excludedCount);
                 }
                 case OperationDestination.NewWatchlist newList -> {

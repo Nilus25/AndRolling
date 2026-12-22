@@ -18,6 +18,7 @@ import com.imdbselector.domain.valueobject.UserId;
 import com.imdbselector.domain.valueobject.UserRole;
 import com.imdbselector.domain.valueobject.VirtualWatchlistKind;
 import com.imdbselector.domain.valueobject.WatchlistId;
+import com.imdbselector.domain.valueobject.WatchlistShareRole;
 import com.imdbselector.domain.valueobject.WatchlistVisibility;
 
 import java.util.ArrayList;
@@ -122,9 +123,11 @@ public final class GetWatchlistLibraryUseCase {
         List<DirectWatchlistShare> directShares = directShareRepository == null
                 ? List.of()
                 : directShareRepository.findByRecipient(userId);
-        Set<WatchlistId> directShareIds = directShares.stream()
-                .map(DirectWatchlistShare::watchlistId)
-                .collect(Collectors.toCollection(LinkedHashSet::new));
+        Map<WatchlistId, WatchlistShareRole> directShareRoleByWatchlist = new LinkedHashMap<>();
+        for (DirectWatchlistShare share : directShares) {
+            directShareRoleByWatchlist.put(share.watchlistId(), share.role());
+        }
+        Set<WatchlistId> directShareIds = directShareRoleByWatchlist.keySet();
         List<WatchlistSummaryProjection> directlySharedProjections = directShareIds.isEmpty()
                 ? List.of()
                 : watchlistReadRepository.findSummariesByIds(directShareIds);
@@ -174,6 +177,14 @@ public final class GetWatchlistLibraryUseCase {
                 .filter(role -> role == UserRole.ADMIN)
                 .isPresent();
         List<WatchlistId> badgeTargetIds = new ArrayList<>(ownedNonOfficialIds);
+        for (WatchlistSummaryProjection projection : sharedWithMe) {
+            WatchlistShareRole shareRole = directShareRoleByWatchlist.get(projection.id());
+            if (shareRole == WatchlistShareRole.EDITOR
+                    && projection.ownerUserId() != null
+                    && friendIds.contains(projection.ownerUserId())) {
+                badgeTargetIds.add(projection.id());
+            }
+        }
         if (actorIsAdmin) {
             for (WatchlistSummaryProjection projection : official) {
                 badgeTargetIds.add(projection.id());
@@ -207,15 +218,25 @@ public final class GetWatchlistLibraryUseCase {
                 .toList();
 
         List<WatchlistSummary> sharedWithMeSummaries = sharedWithMe.stream()
-                .map(p -> WatchlistSummary.from(
-                        p,
-                        false,
-                        ownerNames.getOrDefault(p.ownerUserId(), "Unknown"),
-                        pinnedIds.contains(p.id()),
-                        tagsByList.getOrDefault(p.id(), List.of()),
-                        tagLinksByList.getOrDefault(p.id(), List.of()),
-                        directShareIds.contains(p.id()),
-                        0))
+                .map(p -> {
+                    WatchlistShareRole shareRole = directShareRoleByWatchlist.get(p.id());
+                    boolean isCollaboratorEditor = shareRole == WatchlistShareRole.EDITOR
+                            && !p.official()
+                            && p.ownerUserId() != null
+                            && friendIds.contains(p.ownerUserId());
+                    return WatchlistSummary.from(
+                            p,
+                            false,
+                            ownerNames.getOrDefault(p.ownerUserId(), "Unknown"),
+                            pinnedIds.contains(p.id()),
+                            tagsByList.getOrDefault(p.id(), List.of()),
+                            tagLinksByList.getOrDefault(p.id(), List.of()),
+                            shareRole != null,
+                            0,
+                            isCollaboratorEditor ? pendingSuggestionCounts.getOrDefault(p.id(), 0) : 0,
+                            isCollaboratorEditor,
+                            shareRole);
+                })
                 .sorted(Comparator.comparing(WatchlistSummary::pinned).reversed()
                         .thenComparing(WatchlistSummary::name, String.CASE_INSENSITIVE_ORDER))
                 .toList();

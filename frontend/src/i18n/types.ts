@@ -766,4 +766,11 @@ export type TranslationKey =
   | 'titleViewer.tagsCommunityBadge'
   | 'titleViewer.tagsAlreadyAdded'
   | 'titleViewer.tagsNoMatches'
-  | 'library.openButtonWithFriendRequests';
+  | 'library.openButtonWithFriendRequests'
+  | 'library.editorBadge'
+  | 'friends.roleOff'
+  | 'friends.roleViewer'
+  | 'friends.roleEditor'
+  | 'friends.roleGroupLabel'
+  | 'mixer.groupMineTargets'
+  | 'mixer.groupCollaborativeTargets';

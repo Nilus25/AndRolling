@@ -81,18 +81,26 @@ public final class SocialDtos {
         }
     }
 
-    public record ShareWatchlistWithFriendRequest(String friendUserId) {
+    public record ShareWatchlistWithFriendRequest(String friendUserId, String role) {
+        public ShareWatchlistWithFriendRequest(String friendUserId) {
+            this(friendUserId, null);
+        }
+    }
+
+    public record UpdateDirectShareRoleRequest(String role) {
     }
 
     public record DirectShareRecipientResponse(
             UUID userId,
             String username,
+            String role,
             Instant sharedAt
     ) {
         public static DirectShareRecipientResponse from(DirectShareRecipient recipient) {
             return new DirectShareRecipientResponse(
                     recipient.userId().value(),
                     recipient.username(),
+                    recipient.role().name(),
                     recipient.sharedAt()
             );
         }

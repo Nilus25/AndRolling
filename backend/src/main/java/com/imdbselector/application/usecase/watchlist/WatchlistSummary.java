@@ -5,6 +5,7 @@ import com.imdbselector.domain.model.Tag;
 import com.imdbselector.domain.model.Watchlist;
 import com.imdbselector.domain.valueobject.TagLink;
 import com.imdbselector.domain.valueobject.WatchlistId;
+import com.imdbselector.domain.valueobject.WatchlistShareRole;
 import com.imdbselector.domain.valueobject.WatchlistVisibility;
 
 import java.time.Instant;
@@ -26,8 +27,50 @@ public record WatchlistSummary(
         boolean directlyShared,
         int directShareCount,
         boolean roomsEnabled,
-        int pendingSuggestionCount
+        int pendingSuggestionCount,
+        boolean canEdit,
+        WatchlistShareRole directShareRole
 ) {
+    public WatchlistSummary(
+            WatchlistId id,
+            String name,
+            int itemCount,
+            Instant updatedAt,
+            boolean owned,
+            String ownerName,
+            WatchlistVisibility visibility,
+            String shareCode,
+            boolean official,
+            boolean pinned,
+            List<Tag> tags,
+            List<TagLink> tagLinks,
+            boolean directlyShared,
+            int directShareCount,
+            boolean roomsEnabled,
+            int pendingSuggestionCount
+    ) {
+        this(
+                id,
+                name,
+                itemCount,
+                updatedAt,
+                owned,
+                ownerName,
+                visibility,
+                shareCode,
+                official,
+                pinned,
+                tags,
+                tagLinks,
+                directlyShared,
+                directShareCount,
+                roomsEnabled,
+                pendingSuggestionCount,
+                owned && !official,
+                directlyShared ? WatchlistShareRole.VIEWER : null
+        );
+    }
+
     public WatchlistSummary(
             WatchlistId id,
             String name,
@@ -140,7 +183,9 @@ public record WatchlistSummary(
                 false,
                 0,
                 watchlist.roomsEnabled(),
-                0
+                0,
+                owned && !watchlist.official(),
+                null
         );
     }
 
@@ -182,7 +227,9 @@ public record WatchlistSummary(
                 false,
                 0,
                 projection.roomsEnabled(),
-                0
+                0,
+                owned && !projection.official(),
+                null
         );
     }
 
@@ -210,6 +257,34 @@ public record WatchlistSummary(
             int directShareCount,
             int pendingSuggestionCount
     ) {
+        return from(
+                projection,
+                owned,
+                ownerName,
+                pinned,
+                tags,
+                tagLinks,
+                directlyShared,
+                directShareCount,
+                pendingSuggestionCount,
+                owned && !projection.official(),
+                directlyShared ? WatchlistShareRole.VIEWER : null
+        );
+    }
+
+    public static WatchlistSummary from(
+            WatchlistSummaryProjection projection,
+            boolean owned,
+            String ownerName,
+            boolean pinned,
+            List<Tag> tags,
+            List<TagLink> tagLinks,
+            boolean directlyShared,
+            int directShareCount,
+            int pendingSuggestionCount,
+            boolean canEdit,
+            WatchlistShareRole directShareRole
+    ) {
         return new WatchlistSummary(
                 projection.id(),
                 projection.name(),
@@ -226,7 +301,9 @@ public record WatchlistSummary(
                 directlyShared,
                 directShareCount,
                 projection.roomsEnabled(),
-                Math.max(0, pendingSuggestionCount)
+                Math.max(0, pendingSuggestionCount),
+                canEdit,
+                directShareRole
         );
     }
 
@@ -247,7 +324,36 @@ public record WatchlistSummary(
                 directlyShared,
                 directShareCount,
                 roomsEnabled,
-                Math.max(0, nextPendingSuggestionCount)
+                Math.max(0, nextPendingSuggestionCount),
+                canEdit,
+                directShareRole
+        );
+    }
+
+    public WatchlistSummary withCollaboration(
+            boolean nextCanEdit,
+            WatchlistShareRole nextDirectShareRole,
+            boolean nextDirectlyShared
+    ) {
+        return new WatchlistSummary(
+                id,
+                name,
+                itemCount,
+                updatedAt,
+                owned,
+                ownerName,
+                visibility,
+                shareCode,
+                official,
+                pinned,
+                tags,
+                tagLinks,
+                nextDirectlyShared,
+                directShareCount,
+                roomsEnabled,
+                pendingSuggestionCount,
+                nextCanEdit,
+                nextDirectShareRole
         );
     }
 }

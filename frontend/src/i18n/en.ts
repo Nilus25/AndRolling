@@ -683,7 +683,7 @@ export const EN_TRANSLATIONS: Record<TranslationKey, string> = {
   'friends.confirmUnfriendTitle': 'Remove friend?',
   'friends.confirmUnfriendDesc': 'Removing {name} will revoke all direct watchlist shares and friends-only list access in both directions.',
   'friends.shareWithFriendsTitle': 'Share with friends',
-  'friends.friendsVisibilityAutoNote': 'This list is set to friends visibility, so all your accepted friends can already view it.',
+  'friends.friendsVisibilityAutoNote': 'This list is set to friends visibility, so all accepted friends can view it. Set a friend to Editor below to let them add or remove titles.',
   'friends.noFriendsToShare': 'Add friends first to share private watchlists directly.',
   'friends.openFriendsTabAction': 'Open friends',
   'friends.shareAction': 'Share',
@@ -758,6 +758,13 @@ export const EN_TRANSLATIONS: Record<TranslationKey, string> = {
   'titleViewer.tagsAlreadyAdded': 'Added',
   'titleViewer.tagsNoMatches': 'No matching tags found.',
   'library.openButtonWithFriendRequests': 'Manage watchlists ({count} pending friend requests)',
+  'library.editorBadge': 'Editor',
+  'friends.roleOff': 'Off',
+  'friends.roleViewer': 'Viewer',
+  'friends.roleEditor': 'Editor',
+  'friends.roleGroupLabel': 'Access role for {name}',
+  'mixer.groupMineTargets': 'My watchlists',
+  'mixer.groupCollaborativeTargets': 'Collaborative (Editor)',
 };
 
 export const EN_GENRES: Record<string, string> = {};

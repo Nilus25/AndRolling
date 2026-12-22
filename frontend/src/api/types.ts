@@ -56,6 +56,7 @@ import type {
   WatchlistOperationRequest,
   WatchlistResponse,
   WatchlistRoomResponse,
+  WatchlistShareRole,
   WatchlistSuggestionResponse,
   WatchlistTagLinkResponse,
   WatchlistTagResponse,
@@ -170,7 +171,16 @@ export interface ApiClient {
     watchlistId: string,
     signal?: AbortSignal,
   ): Promise<DirectShareRecipientResponse[]>;
-  shareWatchlistWithFriend(watchlistId: string, friendUserId: string): Promise<void>;
+  shareWatchlistWithFriend(
+    watchlistId: string,
+    friendUserId: string,
+    role?: WatchlistShareRole,
+  ): Promise<void>;
+  updateWatchlistDirectShareRole(
+    watchlistId: string,
+    recipientUserId: string,
+    role: WatchlistShareRole,
+  ): Promise<void>;
   revokeWatchlistDirectShare(watchlistId: string, recipientUserId: string): Promise<void>;
   leaveDirectSharedWatchlist(watchlistId: string): Promise<void>;
   getWatchlistCreatorReview(

@@ -4,6 +4,7 @@ import com.imdbselector.application.port.out.WatchlistDirectShareRepository;
 import com.imdbselector.domain.model.DirectWatchlistShare;
 import com.imdbselector.domain.valueobject.UserId;
 import com.imdbselector.domain.valueobject.WatchlistId;
+import com.imdbselector.domain.valueobject.WatchlistShareRole;
 
 import java.util.ArrayList;
 import java.util.Collection;
@@ -12,6 +13,7 @@ import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 
 public final class InMemoryWatchlistDirectShareRepository implements WatchlistDirectShareRepository {
     private final Map<String, DirectWatchlistShare> store = new LinkedHashMap<>();
@@ -26,6 +28,15 @@ public final class InMemoryWatchlistDirectShareRepository implements WatchlistDi
             return false;
         }
         return store.containsKey(key(watchlistId, recipientUserId));
+    }
+
+    @Override
+    public Optional<WatchlistShareRole> findRole(WatchlistId watchlistId, UserId recipientUserId) {
+        if (watchlistId == null || recipientUserId == null) {
+            return Optional.empty();
+        }
+        DirectWatchlistShare share = store.get(key(watchlistId, recipientUserId));
+        return share == null ? Optional.empty() : Optional.of(share.role());
     }
 
     @Override
@@ -65,7 +76,36 @@ public final class InMemoryWatchlistDirectShareRepository implements WatchlistDi
 
     @Override
     public void share(DirectWatchlistShare share) {
-        store.putIfAbsent(key(share.watchlistId(), share.recipientUserId()), share);
+        String shareKey = key(share.watchlistId(), share.recipientUserId());
+        DirectWatchlistShare existing = store.get(shareKey);
+        if (existing == null) {
+            store.put(shareKey, share);
+        } else {
+            store.put(shareKey, new DirectWatchlistShare(
+                    existing.watchlistId(),
+                    existing.recipientUserId(),
+                    existing.sharedByUserId(),
+                    share.role(),
+                    existing.sharedAt()
+            ));
+        }
+    }
+
+    @Override
+    public boolean updateRole(WatchlistId watchlistId, UserId recipientUserId, WatchlistShareRole role) {
+        String shareKey = key(watchlistId, recipientUserId);
+        DirectWatchlistShare existing = store.get(shareKey);
+        if (existing == null) {
+            return false;
+        }
+        store.put(shareKey, new DirectWatchlistShare(
+                existing.watchlistId(),
+                existing.recipientUserId(),
+                existing.sharedByUserId(),
+                role,
+                existing.sharedAt()
+        ));
+        return true;
     }
 
     @Override

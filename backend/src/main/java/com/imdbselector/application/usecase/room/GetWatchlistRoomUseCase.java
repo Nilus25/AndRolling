@@ -84,7 +84,12 @@ public final class GetWatchlistRoomUseCase {
 
         boolean actorIsAdmin = isAdmin(actorId);
         boolean owned = watchlist.isOwnedBy(actorId);
+        boolean isCollaboratorEditor = !owned
+                && WatchlistAccess.canEdit(watchlist, friendshipRepository, directShareRepository, actorId);
         boolean canModerate = watchlist.official() ? actorIsAdmin : (owned || actorIsAdmin);
+        boolean canModerateSuggestions = watchlist.official()
+                ? actorIsAdmin
+                : (owned || isCollaboratorEditor || actorIsAdmin);
         boolean canToggleRoom = watchlist.official() ? actorIsAdmin : owned;
         boolean canContribute = actorId != null && watchlist.roomsEnabled();
 
@@ -160,7 +165,7 @@ public final class GetWatchlistRoomUseCase {
                     viewerVotedIds.contains(suggestion.id()),
                     watchlistMediaIds.contains(suggestion.mediaId()),
                     canWithdraw,
-                    canModerate,
+                    canModerateSuggestions,
                     suggestion.resolvedByUserId() == null
                             ? null
                             : userNames.getOrDefault(suggestion.resolvedByUserId(), "Unknown"),

@@ -42,6 +42,7 @@ import com.imdbselector.domain.valueobject.WatchlistName;
 import com.imdbselector.domain.valueobject.WatchlistOperationMode;
 import com.imdbselector.domain.valueobject.WatchlistOperationSpec;
 import com.imdbselector.domain.valueobject.WatchlistPin;
+import com.imdbselector.domain.valueobject.WatchlistShareRole;
 import com.imdbselector.domain.valueobject.WatchlistTarget;
 import com.imdbselector.domain.valueobject.WatchlistVisibility;
 import com.imdbselector.infrastructure.adapter.in.http.dto.UserDtos;
@@ -434,8 +435,10 @@ class AccountBackupRoundTripTest {
         friendsList.changeVisibility(WatchlistVisibility.FRIENDS, null, T0);
         watchlistRepo.save(friendsList);
 
-        directShareRepo.share(new DirectWatchlistShare(secretGems.id(), bob.id(), alice.id(), T0));
-        directShareRepo.share(new DirectWatchlistShare(secretGems.id(), carol.id(), alice.id(), T0));
+        directShareRepo.share(new DirectWatchlistShare(
+                secretGems.id(), bob.id(), alice.id(), WatchlistShareRole.EDITOR, T0));
+        directShareRepo.share(new DirectWatchlistShare(
+                secretGems.id(), carol.id(), alice.id(), WatchlistShareRole.VIEWER, T0));
 
         ExportUserDataUseCase exportUseCase = new ExportUserDataUseCase(
                 userRepo, watchlistRepo, subRepo, mediaRepo, reviewRepo, pinRepo, tagRepo, tagVoteRepo,
@@ -483,7 +486,32 @@ class AccountBackupRoundTripTest {
         Watchlist restoredFriends = watchlistRepo.findByOwnerAndName(restoredAlice.id(), "Friday Night").orElseThrow();
         assertThat(restoredFriends.visibility()).isEqualTo(WatchlistVisibility.FRIENDS);
         assertThat(directShareRepo.isDirectlySharedWith(restoredSecret.id(), bob.id())).isTrue();
+        assertThat(directShareRepo.findRole(restoredSecret.id(), bob.id())).contains(WatchlistShareRole.EDITOR);
         assertThat(directShareRepo.isDirectlySharedWith(restoredSecret.id(), carol.id())).isFalse();
+
+        UserBackupDocument legacyMissingRoleDoc = new UserBackupDocument(
+                UserBackupDocument.SUPPORTED_SCHEMA_VERSION,
+                T0,
+                "alice",
+                null,
+                backupDoc.preferences(),
+                List.of(),
+                List.of(),
+                List.of(),
+                backupDoc.watchlists(),
+                List.of(),
+                List.of(),
+                List.of("bob"),
+                List.of(
+                        new UserBackupDocument.DirectWatchlistShareEntry("Secret Gems", "bob", null),
+                        new UserBackupDocument.DirectWatchlistShareEntry("Secret Gems", "bob", "INVALID_ROLE")
+                )
+        );
+        importUseCase.execute(restoredAlice.id(), legacyMissingRoleDoc, false);
+        assertThat(directShareRepo.findRole(restoredSecret.id(), bob.id())).contains(WatchlistShareRole.EDITOR);
+
+        importUseCase.execute(restoredAlice.id(), legacyMissingRoleDoc, true);
+        assertThat(directShareRepo.findRole(restoredSecret.id(), bob.id())).contains(WatchlistShareRole.VIEWER);
     }
 
     @Test

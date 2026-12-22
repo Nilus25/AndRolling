@@ -381,7 +381,7 @@ public final class ExportUserDataUseCase {
             String listName = ownedNameById.get(share.watchlistId());
             String recipientName = recipientNames.get(share.recipientUserId());
             if (listName != null && recipientName != null) {
-                exported.add(new UserExportData.DirectShareExport(listName, recipientName));
+                exported.add(new UserExportData.DirectShareExport(listName, recipientName, share.role()));
             }
         }
         exported.sort(Comparator.comparing(UserExportData.DirectShareExport::watchlistName, String.CASE_INSENSITIVE_ORDER)

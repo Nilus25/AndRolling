@@ -678,6 +678,9 @@ export function App() {
               <WatchlistBrowser
                 listTitle={activeWatchlistTitle}
                 listOwner={activeWatchlistOwner}
+                isCollaboratorEditor={Boolean(
+                  !isGuest && activeWatchlist && !activeWatchlist.owned && activeWatchlist.canEdit,
+                )}
                 items={itemsState.items}
                 totalItems={itemsState.totalItems}
                 hasMore={itemsState.hasMore}

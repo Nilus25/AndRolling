@@ -114,11 +114,13 @@ final class WatchlistOperationSourceResolver {
     }
 
     Watchlist authorizeExistingTarget(UserId actorId, WatchlistId targetWatchlistId) {
-        Watchlist target = WatchlistAccess.findOwnedOrThrow(watchlistRepository, actorId, targetWatchlistId);
-        if (target.official()) {
-            throw new ForbiddenException("Official watchlists cannot be modified");
-        }
-        return target;
+        return WatchlistAccess.findEditableOrThrow(
+                watchlistRepository,
+                friendshipRepository,
+                directShareRepository,
+                actorId,
+                targetWatchlistId
+        );
     }
 
     private List<MediaId> resolveRawSource(UserId actorId, WatchlistTarget source) {

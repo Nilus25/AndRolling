@@ -78,7 +78,7 @@ export function useWatchlistMembershipActions({
   }, []);
 
   const ownedWatchlists = useMemo(
-    () => watchlistsState.watchlists.filter((w) => w.owned && !w.official),
+    () => watchlistsState.watchlists.filter((w) => !w.official && (w.owned || Boolean(w.canEdit))),
     [watchlistsState.watchlists],
   );
   const selectedOwnedWatchlist = useMemo(
@@ -207,21 +207,39 @@ export function useWatchlistMembershipActions({
         action: 'sync_watchlists',
         surface: 'title_viewer',
       });
-      if (!isGuest) {
+      const addedIds = nextIds.filter((id) => !previousIds.includes(id));
+      const removedIds = previousIds.filter((id) => !nextIds.includes(id));
+      if (!isGuest && (addedIds.length > 0 || removedIds.length > 0)) {
         pushUndo({
           label: t('undo.updatedWatchlists', { title }),
           undo: async () => {
-            const reverted = await watchlistsState.syncMediaWatchlists(mediaId, previousIds);
-            if (reverted) {
-              applyWatchlistUpdateToCaches(mediaId, () => reverted);
+            for (const id of addedIds) {
+              await watchlistsState.removeWatchlistItem(id, mediaId);
             }
+            for (const id of removedIds) {
+              await watchlistsState.addWatchlistItem(id, mediaId);
+            }
+            applyWatchlistUpdateToCaches(mediaId, (prev) => {
+              const nextSet = new Set(prev);
+              for (const id of addedIds) nextSet.delete(id);
+              for (const id of removedIds) nextSet.add(id);
+              return Array.from(nextSet);
+            });
             reloadActiveWatchlistIfAffected(touched);
           },
           redo: async () => {
-            const reapplied = await watchlistsState.syncMediaWatchlists(mediaId, nextIds);
-            if (reapplied) {
-              applyWatchlistUpdateToCaches(mediaId, () => reapplied);
+            for (const id of addedIds) {
+              await watchlistsState.addWatchlistItem(id, mediaId);
             }
+            for (const id of removedIds) {
+              await watchlistsState.removeWatchlistItem(id, mediaId);
+            }
+            applyWatchlistUpdateToCaches(mediaId, (prev) => {
+              const nextSet = new Set(prev);
+              for (const id of addedIds) nextSet.add(id);
+              for (const id of removedIds) nextSet.delete(id);
+              return Array.from(nextSet);
+            });
             reloadActiveWatchlistIfAffected(touched);
           },
         });

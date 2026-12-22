@@ -510,6 +510,11 @@ export function LibraryModal({
                     {t('library.byOwnerInline', { owner: list.ownerName })}
                   </span>
                 )}
+                {!list.owned && !list.official && list.canEdit && (
+                  <span className="shrink-0 rounded border border-[#39FF14]/50 bg-[#39FF14]/15 px-1.5 py-0.5 text-[10px] font-bold text-[#39FF14]">
+                    {t('library.editorBadge')}
+                  </span>
+                )}
                 {!list.owned && list.visibility === 'FRIENDS' && (
                   <span className="shrink-0 rounded bg-[#FF1E8A]/15 px-1.5 py-0.5 text-[10px] font-semibold text-[#FF8DC7]">
                     {t('library.friendsOnlyBadge')}

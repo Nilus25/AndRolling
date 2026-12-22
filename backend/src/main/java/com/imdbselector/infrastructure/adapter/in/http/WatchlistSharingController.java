@@ -7,6 +7,7 @@ import com.imdbselector.application.usecase.watchlist.SubscribeWatchlistUseCase;
 import com.imdbselector.application.usecase.watchlist.UnsubscribeWatchlistUseCase;
 import com.imdbselector.domain.valueobject.UserId;
 import com.imdbselector.domain.valueobject.WatchlistId;
+import com.imdbselector.domain.valueobject.WatchlistShareRole;
 import com.imdbselector.infrastructure.adapter.in.http.dto.SocialDtos;
 import com.imdbselector.infrastructure.adapter.in.http.dto.WatchlistDtos;
 import io.javalin.Javalin;
@@ -94,7 +95,22 @@ public final class WatchlistSharingController {
                     throw new IllegalArgumentException("friendUserId is required");
                 }
                 UserId friendId = UserId.fromString(req.friendUserId().trim());
-                shareWithFriend.execute(userId, watchlistId, friendId);
+                WatchlistShareRole role = WatchlistShareRole.fromStringOrDefault(req.role(), WatchlistShareRole.VIEWER);
+                shareWithFriend.execute(userId, watchlistId, friendId, role);
+                ctx.status(204);
+            });
+
+            app.patch("/api/watchlists/{watchlistId}/direct-shares/{recipientUserId}", ctx -> {
+                UserId userId = authContext.requireAuthenticatedUser(ctx);
+                WatchlistId watchlistId = WatchlistId.fromString(ctx.pathParam("watchlistId"));
+                UserId recipientId = UserId.fromString(ctx.pathParam("recipientUserId"));
+                SocialDtos.UpdateDirectShareRoleRequest req =
+                        ctx.bodyAsClass(SocialDtos.UpdateDirectShareRoleRequest.class);
+                if (req == null || req.role() == null || req.role().isBlank()) {
+                    throw new IllegalArgumentException("role is required");
+                }
+                WatchlistShareRole role = WatchlistShareRole.fromString(req.role());
+                shareWithFriend.updateRole(userId, watchlistId, recipientId, role);
                 ctx.status(204);
             });
         }

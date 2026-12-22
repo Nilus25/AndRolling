@@ -11,6 +11,7 @@ import com.imdbselector.domain.exception.ResourceNotFoundException;
 import com.imdbselector.domain.model.Watchlist;
 import com.imdbselector.domain.valueobject.UserId;
 import com.imdbselector.domain.valueobject.WatchlistId;
+import com.imdbselector.domain.valueobject.WatchlistShareRole;
 
 import java.util.List;
 import java.util.Map;
@@ -61,6 +62,44 @@ public final class WatchlistAccess {
                 && directShareRepo.isDirectlySharedWith(watchlistId, actorId);
         if (!watchlist.canBeViewedBy(actorId, isFriend, directlyShared)) {
             throw new ForbiddenException("You do not have access to this watchlist");
+        }
+        return watchlist;
+    }
+
+    public static boolean canEdit(
+            Watchlist watchlist,
+            FriendshipRepository friendshipRepo,
+            WatchlistDirectShareRepository directShareRepo,
+            UserId actorId
+    ) {
+        if (watchlist == null || actorId == null) {
+            return false;
+        }
+        if (watchlist.isOwnedBy(actorId)) {
+            return !watchlist.official() && !watchlist.isDeleted();
+        }
+        boolean isFriend = friendshipRepo != null
+                && watchlist.ownerUserId() != null
+                && friendshipRepo.areFriends(actorId, watchlist.ownerUserId());
+        WatchlistShareRole role = directShareRepo == null
+                ? null
+                : directShareRepo.findRole(watchlist.id(), actorId).orElse(null);
+        return watchlist.canBeEditedBy(actorId, isFriend, role);
+    }
+
+    public static Watchlist findEditableOrThrow(
+            WatchlistRepository repo,
+            FriendshipRepository friendshipRepo,
+            WatchlistDirectShareRepository directShareRepo,
+            UserId actorId,
+            WatchlistId watchlistId
+    ) {
+        Watchlist watchlist = findOrThrow(repo, watchlistId);
+        if (watchlist.official()) {
+            throw new ForbiddenException("Official watchlists cannot be modified via user endpoints");
+        }
+        if (!canEdit(watchlist, friendshipRepo, directShareRepo, actorId)) {
+            throw new ForbiddenException("You do not have permission to edit this watchlist");
         }
         return watchlist;
     }

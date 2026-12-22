@@ -51,6 +51,7 @@ function createMockApiClient(overrides: Partial<ApiClient> = {}): ApiClient {
     regenerateFriendCode: vi.fn(),
     listWatchlistDirectShares: vi.fn(),
     shareWatchlistWithFriend: vi.fn(),
+    updateWatchlistDirectShareRole: vi.fn(),
     revokeWatchlistDirectShare: vi.fn(),
     leaveDirectSharedWatchlist: vi.fn(),
     getWatchlistCreatorReview: vi.fn(),

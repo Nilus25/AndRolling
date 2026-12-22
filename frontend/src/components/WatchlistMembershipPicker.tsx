@@ -42,16 +42,24 @@ export function WatchlistMembershipPicker({
   const [creatingWatchlist, setCreatingWatchlist] = useState(false);
 
   const orderedWatchlists = useMemo(() => {
-    const pinned: WatchlistResponse[] = [];
-    const unpinned: WatchlistResponse[] = [];
+    const pinnedOwned: WatchlistResponse[] = [];
+    const pinnedShared: WatchlistResponse[] = [];
+    const unpinnedOwned: WatchlistResponse[] = [];
+    const unpinnedShared: WatchlistResponse[] = [];
     for (const wl of ownedWatchlists) {
       if (wl.pinned) {
-        pinned.push(wl);
+        if (wl.owned) {
+          pinnedOwned.push(wl);
+        } else {
+          pinnedShared.push(wl);
+        }
+      } else if (wl.owned) {
+        unpinnedOwned.push(wl);
       } else {
-        unpinned.push(wl);
+        unpinnedShared.push(wl);
       }
     }
-    return [...pinned, ...unpinned];
+    return [...pinnedOwned, ...pinnedShared, ...unpinnedOwned, ...unpinnedShared];
   }, [ownedWatchlists]);
 
   return (
@@ -104,6 +112,16 @@ export function WatchlistMembershipPicker({
                     className="h-3.5 w-3.5 accent-[#00E5FF] disabled:cursor-not-allowed disabled:opacity-70"
                   />
                   <span className="truncate font-semibold">{wl.name}</span>
+                  {!wl.owned && wl.ownerName && (
+                    <span className="shrink-0 text-[10px] font-normal text-purple-200/70">
+                      {t('library.byOwnerInline', { owner: wl.ownerName })}
+                    </span>
+                  )}
+                  {!wl.owned && (
+                    <span className="shrink-0 rounded border border-[#39FF14]/45 bg-[#39FF14]/15 px-1.5 py-0.25 text-[10px] font-bold text-[#39FF14]">
+                      {t('library.editorBadge')}
+                    </span>
+                  )}
                   {wl.pinned && (
                     <span
                       title={t('watchlist.pinnedGroup')}

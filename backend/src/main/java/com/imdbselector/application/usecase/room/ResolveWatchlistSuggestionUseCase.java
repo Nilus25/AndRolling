@@ -1,7 +1,9 @@
 package com.imdbselector.application.usecase.room;
 
+import com.imdbselector.application.port.out.FriendshipRepository;
 import com.imdbselector.application.port.out.TransactionPort;
 import com.imdbselector.application.port.out.UserRepository;
+import com.imdbselector.application.port.out.WatchlistDirectShareRepository;
 import com.imdbselector.application.port.out.WatchlistRepository;
 import com.imdbselector.application.port.out.WatchlistRoomRepository;
 import com.imdbselector.application.usecase.admin.AdminAuthorization;
@@ -48,6 +50,8 @@ public final class ResolveWatchlistSuggestionUseCase {
     }
 
     private final WatchlistRepository watchlistRepository;
+    private final FriendshipRepository friendshipRepository;
+    private final WatchlistDirectShareRepository directShareRepository;
     private final WatchlistRoomRepository roomRepository;
     private final UserRepository userRepository;
     private final TransactionPort transactionPort;
@@ -60,7 +64,21 @@ public final class ResolveWatchlistSuggestionUseCase {
             TransactionPort transactionPort,
             Clock clock
     ) {
+        this(watchlistRepository, null, null, roomRepository, userRepository, transactionPort, clock);
+    }
+
+    public ResolveWatchlistSuggestionUseCase(
+            WatchlistRepository watchlistRepository,
+            FriendshipRepository friendshipRepository,
+            WatchlistDirectShareRepository directShareRepository,
+            WatchlistRoomRepository roomRepository,
+            UserRepository userRepository,
+            TransactionPort transactionPort,
+            Clock clock
+    ) {
         this.watchlistRepository = Objects.requireNonNull(watchlistRepository);
+        this.friendshipRepository = friendshipRepository;
+        this.directShareRepository = directShareRepository;
         this.roomRepository = Objects.requireNonNull(roomRepository);
         this.userRepository = Objects.requireNonNull(userRepository);
         this.transactionPort = Objects.requireNonNull(transactionPort);
@@ -83,8 +101,8 @@ public final class ResolveWatchlistSuggestionUseCase {
             Watchlist watchlist = WatchlistAccess.findOrThrow(watchlistRepository, watchlistId);
             if (watchlist.official()) {
                 AdminAuthorization.requireAdmin(userRepository, actorId);
-            } else if (!watchlist.isOwnedBy(actorId)) {
-                throw new ForbiddenException("Only the watchlist owner can moderate suggestions on this watchlist");
+            } else if (!WatchlistAccess.canEdit(watchlist, friendshipRepository, directShareRepository, actorId)) {
+                throw new ForbiddenException("Only the watchlist owner or an editor can moderate suggestions on this watchlist");
             }
 
             WatchlistSuggestion suggestion = roomRepository.findSuggestionById(suggestionId)

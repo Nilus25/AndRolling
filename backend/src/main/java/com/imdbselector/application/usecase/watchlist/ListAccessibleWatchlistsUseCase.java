@@ -13,6 +13,7 @@ import com.imdbselector.domain.model.Tag;
 import com.imdbselector.domain.valueobject.TagLink;
 import com.imdbselector.domain.valueobject.UserId;
 import com.imdbselector.domain.valueobject.WatchlistId;
+import com.imdbselector.domain.valueobject.WatchlistShareRole;
 import com.imdbselector.domain.valueobject.WatchlistVisibility;
 
 import java.util.ArrayList;
@@ -83,9 +84,11 @@ public final class ListAccessibleWatchlistsUseCase {
         List<DirectWatchlistShare> directShares = directShareRepository == null
                 ? List.of()
                 : directShareRepository.findByRecipient(userId);
-        Set<WatchlistId> directShareIds = directShares.stream()
-                .map(DirectWatchlistShare::watchlistId)
-                .collect(Collectors.toCollection(LinkedHashSet::new));
+        Map<WatchlistId, WatchlistShareRole> directShareRoleByWatchlist = new LinkedHashMap<>();
+        for (DirectWatchlistShare share : directShares) {
+            directShareRoleByWatchlist.put(share.watchlistId(), share.role());
+        }
+        Set<WatchlistId> directShareIds = directShareRoleByWatchlist.keySet();
         List<WatchlistSummaryProjection> directlyShared = directShareIds.isEmpty()
                 ? List.of()
                 : watchlistReadRepository.findSummariesByIds(directShareIds);
@@ -137,6 +140,11 @@ public final class ListAccessibleWatchlistsUseCase {
                     tagLinksByList.getOrDefault(p.id(), List.of())));
         }
         for (WatchlistSummaryProjection p : externalById.values()) {
+            WatchlistShareRole shareRole = directShareRoleByWatchlist.get(p.id());
+            boolean isCollaboratorEditor = shareRole == WatchlistShareRole.EDITOR
+                    && !p.official()
+                    && p.ownerUserId() != null
+                    && friendIds.contains(p.ownerUserId());
             result.add(WatchlistSummary.from(
                     p,
                     false,
@@ -144,8 +152,11 @@ public final class ListAccessibleWatchlistsUseCase {
                     pinnedIds.contains(p.id()),
                     tagsByList.getOrDefault(p.id(), List.of()),
                     tagLinksByList.getOrDefault(p.id(), List.of()),
-                    directShareIds.contains(p.id()),
-                    0));
+                    shareRole != null,
+                    0,
+                    0,
+                    isCollaboratorEditor,
+                    shareRole));
         }
         result.sort(Comparator.comparing(WatchlistSummary::pinned).reversed());
         return result;

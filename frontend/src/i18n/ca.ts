@@ -683,7 +683,7 @@ export const CA_TRANSLATIONS: Record<TranslationKey, string> = {
   'friends.confirmUnfriendTitle': 'Vols eliminar aquesta amistat?',
   'friends.confirmUnfriendDesc': 'Eliminar {name} revocarà totes les llistes compartides directament i l’accés a llistes només per a amics en ambdues direccions.',
   'friends.shareWithFriendsTitle': 'Comparteix amb amics',
-  'friends.friendsVisibilityAutoNote': 'Aquesta llista és visible per a amics, així que totes les teves amistats acceptades ja la poden veure.',
+  'friends.friendsVisibilityAutoNote': 'Aquesta llista és visible per a amics, així que totes les amistats acceptades la poden veure. Marca una amistat com a Editor a sota perquè pugui afegir o treure títols.',
   'friends.noFriendsToShare': 'Afegeix amistats primer per compartir llistes privades directament.',
   'friends.openFriendsTabAction': 'Obre amics',
   'friends.shareAction': 'Comparteix',
@@ -758,6 +758,13 @@ export const CA_TRANSLATIONS: Record<TranslationKey, string> = {
   'titleViewer.tagsAlreadyAdded': 'Afegida',
   'titleViewer.tagsNoMatches': 'No s’han trobat etiquetes coincidents.',
   'library.openButtonWithFriendRequests': 'Gestiona les llistes ({count} sol·licituds d’amistat pendents)',
+  'library.editorBadge': 'Editor',
+  'friends.roleOff': 'Cap',
+  'friends.roleViewer': 'Lector',
+  'friends.roleEditor': 'Editor',
+  'friends.roleGroupLabel': 'Rol d’accés per a {name}',
+  'mixer.groupMineTargets': 'Les meves llistes',
+  'mixer.groupCollaborativeTargets': 'Col·laboratives (Editor)',
 };
 
 export const CA_GENRES: Record<string, string> = {

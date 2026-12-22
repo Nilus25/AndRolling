@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Check, UserPlus, Users, X } from 'lucide-react';
+import { UserPlus, Users, X } from 'lucide-react';
 import { api, type ApiClient } from '../api/client';
 import { useI18n } from '../i18n';
 import type {
   DirectShareRecipientResponse,
   FriendSummaryResponse,
   WatchlistResponse,
+  WatchlistShareRole,
 } from '../types/api';
 import { getErrorMessage, isAbortError } from '../utils/errors';
 
@@ -23,6 +24,8 @@ interface LoadedSharesState {
   recipients: DirectShareRecipientResponse[];
   error: string | null;
 }
+
+type ShareRoleOption = 'OFF' | WatchlistShareRole;
 
 export function ShareWatchlistWithFriendsPanel({
   watchlist,
@@ -60,18 +63,22 @@ export function ShareWatchlistWithFriendsPanel({
   );
   const error = mutationError ?? (isCurrent ? loaded.error : null);
 
-  const sharedSet = useMemo(
-    () => new Set(recipients.map((r) => r.userId)),
-    [recipients],
-  );
+  const roleByFriendId = useMemo(() => {
+    const map = new Map<string, WatchlistShareRole>();
+    for (const recipient of recipients) {
+      map.set(recipient.userId, recipient.role ?? 'VIEWER');
+    }
+    return map;
+  }, [recipients]);
 
-  const toggleFriendShare = async (friend: FriendSummaryResponse) => {
+  const setFriendRole = async (friend: FriendSummaryResponse, nextRole: ShareRoleOption) => {
     if (busyFriendId) return;
-    const isShared = sharedSet.has(friend.userId);
+    const currentRole: ShareRoleOption = roleByFriendId.get(friend.userId) ?? 'OFF';
+    if (currentRole === nextRole) return;
     setBusyFriendId(friend.userId);
     setMutationError(null);
     try {
-      if (isShared) {
+      if (nextRole === 'OFF') {
         await apiClient.revokeWatchlistDirectShare(watchlist.id, friend.userId);
         setLoaded((prev) =>
           prev && prev.watchlistId === watchlist.id
@@ -81,8 +88,8 @@ export function ShareWatchlistWithFriendsPanel({
               }
             : prev,
         );
-      } else {
-        await apiClient.shareWatchlistWithFriend(watchlist.id, friend.userId);
+      } else if (currentRole === 'OFF') {
+        await apiClient.shareWatchlistWithFriend(watchlist.id, friend.userId, nextRole);
         setLoaded((prev) =>
           prev && prev.watchlistId === watchlist.id
             ? {
@@ -92,9 +99,22 @@ export function ShareWatchlistWithFriendsPanel({
                   {
                     userId: friend.userId,
                     username: friend.username,
+                    role: nextRole,
                     sharedAt: new Date().toISOString(),
                   },
                 ],
+              }
+            : prev,
+        );
+      } else {
+        await apiClient.updateWatchlistDirectShareRole(watchlist.id, friend.userId, nextRole);
+        setLoaded((prev) =>
+          prev && prev.watchlistId === watchlist.id
+            ? {
+                ...prev,
+                recipients: prev.recipients.map((r) =>
+                  r.userId === friend.userId ? { ...r, role: nextRole } : r,
+                ),
               }
             : prev,
         );
@@ -153,30 +173,59 @@ export function ShareWatchlistWithFriendsPanel({
       ) : (
         <div className="max-h-40 space-y-1 overflow-y-auto scrollbar-none">
           {friends.map((friend) => {
-            const isShared = sharedSet.has(friend.userId);
+            const activeRole: ShareRoleOption = roleByFriendId.get(friend.userId) ?? 'OFF';
             const busy = busyFriendId === friend.userId;
             return (
               <div
                 key={friend.userId}
                 className="flex items-center justify-between gap-2 rounded border border-[#FF1E8A]/25 bg-[#090118]/80 px-2.5 py-1.5"
               >
-                <span className="truncate font-semibold text-white">{friend.username}</span>
-                <button
-                  type="button"
-                  disabled={busy}
-                  aria-pressed={isShared}
-                  onClick={() => void toggleFriendShare(friend)}
-                  className={`inline-flex shrink-0 items-center gap-1 rounded border px-2 py-0.5 text-[11px] font-semibold transition disabled:opacity-40 ${
-                    isShared
-                      ? 'border-[#39FF14]/60 bg-[#39FF14]/15 text-[#39FF14] hover:border-[#FF2E54] hover:bg-[#FF2E54]/15 hover:text-[#FF2E54]'
-                      : 'border-pink-500/40 text-pink-200 hover:border-[#FF5CA8] hover:text-white'
-                  }`}
+                <span className="min-w-0 truncate font-semibold text-white">{friend.username}</span>
+                <div
+                  role="group"
+                  aria-label={t('friends.roleGroupLabel', { name: friend.username })}
+                  className="inline-flex shrink-0 items-center rounded border border-pink-500/35 bg-[#14062B]/90 p-0.5"
                 >
-                  {isShared && <Check className="h-3 w-3" aria-hidden="true" />}
-                  <span>
-                    {isShared ? t('friends.sharedBadge') : t('friends.shareAction')}
-                  </span>
-                </button>
+                  <button
+                    type="button"
+                    disabled={busy}
+                    aria-pressed={activeRole === 'OFF'}
+                    onClick={() => void setFriendRole(friend, 'OFF')}
+                    className={`rounded px-2 py-0.5 text-[11px] font-semibold transition disabled:opacity-40 ${
+                      activeRole === 'OFF'
+                        ? 'bg-pink-500/25 text-white'
+                        : 'text-pink-200/70 hover:text-white'
+                    }`}
+                  >
+                    {t('friends.roleOff')}
+                  </button>
+                  <button
+                    type="button"
+                    disabled={busy}
+                    aria-pressed={activeRole === 'VIEWER'}
+                    onClick={() => void setFriendRole(friend, 'VIEWER')}
+                    className={`rounded px-2 py-0.5 text-[11px] font-semibold transition disabled:opacity-40 ${
+                      activeRole === 'VIEWER'
+                        ? 'bg-[#00E5FF]/20 text-[#00E5FF]'
+                        : 'text-pink-200/70 hover:text-[#00E5FF]'
+                    }`}
+                  >
+                    {t('friends.roleViewer')}
+                  </button>
+                  <button
+                    type="button"
+                    disabled={busy}
+                    aria-pressed={activeRole === 'EDITOR'}
+                    onClick={() => void setFriendRole(friend, 'EDITOR')}
+                    className={`rounded px-2 py-0.5 text-[11px] font-semibold transition disabled:opacity-40 ${
+                      activeRole === 'EDITOR'
+                        ? 'bg-[#39FF14]/20 text-[#39FF14]'
+                        : 'text-pink-200/70 hover:text-[#39FF14]'
+                    }`}
+                  >
+                    {t('friends.roleEditor')}
+                  </button>
+                </div>
               </div>
             );
           })}
