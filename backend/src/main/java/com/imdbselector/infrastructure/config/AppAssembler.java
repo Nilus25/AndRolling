@@ -72,6 +72,7 @@ public final class AppAssembler implements AutoCloseable {
         WatchlistModule watchlists = WatchlistModule.create(infra);
         SocialModule social = SocialModule.create(infra);
         CatalogAndSeoModule catalogAndSeo = CatalogAndSeoModule.create(infra);
+        CommunityTagModule communityTags = CommunityTagModule.create(infra);
         RoomModule rooms = RoomModule.create(infra, catalogAndSeo);
         AdminAndTelemetryModule adminAndTelemetry = AdminAndTelemetryModule.create(
                 infra, authAndUser, watchlists, catalogAndSeo, rooms);
@@ -91,7 +92,7 @@ public final class AppAssembler implements AutoCloseable {
         this.telemetryRetentionScheduler = new TelemetryRetentionScheduler(adminAndTelemetry.pruneTelemetry(), true);
         this.watchlistPurgeScheduler = new WatchlistPurgeScheduler(watchlists.purgeDeletedWatchlists(), true);
         this.javalin = configureHttpServer(
-                dsl, settings, clock, authAndUser, watchlists, social, rooms, catalogAndSeo, adminAndTelemetry);
+                dsl, settings, clock, authAndUser, watchlists, social, rooms, catalogAndSeo, communityTags, adminAndTelemetry);
     }
 
     private static HikariDataSource createPoolDataSource(AppConfig config) {
@@ -119,6 +120,7 @@ public final class AppAssembler implements AutoCloseable {
             SocialModule social,
             RoomModule rooms,
             CatalogAndSeoModule catalogAndSeo,
+            CommunityTagModule communityTags,
             AdminAndTelemetryModule adminAndTelemetry
     ) {
         ObjectMapper mapper = new ObjectMapper()
@@ -161,6 +163,7 @@ public final class AppAssembler implements AutoCloseable {
         rooms.registerRoutes(app, authContext, catalogAndSeo);
         watchlists.registerRoutes(app, authContext, settings, catalogAndSeo, social);
         catalogAndSeo.registerRoutes(app, authContext, watchlists);
+        communityTags.registerRoutes(app, authContext);
         adminAndTelemetry.registerRoutes(app, authContext, settings);
         return app;
     }

@@ -11,4 +11,8 @@ public interface UserTagVoteRepository {
     List<UserTagVote> findByUser(UserId userId);
 
     void upsertVote(UserId userId, MediaId mediaId, TagSlug tagSlug, short vote);
+
+    default void upsertVote(UserId userId, MediaId mediaId, TagSlug tagSlug, String optionalLabel, short vote) {
+        upsertVote(userId, mediaId, tagSlug, vote);
+    }
 }

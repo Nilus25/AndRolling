@@ -24,7 +24,12 @@ public final class InMemoryUserTagVoteRepository implements UserTagVoteRepositor
 
     @Override
     public void upsertVote(UserId userId, MediaId mediaId, TagSlug tagSlug, short vote) {
+        upsertVote(userId, mediaId, tagSlug, null, vote);
+    }
+
+    @Override
+    public void upsertVote(UserId userId, MediaId mediaId, TagSlug tagSlug, String optionalLabel, short vote) {
         store.computeIfAbsent(userId, ignored -> new LinkedHashMap<>())
-                .put(mediaId.value() + ":" + tagSlug.value(), new UserTagVote(mediaId, tagSlug, vote));
+                .put(mediaId.value() + ":" + tagSlug.value(), new UserTagVote(mediaId, tagSlug, optionalLabel, vote));
     }
 }

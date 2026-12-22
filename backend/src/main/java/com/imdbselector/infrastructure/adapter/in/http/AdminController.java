@@ -1,14 +1,18 @@
 package com.imdbselector.infrastructure.adapter.in.http;
 
+import com.imdbselector.application.port.out.CommunityTagRepository;
 import com.imdbselector.application.usecase.admin.AddCuratedTagAdminUseCase;
 import com.imdbselector.application.usecase.admin.CreateOfficialWatchlistUseCase;
+import com.imdbselector.application.usecase.admin.DeleteCommunityTagAdminUseCase;
 import com.imdbselector.application.usecase.admin.DeleteOfficialWatchlistUseCase;
 import com.imdbselector.application.usecase.admin.DeleteUserAdminUseCase;
 import com.imdbselector.application.usecase.admin.GetAdminOverviewUseCase;
+import com.imdbselector.application.usecase.admin.ListCommunityTagsAdminUseCase;
 import com.imdbselector.application.usecase.admin.ListCuratedTagsAdminUseCase;
 import com.imdbselector.application.usecase.admin.ListOfficialWatchlistsAdminUseCase;
 import com.imdbselector.application.usecase.admin.ListRoomModerationItemsAdminUseCase;
 import com.imdbselector.application.usecase.admin.ListUsersAdminUseCase;
+import com.imdbselector.application.usecase.admin.MergeCommunityTagsAdminUseCase;
 import com.imdbselector.application.usecase.admin.ModerateRoomCommentAdminUseCase;
 import com.imdbselector.application.usecase.admin.ModerateRoomSuggestionAdminUseCase;
 import com.imdbselector.application.usecase.admin.PreviewOfficialWatchlistUpdateUseCase;
@@ -16,8 +20,10 @@ import com.imdbselector.application.usecase.admin.RenameOfficialWatchlistUseCase
 import com.imdbselector.application.usecase.admin.ReseedOfficialWatchlistsUseCase;
 import com.imdbselector.application.usecase.admin.ResetUserPasswordAdminUseCase;
 import com.imdbselector.application.usecase.admin.SetOfficialWatchlistTagsAdminUseCase;
+import com.imdbselector.application.usecase.admin.SetTagBlockedAdminUseCase;
 import com.imdbselector.application.usecase.admin.SetTagCuratedAdminUseCase;
 import com.imdbselector.application.usecase.admin.TriggerCatalogSyncAdminUseCase;
+import com.imdbselector.application.usecase.admin.UnlinkTitleTagAdminUseCase;
 import com.imdbselector.application.usecase.admin.UpdateOfficialWatchlistUseCase;
 import com.imdbselector.application.usecase.admin.UpdateUserRoleAdminUseCase;
 import com.imdbselector.application.usecase.catalog.SyncMediaCatalogUseCase.SyncReport;
@@ -76,6 +82,11 @@ public final class AdminController {
     private final ListRoomModerationItemsAdminUseCase listRoomModeration;
     private final ModerateRoomCommentAdminUseCase moderateRoomComment;
     private final ModerateRoomSuggestionAdminUseCase moderateRoomSuggestion;
+    private final ListCommunityTagsAdminUseCase listCommunityTags;
+    private final UnlinkTitleTagAdminUseCase unlinkTitleTag;
+    private final SetTagBlockedAdminUseCase setTagBlocked;
+    private final DeleteCommunityTagAdminUseCase deleteCommunityTag;
+    private final MergeCommunityTagsAdminUseCase mergeCommunityTags;
     private final AuthRequestContext authContext;
     private final long maxUploadBytes;
 
@@ -104,6 +115,68 @@ public final class AdminController {
             AuthRequestContext authContext,
             long maxUploadBytes
     ) {
+        this(
+                getOverview,
+                listUsers,
+                updateUserRole,
+                resetUserPassword,
+                deleteUser,
+                listOfficialWatchlists,
+                createOfficialWatchlist,
+                previewOfficialUpdate,
+                updateOfficialWatchlist,
+                renameOfficialWatchlist,
+                setOfficialWatchlistTags,
+                listCuratedTags,
+                addCuratedTag,
+                setTagCurated,
+                deleteOfficialWatchlist,
+                reseedOfficialWatchlists,
+                triggerCatalogSync,
+                getTelemetrySummary,
+                listRoomModeration,
+                moderateRoomComment,
+                moderateRoomSuggestion,
+                null,
+                null,
+                null,
+                null,
+                null,
+                authContext,
+                maxUploadBytes
+        );
+    }
+
+    public AdminController(
+            GetAdminOverviewUseCase getOverview,
+            ListUsersAdminUseCase listUsers,
+            UpdateUserRoleAdminUseCase updateUserRole,
+            ResetUserPasswordAdminUseCase resetUserPassword,
+            DeleteUserAdminUseCase deleteUser,
+            ListOfficialWatchlistsAdminUseCase listOfficialWatchlists,
+            CreateOfficialWatchlistUseCase createOfficialWatchlist,
+            PreviewOfficialWatchlistUpdateUseCase previewOfficialUpdate,
+            UpdateOfficialWatchlistUseCase updateOfficialWatchlist,
+            RenameOfficialWatchlistUseCase renameOfficialWatchlist,
+            SetOfficialWatchlistTagsAdminUseCase setOfficialWatchlistTags,
+            ListCuratedTagsAdminUseCase listCuratedTags,
+            AddCuratedTagAdminUseCase addCuratedTag,
+            SetTagCuratedAdminUseCase setTagCurated,
+            DeleteOfficialWatchlistUseCase deleteOfficialWatchlist,
+            ReseedOfficialWatchlistsUseCase reseedOfficialWatchlists,
+            TriggerCatalogSyncAdminUseCase triggerCatalogSync,
+            GetTelemetrySummaryUseCase getTelemetrySummary,
+            ListRoomModerationItemsAdminUseCase listRoomModeration,
+            ModerateRoomCommentAdminUseCase moderateRoomComment,
+            ModerateRoomSuggestionAdminUseCase moderateRoomSuggestion,
+            ListCommunityTagsAdminUseCase listCommunityTags,
+            UnlinkTitleTagAdminUseCase unlinkTitleTag,
+            SetTagBlockedAdminUseCase setTagBlocked,
+            DeleteCommunityTagAdminUseCase deleteCommunityTag,
+            MergeCommunityTagsAdminUseCase mergeCommunityTags,
+            AuthRequestContext authContext,
+            long maxUploadBytes
+    ) {
         this.getOverview = Objects.requireNonNull(getOverview);
         this.listUsers = Objects.requireNonNull(listUsers);
         this.updateUserRole = Objects.requireNonNull(updateUserRole);
@@ -125,6 +198,11 @@ public final class AdminController {
         this.listRoomModeration = Objects.requireNonNull(listRoomModeration);
         this.moderateRoomComment = Objects.requireNonNull(moderateRoomComment);
         this.moderateRoomSuggestion = Objects.requireNonNull(moderateRoomSuggestion);
+        this.listCommunityTags = listCommunityTags;
+        this.unlinkTitleTag = unlinkTitleTag;
+        this.setTagBlocked = setTagBlocked;
+        this.deleteCommunityTag = deleteCommunityTag;
+        this.mergeCommunityTags = mergeCommunityTags;
         this.authContext = Objects.requireNonNull(authContext);
         if (maxUploadBytes <= 0) {
             throw new IllegalArgumentException("maxUploadBytes must be positive");
@@ -390,6 +468,78 @@ public final class AdminController {
                     actorId.value(), suggestionId.value(), action.name());
             ctx.json(WatchlistRoomDtos.ResolveSuggestionResponse.from(result));
         });
+
+        if (listCommunityTags != null) {
+            app.get("/api/admin/community-tags", ctx -> {
+                UserId actorId = authContext.requireAuthenticatedUser(ctx);
+                String source = ctx.queryParam("source");
+                String status = ctx.queryParam("status");
+                String query = ctx.queryParam("q");
+                Integer limit = FilterCriteriaParser.parseOptionalInt("limit", ctx.queryParam("limit"));
+                Integer offset = FilterCriteriaParser.parseOptionalInt("offset", ctx.queryParam("offset"));
+                CommunityTagRepository.AdminModerationPage page = listCommunityTags.execute(
+                        actorId, source, status, query, limit, offset);
+                ctx.header("Cache-Control", "no-store");
+                ctx.json(AdminDtos.AdminCommunityTagsResponse.from(page));
+            });
+        }
+
+        if (unlinkTitleTag != null) {
+            app.delete("/api/admin/community-tags/titles/{mediaId}/{slug}", ctx -> {
+                UserId actorId = authContext.requireAuthenticatedUser(ctx);
+                MediaId mediaId = MediaId.fromString(ctx.pathParam("mediaId"));
+                String slug = ctx.pathParam("slug");
+                unlinkTitleTag.execute(actorId, mediaId, slug);
+                log.info("Admin action: actor={} action=UNLINK_TITLE_TAG mediaId={} slug={}",
+                        actorId.value(), mediaId.value(), slug);
+                ctx.status(204);
+            });
+        }
+
+        if (setTagBlocked != null) {
+            app.patch("/api/admin/community-tags/{slug}/block", ctx -> {
+                UserId actorId = authContext.requireAuthenticatedUser(ctx);
+                String slug = ctx.pathParam("slug");
+                AdminDtos.SetTagBlockedRequest req = ctx.bodyAsClass(AdminDtos.SetTagBlockedRequest.class);
+                if (req == null) {
+                    throw new IllegalArgumentException("Request body must not be null");
+                }
+                Tag updated = setTagBlocked.execute(actorId, slug, req.blocked());
+                log.info("Admin action: actor={} action=SET_TAG_BLOCKED slug={} blocked={}",
+                        actorId.value(), updated.slug().value(), updated.blocked());
+                ctx.json(WatchlistDtos.WatchlistTagResponse.from(updated));
+            });
+        }
+
+        if (deleteCommunityTag != null) {
+            app.delete("/api/admin/community-tags/{slug}", ctx -> {
+                UserId actorId = authContext.requireAuthenticatedUser(ctx);
+                String slug = ctx.pathParam("slug");
+                deleteCommunityTag.execute(actorId, slug);
+                log.info("Admin action: actor={} action=DELETE_TAG slug={}",
+                        actorId.value(), slug);
+                ctx.status(204);
+            });
+        }
+
+        if (mergeCommunityTags != null) {
+            app.post("/api/admin/community-tags/merge", ctx -> {
+                UserId actorId = authContext.requireAuthenticatedUser(ctx);
+                AdminDtos.MergeTagsRequest req = ctx.bodyAsClass(AdminDtos.MergeTagsRequest.class);
+                if (req == null) {
+                    throw new IllegalArgumentException("Request body must not be null");
+                }
+                CommunityTagRepository.MergeTagsResult result = mergeCommunityTags.execute(
+                        actorId, req.sourceSlug(), req.targetSlug());
+                log.info("Admin action: actor={} action=MERGE_TAG source={} target={} movedTitles={} movedVotes={}",
+                        actorId.value(),
+                        result.sourceSlug().value(),
+                        result.targetSlug().value(),
+                        result.movedTitleLinks(),
+                        result.movedVotes());
+                ctx.json(AdminDtos.AdminMergeTagsResponse.from(result));
+            });
+        }
     }
 
     private UploadedFile requireBoundedCsv(Context ctx) {

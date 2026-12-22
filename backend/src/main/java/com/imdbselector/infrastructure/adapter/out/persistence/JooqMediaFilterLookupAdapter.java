@@ -189,17 +189,23 @@ public final class JooqMediaFilterLookupAdapter implements MediaFilterLookupPort
 
     private void loadTagsChunk(List<UUID> chunk, Map<MediaId, SignalAccumulator> accumulators) {
         Result<? extends Record> rows = dsl
-                .select(TITLE_TAGS.MEDIA_ID, TAGS.LABEL)
+                .select(TITLE_TAGS.MEDIA_ID, TAGS.LABEL, TAGS.SLUG)
                 .from(TITLE_TAGS)
                 .join(TAGS).on(TAGS.ID.eq(TITLE_TAGS.TAG_ID))
                 .where(TITLE_TAGS.MEDIA_ID.in(chunk))
+                .and(TAGS.BLOCKED.isFalse())
+                .and(TITLE_TAGS.VOTE_SCORE.ge(0))
                 .fetch();
         for (Record row : rows) {
             MediaId mediaId = new MediaId(row.get(TITLE_TAGS.MEDIA_ID));
             String label = row.get(TAGS.LABEL);
+            String slug = row.get(TAGS.SLUG);
+            SignalAccumulator acc = accumulators.computeIfAbsent(mediaId, ignored -> new SignalAccumulator());
             if (label != null && !label.isBlank()) {
-                accumulators.computeIfAbsent(mediaId, ignored -> new SignalAccumulator())
-                        .tags.add(label.trim().toLowerCase(Locale.ROOT));
+                acc.tags.add(label.trim().toLowerCase(Locale.ROOT));
+            }
+            if (slug != null && !slug.isBlank()) {
+                acc.tags.add(slug.trim().toLowerCase(Locale.ROOT));
             }
         }
     }
@@ -415,6 +421,26 @@ public final class JooqMediaFilterLookupAdapter implements MediaFilterLookupPort
             }
         }
         return statuses;
+    }
+
+    @Override
+    public List<String> listPopularCommunityTagLabels(int limit) {
+        if (limit <= 0) {
+            return List.of();
+        }
+        return dsl.select(TAGS.SLUG)
+                .from(TITLE_TAGS)
+                .join(TAGS).on(TAGS.ID.eq(TITLE_TAGS.TAG_ID))
+                .where(TAGS.BLOCKED.isFalse())
+                .and(TITLE_TAGS.VOTE_SCORE.ge(0))
+                .groupBy(TAGS.ID, TAGS.SLUG, TAGS.LABEL)
+                .orderBy(
+                        DSL.sum(TITLE_TAGS.VOTE_SCORE).desc(),
+                        DSL.count(TITLE_TAGS.MEDIA_ID).desc(),
+                        TAGS.LABEL.asc()
+                )
+                .limit(limit)
+                .fetch(TAGS.SLUG);
     }
 
     private static boolean isFeatured(

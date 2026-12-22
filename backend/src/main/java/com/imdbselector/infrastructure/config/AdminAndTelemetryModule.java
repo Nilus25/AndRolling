@@ -2,13 +2,16 @@ package com.imdbselector.infrastructure.config;
 
 import com.imdbselector.application.usecase.admin.AddCuratedTagAdminUseCase;
 import com.imdbselector.application.usecase.admin.CreateOfficialWatchlistUseCase;
+import com.imdbselector.application.usecase.admin.DeleteCommunityTagAdminUseCase;
 import com.imdbselector.application.usecase.admin.DeleteOfficialWatchlistUseCase;
 import com.imdbselector.application.usecase.admin.DeleteUserAdminUseCase;
 import com.imdbselector.application.usecase.admin.GetAdminOverviewUseCase;
+import com.imdbselector.application.usecase.admin.ListCommunityTagsAdminUseCase;
 import com.imdbselector.application.usecase.admin.ListCuratedTagsAdminUseCase;
 import com.imdbselector.application.usecase.admin.ListOfficialWatchlistsAdminUseCase;
 import com.imdbselector.application.usecase.admin.ListRoomModerationItemsAdminUseCase;
 import com.imdbselector.application.usecase.admin.ListUsersAdminUseCase;
+import com.imdbselector.application.usecase.admin.MergeCommunityTagsAdminUseCase;
 import com.imdbselector.application.usecase.admin.ModerateRoomCommentAdminUseCase;
 import com.imdbselector.application.usecase.admin.ModerateRoomSuggestionAdminUseCase;
 import com.imdbselector.application.usecase.admin.PreviewOfficialWatchlistUpdateUseCase;
@@ -16,8 +19,10 @@ import com.imdbselector.application.usecase.admin.RenameOfficialWatchlistUseCase
 import com.imdbselector.application.usecase.admin.ReseedOfficialWatchlistsUseCase;
 import com.imdbselector.application.usecase.admin.ResetUserPasswordAdminUseCase;
 import com.imdbselector.application.usecase.admin.SetOfficialWatchlistTagsAdminUseCase;
+import com.imdbselector.application.usecase.admin.SetTagBlockedAdminUseCase;
 import com.imdbselector.application.usecase.admin.SetTagCuratedAdminUseCase;
 import com.imdbselector.application.usecase.admin.TriggerCatalogSyncAdminUseCase;
+import com.imdbselector.application.usecase.admin.UnlinkTitleTagAdminUseCase;
 import com.imdbselector.application.usecase.admin.UpdateOfficialWatchlistUseCase;
 import com.imdbselector.application.usecase.admin.UpdateUserRoleAdminUseCase;
 import com.imdbselector.application.usecase.telemetry.GetTelemetrySummaryUseCase;
@@ -53,7 +58,12 @@ record AdminAndTelemetryModule(
         PruneTelemetryUseCase pruneTelemetry,
         ListRoomModerationItemsAdminUseCase listRoomModeration,
         ModerateRoomCommentAdminUseCase moderateRoomComment,
-        ModerateRoomSuggestionAdminUseCase moderateRoomSuggestion
+        ModerateRoomSuggestionAdminUseCase moderateRoomSuggestion,
+        ListCommunityTagsAdminUseCase listCommunityTags,
+        UnlinkTitleTagAdminUseCase unlinkTitleTag,
+        SetTagBlockedAdminUseCase setTagBlocked,
+        DeleteCommunityTagAdminUseCase deleteCommunityTag,
+        MergeCommunityTagsAdminUseCase mergeCommunityTags
 ) {
     static AdminAndTelemetryModule create(
             InfrastructureModule infra,
@@ -97,7 +107,12 @@ record AdminAndTelemetryModule(
                         infra.userRepo(), infra.watchlistRepo(), infra.roomRepo(), infra.mediaRepo()),
                 new ModerateRoomCommentAdminUseCase(infra.userRepo(), infra.roomRepo(), infra.txManager()),
                 new ModerateRoomSuggestionAdminUseCase(
-                        infra.userRepo(), infra.watchlistRepo(), infra.roomRepo(), roomModule.resolveSuggestion(), infra.txManager())
+                        infra.userRepo(), infra.watchlistRepo(), infra.roomRepo(), roomModule.resolveSuggestion(), infra.txManager()),
+                new ListCommunityTagsAdminUseCase(infra.userRepo(), infra.communityTagRepo()),
+                new UnlinkTitleTagAdminUseCase(infra.userRepo(), infra.communityTagRepo(), infra.txManager()),
+                new SetTagBlockedAdminUseCase(infra.userRepo(), infra.communityTagRepo(), infra.txManager()),
+                new DeleteCommunityTagAdminUseCase(infra.userRepo(), infra.communityTagRepo(), infra.txManager()),
+                new MergeCommunityTagsAdminUseCase(infra.userRepo(), infra.communityTagRepo(), infra.txManager())
         );
     }
 
@@ -125,6 +140,11 @@ record AdminAndTelemetryModule(
                 listRoomModeration,
                 moderateRoomComment,
                 moderateRoomSuggestion,
+                listCommunityTags,
+                unlinkTitleTag,
+                setTagBlocked,
+                deleteCommunityTag,
+                mergeCommunityTags,
                 authContext,
                 settings.maxUploadBytes()
         ).registerRoutes(app);

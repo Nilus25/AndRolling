@@ -1,5 +1,6 @@
 package com.imdbselector.infrastructure.adapter.in.http.dto;
 
+import com.imdbselector.application.port.out.CommunityTagRepository;
 import com.imdbselector.application.port.out.UserRepository;
 import com.imdbselector.application.usecase.admin.AdminOverview;
 import com.imdbselector.application.usecase.admin.ListRoomModerationItemsAdminUseCase;
@@ -29,6 +30,98 @@ public final class AdminDtos {
     }
 
     public record ModerateSuggestionRequest(String action) {
+    }
+
+    public record SetTagBlockedRequest(boolean blocked) {
+    }
+
+    public record MergeTagsRequest(String sourceSlug, String targetSlug) {
+    }
+
+    public record AdminCommunityTagResponse(
+            String slug,
+            String label,
+            String source,
+            boolean curated,
+            boolean blocked,
+            String createdByUsername,
+            int titleCount,
+            int totalVoteScore,
+            int negativeTitleCount,
+            int watchlistCount
+    ) {
+        public static AdminCommunityTagResponse from(CommunityTagRepository.AdminCommunityTagSummary summary) {
+            return new AdminCommunityTagResponse(
+                    summary.slug().value(),
+                    summary.label(),
+                    summary.origin().name(),
+                    summary.curated(),
+                    summary.blocked(),
+                    summary.createdByUsername(),
+                    summary.titleCount(),
+                    summary.totalVoteScore(),
+                    summary.negativeTitleCount(),
+                    summary.watchlistCount()
+            );
+        }
+    }
+
+    public record AdminTitleTagAssignmentResponse(
+            UUID mediaId,
+            String mediaTitle,
+            Integer mediaReleaseYear,
+            String tagSlug,
+            String tagLabel,
+            String tagSource,
+            String addedBy,
+            int voteScore
+    ) {
+        public static AdminTitleTagAssignmentResponse from(CommunityTagRepository.AdminTitleTagLink link) {
+            return new AdminTitleTagAssignmentResponse(
+                    link.mediaId().value(),
+                    link.mediaTitle(),
+                    link.mediaReleaseYear(),
+                    link.tagSlug().value(),
+                    link.tagLabel(),
+                    link.tagOrigin().name(),
+                    link.addedBy().name(),
+                    link.voteScore()
+            );
+        }
+    }
+
+    public record AdminCommunityTagsResponse(
+            List<AdminCommunityTagResponse> tags,
+            long totalTags,
+            List<AdminTitleTagAssignmentResponse> assignments,
+            long totalAssignments
+    ) {
+        public static AdminCommunityTagsResponse from(CommunityTagRepository.AdminModerationPage page) {
+            return new AdminCommunityTagsResponse(
+                    page.tags().stream().map(AdminCommunityTagResponse::from).toList(),
+                    page.totalTags(),
+                    page.assignments().stream().map(AdminTitleTagAssignmentResponse::from).toList(),
+                    page.totalAssignments()
+            );
+        }
+    }
+
+    public record AdminMergeTagsResponse(
+            String sourceSlug,
+            String targetSlug,
+            int movedTitleLinks,
+            int movedVotes,
+            int movedWatchlistLinks
+    ) {
+        public static AdminMergeTagsResponse from(CommunityTagRepository.MergeTagsResult result) {
+            return new AdminMergeTagsResponse(
+                    result.sourceSlug().value(),
+                    result.targetSlug().value(),
+                    result.movedTitleLinks(),
+                    result.movedVotes(),
+                    result.movedWatchlistLinks()
+            );
+        }
     }
 
     public record AdminModerationSuggestionResponse(

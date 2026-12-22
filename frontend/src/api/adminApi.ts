@@ -1,4 +1,6 @@
 import type {
+  AdminCommunityTagsResponse,
+  AdminMergeTagsResponse,
   AdminOverviewResponse,
   AdminRoomModerationResponse,
   AdminUserResponse,
@@ -34,7 +36,12 @@ type AdminApiKeys =
   | 'listAdminRoomModeration'
   | 'deleteAdminRoomComment'
   | 'deleteAdminRoomSuggestion'
-  | 'moderateAdminOfficialSuggestion';
+  | 'moderateAdminOfficialSuggestion'
+  | 'listAdminCommunityTags'
+  | 'unlinkAdminTitleTag'
+  | 'setAdminTagBlocked'
+  | 'deleteAdminCommunityTag'
+  | 'mergeAdminCommunityTags';
 
 export const adminApi: Pick<ApiClient, AdminApiKeys> = {
   getAdminOverview: (signal) => request<AdminOverviewResponse>('/api/admin/overview', { signal }),
@@ -179,4 +186,46 @@ export const adminApi: Pick<ApiClient, AdminApiKeys> = {
         body: JSON.stringify({ action }),
       },
     ),
+
+  listAdminCommunityTags: (options, signal) => {
+    const params = new URLSearchParams();
+    if (options?.source && options.source !== 'ALL') params.set('source', options.source);
+    if (options?.status && options.status !== 'ALL') params.set('status', options.status);
+    if (options?.q?.trim()) params.set('q', options.q.trim());
+    if (options?.limit !== undefined) params.set('limit', String(options.limit));
+    if (options?.offset !== undefined) params.set('offset', String(options.offset));
+    const qs = params.toString();
+    return request<AdminCommunityTagsResponse>(
+      `/api/admin/community-tags${qs ? `?${qs}` : ''}`,
+      { signal },
+    );
+  },
+
+  unlinkAdminTitleTag: (mediaId, slug) =>
+    request<void>(
+      `/api/admin/community-tags/titles/${encodeURIComponent(mediaId)}/${encodeURIComponent(slug)}`,
+      { method: 'DELETE' },
+    ),
+
+  setAdminTagBlocked: (slug, blocked) =>
+    request<WatchlistTagResponse>(
+      `/api/admin/community-tags/${encodeURIComponent(slug)}/block`,
+      {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ blocked }),
+      },
+    ),
+
+  deleteAdminCommunityTag: (slug) =>
+    request<void>(`/api/admin/community-tags/${encodeURIComponent(slug)}`, {
+      method: 'DELETE',
+    }),
+
+  mergeAdminCommunityTags: (sourceSlug, targetSlug) =>
+    request<AdminMergeTagsResponse>('/api/admin/community-tags/merge', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ sourceSlug, targetSlug }),
+    }),
 };

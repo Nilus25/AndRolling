@@ -402,7 +402,7 @@ public final class ImportUserDataUseCase {
 
         if (tagVoteRepository != null) {
             for (UserTagVote vote : plan.tagVotePlan().votesToUpsert()) {
-                tagVoteRepository.upsertVote(actorId, vote.mediaId(), vote.tagSlug(), vote.vote());
+                tagVoteRepository.upsertVote(actorId, vote.mediaId(), vote.tagSlug(), vote.tagLabel(), vote.vote());
             }
         }
 

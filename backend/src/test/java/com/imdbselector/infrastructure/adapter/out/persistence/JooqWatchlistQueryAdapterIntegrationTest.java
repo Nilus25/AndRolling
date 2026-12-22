@@ -496,6 +496,25 @@ class JooqWatchlistQueryAdapterIntegrationTest extends PostgresTestBase {
                 userId, new WatchlistTarget.Virtual(VirtualWatchlistKind.SEEN), FilterCriteria.unfiltered(), SortBy.DEFAULT, SortDirection.DESC, 0, 100);
         assertThat(actualVirtual.items().stream().map(v -> v.item().id()).toList())
                 .containsExactlyElementsOf(expectedVirtual.items().stream().map(v -> v.item().id()).toList());
+
+        JooqCommunityTagRepository communityTagRepo = new JooqCommunityTagRepository(dsl);
+        TagSlug slowBurnSlug = TagSlug.of("slow-burn-parity");
+        communityTagRepo.attachAndUpvote(userId, item1.id(), slowBurnSlug, "Slow Burn Parity", FIXED_NOW);
+        FilterCriteria slugTagQuery = FilterCriteria.builder().query("tag:slow-burn-parity").build();
+        assertParity(inMemoryUseCase, sqlUseCase, userId, watchlist.id(), slugTagQuery, SortBy.DEFAULT, SortDirection.DESC);
+        assertThat(sqlUseCase.executePaged(userId, watchlist.id(), slugTagQuery, SortBy.DEFAULT, SortDirection.DESC, 0, 10).items())
+                .singleElement().satisfies(v -> assertThat(v.item().id()).isEqualTo(item1.id()));
+
+        communityTagRepo.castOrClearVote(userId, item1.id(), TagSlug.of("cyberpunk"), (short) -1, FIXED_NOW);
+        FilterCriteria hiddenTagQuery = FilterCriteria.builder().query("tag:cyberpunk").build();
+        assertParity(inMemoryUseCase, sqlUseCase, userId, watchlist.id(), hiddenTagQuery, SortBy.DEFAULT, SortDirection.DESC);
+        assertThat(sqlUseCase.executePaged(userId, watchlist.id(), hiddenTagQuery, SortBy.DEFAULT, SortDirection.DESC, 0, 10).items())
+                .isEmpty();
+
+        communityTagRepo.setTagBlocked(slowBurnSlug, true);
+        assertParity(inMemoryUseCase, sqlUseCase, userId, watchlist.id(), slugTagQuery, SortBy.DEFAULT, SortDirection.DESC);
+        assertThat(sqlUseCase.executePaged(userId, watchlist.id(), slugTagQuery, SortBy.DEFAULT, SortDirection.DESC, 0, 10).items())
+                .isEmpty();
     }
 
     private static void assertParity(

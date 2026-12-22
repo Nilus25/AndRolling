@@ -283,5 +283,19 @@ describe('query builder & compiler parity', () => {
       isGuest: true,
     });
     expect(guestSeen.some((s) => s.label === 'unseen')).toBe(false);
+
+    const tagSuggestions = getQueryAutocompleteSuggestions({
+      query: 'tag:cyb',
+      cursor: 7,
+      metadata: { ...METADATA, popularTags: ['cyberpunk', 'slow-burn'] },
+      flavor: 'NETFLIX_AND_CHILL',
+      locale: 'en',
+      isGuest: true,
+    });
+    expect(tagSuggestions[0]).toMatchObject({
+      category: 'tag',
+      label: 'cyberpunk',
+      insertText: 'cyberpunk',
+    });
   });
 });

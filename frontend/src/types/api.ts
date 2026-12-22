@@ -565,6 +565,7 @@ export interface FilterMetadata {
   originalLanguages?: string[];
   certifications?: string[];
   seriesStatuses?: string[];
+  popularTags?: string[];
 }
 
 export type SortBy =
@@ -709,6 +710,72 @@ export interface TitleTagResponse {
   label: string;
   source: string;
   voteScore: number;
+  userVote?: number;
+  hidden?: boolean;
+}
+
+export interface CommunityTagOptionResponse {
+  slug: string;
+  label: string;
+  source: string;
+  curated: boolean;
+  usageCount: number;
+}
+
+export interface AttachTitleTagResponse {
+  tag: TitleTagResponse;
+  tags: TitleTagResponse[];
+}
+
+export interface VoteTitleTagResponse {
+  slug: string;
+  voteScore: number;
+  userVote: number;
+  removed: boolean;
+  hidden: boolean;
+  tags: TitleTagResponse[];
+}
+
+export type AdminTagSourceFilter = 'ALL' | 'USER' | 'SYSTEM';
+export type AdminTagStatusFilter = 'ALL' | 'ACTIVE' | 'BLOCKED' | 'NEGATIVE';
+
+export interface AdminCommunityTagResponse {
+  slug: string;
+  label: string;
+  source: string;
+  curated: boolean;
+  blocked: boolean;
+  createdByUsername: string | null;
+  titleCount: number;
+  totalVoteScore: number;
+  negativeTitleCount: number;
+  watchlistCount: number;
+}
+
+export interface AdminTitleTagAssignmentResponse {
+  mediaId: string;
+  mediaTitle: string;
+  mediaReleaseYear: number | null;
+  tagSlug: string;
+  tagLabel: string;
+  tagSource: string;
+  addedBy: string;
+  voteScore: number;
+}
+
+export interface AdminCommunityTagsResponse {
+  tags: AdminCommunityTagResponse[];
+  totalTags: number;
+  assignments: AdminTitleTagAssignmentResponse[];
+  totalAssignments: number;
+}
+
+export interface AdminMergeTagsResponse {
+  sourceSlug: string;
+  targetSlug: string;
+  movedTitleLinks: number;
+  movedVotes: number;
+  movedWatchlistLinks: number;
 }
 
 export interface MediaDetailsResponse {

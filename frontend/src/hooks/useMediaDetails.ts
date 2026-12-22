@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { api } from '../api/client';
-import type { MediaDetailsResponse } from '../types/api';
+import type { MediaDetailsResponse, TitleTagResponse } from '../types/api';
 import { buildTmdbImageUrl } from '../utils/tmdb';
 
 export const MAX_DETAILS_CACHE_ENTRIES = 60;
@@ -99,6 +99,27 @@ export function updateCachedUserState(
     ...prev,
     ...patch,
   }));
+}
+
+export function updateCachedMediaTags(mediaId: string, nextTags: TitleTagResponse[]): void {
+  const now = Date.now();
+  for (const [k, existing] of detailsCache.entries()) {
+    if (!k.startsWith(`${mediaId}:`)) {
+      continue;
+    }
+    if (now - existing.cachedAt > DETAILS_CACHE_TTL_MS) {
+      detailsCache.delete(k);
+      continue;
+    }
+    const updated: MediaDetailsResponse = {
+      ...existing.data,
+      tags: nextTags,
+    };
+    detailsCache.set(k, { data: updated, cachedAt: existing.cachedAt });
+    for (const listener of cacheListeners) {
+      listener(mediaId, updated);
+    }
+  }
 }
 
 export function getCachedMediaDetails(

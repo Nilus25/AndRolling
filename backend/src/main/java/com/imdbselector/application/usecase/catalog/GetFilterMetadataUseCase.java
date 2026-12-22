@@ -10,6 +10,8 @@ import java.util.List;
 import java.util.Objects;
 
 public final class GetFilterMetadataUseCase {
+    private static final int POPULAR_TAGS_LIMIT = 80;
+
     public record FilterMetadata(
             List<String> genres,
             List<String> mediaTypes,
@@ -17,10 +19,27 @@ public final class GetFilterMetadataUseCase {
             List<String> originCountries,
             List<String> originalLanguages,
             List<String> certifications,
-            List<String> seriesStatuses
+            List<String> seriesStatuses,
+            List<String> popularTags
     ) {
         public FilterMetadata(List<String> genres, List<String> mediaTypes, int minYear) {
-            this(genres, mediaTypes, minYear, List.of(), List.of(), List.of(), List.of());
+            this(genres, mediaTypes, minYear, List.of(), List.of(), List.of(), List.of(), List.of());
+        }
+
+        public FilterMetadata(
+                List<String> genres,
+                List<String> mediaTypes,
+                int minYear,
+                List<String> originCountries,
+                List<String> originalLanguages,
+                List<String> certifications,
+                List<String> seriesStatuses
+        ) {
+            this(genres, mediaTypes, minYear, originCountries, originalLanguages, certifications, seriesStatuses, List.of());
+        }
+
+        public FilterMetadata {
+            popularTags = popularTags == null ? List.of() : List.copyOf(popularTags);
         }
     }
 
@@ -59,6 +78,9 @@ public final class GetFilterMetadataUseCase {
         List<String> seriesStatuses = mediaFilterLookupPort == null
                 ? List.of()
                 : mediaFilterLookupPort.listAvailableSeriesStatuses().stream().sorted().toList();
+        List<String> popularTags = mediaFilterLookupPort == null
+                ? List.of()
+                : mediaFilterLookupPort.listPopularCommunityTagLabels(POPULAR_TAGS_LIMIT);
         return new FilterMetadata(
                 genres,
                 mediaTypes,
@@ -66,7 +88,8 @@ public final class GetFilterMetadataUseCase {
                 originCountries,
                 originalLanguages,
                 certifications,
-                seriesStatuses
+                seriesStatuses,
+                popularTags
         );
     }
 }

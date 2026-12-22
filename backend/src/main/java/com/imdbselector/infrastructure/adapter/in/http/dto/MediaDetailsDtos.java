@@ -1,6 +1,7 @@
 package com.imdbselector.infrastructure.adapter.in.http.dto;
 
 import com.imdbselector.application.usecase.catalog.MediaDetailsView;
+import com.imdbselector.application.usecase.tag.TitleTagView;
 import com.imdbselector.domain.model.Franchise;
 import com.imdbselector.domain.model.MediaDetails;
 import com.imdbselector.domain.model.MediaItem;
@@ -169,14 +170,29 @@ public final class MediaDetailsDtos {
             String slug,
             String label,
             String source,
-            int voteScore
+            int voteScore,
+            int userVote,
+            boolean hidden
     ) {
         public static TitleTagResponse from(CommunityTag communityTag) {
             return new TitleTagResponse(
                     communityTag.tag().slug().value(),
                     communityTag.tag().label(),
                     communityTag.tag().origin().name(),
-                    communityTag.voteScore()
+                    communityTag.voteScore(),
+                    0,
+                    false
+            );
+        }
+
+        public static TitleTagResponse from(TitleTagView view) {
+            return new TitleTagResponse(
+                    view.slug(),
+                    view.label(),
+                    view.source().name(),
+                    view.voteScore(),
+                    view.userVote(),
+                    view.hidden()
             );
         }
     }
@@ -218,7 +234,7 @@ public final class MediaDetailsDtos {
                             .toList(),
                     RegionalAvailabilityResponse.from(details.availability()),
                     UserMediaRelationResponse.from(relation),
-                    details.tags().stream().map(TitleTagResponse::from).toList()
+                    view.tagViews().stream().map(TitleTagResponse::from).toList()
             );
         }
     }

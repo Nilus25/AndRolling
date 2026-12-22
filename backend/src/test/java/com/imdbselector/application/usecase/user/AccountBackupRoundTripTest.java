@@ -631,4 +631,72 @@ class AccountBackupRoundTripTest {
         assertThat(secondImport.roomSuggestionsAdded()).isEqualTo(0);
         assertThat(secondImport.roomVotesAdded()).isEqualTo(0);
     }
+
+    @Test
+    void f25CommunityTagVotesPreserveCustomLabelsDownvotesAndOverwriteConflicts() throws Exception {
+        InMemoryUserRepository userRepo = new InMemoryUserRepository();
+        InMemoryMediaItemRepository mediaRepo = new InMemoryMediaItemRepository();
+        InMemoryWatchlistRepository watchlistRepo = new InMemoryWatchlistRepository();
+        InMemoryWatchlistSubscriptionRepository subRepo = new InMemoryWatchlistSubscriptionRepository();
+        InMemoryWatchlistPinRepository pinRepo = new InMemoryWatchlistPinRepository();
+        InMemoryWatchlistTagRepository tagRepo = new InMemoryWatchlistTagRepository();
+        InMemoryReviewRepository reviewRepo = new InMemoryReviewRepository();
+        InMemoryUserTagVoteRepository tagVoteRepo = new InMemoryUserTagVoteRepository();
+        NoopTransactionPort tx = new NoopTransactionPort();
+
+        MediaItem matrix = MediaItem.builder(MediaId.random(), "The Matrix", MediaType.MOVIE)
+                .imdbId(new ImdbId("tt0133093")).tmdbId(603L).releaseYear(new ReleaseYear(1999))
+                .genres(Set.of(Genre.SCI_FI)).source(MetadataSource.TMDB).build();
+        mediaRepo.upsertAuthoritative(List.of(matrix));
+
+        User alice = User.register("alice_tags", "hash", T0);
+        User bob = User.register("bob_tags", "hash", T0);
+        userRepo.save(alice);
+        userRepo.save(bob);
+
+        tagVoteRepo.upsertVote(alice.id(), matrix.id(), TagSlug.of("sci-fi-noir"), "Sci-Fi Noir", (short) 1);
+        tagVoteRepo.upsertVote(alice.id(), matrix.id(), TagSlug.of("noisy-keyword"), "noisy keyword", (short) -1);
+
+        ExportUserDataUseCase exportUseCase = new ExportUserDataUseCase(
+                userRepo, watchlistRepo, subRepo, mediaRepo, reviewRepo, pinRepo, tagRepo, tagVoteRepo, FIXED_CLOCK);
+        UserExportData exported = exportUseCase.execute(alice.id());
+        String json = MAPPER.writeValueAsString(UserDtos.UserExportResponse.from(exported));
+        UserBackupDocument doc = MAPPER.readValue(json, UserDtos.UserBackupImportPayload.class).toDocument();
+
+        assertThat(doc.tagVotes()).hasSize(2);
+        assertThat(doc.tagVotes())
+                .anySatisfy(entry -> {
+                    assertThat(entry.tagSlug()).isEqualTo("sci-fi-noir");
+                    assertThat(entry.tagLabel()).isEqualTo("Sci-Fi Noir");
+                    assertThat(entry.vote()).isEqualTo((short) 1);
+                })
+                .anySatisfy(entry -> {
+                    assertThat(entry.tagSlug()).isEqualTo("noisy-keyword");
+                    assertThat(entry.vote()).isEqualTo((short) -1);
+                });
+
+        tagVoteRepo.upsertVote(bob.id(), matrix.id(), TagSlug.of("sci-fi-noir"), "Sci-Fi Noir", (short) -1);
+
+        ImportUserDataUseCase importUseCase = new ImportUserDataUseCase(
+                userRepo, watchlistRepo, subRepo, pinRepo, tagRepo, reviewRepo, tagVoteRepo,
+                mediaRepo, null, tx, FIXED_CLOCK);
+
+        AccountImportReport mergeReport = importUseCase.execute(bob.id(), doc, false);
+        assertThat(mergeReport.tagVotesToApply()).isEqualTo(1);
+        assertThat(tagVoteRepo.findByUser(bob.id()))
+                .filteredOn(v -> v.tagSlug().equals(TagSlug.of("sci-fi-noir")))
+                .singleElement()
+                .extracting(UserTagVote::vote)
+                .isEqualTo((short) -1);
+
+        AccountImportReport overwriteReport = importUseCase.execute(bob.id(), doc, true);
+        assertThat(overwriteReport.tagVotesToApply()).isEqualTo(1);
+        assertThat(tagVoteRepo.findByUser(bob.id()))
+                .filteredOn(v -> v.tagSlug().equals(TagSlug.of("sci-fi-noir")))
+                .singleElement()
+                .satisfies(v -> {
+                    assertThat(v.vote()).isEqualTo((short) 1);
+                    assertThat(v.tagLabel()).isEqualTo("Sci-Fi Noir");
+                });
+    }
 }

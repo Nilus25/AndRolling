@@ -251,7 +251,7 @@ final class BackupPersonalActivityPlanner {
                 continue;
             }
             String key = item.id().value() + ":" + slug.value();
-            plannedByKey.put(key, new UserTagVote(item.id(), slug, entry.vote()));
+            plannedByKey.put(key, new UserTagVote(item.id(), slug, entry.tagLabel(), entry.vote()));
         }
 
         List<UserTagVote> toUpsert = new ArrayList<>();

@@ -578,8 +578,9 @@ describe('F-19: In-App Title Viewer & Golden Ticket streaming badges', () => {
 
     const timeLoopBtn = await screen.findByRole('button', { name: 'Time Loop' });
     const mindBendingBtn = screen.getByRole('button', { name: 'Mind Bending' });
-    expect(timeLoopBtn.parentElement?.className).toContain('flex-wrap');
-    expect(timeLoopBtn.parentElement?.className).toContain('overflow-y-auto');
+    const tagsContainer = timeLoopBtn.closest('.flex-wrap');
+    expect(tagsContainer).not.toBeNull();
+    expect(tagsContainer?.className).toContain('overflow-y-auto');
     expect(mindBendingBtn).toBeInTheDocument();
 
     fireEvent.click(timeLoopBtn);

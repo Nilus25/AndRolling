@@ -4,6 +4,7 @@ import type {
   ReviewResponse,
   StreamingOfferResponse,
   StudioResponse,
+  TitleTagResponse,
   UserSubscription,
   VirtualWatchlistResponse,
   WatchlistResponse,
@@ -64,3 +65,4 @@ export const EMPTY_OFFERS: StreamingOfferResponse[] = [];
 export const EMPTY_STUDIOS: StudioResponse[] = [];
 export const EMPTY_CREW: CrewMemberResponse[] = [];
 export const EMPTY_REVIEWS: ReviewResponse[] = [];
+export const EMPTY_TITLE_TAGS: TitleTagResponse[] = [];

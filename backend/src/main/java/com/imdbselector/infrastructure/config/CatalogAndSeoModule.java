@@ -42,6 +42,7 @@ record CatalogAndSeoModule(
                 infra.userRepo(),
                 infra.reviewRepo(),
                 infra.catalogSearchReadAdapter(),
+                infra.communityTagRepo(),
                 defaultWatchRegion);
 
         return new CatalogAndSeoModule(

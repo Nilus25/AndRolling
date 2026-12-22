@@ -178,7 +178,9 @@ public final class JooqCatalogSearchReadAdapter implements CatalogSearchReadPort
                 .select(TITLE_TAGS.MEDIA_ID.as("media_id"), DSL.inline(7).as("tier"))
                 .from(TITLE_TAGS)
                 .join(TAGS).on(TAGS.ID.eq(TITLE_TAGS.TAG_ID))
-                .where(tagMatch);
+                .where(tagMatch)
+                .and(TAGS.BLOCKED.isFalse())
+                .and(TITLE_TAGS.VOTE_SCORE.ge(0));
 
         CommonTableExpression<Record2<UUID, Integer>> candidatesCte = DSL.name("candidates")
                 .fields("media_id", "tier")
@@ -449,12 +451,14 @@ public final class JooqCatalogSearchReadAdapter implements CatalogSearchReadPort
         }
         String containsPattern = "%" + escapeLike(rawValue) + "%";
         return switch (field) {
-            case "tag" -> new FieldSearchQuery(
+            case "tag", "tags" -> new FieldSearchQuery(
                     DSL.exists(
                             DSL.selectOne()
                                     .from(TITLE_TAGS)
                                     .join(TAGS).on(TAGS.ID.eq(TITLE_TAGS.TAG_ID))
                                     .where(TITLE_TAGS.MEDIA_ID.eq(MEDIA_ITEMS.ID))
+                                    .and(TAGS.BLOCKED.isFalse())
+                                    .and(TITLE_TAGS.VOTE_SCORE.ge(0))
                                     .and(TAGS.SLUG.equalIgnoreCase(rawValue).or(TAGS.LABEL.equalIgnoreCase(rawValue)))
                     ),
                     FieldSearchSort.POPULARITY
