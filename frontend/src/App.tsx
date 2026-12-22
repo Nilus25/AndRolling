@@ -668,6 +668,7 @@ export function App() {
               isGuest={isGuest}
               onSelectWatchlist={handleSelectWatchlistFromBar}
               onOpenLibrary={modals.openLibraryTree}
+              incomingFriendRequestsCount={!isGuest ? friendsState.incomingRequests.length : 0}
               onSubscribePublic={watchlistsState.subscribePublic}
               onUnsubscribe={handleUnsubscribeFromBar}
               stats={watchlistBarStats}

@@ -153,11 +153,11 @@ export const WatchlistBrowser = memo(function WatchlistBrowser({
 
   return (
     <section className="neo-panel-orange p-4 space-y-3">
-      <div className="flex items-center justify-between gap-2 border-b-2 border-[#FF7A00]/40 pb-2.5">
-        <div className="flex min-w-0 items-center gap-2">
-          <ListVideo className="h-4 w-4 shrink-0 text-[#FF9E44]" aria-hidden="true" />
-          <div className="min-w-0">
-            <div className="flex items-center gap-2 font-display text-sm font-bold text-[#FF9E44]">
+      <div className="space-y-2 border-b-2 border-[#FF7A00]/40 pb-2.5">
+        <div className="flex min-w-0 items-start gap-2">
+          <ListVideo className="mt-0.5 h-4 w-4 shrink-0 text-[#FF9E44]" aria-hidden="true" />
+          <div className="min-w-0 flex-1">
+            <div className="flex items-center justify-between gap-2 font-display text-sm font-bold text-[#FF9E44]">
               <span className="truncate" title={listTitle ?? t('browser.title')}>
                 {listTitle ?? t('browser.title')}
               </span>
@@ -176,8 +176,8 @@ export const WatchlistBrowser = memo(function WatchlistBrowser({
           </div>
         </div>
 
-        <div className="flex items-center gap-1.5">
-          {onOpenRoom && (
+        <div className="flex items-center justify-between gap-1.5">
+          {onOpenRoom ? (
             <button
               type="button"
               onClick={onOpenRoom}
@@ -201,6 +201,8 @@ export const WatchlistBrowser = memo(function WatchlistBrowser({
                 </span>
               )}
             </button>
+          ) : (
+            <span />
           )}
           <SortDropdown
             sortBy={sortBy}

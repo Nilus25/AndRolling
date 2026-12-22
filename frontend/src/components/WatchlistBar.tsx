@@ -1,5 +1,5 @@
 import { memo } from 'react';
-import { FolderOpen, Search, Star, Ticket } from 'lucide-react';
+import { FolderOpen, Search, Star, Ticket, UserPlus } from 'lucide-react';
 import { useI18n } from '../i18n';
 import type { VirtualWatchlistResponse, WatchlistResponse } from '../types/api';
 import { WatchlistTreeSelector } from './WatchlistTreeSelector';
@@ -19,6 +19,7 @@ type WatchlistBarProps = {
   isGuest?: boolean;
   onSelectWatchlist: (id: string | null) => void;
   onOpenLibrary?: () => void;
+  incomingFriendRequestsCount?: number;
   onSubscribePublic: (id: string) => Promise<boolean>;
   onUnsubscribe: (id: string) => Promise<boolean>;
   stats: WatchlistStats | null;
@@ -32,6 +33,7 @@ export const WatchlistBar = memo(function WatchlistBar({
   isGuest = false,
   onSelectWatchlist,
   onOpenLibrary,
+  incomingFriendRequestsCount = 0,
   onSubscribePublic,
   onUnsubscribe,
   stats,
@@ -57,6 +59,16 @@ export const WatchlistBar = memo(function WatchlistBar({
           <button
             type="button"
             onClick={onOpenLibrary}
+            title={
+              !isGuest && incomingFriendRequestsCount > 0
+                ? t('library.openButtonWithFriendRequests', { count: incomingFriendRequestsCount })
+                : undefined
+            }
+            aria-label={
+              !isGuest && incomingFriendRequestsCount > 0
+                ? t('library.openButtonWithFriendRequests', { count: incomingFriendRequestsCount })
+                : undefined
+            }
             className="inline-flex items-center gap-1.5 rounded border-2 border-[#FF1E8A] bg-[#FF1E8A]/20 px-3 py-1 text-xs font-extrabold text-white transition hover:bg-[#FF1E8A] hover:shadow-[0_0_12px_rgba(255,30,138,0.5)]"
           >
             {isGuest ? (
@@ -65,6 +77,15 @@ export const WatchlistBar = memo(function WatchlistBar({
               <FolderOpen className="h-3.5 w-3.5" aria-hidden="true" />
             )}
             <span>{isGuest ? t('library.guestSearchButton') : t('library.openButton')}</span>
+            {!isGuest && incomingFriendRequestsCount > 0 && (
+              <span
+                data-testid="manage-friend-requests-badge"
+                className="inline-flex items-center gap-0.5 rounded-full bg-[#39FF14] px-1.5 py-0.5 font-mono text-[10px] font-extrabold leading-none text-[#090118]"
+              >
+                <UserPlus className="h-2.5 w-2.5 shrink-0" aria-hidden="true" />
+                <span>{incomingFriendRequestsCount}</span>
+              </span>
+            )}
           </button>
         )}
       </div>

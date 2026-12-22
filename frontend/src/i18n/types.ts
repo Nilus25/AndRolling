@@ -749,4 +749,5 @@ export type TranslationKey =
   | 'room.confirmDeleteSuggestionDesc'
   | 'room.undoAcceptedLabel'
   | 'room.undoDismissedLabel'
-  | 'admin.roomModerationHeading';
+  | 'admin.roomModerationHeading'
+  | 'library.openButtonWithFriendRequests';
